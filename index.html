@@ -1876,26 +1876,88 @@ function applyLoadedDataToUI() {
   if (state.activeView === 'receipts') renderReceiptsView();
 }
 
+let lastRemoteUpdatedAt = 0;
+
 function saveToFirebase() {
   try {
+    const ts = Date.now();
+    lastRemoteUpdatedAt = ts;
     fetch(`${FIREBASE_DB_URL}/church_budget_system.json`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         state: state,
-        snapshots: backupSnapshots
+        snapshots: backupSnapshots,
+        clientId: CLIENT_ID,
+        updatedAt: ts
       })
-    }).catch(() => {});
+    }).then(res => {
+      if (!res.ok) showToast('서버 저장 실패 (' + res.status + ') - 다른 PC에 반영되지 않았습니다.');
+    }).catch(() => {
+      showToast('서버 저장 실패 - 인터넷 연결을 확인하세요. 다른 PC에 반영되지 않았습니다.');
+    });
+  } catch (e) {
+    showToast('서버 저장 중 오류가 발생했습니다: ' + e.message);
+  }
+}
+
+async function pollRemoteUpdate() {
+  try {
+    const res = await fetch(`${FIREBASE_DB_URL}/church_budget_system/updatedAt.json`);
+    if (!res.ok) return;
+    const ts = await res.json();
+    if (typeof ts === 'number' && ts > lastRemoteUpdatedAt) {
+      lastRemoteUpdatedAt = ts;
+      loadFromFirebase(true);
+    }
   } catch (e) {}
 }
 
-async function loadFromFirebase() {
+const CLIENT_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
+let firebaseStream = null;
+let firebaseRefetchTimer = null;
+
+function startRealtimeSync() {
+  if (typeof EventSource === 'undefined') {
+    setInterval(() => loadFromFirebase(true), 5000);
+    return;
+  }
+  const connect = () => {
+    if (firebaseStream) firebaseStream.close();
+    firebaseStream = new EventSource(`${FIREBASE_DB_URL}/church_budget_system/updatedAt.json`);
+    let firstEvent = true;
+    const onChange = () => {
+      if (firstEvent) { firstEvent = false; return; }
+      clearTimeout(firebaseRefetchTimer);
+      firebaseRefetchTimer = setTimeout(() => loadFromFirebase(true), 300);
+    };
+    firebaseStream.addEventListener('put', onChange);
+    firebaseStream.addEventListener('patch', onChange);
+    firebaseStream.onerror = () => {
+      firebaseStream.close();
+      setTimeout(connect, 3000);
+    };
+  };
+  connect();
+  setInterval(pollRemoteUpdate, 5000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) loadFromFirebase(true);
+  });
+}
+
+async function loadFromFirebase(fromRemoteEvent) {
   try {
     const res = await fetch(`${FIREBASE_DB_URL}/church_budget_system.json`);
     if (!res.ok) return;
     const remote = await res.json();
+    if (remote && typeof remote.updatedAt === 'number' && remote.updatedAt > lastRemoteUpdatedAt) lastRemoteUpdatedAt = remote.updatedAt;
+    if (fromRemoteEvent === true && remote && remote.clientId === CLIENT_ID) return;
     if (remote && remote.state && Array.isArray(remote.state.categories)) {
+      const prev = state;
       state = sanitizeState(remote.state);
+      if (fromRemoteEvent === true) {
+        ['activeView', 'currentSubCategoryId', 'editingCategoryId', 'editingExpenseId', 'openCategoryIds', 'selectedYearMonth', 'selectedDept'].forEach(k => { state[k] = prev[k]; });
+      }
       if (Array.isArray(remote.snapshots)) {
         backupSnapshots = remote.snapshots.map(snap => ({
           ...snap,
@@ -1909,6 +1971,7 @@ async function loadFromFirebase() {
       saveToFirebase();
     }
   } catch (e) {}
+  if (!firebaseStream && fromRemoteEvent !== true) startRealtimeSync();
 }
 
 function saveToLocalStorage() {
@@ -2241,10 +2304,12 @@ window.importBackupFile = function(inputEl) {
   reader.onload = function(evt) {
     try {
       const imported = JSON.parse(evt.target.result);
-      if (imported.currentState && Array.isArray(imported.currentState.categories)) {
-        state = sanitizeState(imported.currentState);
-        if (Array.isArray(imported.snapshots)) {
-          backupSnapshots = imported.snapshots.map(s => ({
+      const rawState = imported.currentState || imported.state || (imported.categories ? imported : null);
+      if (rawState && typeof rawState === 'object') {
+        state = sanitizeState(rawState);
+        const importedSnaps = imported.snapshots || imported.backupSnapshots;
+        if (Array.isArray(importedSnaps)) {
+          backupSnapshots = importedSnaps.map(s => ({
             ...s,
             data: sanitizeState(s.data)
           }));
