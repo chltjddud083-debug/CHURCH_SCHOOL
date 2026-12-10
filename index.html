@@ -2689,7 +2689,9 @@ window.importBackupFile = function(inputEl) {
         }
         document.getElementById('selectedMonthInput').value = state.selectedYearMonth;
 
+        window.__forceSave = true;
         saveToLocalStorage();
+        window.__forceSave = false;
         updateBackupCountBadge();
         renderSnapshotList();
         renderCategoryListView();
@@ -2697,7 +2699,7 @@ window.importBackupFile = function(inputEl) {
         renderReportPreviewTable();
         renderReceiptsView();
         closeRestoreModal();
-        showToast(' 백업 파일을 성공적으로 불러왔습니다 (이전 버전 호환 완료).');
+        showToast('백업 파일을 불러왔습니다. "서버 저장 완료" 표시가 뜰 때까지 새로고침하지 마세요.');
       } else {
         alert('올바르지 않은 백업 파일 형식입니다.');
       }
@@ -4725,6 +4727,7 @@ applyAdminMode();
   saveToFirebase = function(){
     if (!isAdmin) return;
     diffLog();
+    if (window.__forceSave) { window.__forceSave = false; origSave(); return; }
     if (document.hidden) { origSave(); return; }
     if (checking) { again = true; return; }
     checking = true;
@@ -4751,7 +4754,7 @@ applyAdminMode();
   window.fetch = function(url, opt){
     var p = origFetch(url, opt);
     if (opt && opt.method === 'PUT' && typeof url === 'string' && url.indexOf(FIREBASE_DB_URL) === 0) {
-      p.then(function(r){ saveFailed = !r.ok; updBanner(); }, function(){ saveFailed = true; updBanner(); });
+      p.then(function(r){ saveFailed = !r.ok; updBanner(); if (r.ok) showToast('서버 저장 완료 ✓ (이제 새로고침해도 안전합니다)'); }, function(){ saveFailed = true; updBanner(); });
     }
     return p;
   };
