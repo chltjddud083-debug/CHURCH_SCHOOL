@@ -2091,7 +2091,7 @@ function applyAdminMode() {
   const btn = document.getElementById('adminModeBtn');
   if (btn) btn.textContent = isAdmin ? '🔓 관리자 모드 종료' : '🔒 관리자 로그인';
   const badge = document.getElementById('modeBadge');
-  if (badge) badge.textContent = isAdmin ? '[관리자 모드]' : '[보기 전용]';
+  if (badge) badge.textContent = (isAdmin ? '[관리자 모드]' : '[보기 전용]') + ' · v1210-8';
 }
 
 window.toggleAdminMode = async function() {
@@ -2195,7 +2195,7 @@ document.addEventListener('visibilitychange', () => {
 
 async function pollRemoteUpdate() {
   try {
-    const res = await fetch(`${FIREBASE_DB_URL}/church_budget_system${DB_SUFFIX}/updatedAt.json`);
+    const res = await fetch(`${FIREBASE_DB_URL}/church_budget_system${DB_SUFFIX}/updatedAt.json?_=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) return;
     const ts = await res.json();
     if (typeof ts === 'number' && ts > lastRemoteUpdatedAt) {
@@ -2239,7 +2239,7 @@ function startRealtimeSync() {
 
 async function loadFromFirebase(fromRemoteEvent) {
   try {
-    const res = await fetch(`${FIREBASE_DB_URL}/church_budget_system${DB_SUFFIX}.json`);
+    const res = await fetch(`${FIREBASE_DB_URL}/church_budget_system${DB_SUFFIX}.json?_=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) return;
     remoteLoaded = true;
     const remote = await res.json();
@@ -4715,7 +4715,7 @@ applyAdminMode();
   var collapsedDone = false;
   var restoredOnce = false;
   var VIEW_KEY = 'church_view_state_' + DEPT, savedView = null;
-  try { savedView = JSON.parse(sessionStorage.getItem(VIEW_KEY)); } catch (e) {}
+  try { sessionStorage.removeItem(VIEW_KEY); } catch (e) {}
   function saveView(){
     if (!collapsedDone) return;
     try { sessionStorage.setItem(VIEW_KEY, JSON.stringify({ v: state.activeView, ym: state.selectedYearMonth, sub: state.currentSubCategoryId, open: state.openCategoryIds, y: window.pageYOffset })); } catch (e) {}
@@ -4723,21 +4723,33 @@ applyAdminMode();
   setInterval(saveView, 700);
   document.addEventListener('visibilitychange', saveView);
   window.addEventListener('pagehide', saveView);
-  applyLoadedDataToUI = function(){
-    if (!collapsedDone) {
-      state.openCategoryIds = [];
-      if (savedView) {
-        if (savedView.v) state.activeView = savedView.v;
-        if (savedView.ym) state.selectedYearMonth = savedView.ym;
-        if (savedView.sub) state.currentSubCategoryId = savedView.sub;
-        if (Array.isArray(savedView.open)) state.openCategoryIds = savedView.open;
-      }
-      if (remoteLoaded) { collapsedDone = true; if (savedView && savedView.y) setTimeout(function(){ window.scrollTo(0, savedView.y); }, 300); }
+  function restoreSavedView(){
+    state.openCategoryIds = [];
+    if (savedView) {
+      if (savedView.v) state.activeView = savedView.v;
+      if (savedView.ym) state.selectedYearMonth = savedView.ym;
+      if (savedView.sub) state.currentSubCategoryId = savedView.sub;
+      if (Array.isArray(savedView.open)) state.openCategoryIds = savedView.open;
     }
-    var restoring = !restoredOnce && savedView && collapsedDone; if (restoring) restoredOnce = true;
+  }
+  applyLoadedDataToUI = function(){
+    if (!collapsedDone) restoreSavedView();
     origApply.apply(this, arguments);
-    if (restoring) { try { switchView(state.activeView || 'manage'); } catch (e) {} }
+    if (!collapsedDone && savedView) { try { switchView(state.activeView || 'manage'); } catch (e) {} }
     try { prevSig = sigs(); } catch (e) {} };
+  var waitTicks = 0;
+  if (savedView) { try { restoreSavedView(); origApply(); switchView(state.activeView || 'manage'); } catch (e) {} }
+  var finalTimer = setInterval(function(){
+    if (collapsedDone) { clearInterval(finalTimer); return; }
+    if (!remoteLoaded) return;
+    if (!(lastRemoteUpdatedAt > 0) && ++waitTicks < 15) return;
+    clearInterval(finalTimer);
+    collapsedDone = true;
+    restoreSavedView();
+    origApply();
+    try { switchView(state.activeView || 'manage'); } catch (e) {}
+    if (savedView && savedView.y) setTimeout(function(){ window.scrollTo(0, savedView.y); }, 300);
+  }, 200);
 
   window.openChangeLog = function(){
     var colors = { '추가': '#15803d', '수정': '#b45309', '삭제': '#b91c1c', '대량변경': '#6d28d9' };
