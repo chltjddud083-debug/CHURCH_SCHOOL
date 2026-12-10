@@ -1861,7 +1861,7 @@ body.viewer-mode .status-badge-btn { pointer-events: none; }
 <script>
 const DEPT_SESSION_KEY = 'church_program_dept';
 window.chooseProgramDept = function(d) { sessionStorage.setItem(DEPT_SESSION_KEY, d); location.reload(); };
-window.changeProgramDept = function() { sessionStorage.removeItem(DEPT_SESSION_KEY); location.reload(); };
+window.changeProgramDept = function() { sessionStorage.removeItem('church_admin_on'); sessionStorage.removeItem(DEPT_SESSION_KEY); location.reload(); };
 const DEPT = sessionStorage.getItem(DEPT_SESSION_KEY);
 if (DEPT !== '유초등부' && DEPT !== '중고등부') {
   document.getElementById('deptLauncher').style.display = 'flex';
@@ -2063,7 +2063,7 @@ function pwDialog(title, labels) {
   });
 }
 
-let isAdmin = false;
+let isAdmin = !!(DEPT && sessionStorage.getItem('church_admin_on') === DEPT);
 let remoteLoaded = false;
 const MASTER_RESET_CODE = '0833';
 
@@ -2082,6 +2082,7 @@ window.guardImportClick = function(ev) {
 };
 
 function applyAdminMode() {
+  try { if (isAdmin && DEPT) sessionStorage.setItem('church_admin_on', DEPT); else sessionStorage.removeItem('church_admin_on'); } catch (e) {}
   document.body.classList.toggle('viewer-mode', !isAdmin);
   ['vBankName', 'vAccountHolder', 'vAccountNum', 'vClaimantInput'].forEach(id => {
     const el = document.getElementById(id);
@@ -2155,6 +2156,7 @@ function saveToFirebase() {
   try {
     const ts = Date.now();
     lastRemoteUpdatedAt = ts;
+    lastOwnSaveTs = ts;
     pendingSaves++;
     const packed = packForServer();
     fetch(`${FIREBASE_DB_URL}/church_budget_system${DB_SUFFIX}.json`, {
@@ -2177,11 +2179,13 @@ function saveToFirebase() {
       showToast('서버 저장 실패 - 인터넷 연결을 확인하세요. 다른 PC에 반영되지 않았습니다.');
     });
   } catch (e) {
+    pendingSaves = Math.max(0, pendingSaves - 1);
     showToast('서버 저장 중 오류가 발생했습니다: ' + e.message);
   }
 }
 
 let pendingSaves = 0;
+let lastOwnSaveTs = 0;
 window.addEventListener('beforeunload', e => {
   if (isAdmin && pendingSaves > 0) { e.preventDefault(); e.returnValue = ''; }
 });
@@ -2249,6 +2253,7 @@ async function loadFromFirebase(fromRemoteEvent) {
     }
     if (remote && typeof remote.updatedAt === 'number' && remote.updatedAt > lastRemoteUpdatedAt) lastRemoteUpdatedAt = remote.updatedAt;
     if (fromRemoteEvent === true && remote && remote.clientId === CLIENT_ID) return;
+    if (fromRemoteEvent === true && isAdmin && (pendingSaves > 0 || (remote && typeof remote.updatedAt === 'number' && remote.updatedAt < lastOwnSaveTs))) return;
     if (remote && remote.state && Array.isArray(remote.state.categories)) {
       if (remote.restorePw !== undefined) {
         restorePw = remote.restorePw || null;
