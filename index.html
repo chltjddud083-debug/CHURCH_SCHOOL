@@ -4713,7 +4713,31 @@ applyAdminMode();
   }
   var origApply = applyLoadedDataToUI;
   var collapsedDone = false;
-  applyLoadedDataToUI = function(){ if (!collapsedDone) { state.openCategoryIds = []; if (remoteLoaded) collapsedDone = true; } origApply.apply(this, arguments); try { prevSig = sigs(); } catch (e) {} };
+  var restoredOnce = false;
+  var VIEW_KEY = 'church_view_state_' + DEPT, savedView = null;
+  try { savedView = JSON.parse(sessionStorage.getItem(VIEW_KEY)); } catch (e) {}
+  function saveView(){
+    if (!collapsedDone) return;
+    try { sessionStorage.setItem(VIEW_KEY, JSON.stringify({ v: state.activeView, ym: state.selectedYearMonth, sub: state.currentSubCategoryId, open: state.openCategoryIds, y: window.pageYOffset })); } catch (e) {}
+  }
+  setInterval(saveView, 700);
+  document.addEventListener('visibilitychange', saveView);
+  window.addEventListener('pagehide', saveView);
+  applyLoadedDataToUI = function(){
+    if (!collapsedDone) {
+      state.openCategoryIds = [];
+      if (savedView) {
+        if (savedView.v) state.activeView = savedView.v;
+        if (savedView.ym) state.selectedYearMonth = savedView.ym;
+        if (savedView.sub) state.currentSubCategoryId = savedView.sub;
+        if (Array.isArray(savedView.open)) state.openCategoryIds = savedView.open;
+      }
+      if (remoteLoaded) { collapsedDone = true; if (savedView && savedView.y) setTimeout(function(){ window.scrollTo(0, savedView.y); }, 300); }
+    }
+    var restoring = !restoredOnce && savedView && collapsedDone; if (restoring) restoredOnce = true;
+    origApply.apply(this, arguments);
+    if (restoring) { try { switchView(state.activeView || 'manage'); } catch (e) {} }
+    try { prevSig = sigs(); } catch (e) {} };
 
   window.openChangeLog = function(){
     var colors = { '추가': '#15803d', '수정': '#b45309', '삭제': '#b91c1c', '대량변경': '#6d28d9' };
