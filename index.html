@@ -580,6 +580,13 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   height: 100%;
   object-fit: cover;
 }
+/* 사진은 볼 때만 받으므로, 아직 받지 않은 자리는 🧾 자리로 보인다 */
+img.photo-pending {
+  background-color: #F1F5F9;
+}
+img.photo-missing {
+  background-color: #FEF2F2;
+}
 .receipt-thumb-btn span {
   font-size: 9.5px;
   color: var(--ink-secondary);
@@ -2061,6 +2068,7 @@ function simpleHash(str) {
 }
 
 // 서버의 imageTable 은 예전엔 배열, 지금은 키-사진 객체다. 둘 다 같은 모양(객체)으로 읽는다.
+// (서버 사진표 전체는 이제 받지 않는다 — 사진은 ensureImage 로 한 장씩 받는다)
 function normalizeImageTable(raw) {
   const out = {};
   if (!raw || typeof raw !== 'object') return out;
@@ -2070,37 +2078,213 @@ function normalizeImageTable(raw) {
   return out;
 }
 
-// 서버에서 받은 사진표를 이 브라우저의 사진 저장소에 등록한다 (이미 서버에 있는 사진이므로 업로드 대상이 아니다)
-function adoptServerImageTable(raw) {
-  const table = normalizeImageTable(raw);
-  Object.keys(table).forEach(key => {
-    const url = table[key];
-    if (!imageStore.has(key)) imageStore.set(key, url);
-    if (!imageKeyByUrl.has(url)) imageKeyByUrl.set(url, key);
-    uploadedImageKeys.add(key);
-  });
-  return table;
-}
-
 // 백업 파일(.json)에서 불러온 사진표 등록.
-// 파일은 서버에 없는 사진일 수 있으므로 업로드 대상에서 빼지 않고,
-// 기존 번호 키와 내용이 다르면 내용 기반 새 키로 옮겨 서버 사진을 덮어쓰지 않게 한다.
+// 파일은 서버에 없는 사진일 수 있으므로 업로드 대상에서 빼지 않는다.
+// 서버 사진표를 통째로 읽지 않으므로(사진은 볼 때만 받음) 번호 키를 그대로 쓰면 서버의 다른 사진을
+// 덮어쓸 수 있다. 그래서 불러온 사진은 언제나 '내용 기반 키'로 등록한다.
+// (파일 안의 예전 참조 '@img:0' 도 계속 풀리도록 예전 키 → 사진 주소도 함께 돌려준다)
 function adoptImportedImageTable(raw) {
   const table = normalizeImageTable(raw);
+  const out = {};
   Object.keys(table).forEach(key => {
     const url = table[key];
-    const knownKey = imageKeyByUrl.get(url);
-    if (knownKey && imageStore.get(knownKey) === url) return; // 이미 아는 같은 사진
-    if (imageStore.has(key) && imageStore.get(key) !== url) {
-      const nk = contentKey(url);
-      imageStore.set(nk, url);
-      imageKeyByUrl.set(url, nk);
-      return;
-    }
-    imageStore.set(key, url);
-    imageKeyByUrl.set(url, key);
+    const nk = contentKey(url);
+    imageStore.set(nk, url);
+    imageKeyByUrl.set(url, nk);
+    out[key] = url;
+    out[nk] = url;
   });
-  return table;
+  return out;
+}
+
+/* ================= 영수증 사진은 '볼 때만' 불러온다 =================
+   회계 데이터(state)는 사진을 담지 않고 '@img:<key>' 참조만 갖는다.
+   사진이 실제로 필요해질 때(썸네일이 화면에 보일 때 · 사진을 눌렀을 때 · 증빙서/엑셀/백업을 만들 때)만
+   /imageTable/<key>.json 한 장을 받아 메모리에 둔다.
+   (localStorage 5MB 한도를 건드리지 않도록 사진은 localStorage 에 넣지 않는다 — 메모리에만 둔다) */
+const PHOTO_PLACEHOLDER_SRC = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" rx="8" fill="#f1f5f9"/>' +
+  '<text x="48" y="58" font-size="46" text-anchor="middle">🧾</text></svg>'
+);
+const photoMissingKeys = new Set();  // 서버에 없다고 확인된 키(404) — 같은 요청을 되풀이하지 않는다
+const photoFetching = new Map();     // key -> 진행 중인 요청 (같은 사진을 두 번 받지 않는다)
+let photoFetchCount = 0;             // 이번 화면에서 실제로 받은 사진 장수 (진단·검증용)
+
+function photoBaseUrl() { return `${FIREBASE_DB_URL}/church_budget_system${DB_SUFFIX}`; }
+
+// '@img:<key>' 이면 key, 사진 데이터나 빈 값이면 null
+function imageRefKey(u) {
+  return (typeof u === 'string' && u.indexOf('@img:') === 0) ? u.slice(5) : null;
+}
+
+// 지금 바로 쓸 수 있는 사진 주소 (아직 안 받았으면 '')
+function cachedPhoto(u) {
+  if (typeof u !== 'string' || !u) return '';
+  if (u.indexOf('@img:') !== 0) return u;   // 새로 첨부한 사진(data:)은 그대로 쓴다
+  const v = imageStore.get(u.slice(5));
+  return (typeof v === 'string' && v) ? v : '';
+}
+
+function photoIsMissing(u) {
+  const key = imageRefKey(u);
+  return key !== null && photoMissingKeys.has(key);
+}
+
+// 사진 한 장을 필요할 때 받아온다. 실패해도 화면·동기화를 막지 않고 '' 를 돌려준다.
+async function ensureImage(ref) {
+  const key = imageRefKey(ref);
+  if (key === null) return (typeof ref === 'string') ? ref : '';
+  const have = imageStore.get(key);
+  if (typeof have === 'string' && have) return have;
+  if (photoMissingKeys.has(key)) return '';
+  if (photoFetching.has(key)) return photoFetching.get(key);
+  const job = (async () => {
+    photoFetchCount++;
+    try {
+      const res = await fetch(`${photoBaseUrl()}/imageTable/${encodeURIComponent(key)}.json?_=${Date.now()}`, { cache: 'no-store' });
+      if (res && res.status === 404) { photoMissingKeys.add(key); return ''; }
+      if (!res || !res.ok) return '';
+      const val = await res.json();
+      if (typeof val !== 'string' || !val) { photoMissingKeys.add(key); return ''; }  // 서버에 사진이 없음
+      imageStore.set(key, val);
+      uploadedImageKeys.add(key);                     // 서버에 이미 있는 사진이므로 다시 올리지 않는다
+      if (!imageKeyByUrl.has(val)) imageKeyByUrl.set(val, key);
+      return val;
+    } catch (e) {
+      return '';                                      // 연결 문제는 '없음'으로 굳히지 않는다
+    } finally {
+      photoFetching.delete(key);
+    }
+  })();
+  photoFetching.set(key, job);
+  return job;
+}
+
+// 사진 여러 장을 한 장씩(요청 몰림 없이) 받는다. onProgress(done, total, bytes) 로 진행을 알린다.
+async function ensureImages(refs, onProgress) {
+  const list = [];
+  const seen = new Set();
+  (refs || []).forEach(u => {
+    const key = imageRefKey(u);
+    if (key === null || seen.has(key) || cachedPhoto(u) || photoMissingKeys.has(key)) return;
+    seen.add(key); list.push(u);
+  });
+  let done = 0, bytes = 0;
+  for (let i = 0; i < list.length; i++) {
+    const url = await ensureImage(list[i]);
+    if (url) bytes += dataUrlBytes(url);
+    done++;
+    if (onProgress) { try { onProgress(done, list.length, bytes); } catch (e) {} }
+  }
+  return { done: done, total: list.length, bytes: bytes };
+}
+
+// 서버에 어떤 사진 키가 있는지만 가볍게 확인한다 (사진 내용은 받지 않는다 — 사진 정리용)
+async function fetchServerImageKeys() {
+  try {
+    const res = await fetch(`${photoBaseUrl()}/imageTable.json?shallow=true&_=${Date.now()}`, { cache: 'no-store' });
+    if (!res || !res.ok) return null;
+    const obj = await res.json();
+    if (obj === null) return [];
+    if (typeof obj !== 'object') return null;
+    return Object.keys(obj);
+  } catch (e) { return null; }
+}
+
+/* 화면의 사진 자리(placeholder) 채우기 — 목록·표는 사진을 기다리지 않는다 */
+function applyPhotoToSlot(el, url) {
+  if (!el || el.getAttribute('data-photo-done') === '1') return;
+  el.setAttribute('data-photo-done', '1');
+  if (url) {
+    el.setAttribute('src', url);
+    el.removeAttribute('data-photo-missing');
+    try { el.classList.remove('photo-pending'); } catch (e) {}
+  } else {
+    el.setAttribute('data-photo-missing', '1');
+    try { el.classList.add('photo-missing'); } catch (e) {}
+    el.setAttribute('title', '사진을 불러오지 못했습니다 (서버에 없거나 연결 문제)');
+  }
+}
+
+// 사진 자리는 한 장씩 순서대로 받는다 (한 번에 수십 장을 요청하지 않도록)
+const photoSlotQueue = [];
+let photoSlotRunning = false;
+function queuePhotoSlot(el) { photoSlotQueue.push(el); runPhotoSlotQueue(); }
+async function runPhotoSlotQueue() {
+  if (photoSlotRunning) return;
+  photoSlotRunning = true;
+  try {
+    while (photoSlotQueue.length) {
+      const el = photoSlotQueue.shift();
+      if (!el || el.isConnected === false) continue;
+      const url = await ensureImage(el.getAttribute('data-photo-ref') || '');
+      applyPhotoToSlot(el, url);
+    }
+  } finally { photoSlotRunning = false; }
+}
+
+// 화면을 그린 뒤에 호출한다. eager=true 면 보이지 않아도 받는다(증빙서 화면).
+function hydratePhotoSlots(root, opts) {
+  const scope = root || document;
+  if (!scope || !scope.querySelectorAll) return;
+  const slots = Array.prototype.slice.call(scope.querySelectorAll('[data-photo-ref]'));
+  if (!slots.length) return;
+  const eager = !!(opts && opts.eager);
+  const IO = (typeof window !== 'undefined' && window.IntersectionObserver) ? window.IntersectionObserver : null;
+  const waiting = [];
+  slots.forEach(el => {
+    const ref = el.getAttribute('data-photo-ref') || '';
+    const have = cachedPhoto(ref);
+    if (have) { applyPhotoToSlot(el, have); return; }
+    if (imageRefKey(ref) === null) { applyPhotoToSlot(el, ''); return; }
+    if (photoIsMissing(ref)) { applyPhotoToSlot(el, ''); return; }
+    if (eager) { queuePhotoSlot(el); return; }
+    if (IO) waiting.push(el);
+    // IntersectionObserver 가 없으면(구형 브라우저·테스트) 누를 때만 불러온다
+  });
+  if (!IO || !waiting.length) return;
+  const io = new IO(entries => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      io.unobserve(en.target);
+      queuePhotoSlot(en.target);
+    });
+  }, { rootMargin: '250px' });
+  waiting.forEach(el => io.observe(el));
+}
+
+// 사진을 눌렀을 때: 아직 안 받은 사진이면 한 장만 받아서 보여 준다
+async function openPhotoRef(ref, title) {
+  const have = cachedPhoto(ref);
+  if (have) { openModal(have, title); return; }
+  if (imageRefKey(ref) === null) return;
+  if (photoIsMissing(ref)) { showToast('이 영수증 사진은 서버에 없습니다.'); return; }
+  showToast('영수증 사진을 불러오는 중입니다...');
+  const url = await ensureImage(ref);
+  if (url) openModal(url, title);
+  else showToast('영수증 사진을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
+}
+
+// 저장이 끝난 뒤, 이 브라우저의 state 안 사진 원본을 '@img:<key>' 참조로 바꾼다.
+// (메모리·localStorage 를 가볍게 유지하고, 4MB 짜리 옛 데이터가 되살아나지 않게 한다)
+function compactLocalImageRefs() {
+  const toRef = u => {
+    if (typeof u !== 'string' || u.indexOf('data:image') !== 0) return u;
+    const key = imageKeyFor(u);
+    return uploadedImageKeys.has(key) ? '@img:' + key : u;   // 서버에 올라간 사진만 참조로 바꾼다
+  };
+  const pack = st => {
+    if (!st || !Array.isArray(st.expenses)) return;
+    st.expenses.forEach(e => {
+      if (Array.isArray(e.receiptImgs)) e.receiptImgs = e.receiptImgs.map(toRef);
+      if (e.receiptImg) e.receiptImg = toRef(e.receiptImg);
+    });
+  };
+  pack(state);
+  backupSnapshots.forEach(s => pack(s && s.data));
+  // 브라우저에 저장해 둔 사본도 가볍게 다시 쓴다 (사진 원본이 localStorage 에 남아 5MB 를 채우지 않도록)
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  saveSnapshotsToLocalStorage();
 }
 
 // state 안의 '@img:<key>' 참조가 가리키는 사진 키 모으기 (쓰이지 않는 사진 정리용)
@@ -2451,12 +2635,13 @@ async function uploadImageToServer(base, key) {
 }
 
 // 서버에서 더 이상 쓰지 않는 사진 지우기 (지출·백업 어디에서도 참조하지 않는 사진만)
-async function removeUnusedImages(base, usedKeys) {
-  if (!remoteLoaded) return; // 서버 내용을 한 번도 못 받았다면 지우지 않는다(사진을 통째로 날리는 사고 방지)
-  const doomed = [];
-  imageStore.forEach((url, key) => { if (!usedKeys.has(key)) doomed.push(key); });
+// serverKeys: 서버에 실제로 있는 사진 키 목록. 읽지 못했으면(null) 아무것도 지우지 않는다.
+async function removeUnusedImages(base, usedKeys, serverKeys) {
+  if (!remoteLoaded) return;                              // 서버 내용을 한 번도 못 받았다면 지우지 않는다(사진을 통째로 날리는 사고 방지)
+  if (!Array.isArray(serverKeys)) return;                 // 서버 사진 목록을 확인하지 못했을 때도 지우지 않는다
+  const doomed = serverKeys.filter(key => !usedKeys.has(String(key)));
   for (let i = 0; i < doomed.length; i++) {
-    const key = doomed[i];
+    const key = String(doomed[i]);
     let ok = false;
     try {
       const res = await fetch(`${base}/imageTable/${encodeURIComponent(key)}.json`, { method: 'DELETE' });
@@ -2466,6 +2651,7 @@ async function removeUnusedImages(base, usedKeys) {
     const url = imageStore.get(key);
     imageStore.delete(key);
     uploadedImageKeys.delete(key);
+    photoMissingKeys.delete(key);
     if (url && imageKeyByUrl.get(url) === key) imageKeyByUrl.delete(url);
   }
 }
@@ -2481,7 +2667,11 @@ async function putToServer() {
   const base = `${FIREBASE_DB_URL}/church_budget_system${DB_SUFFIX}`;
   let stage = '사진';
   try {
-    const packed = packForServer();
+    // state 의 사진을 사진 저장소(imageStore)에 등록한다 (아직 키가 없는 새 사진이 키를 얻는 곳)
+    packForServer();
+
+    // 0) 사진 정리를 위해 서버에 있는 사진 키만 가볍게 확인한다 (사진 내용은 받지 않음)
+    const serverImageKeys = remoteLoaded ? await fetchServerImageKeys() : null;
 
     // 1) 새로 추가·수정된 사진만 개별 업로드 (실패하면 state 는 올리지 않는다 — 사진 없는 참조를 남기지 않기 위해)
     const pendingKeys = [];
@@ -2499,10 +2689,15 @@ async function putToServer() {
       }
     }
 
+    // 1-b) 사진이 모두 서버에 올라갔으니, 이 브라우저의 state 사진 원본을 '@img:<key>' 참조로 바꾼다
+    //      (업로드가 끝나기 전에 바꾸면 사진을 잃을 수 있으므로 반드시 성공 뒤에 한다)
+    compactLocalImageRefs();
+    const packedNow = packForServer();
+
     // 2) 회계 데이터·백업 기록 교체 (imageTable 은 보내지 않는다)
     stage = '회계 데이터';
-    if (!(await putJson(`${base}/state.json`, packed.state))) throw new Error('state');
-    if (!(await putJson(`${base}/snapshots.json`, packed.snaps))) throw new Error('snapshots');
+    if (!(await putJson(`${base}/state.json`, packedNow.state))) throw new Error('state');
+    if (!(await putJson(`${base}/snapshots.json`, packedNow.snaps))) throw new Error('snapshots');
 
     // 3) 그 밖의 값 + 갱신 시각 (다른 PC에 알리는 신호)
     stage = '동기화 정보';
@@ -2520,7 +2715,7 @@ async function putToServer() {
     showToast('서버 저장 완료 ✓ (이제 새로고침해도 안전합니다)');
 
     // 4) 지출·백업에서 빠진 사진은 서버에서도 정리한다 (저장을 막지 않도록 뒤에서 조용히)
-    removeUnusedImages(base, packed.usedKeys);
+    removeUnusedImages(base, packedNow.usedKeys, serverImageKeys);
   } catch (e) {
     // 실패했으면 '저장한 시각'을 되돌린다 — 다음 저장이 다른 PC의 최신 내용과 겹치지 않게 다시 확인하도록
     lastRemoteUpdatedAt = prevRemoteTs;
@@ -2665,18 +2860,24 @@ function startRealtimeSync() {
 
 async function loadFromFirebase(fromRemoteEvent) {
   try {
-    const res = await fetch(`${FIREBASE_DB_URL}/church_budget_system${DB_SUFFIX}.json?_=${Date.now()}`, { cache: 'no-store' });
-    if (!res.ok) return;
+    // 사진(imageTable, 지금 4MB 가량)은 시작할 때 받지 않는다.
+    // root 전체가 아니라 작은 값들만 따로 받는다: state · snapshots · changeLog · restorePw · updatedAt · clientId
+    // (사진은 화면에 필요할 때 ensureImage 로 한 장씩 받는다)
+    const base = photoBaseUrl();
+    const stateRes = await fetch(`${base}/state.json?_=${Date.now()}`, { cache: 'no-store' });
+    if (!stateRes.ok) return;
     remoteLoaded = true;
-    const remote = await res.json();
-    if (remote) {
-      // imageTable 은 예전 데이터가 배열([사진, 사진, ...])이고, 새 데이터는 { 키: 사진 } 객체다.
-      // 둘 다 읽어서 '@img:0'(예전 참조)과 '@img:h...'(새 참조) 모두 같은 방식으로 풀어 준다.
-      const table = adoptServerImageTable(remote.imageTable);
-      resolveImgRefs(remote.state, table);
-      if (Array.isArray(remote.snapshots)) remote.snapshots.forEach(s => resolveImgRefs(s && s.data, table));
-    }
-    if (remote && typeof remote.updatedAt === 'number' && remote.updatedAt > lastRemoteUpdatedAt) lastRemoteUpdatedAt = remote.updatedAt;
+    const [remoteState, remoteSnaps, remoteLog, remotePw, remoteTs, remoteClient] = await Promise.all([
+      stateRes.json(),
+      jget(`${base}/snapshots.json`),
+      jget(`${base}/changeLog.json`),
+      jget(`${base}/restorePw.json`),
+      jget(`${base}/updatedAt.json`),
+      jget(`${base}/clientId.json`)
+    ]);
+    // 예전 코드와 같은 모양으로 맞춰 둔다 (state 안의 '@img:<key>' 참조는 그대로 둔다 — 사진은 볼 때만 받음)
+    const remote = { state: remoteState, snapshots: remoteSnaps, changeLog: remoteLog, restorePw: remotePw, updatedAt: remoteTs, clientId: remoteClient };
+    if (typeof remote.updatedAt === 'number' && remote.updatedAt > lastRemoteUpdatedAt) lastRemoteUpdatedAt = remote.updatedAt;
     // 내가 방금 저장한 내용이면 무시
     if (fromRemoteEvent === true && remote && remote.clientId === CLIENT_ID) return;
     if (fromRemoteEvent === true && isAdmin && (pendingSaves > 0 || (remote && typeof remote.updatedAt === 'number' && remote.updatedAt < lastOwnSaveTs))) return;
@@ -2689,11 +2890,11 @@ async function loadFromFirebase(fromRemoteEvent) {
       changeLog = remote.changeLog;
       try { localStorage.setItem(CHANGELOG_KEY, JSON.stringify(changeLog)); } catch (e) {}
     }
-    if (remote && remote.state && Array.isArray(remote.state.categories)) {
-      if (remote.restorePw !== undefined) {
-        restorePw = remote.restorePw || null;
-        try { localStorage.setItem(PW_KEY, JSON.stringify(restorePw)); } catch (e) {}
-      }
+    if (remote.state && remote.restorePw !== undefined && remote.restorePw !== null) {
+      restorePw = remote.restorePw || null;
+      try { localStorage.setItem(PW_KEY, JSON.stringify(restorePw)); } catch (e) {}
+    }
+    if (remote.state && Array.isArray(remote.state.categories)) {
       const prev = state;
       state = sanitizeState(remote.state);
       if (fromRemoteEvent !== true) state.selectedDept = DEPT;
@@ -3191,13 +3392,32 @@ window.exportBackupFile = async function() {
   const deptName = state.selectedDept || '유초등부';
   const ymTag = (state.selectedYearMonth || initYM).replace('-', '년_') + '월';
 
+  // state 는 사진을 '@img:<key>' 참조로만 갖고 있으므로, 백업 파일에 담을 사진을 먼저 받아 둔다
+  const needRefs = [];
+  const collect = st => { if (st && Array.isArray(st.expenses)) st.expenses.forEach(e => getExpenseImages(e).forEach(u => needRefs.push(u))); };
+  collect(state);
+  backupSnapshots.forEach(s => collect(s && s.data));
+  const pendingPhotoCount = needRefs.filter(u => imageRefKey(u) !== null && !cachedPhoto(u) && !photoMissingKeys.has(imageRefKey(u))).length;
+  if (pendingPhotoCount > 0) {
+    showToast(`영수증 사진 ${pendingPhotoCount}장을 불러오는 중입니다...`);
+    await ensureImages(needRefs, (done, total) => {
+      if (done % 5 === 0 || done === total) showToast(`영수증 사진 ${done}/${total}장 불러오는 중...`);
+    });
+  }
+  const missingPhotoKeys = new Set();
+
   // 같은 사진은 한 번만 저장하고 백업 내역에서는 참조로 대체
   const table = [];
   const indexOf = new Map();
   const toRef = u => {
-    if (typeof u !== 'string' || !u.startsWith('data:image')) return u;
-    if (!indexOf.has(u)) { indexOf.set(u, table.length); table.push(u); }
-    return '@img:' + indexOf.get(u);
+    const ready = cachedPhoto(u);
+    if (typeof ready !== 'string' || !ready.startsWith('data:image')) {
+      const key = imageRefKey(u);
+      if (key !== null) missingPhotoKeys.add(key);   // 서버에서 받지 못한 사진
+      return u;
+    }
+    if (!indexOf.has(ready)) { indexOf.set(ready, table.length); table.push(ready); }
+    return '@img:' + indexOf.get(ready);
   };
   const pack = st => {
     const c = JSON.parse(JSON.stringify(st));
@@ -3229,6 +3449,9 @@ window.exportBackupFile = async function() {
   const fileName = `광양교회_회계_백업_${deptName}_${ymTag}_${timeStamp}.json`;
 
   downloadBlob(jsonStr, fileName, 'application/json');
+  if (missingPhotoKeys.size > 0) {
+    showToast(`백업 파일을 만들었지만 사진 ${missingPhotoKeys.size}장은 불러오지 못해 빠졌습니다. 인터넷 연결을 확인한 뒤 다시 저장해 주세요.`);
+  }
 };
 
 window.importBackupFile = function(inputEl) {
@@ -3430,6 +3653,23 @@ function getExpenseImages(item) {
     return [item.receiptImg];
   }
   return [];
+}
+
+// 영수증 썸네일 한 칸. 사진이 아직 없으면 🧾 자리만 보여 주고,
+// 사진은 화면에 보일 때(또는 누를 때) 그 한 장만 받는다 (목록은 사진을 기다리지 않는다).
+function receiptThumbHtml(item, imgs) {
+  if (!imgs || imgs.length === 0) {
+    return `<div class="receipt-thumb-btn" style="cursor: default;"><span>영수증<br>없음</span></div>`;
+  }
+  const ref = imgs[0];
+  const src = cachedPhoto(ref);
+  return `
+    <div class="receipt-thumbs-group">
+      <button type="button" class="receipt-thumb-btn" onclick="openExpenseGallery(${item.id})" title="영수증 확인 (총 ${imgs.length}장)">
+        <img data-photo-ref="${escapeHtml(ref)}" src="${escapeHtml(src || PHOTO_PLACEHOLDER_SRC)}" class="receipt-thumb-img${src ? '' : ' photo-pending'}" alt="영수증">
+        ${imgs.length > 1 ? `<span class="receipt-count-badge">+${imgs.length}</span>` : ''}
+      </button>
+    </div>`;
 }
 
 /* ================= 지출 일자 선택 달력 ================= */
@@ -3639,20 +3879,7 @@ function renderCategoryListView() {
 
         const isMe = item.buyer === '본인';
         const imgs = getExpenseImages(item);
-        let receiptHtml = '';
-        if (imgs.length > 0) {
-          const firstImg = imgs[0];
-          receiptHtml = `
-            <div class="receipt-thumbs-group">
-              <button type="button" class="receipt-thumb-btn" onclick="openExpenseGallery(${item.id})" title="영수증 확인 (총 ${imgs.length}장)">
-                <img src="${firstImg}" alt="영수증">
-                ${imgs.length > 1 ? `<span class="receipt-count-badge">+${imgs.length}</span>` : ''}
-              </button>
-            </div>
-          `;
-        } else {
-          receiptHtml = `<div class="receipt-thumb-btn" style="cursor: default;"><span>영수증<br>없음</span></div>`;
-        }
+        const receiptHtml = receiptThumbHtml(item, imgs);
 
         expenseItemsHtml += `
           <div class="expense-item">
@@ -3732,6 +3959,9 @@ function renderCategoryListView() {
     `;
     container.appendChild(card);
   });
+
+  // 목록은 사진을 기다리지 않고 먼저 그린다. 사진은 화면에 보이는 것부터 한 장씩 채운다.
+  hydratePhotoSlots(container);
 }
 
 window.openDetailView = function(catId) {
@@ -3781,19 +4011,7 @@ function renderSubExpenseList() {
 
     const isMe = item.buyer === '본인';
     const imgs = getExpenseImages(item);
-    let receiptHtml = '';
-    if (imgs.length > 0) {
-      receiptHtml = `
-        <div class="receipt-thumbs-group">
-          <button type="button" class="receipt-thumb-btn" onclick="openExpenseGallery(${item.id})" title="영수증 확인 (총 ${imgs.length}장)">
-            <img src="${imgs[0]}" alt="영수증">
-            ${imgs.length > 1 ? `<span class="receipt-count-badge">+${imgs.length}</span>` : ''}
-          </button>
-        </div>
-      `;
-    } else {
-      receiptHtml = `<div class="receipt-thumb-btn" style="cursor: default;"><span>영수증<br>없음</span></div>`;
-    }
+    const receiptHtml = receiptThumbHtml(item, imgs);
 
     const card = document.createElement('div');
     card.className = 'expense-item';
@@ -3819,6 +4037,8 @@ function renderSubExpenseList() {
     `;
     container.appendChild(card);
   });
+
+  hydratePhotoSlots(container);
 }
 
 document.getElementById('subExpBuyer').addEventListener('input', function(e) {
@@ -3884,12 +4104,27 @@ function renderSubMultiPreview() {
   currentSubReceiptDataUrls.forEach((url, idx) => {
     const box = document.createElement('div');
     box.className = 'multi-preview-thumb-box';
+    const src = cachedPhoto(url) || PHOTO_PLACEHOLDER_SRC;
     box.innerHTML = `
-      <img src="${url}" alt="영수증_${idx+1}" onclick="openModal('${url}', '영수증 ${idx+1}')">
+      <img data-photo-ref="${escapeHtml(url)}" src="${escapeHtml(src)}" class="${cachedPhoto(url) ? '' : 'photo-pending'}" alt="영수증_${idx+1}" data-title="영수증 ${idx+1}" onclick="openPhotoBox(this)">
       <button type="button" class="btn-remove-single" onclick="removeSingleReceipt(${idx})" title="삭제">✕</button>
     `;
     strip.appendChild(box);
   });
+}
+
+// 수정 화면에 불러온 영수증 중 아직 서버에서 받지 않은 사진을 한 장씩 받아 보여 준다.
+// (못 받은 사진은 '@img:<key>' 참조 그대로 남겨 두므로 저장해도 사진이 사라지지 않는다)
+async function loadSubFormPhotos() {
+  for (let i = 0; i < currentSubReceiptDataUrls.length; i++) {
+    const ref = currentSubReceiptDataUrls[i];
+    if (imageRefKey(ref) === null || cachedPhoto(ref)) continue;
+    const url = await ensureImage(ref);
+    if (!url) continue;
+    if (currentSubReceiptDataUrls[i] !== ref) continue;   // 그사이 목록이 바뀌었으면 건너뜀
+    currentSubReceiptDataUrls[i] = url;
+    renderSubMultiPreview();
+  }
 }
 
 window.removeSingleReceipt = function(idx) {
@@ -3974,8 +4209,9 @@ window.startEditSubExpense = function(expId) {
   document.getElementById('subExpBuyer').value = exp.buyer;
   document.getElementById('subExpStatus').value = exp.status;
 
-  currentSubReceiptDataUrls = getExpenseImages(exp);
+  currentSubReceiptDataUrls = getExpenseImages(exp).slice();
   renderSubMultiPreview();
+  loadSubFormPhotos();   // '@img:<key>' 참조는 그 사진만 받아서 보여 준다
 
   document.getElementById('expFormTitle').innerText = '세부 지출 내역 수정';
   document.getElementById('btnSubmitSubExp').innerText = '수정 완료';
@@ -4371,9 +4607,11 @@ function renderReceiptsView() {
       } else {
         imgs.forEach((imgUrl, imgIdx) => {
           const badgeLabel = isMulti ? `영수증 (${imgIdx + 1}/${imgs.length})` : `영수증 증빙 (1장)`;
+          const title_ = '[' + cat.name + '] ' + item.desc + (isMulti ? ' (' + (imgIdx + 1) + '/' + imgs.length + ')' : '');
+          const loaded = cachedPhoto(imgUrl);
           photosHtml += `
-            <div class="receipt-photo-box" data-img="${escapeHtml(imgUrl)}" data-title="${escapeHtml('[' + cat.name + '] ' + item.desc + (isMulti ? ' (' + (imgIdx + 1) + '/' + imgs.length + ')' : ''))}" onclick="openPhotoBox(this)" title="클릭하여 원본 확대">
-              <img src="${escapeHtml(imgUrl)}" alt="영수증_${expIdx+1}_${imgIdx+1}">
+            <div class="receipt-photo-box" data-img="${escapeHtml(imgUrl)}" data-title="${escapeHtml(title_)}" onclick="openPhotoBox(this)" title="클릭하여 원본 확대">
+              <img data-photo-ref="${escapeHtml(imgUrl)}" src="${escapeHtml(loaded || PHOTO_PLACEHOLDER_SRC)}" class="${loaded ? '' : 'photo-pending'}" alt="영수증_${expIdx+1}_${imgIdx+1}">
               <span class="receipt-photo-badge">${badgeLabel}</span>
             </div>
           `;
@@ -4405,14 +4643,19 @@ function renderReceiptsView() {
     groupSection.appendChild(cardsGrid);
     container.appendChild(groupSection);
   });
+
+  // 증빙서는 사진을 보는 화면이므로, 화면을 먼저 그려 두고 사진은 뒤에서 한 장씩 채운다
+  // (인쇄·엑셀을 바로 눌러도 증빙서 화면을 보고 있을 때는 미리 받아 둔 사진을 쓴다)
+  hydratePhotoSlots(container, { eager: state.activeView === 'receipts' });
 }
 
 // 영수증 사진을 눌렀을 때 (제목에 항목명·내용이 들어가도 깨지지 않도록 data 속성으로 전달)
+// 사진이 아직 안 받아졌으면 그 한 장만 받아서 보여 준다.
 window.openPhotoBox = function(el) {
   if (!el) return;
-  const img = el.getAttribute('data-img') || '';
+  const img = el.getAttribute('data-img') || el.getAttribute('data-photo-ref') || '';
   const title = el.getAttribute('data-title') || '영수증';
-  if (img) openModal(img, title);
+  if (img) openPhotoRef(img, title);
 };
 
 window.openExpenseGallery = function(expId) {
@@ -4420,9 +4663,18 @@ window.openExpenseGallery = function(expId) {
   if (!item) return;
   const imgs = getExpenseImages(item);
   if (imgs.length > 0) {
-    openModal(imgs[0], `${item.desc} (1/${imgs.length})`);
+    openPhotoRef(imgs[0], `${item.desc} (1/${imgs.length})`);
   }
 };
+
+// 선택한 달의 지출이 쓰는 사진 참조를 모은다 (열셀·인쇄에서 필요한 사진을 받을 때)
+function currentMonthPhotoRefs() {
+  const ym = state.selectedYearMonth;
+  const catIds = new Set(state.categories.filter(c => c.yearMonth === ym).map(c => c.id));
+  const refs = [];
+  state.expenses.filter(e => catIds.has(e.categoryId)).forEach(e => getExpenseImages(e).forEach(u => refs.push(u)));
+  return refs;
+}
 
 window.printCurrentView = function(viewTitle) {
   const toastEl = document.getElementById('toast');
@@ -4433,6 +4685,19 @@ window.printCurrentView = function(viewTitle) {
   } else if (state.activeView === 'voucher') {
     renderVoucherPreview();
   } else if (state.activeView === 'receipts') {
+    // 인쇄물에 🧾 자리가 찍히지 않도록, 이 달의 사진을 먼저 받아 둔 뒤 인쇄한다
+    const refs = currentMonthPhotoRefs();
+    const pending = refs.filter(u => imageRefKey(u) !== null && !cachedPhoto(u) && !photoMissingKeys.has(imageRefKey(u))).length;
+    if (pending > 0) {
+      if (toastEl) { toastEl.innerText = `영수증 사진 ${pending}장을 불러오는 중입니다...`; toastEl.style.display = 'block'; }
+      return ensureImages(refs, (done, total) => {
+        if (toastEl) { toastEl.innerText = `영수증 사진 ${done}/${total}장 불러오는 중...`; toastEl.style.display = 'block'; }
+      }).then(() => {
+        renderReceiptsView();
+        if (toastEl) toastEl.style.display = 'none';
+        window.print();
+      });
+    }
     renderReceiptsView();
   }
 
@@ -5024,7 +5289,8 @@ xmlns:x="urn:schemas-microsoft-com:excel">
 };
 
 // [엑셀 MHTML 저장] 영수증 미첨부 지출건도 엑셀 증빙 테이블에 누락 없이 포함
-window.downloadReceiptsExcelXml = function() {
+// 사진은 여기서만 '필요한 만큼' 한 장씩 받아 온다 (받지 못한 사진은 안내 문구로 대신한다).
+window.downloadReceiptsExcelXml = async function() {
   const currentYM = state.selectedYearMonth;
   const [yearStr, monthStr] = currentYM.split('-');
   const monthNum = parseInt(monthStr, 10);
@@ -5040,6 +5306,24 @@ window.downloadReceiptsExcelXml = function() {
     return;
   }
 
+  // 이 달에 필요한 사진만 미리 받아 둔다 (서버에 있는 사진만, 한 장씩, 진행 표시)
+  const needRefs = currentMonthPhotoRefs();
+  const pendingPhotoCount = needRefs.filter(u => imageRefKey(u) !== null && !cachedPhoto(u) && !photoMissingKeys.has(imageRefKey(u))).length;
+  if (pendingPhotoCount > 0) {
+    showToast(`영수증 사진 ${pendingPhotoCount}장을 불러오는 중입니다...`);
+    let lastPct = -1;
+    const loaded = await ensureImages(needRefs, (done, total, bytes) => {
+      const pct = Math.round((done / total) * 100);
+      if (pct >= lastPct + 20 || done === total) {
+        lastPct = pct;
+        showToast(`영수증 사진 ${done}/${total}장 불러오는 중... (${Math.round(bytes / 1024)}KB)`);
+      }
+    });
+    if (loaded.bytes > 30 * 1024 * 1024) {
+      if (!confirm(`영수증 사진 용량이 약 ${Math.round(loaded.bytes / 1024 / 1024)}MB 입니다.\n파일이 커서 엑셀에서 열기까지 시간이 걸릴 수 있습니다. 계속 만들까요?`)) return;
+    }
+  }
+
   const boundary = "----=_NextPart_GwangyangChurch_" + Date.now();
   let imageParts = [];
   let tableRowsHtml = '';
@@ -5047,6 +5331,7 @@ window.downloadReceiptsExcelXml = function() {
   let totalProofCount = 0;
   let totalNoReceiptCount = 0;
   let imageCounter = 0;
+  let missingPhotoCount = 0;
 
   monthCats.forEach(cat => {
     const catExpenses = monthExpenses.filter(e => e.categoryId === cat.id);
@@ -5077,12 +5362,15 @@ window.downloadReceiptsExcelXml = function() {
 
     const HALF_W = 330;
     const addImgPart = (imgUrl) => {
+      // '@img:<key>' 참조는 방금 받아 둔 사진으로 바꿔 넣는다
+      const ready = cachedPhoto(imgUrl);
+      if (!ready) { missingPhotoCount++; return null; }
       imageCounter++;
       const contentLocation = `receipt_img_${imageCounter}.jpg`;
       let mime = 'image/jpeg';
       let base64Pure = '';
-      const match = imgUrl.match(/^data:([^;]+);base64,(.+)$/);
-      if (match) { mime = match[1]; base64Pure = match[2]; } else { base64Pure = imgUrl; }
+      const match = ready.match(/^data:([^;]+);base64,(.+)$/);
+      if (match) { mime = match[1]; base64Pure = match[2]; } else { base64Pure = ready; }
       imageParts.push(
         `--${boundary}\r\n` +
         `Content-Type: ${mime}\r\n` +
@@ -5128,6 +5416,9 @@ window.downloadReceiptsExcelXml = function() {
         const cellH = c.imgs.length >= 3 ? 170 : 230;
         const cells = group.map(url => {
           const p = addImgPart(url);
+          if (!p) {
+            return `<td colspan="${cellSpan}" style="border: 1.5pt solid #000; text-align: center; vertical-align: middle; height: ${cellH + 8}px; color: #64748B; background-color: #F8FAFC;">(사진을 불러오지 못했습니다)</td>`;
+          }
           return `<td colspan="${cellSpan}" style="border: 1.5pt solid #000; text-align: center; vertical-align: middle; height: ${cellH + 8}px; background-color: #fff;">
             <img src="${p.loc}" width="${cellW}" height="${cellH}" style="width: ${cellW}px; height: ${cellH}px; object-fit: contain;" alt="영수증_${p.n}"></td>`;
         }).join('');
@@ -5262,7 +5553,9 @@ window.downloadReceiptsExcelXml = function() {
 
   const fileName = `광양교회_${deptName}_영수증증빙서_${yearStr}년_${monthNum}월_${dateTag}.xls`;
   downloadBlob(mhtmlDoc, fileName, 'application/vnd.ms-excel;charset=utf-8;');
-  showToast(` 영수증 증빙 엑셀 파일이 저장되었습니다.`);
+  showToast(missingPhotoCount > 0
+    ? ` 영수증 증빙 엑셀이 저장되었습니다. (사진 ${missingPhotoCount}장은 불러오지 못해 빈칸으로 표시)`
+    : ` 영수증 증빙 엑셀 파일이 저장되었습니다.`);
 };
 
 window.openModal = function(imgSrc, title) {
