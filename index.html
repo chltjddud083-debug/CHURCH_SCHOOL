@@ -1388,6 +1388,43 @@ body.viewer-mode .snapshot-actions,
 body.viewer-mode label[onclick*="guardImportClick"],
 body.viewer-mode [onclick*="setRestorePassword"] { display: none !important; }
 body.viewer-mode .status-badge-btn { pointer-events: none; }
+
+/* ---------- 지출 일자 선택 달력 (완료 버튼이 항상 보이는 자체 달력) ---------- */
+.date-input-row { display: flex; gap: 6px; align-items: stretch; }
+.date-input-row .form-control { flex: 1 1 auto; min-width: 0; background-color: #fff; cursor: pointer; }
+.btn-pick-date {
+  flex: 0 0 auto; white-space: nowrap; height: 40px; padding: 0 12px;
+  border: 1px solid var(--accent-color); background: #eff6ff; color: var(--accent-color);
+  border-radius: 8px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+}
+.other-month-tag {
+  display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px;
+  background: #fef3c7; color: #b45309; font-size: 10.5px; font-weight: 700; vertical-align: middle;
+}
+#datePickerModal { z-index: 1500; }
+.date-picker-card {
+  background: #fff; border-radius: 14px; width: 360px; max-width: 96vw; max-height: 86vh;
+  display: flex; flex-direction: column; overflow: hidden;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.35);
+}
+.dp-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--border-color); }
+.dp-head strong { font-size: 15px; }
+.dp-nav { width: 36px; height: 34px; border: 1px solid var(--border-color); background: #fff; border-radius: 8px; font-size: 15px; cursor: pointer; }
+.dp-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); padding: 8px 10px 0; font-size: 11px; color: var(--ink-secondary); text-align: center; }
+.dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; padding: 4px 10px 10px; overflow-y: auto; }
+.dp-day { border: none; background: #fff; border-radius: 8px; height: 36px; font-size: 13.5px; color: var(--ink-primary); cursor: pointer; }
+.dp-day:hover { background: #f1f5f9; }
+.dp-day.sun { color: #dc2626; }
+.dp-day.other-month { color: #cbd5e1; }
+.dp-day.today { box-shadow: inset 0 0 0 1px var(--accent-color); }
+.dp-day.selected { background: var(--accent-color); color: #fff; font-weight: 700; }
+.dp-foot { display: flex; align-items: center; gap: 8px; padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--border-color); background: #f8fafc; }
+.dp-foot .dp-selected-text { flex: 1 1 auto; font-size: 12.5px; color: var(--ink-secondary); }
+.dp-foot .dp-done { flex: 0 0 auto; min-width: 92px; height: 42px; font-size: 14px; }
+@media screen and (max-width: 820px) {
+  #datePickerModal { align-items: flex-end; padding: 0; }
+  .date-picker-card { width: 100%; max-width: 100%; border-radius: 14px 14px 0 0; max-height: 90vh; }
+}
 </style>
 </head>
 <style>.backup-btn-group.collapsed>:not(.keep){display:none!important}.backup-btn-group>.keep{order:1}.backup-btn-group>#btnMoreToggle{order:2}.backup-btn-group>:not(.keep){order:3}</style>
@@ -1534,7 +1571,10 @@ body.viewer-mode .status-badge-btn { pointer-events: none; }
         </div>
         <div class="form-group">
           <label>지출 일자</label>
-          <input type="date" id="subExpDate" class="form-control">
+          <div class="date-input-row">
+            <input type="text" id="subExpDate" class="form-control" readonly placeholder="YYYY-MM-DD" inputmode="none" onclick="openDatePicker()" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openDatePicker(); }">
+            <button type="button" class="btn-pick-date" onclick="openDatePicker()">📅 날짜 선택</button>
+          </div>
         </div>
         <div class="form-group">
           <label>실 결제자</label>
@@ -1847,6 +1887,26 @@ body.viewer-mode .status-badge-btn { pointer-events: none; }
   </div>
 </div>
 
+<!-- 지출 일자 선택 달력 (완료 버튼이 화면 밖으로 밀리지 않도록 자체 달력을 쓴다) -->
+<div id="datePickerModal" class="modal-overlay" onclick="closeDatePicker(event)">
+  <div class="date-picker-card" onclick="event.stopPropagation()">
+    <div class="dp-head">
+      <button type="button" class="dp-nav" onclick="dpShiftMonth(-1)" aria-label="이전 달">‹</button>
+      <strong id="dpTitle">날짜 선택</strong>
+      <button type="button" class="dp-nav" onclick="dpShiftMonth(1)" aria-label="다음 달">›</button>
+    </div>
+    <div class="dp-weekdays">
+      <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+    </div>
+    <div id="dpGrid" class="dp-grid"></div>
+    <div class="dp-foot">
+      <span id="dpSelectedText" class="dp-selected-text"></span>
+      <button type="button" class="btn-backup" onclick="dpSelectToday()">오늘</button>
+      <button type="button" class="btn-backup primary dp-done" onclick="applyDatePicker()">완료</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast-msg"></div>
 
 <div id="deptLauncher" style="display:none;position:fixed;inset:0;z-index:99999;background:#f1f5f9;align-items:center;justify-content:center;flex-direction:column;gap:18px;padding:20px;text-align:center;">
@@ -2111,6 +2171,7 @@ window.toggleAdminMode = async function() {
     try { localStorage.setItem(PW_KEY, JSON.stringify(restorePw)); } catch (e) {}
     isAdmin = true;
     applyAdminMode();
+    markDirty();
     saveToFirebase();
     showToast('관리자 비밀번호가 설정되었습니다. 관리자 모드입니다.');
     return;
@@ -2126,6 +2187,7 @@ window.toggleAdminMode = async function() {
     try { localStorage.setItem(PW_KEY, JSON.stringify(restorePw)); } catch (e) {}
     isAdmin = true;
     applyAdminMode();
+    markDirty();
     saveToFirebase();
     showToast('비밀번호가 초기화되고 새로 설정되었습니다. 관리자 모드입니다.');
     return;
@@ -2148,13 +2210,121 @@ window.setRestorePassword = async function() {
   restorePw = { salt, hash: sha256(salt + v[0]) };
   showToast('관리자 비밀번호가 변경되었습니다. (모든 PC에 적용)');
   try { localStorage.setItem(PW_KEY, JSON.stringify(restorePw)); } catch (e) {}
+  markDirty();
   saveToFirebase();
 };
 
-function saveToFirebase() {
-  if (!isAdmin) return;
+/* ================= 저장 상태(dirty) 추적 ================= */
+// 사용자가 데이터를 바꿀 때마다 dirtyVersion 을 올리고, 서버 저장이 성공하면 savedVersion 을 맞춘다.
+// 두 값이 다르면 "아직 서버에 올리지 않은 변경"이 남아 있다는 뜻이다.
+let dirtyVersion = 0;
+let savedVersion = 0;
+function markDirty() { dirtyVersion++; }
+function hasUnsavedChanges() { return dirtyVersion > savedVersion; }
+
+/* ================= XSS 방지용 HTML 이스케이프 ================= */
+// 사용자가 입력한 값(항목명·지출내역·결제자 등)은 innerHTML 에 넣기 전에 반드시 이 함수를 통과시킨다.
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/* ================= 저장 상태 변수 ================= */
+let pendingSaves = 0;
+let lastOwnSaveTs = 0;
+let conflictChecking = false;
+let conflictRetry = false;
+let pendingConflict = null;
+let saveFailed = false;
+
+/* ================= 저장 실패·오프라인 안내 배너 ================= */
+const saveBanner = document.createElement('div');
+saveBanner.className = 'no-print';
+saveBanner.style.cssText = 'display:none;position:fixed;top:0;left:0;right:0;z-index:99998;background:#b91c1c;color:#fff;text-align:center;padding:8px 10px;font-size:13px;font-weight:700;';
+document.body.appendChild(saveBanner);
+
+function updBanner() {
+  let msg = '';
+  if (!navigator.onLine) msg = isAdmin ? '⚠ 인터넷 연결이 끊겼습니다. 연결될 때까지 수정 내용이 저장되지 않습니다.' : '⚠ 인터넷 연결이 끊겼습니다. 최신 데이터가 아닐 수 있습니다.';
+  else if (saveFailed && isAdmin) msg = '⚠ 서버 저장에 실패했습니다. 자동으로 다시 시도합니다. (다른 PC에 아직 반영되지 않음)';
+  saveBanner.textContent = msg;
+  saveBanner.style.display = msg ? 'block' : 'none';
+}
+
+/* ================= 다른 PC의 최신 내용 알림 ================= */
+// 입력 중이거나 저장하지 않은 수정이 있으면 화면을 덮어쓰지 않고, 사용자가 직접 누를 때만 반영한다.
+const syncNoticeBar = document.createElement('div');
+syncNoticeBar.id = 'syncNotice';
+syncNoticeBar.className = 'no-print';
+syncNoticeBar.style.cssText = 'display:none;position:fixed;left:12px;right:12px;bottom:64px;z-index:99997;background:#1f2937;color:#fff;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5;box-shadow:0 6px 20px rgba(0,0,0,.35);align-items:center;gap:8px;flex-wrap:wrap;';
+const syncNoticeMsg = document.createElement('span');
+syncNoticeMsg.style.cssText = 'flex:1 1 220px;';
+const syncApplyBtn = document.createElement('button');
+syncApplyBtn.type = 'button';
+syncApplyBtn.className = 'btn-backup primary';
+syncApplyBtn.textContent = '지금 불러오기';
+syncApplyBtn.onclick = () => applyPendingRemote();
+const syncLaterBtn = document.createElement('button');
+syncLaterBtn.type = 'button';
+syncLaterBtn.className = 'btn-backup';
+syncLaterBtn.textContent = '나중에';
+syncLaterBtn.onclick = () => { syncNoticeBar.style.display = 'none'; };
+syncNoticeBar.appendChild(syncNoticeMsg);
+syncNoticeBar.appendChild(syncApplyBtn);
+syncNoticeBar.appendChild(syncLaterBtn);
+document.body.appendChild(syncNoticeBar);
+
+function showSyncNotice(msg) {
+  syncNoticeMsg.textContent = msg;
+  syncNoticeBar.style.display = 'flex';
+}
+function hideSyncNotice() {
+  syncNoticeBar.style.display = 'none';
+}
+
+async function applyPendingRemote() {
+  hideSyncNotice();
+  pendingConflict = null;
+  await loadFromFirebase(false);
+}
+
+/* ================= 입력 중 여부 (원격 동기화가 입력을 지우지 않도록) ================= */
+function isUserEditing() {
+  try {
+    const active = document.activeElement;
+    if (active && active !== document.body) {
+      const tag = (active.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+      if (active.isContentEditable) return true;
+    }
+    // 포커스가 잠시 벗어나도, 입력 폼에 내용이 남아 있으면 편집 중으로 본다
+    const detailArea = document.getElementById('viewDetailInputArea');
+    if (detailArea && detailArea.style.display !== 'none') {
+      const filled = ['subExpDesc', 'subExpAmount', 'subExpBuyer'].some(id => {
+        const el = document.getElementById(id);
+        return el && String(el.value || '').trim() !== '';
+      });
+      if (filled) return true;
+      const strip = document.getElementById('subFormMultiPreviewStrip');
+      if (strip && strip.querySelector('img')) return true;
+    }
+    const receiptModal = document.getElementById('receiptModal');
+    if (receiptModal && receiptModal.classList.contains('active')) return true;
+    const datePickerModal = document.getElementById('datePickerModal');
+    if (datePickerModal && datePickerModal.classList.contains('active')) return true;
+  } catch (e) {}
+  return false;
+}
+
+/* ================= 서버 저장 (실제 PUT 은 여기서 한 번만) ================= */
+function putToServer() {
   try {
     const ts = Date.now();
+    const sendVersion = dirtyVersion;
     lastRemoteUpdatedAt = ts;
     lastOwnSaveTs = ts;
     pendingSaves++;
@@ -2172,10 +2342,21 @@ function saveToFirebase() {
         updatedAt: ts
       })
     }).then(res => {
-      pendingSaves--;
-      if (!res.ok) showToast('서버 저장 실패 (' + res.status + ') - 다른 PC에 반영되지 않았습니다.');
+      pendingSaves = Math.max(0, pendingSaves - 1);
+      if (!res.ok) {
+        saveFailed = true;
+        updBanner();
+        showToast('서버 저장 실패 (' + res.status + ') - 다른 PC에 반영되지 않았습니다.');
+        return;
+      }
+      if (sendVersion > savedVersion) savedVersion = sendVersion;
+      saveFailed = false;
+      updBanner();
+      showToast('서버 저장 완료 ✓ (이제 새로고침해도 안전합니다)');
     }).catch(() => {
-      pendingSaves--;
+      pendingSaves = Math.max(0, pendingSaves - 1);
+      saveFailed = true;
+      updBanner();
       showToast('서버 저장 실패 - 인터넷 연결을 확인하세요. 다른 PC에 반영되지 않았습니다.');
     });
   } catch (e) {
@@ -2184,13 +2365,71 @@ function saveToFirebase() {
   }
 }
 
-let pendingSaves = 0;
-let lastOwnSaveTs = 0;
+function jget(u) {
+  return fetch(u + (u.indexOf('?') === -1 ? '?_=' + Date.now() : ''), { cache: 'no-store' })
+    .then(r => (r.ok ? r.json() : null));
+}
+
+/* ================= 다른 PC의 최신 저장과 겹치지 않는지 확인한 뒤 저장 ================= */
+async function saveToFirebase(options) {
+  const opts = options || {};
+  if (!isAdmin) return;
+  // 저장 직전 후처리(변경 이력 기록) — 하단 스크립트에서 등록한다
+  if (typeof window.onBeforeFirebaseSave === 'function') {
+    try { window.onBeforeFirebaseSave(); } catch (e) {}
+  }
+  const forced = opts.force === true || window.__forceSave === true;
+  if (window.__forceSave) window.__forceSave = false;
+  if (forced) {
+    pendingConflict = null;
+    putToServer();
+    return;
+  }
+  if (conflictChecking) { conflictRetry = true; return; }
+  conflictChecking = true;
+  pendingSaves++;
+  try {
+    const base = `${FIREBASE_DB_URL}/church_budget_system${DB_SUFFIX}`;
+    const [remoteTs, remoteClient] = await Promise.all([
+      jget(`${base}/updatedAt.json`),
+      jget(`${base}/clientId.json`)
+    ]);
+    const newerOnOtherPc = typeof remoteTs === 'number' && remoteTs > lastRemoteUpdatedAt && !!remoteClient && remoteClient !== CLIENT_ID;
+    if (newerOnOtherPc) {
+      if (document.hidden) {
+        // 탭이 숨겨진 상태에서는 확인 창을 띄울 수 없으므로, 다른 PC의 최신 내용을 덮어쓰지 않고 저장을 보류한다
+        pendingConflict = { updatedAt: remoteTs };
+        showSyncNotice('다른 PC에서 더 최근에 저장한 내용이 있습니다. 이 화면의 수정 내용은 아직 서버에 저장되지 않았습니다. [지금 불러오기]를 누르면 다른 PC의 내용으로 바뀝니다.');
+        return;
+      }
+      const overwrite = confirm('다른 PC에서 먼저 저장한 내용이 있습니다.\n\n[확인] 내 내용으로 덮어쓰기\n[취소] 서버의 최신 내용 불러오기 (내 수정은 취소됨)');
+      if (!overwrite) {
+        pendingConflict = null;
+        hideSyncNotice();
+        await loadFromFirebase(false);
+        return;
+      }
+      pendingConflict = null;
+      hideSyncNotice();
+    }
+    putToServer();
+  } catch (e) {
+    putToServer();
+  } finally {
+    pendingSaves = Math.max(0, pendingSaves - 1);
+    conflictChecking = false;
+    if (conflictRetry) { conflictRetry = false; saveToFirebase(); }
+  }
+}
+
 window.addEventListener('beforeunload', e => {
-  if (isAdmin && pendingSaves > 0) { e.preventDefault(); e.returnValue = ''; }
+  if (isAdmin && (pendingSaves > 0 || hasUnsavedChanges())) { e.preventDefault(); e.returnValue = ''; }
 });
+
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && isAdmin) saveToFirebase();
+  if (!document.hidden) return;
+  // 탭을 떠날 때는 저장하지 않은 변경이 있을 때만 서버에 올린다 (불필요한 전체 저장 방지)
+  if (isAdmin && hasUnsavedChanges()) saveToFirebase();
 });
 
 async function pollRemoteUpdate() {
@@ -2208,14 +2447,16 @@ async function pollRemoteUpdate() {
 const CLIENT_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
 let firebaseStream = null;
 let firebaseRefetchTimer = null;
+let pollFallbackTimer = null;
+let streamConnected = false;
+let streamEverOpened = false;
 
 function startRealtimeSync() {
-  if (typeof EventSource === 'undefined') {
-    setInterval(() => loadFromFirebase(true), 5000);
-    return;
-  }
+  const realtimeSupported = typeof EventSource !== 'undefined';
+
   const connect = () => {
-    if (firebaseStream) firebaseStream.close();
+    if (firebaseStream) { try { firebaseStream.close(); } catch (e) {} }
+    streamConnected = false;
     firebaseStream = new EventSource(`${FIREBASE_DB_URL}/church_budget_system${DB_SUFFIX}/updatedAt.json`);
     let firstEvent = true;
     const onChange = () => {
@@ -2223,15 +2464,32 @@ function startRealtimeSync() {
       clearTimeout(firebaseRefetchTimer);
       firebaseRefetchTimer = setTimeout(() => loadFromFirebase(true), 300);
     };
+    firebaseStream.addEventListener('open', () => {
+      streamConnected = true;
+      // 끊긴 사이 놓친 변경을 따라잡는다
+      if (streamEverOpened) loadFromFirebase(true);
+      streamEverOpened = true;
+    });
     firebaseStream.addEventListener('put', onChange);
     firebaseStream.addEventListener('patch', onChange);
     firebaseStream.onerror = () => {
-      firebaseStream.close();
+      streamConnected = false;
+      try { firebaseStream.close(); } catch (e) {}
       setTimeout(connect, 3000);
     };
   };
-  connect();
-  setInterval(pollRemoteUpdate, 5000);
+
+  if (realtimeSupported) connect();
+
+  // 5초 폴링은 실시간 연결(EventSource)이 없거나 끊긴 동안에만 도는 안전망이다.
+  // 실시간 연결이 살아 있는 동안에는 폴링하지 않는다.
+  if (!pollFallbackTimer) {
+    pollFallbackTimer = setInterval(() => {
+      if (realtimeSupported && streamConnected) return;
+      pollRemoteUpdate();
+    }, 5000);
+  }
+
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) loadFromFirebase(true);
   });
@@ -2247,13 +2505,19 @@ async function loadFromFirebase(fromRemoteEvent) {
       resolveImgRefs(remote.state, remote.imageTable);
       if (Array.isArray(remote.snapshots)) remote.snapshots.forEach(s => resolveImgRefs(s && s.data, remote.imageTable));
     }
+    if (remote && typeof remote.updatedAt === 'number' && remote.updatedAt > lastRemoteUpdatedAt) lastRemoteUpdatedAt = remote.updatedAt;
+    // 내가 방금 저장한 내용이면 무시
+    if (fromRemoteEvent === true && remote && remote.clientId === CLIENT_ID) return;
+    if (fromRemoteEvent === true && isAdmin && (pendingSaves > 0 || (remote && typeof remote.updatedAt === 'number' && remote.updatedAt < lastOwnSaveTs))) return;
+    // 입력 중이거나 저장하지 않은 수정이 있으면 화면을 갈아엎지 않고 알림만 띄운다
+    if (fromRemoteEvent === true && remote && remote.state && (isUserEditing() || hasUnsavedChanges())) {
+      showSyncNotice('다른 PC에서 새 데이터가 저장되었습니다. 입력 중이거나 저장하지 않은 수정 내용이 있어 화면은 그대로 두었습니다. 입력을 마친 뒤 [지금 불러오기]를 눌러 주세요.');
+      return;
+    }
     if (remote && Array.isArray(remote.changeLog)) {
       changeLog = remote.changeLog;
       try { localStorage.setItem(CHANGELOG_KEY, JSON.stringify(changeLog)); } catch (e) {}
     }
-    if (remote && typeof remote.updatedAt === 'number' && remote.updatedAt > lastRemoteUpdatedAt) lastRemoteUpdatedAt = remote.updatedAt;
-    if (fromRemoteEvent === true && remote && remote.clientId === CLIENT_ID) return;
-    if (fromRemoteEvent === true && isAdmin && (pendingSaves > 0 || (remote && typeof remote.updatedAt === 'number' && remote.updatedAt < lastOwnSaveTs))) return;
     if (remote && remote.state && Array.isArray(remote.state.categories)) {
       if (remote.restorePw !== undefined) {
         restorePw = remote.restorePw || null;
@@ -2271,8 +2535,12 @@ async function loadFromFirebase(fromRemoteEvent) {
           data: sanitizeState(snap.data)
         }));
       }
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(backupSnapshots));
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      saveSnapshotsToLocalStorage();
+      // 서버 내용을 그대로 받았으므로 미저장 변경 없음으로 표시
+      savedVersion = dirtyVersion;
+      pendingConflict = null;
+      hideSyncNotice();
       applyLoadedDataToUI();
     } else if (state.categories.length > 0 || backupSnapshots.length > 0) {
       saveToFirebase();
@@ -2281,11 +2549,81 @@ async function loadFromFirebase(fromRemoteEvent) {
   if (!firebaseStream && fromRemoteEvent !== true) startRealtimeSync();
 }
 
+/* ================= localStorage 저장 (용량 초과 대비) ================= */
+function isQuotaExceededError(err) {
+  if (!err) return false;
+  return err.name === 'QuotaExceededError'
+    || err.name === 'NS_ERROR_DOM_QUOTA_REACHED'
+    || err.code === 22
+    || err.code === 1014
+    || /quota/i.test(String(err.message || ''));
+}
+
+// 백업 스냅샷에서 사진 원본(base64)만 걷어낸 경량 사본 — 기록은 남기고 용량만 줄인다
+function stripSnapshotImages(snapshot) {
+  try {
+    const copy = JSON.parse(JSON.stringify(snapshot));
+    if (copy && copy.data && Array.isArray(copy.data.expenses)) {
+      copy.data.expenses = copy.data.expenses.map(e => ({ ...e, receiptImgs: [], receiptImg: '' }));
+    }
+    return copy;
+  } catch (e) {
+    return snapshot;
+  }
+}
+
+// 저장용 스냅샷 목록 만들기: 오래된 자동 백업부터 제외하고, 필요하면 자동 백업의 사진을 걷어낸다.
+// (화면과 서버의 원본 backupSnapshots 는 건드리지 않고 '저장되는 사본'만 줄인다)
+function buildSnapshotsForStorage(opts) {
+  const dropOldestAutos = (opts && opts.dropOldestAutos) || 0;
+  const stripAutoImages = !!(opts && opts.stripAutoImages);
+  const autos = backupSnapshots.filter(s => s.auto);
+  const dropIds = {};
+  if (dropOldestAutos > 0) {
+    autos.slice(Math.max(0, autos.length - dropOldestAutos)).forEach(s => { dropIds[s.id] = true; });
+  }
+  const out = [];
+  backupSnapshots.forEach(s => {
+    if (dropIds[s.id]) return;
+    out.push((stripAutoImages && s.auto) ? stripSnapshotImages(s) : s);
+  });
+  return out;
+}
+
+function saveSnapshotsToLocalStorage() {
+  const autoCount = backupSnapshots.filter(s => s.auto).length;
+  const attempts = [{}];
+  if (autoCount > 0) {
+    attempts.push({ stripAutoImages: true });
+    for (let drop = 1; drop <= autoCount && attempts.length < 12; drop++) {
+      attempts.push({ dropOldestAutos: drop, stripAutoImages: true });
+    }
+  }
+  for (let i = 0; i < attempts.length; i++) {
+    try {
+      localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(buildSnapshotsForStorage(attempts[i])));
+      if (i > 0) showToast('저장 공간이 부족해 오래된 자동 백업의 사진·기록 일부를 줄여 저장했습니다. (서버에는 그대로 보관됩니다)');
+      return true;
+    } catch (e) {
+      if (!isQuotaExceededError(e)) return false;
+    }
+  }
+  showToast('로컬 저장 공간이 부족해 백업 기록은 저장하지 못했습니다. 회계 데이터는 정상 저장됩니다.');
+  return false;
+}
+
 function saveToLocalStorage() {
+  markDirty();
+  // 1) 회계 데이터(state)는 항상 먼저 저장한다 — 백업 저장에 실패해도 본 데이터는 남는다
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(backupSnapshots));
-  } catch (e) {}
+  } catch (e) {
+    showToast(isQuotaExceededError(e)
+      ? '로컬 저장 공간이 부족합니다. 사진이 많은 백업 기록을 정리해 주세요. (서버 저장은 계속 시도합니다)'
+      : '로컬 저장에 실패했습니다: ' + (e && e.message ? e.message : e));
+  }
+  // 2) 백업 기록은 용량이 모자라면 오래된 자동 백업부터 정리하며 저장한다
+  saveSnapshotsToLocalStorage();
   saveToFirebase();
 }
 
@@ -2351,7 +2689,7 @@ function renderShrinkFitText(text, normalLimit = 15) {
   else if (len > normalLimit) fontSize = '11.5px';
 
   return `<div style="width:100%; height:100%; display:flex; align-items:center; overflow:hidden;">
-    <span style="display:block; font-size:${fontSize}; line-height:1.2; word-break:break-all; width:100%;">${str}</span>
+    <span style="display:block; font-size:${fontSize}; line-height:1.2; word-break:break-all; width:100%;">${escapeHtml(str)}</span>
   </div>`;
 }
 
@@ -2365,7 +2703,7 @@ function renderShrinkFitCenter(text, normalLimit = 10) {
   else if (len > normalLimit) fontSize = '12px';
 
   return `<div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; overflow:hidden; text-align:center;">
-    <span style="display:block; font-size:${fontSize}; line-height:1.2; word-break:break-all; width:100%;">${str}</span>
+    <span style="display:block; font-size:${fontSize}; line-height:1.2; word-break:break-all; width:100%;">${escapeHtml(str)}</span>
   </div>`;
 }
 
@@ -2533,8 +2871,8 @@ function renderSnapshotList() {
 
     item.innerHTML = `
       <div class="snapshot-info">
-        <span class="snapshot-date"> ${snap.createdAt}</span>
-        <span class="snapshot-meta">${snap.title} · 항목 ${catCount}개 · 지출 ${expCount}건</span>
+        <span class="snapshot-date"> ${escapeHtml(snap.createdAt)}</span>
+        <span class="snapshot-meta">${escapeHtml(snap.title)} · 항목 ${catCount}개 · 지출 ${expCount}건</span>
       </div>
       <div class="snapshot-actions">
         <button type="button" class="btn-backup primary" onclick="restoreFromSnapshot(${snap.id})">복원</button>
@@ -2863,6 +3201,115 @@ function getExpenseImages(item) {
   return [];
 }
 
+/* ================= 지출 일자 선택 달력 ================= */
+// 브라우저 기본 달력은 화면 크기에 따라 '완료' 버튼이 밀려나는 경우가 있어 자체 달력을 쓴다.
+// 달을 자유롭게 넘길 수 있어 전월·다른 달에 결제한 날짜도 그대로 입력할 수 있다.
+let dpSelectedDate = '';
+let dpViewYM = '';
+
+function padTwo(n) { return String(n).padStart(2, '0'); }
+function toDateStr(d) { return `${d.getFullYear()}-${padTwo(d.getMonth() + 1)}-${padTwo(d.getDate())}`; }
+function todayDateStr() { return toDateStr(new Date()); }
+
+function formatDateKorean(dateStr) {
+  if (!dateStr) return '날짜를 선택하세요';
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!y || !m || !d) return dateStr;
+  const wd = ['일', '월', '화', '수', '목', '금', '토'][new Date(y, m - 1, d).getDay()];
+  return `${y}년 ${m}월 ${d}일 (${wd})`;
+}
+
+window.openDatePicker = function() {
+  const input = document.getElementById('subExpDate');
+  const current = (input && input.value) || '';
+  dpSelectedDate = /^\d{4}-\d{2}-\d{2}$/.test(current) ? current : `${state.selectedYearMonth}-01`;
+  dpViewYM = dpSelectedDate.slice(0, 7);
+  document.getElementById('datePickerModal').classList.add('active');
+  renderDatePickerGrid();
+};
+
+window.closeDatePicker = function(ev) {
+  if (ev && ev.target !== ev.currentTarget) return;
+  document.getElementById('datePickerModal').classList.remove('active');
+};
+
+window.dpShiftMonth = function(delta) {
+  const parts = dpViewYM.split('-');
+  const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1 + delta, 1);
+  dpViewYM = `${d.getFullYear()}-${padTwo(d.getMonth() + 1)}`;
+  renderDatePickerGrid();
+};
+
+window.dpSelectToday = function() {
+  dpSelectedDate = todayDateStr();
+  dpViewYM = dpSelectedDate.slice(0, 7);
+  renderDatePickerGrid();
+};
+
+window.applyDatePicker = function() {
+  const input = document.getElementById('subExpDate');
+  if (input) {
+    input.value = dpSelectedDate;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  document.getElementById('datePickerModal').classList.remove('active');
+};
+
+function renderDatePickerGrid() {
+  const parts = dpViewYM.split('-');
+  const y = parseInt(parts[0], 10), m = parseInt(parts[1], 10);
+  document.getElementById('dpTitle').textContent = `${y}년 ${m}월`;
+  const grid = document.getElementById('dpGrid');
+  grid.innerHTML = '';
+
+  const firstWeekday = new Date(y, m - 1, 1).getDay();
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const prevMonthDays = new Date(y, m - 1, 0).getDate();
+  const todayStr = todayDateStr();
+
+  const cells = [];
+  for (let i = firstWeekday - 1; i >= 0; i--) {
+    const d = new Date(y, m - 1, prevMonthDays - i);
+    cells.push({ date: toDateStr(d), day: d.getDate(), inMonth: false });
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    const d = new Date(y, m - 1, day);
+    cells.push({ date: toDateStr(d), day, inMonth: true });
+  }
+  const after = new Date(y, m - 1, daysInMonth + 1);
+  while (cells.length % 7 !== 0) {
+    cells.push({ date: toDateStr(after), day: after.getDate(), inMonth: false });
+    after.setDate(after.getDate() + 1);
+  }
+
+  cells.forEach(cell => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dp-day';
+    const cellDate = new Date(cell.date + 'T00:00:00');
+    if (cellDate.getDay() === 0) btn.classList.add('sun');
+    if (!cell.inMonth) btn.classList.add('other-month');
+    if (cell.date === todayStr) btn.classList.add('today');
+    if (cell.date === dpSelectedDate) btn.classList.add('selected');
+    btn.textContent = String(cell.day);
+    btn.onclick = () => {
+      dpSelectedDate = cell.date;
+      if (!cell.inMonth) dpViewYM = cell.date.slice(0, 7);
+      renderDatePickerGrid();
+    };
+    grid.appendChild(btn);
+  });
+
+  document.getElementById('dpSelectedText').textContent = `선택: ${formatDateKorean(dpSelectedDate)}`;
+}
+
+// 항목(예산)이 속한 달과 실제 결제일의 달이 다르면 목록에서 표시해 준다 (전월 결제 등)
+function expenseDateTag(item, ym) {
+  const date = String((item && item.date) || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date.startsWith(ym)) return '';
+  return ` <span class="other-month-tag">${parseInt(date.slice(5, 7), 10)}월 결제</span>`;
+}
+
 function renderCategoryListView() {
   const currentYM = state.selectedYearMonth;
   const ymText = formatYearMonthText(currentYM);
@@ -2882,7 +3329,7 @@ function renderCategoryListView() {
     monthTotalBudget += cat.budget;
     monthTotalSupport += (cat.support || 0);
     monthTotalReserve += (cat.reserve || 0);
-    const catExpenses = state.expenses.filter(e => e.categoryId === cat.id && e.date.startsWith(currentYM));
+    const catExpenses = state.expenses.filter(e => e.categoryId === cat.id);
     catExpenses.forEach(exp => {
       monthTotalSpent += exp.amount;
       if (exp.status === 'pending') {
@@ -2916,7 +3363,7 @@ function renderCategoryListView() {
   }
 
   monthCategories.forEach(cat => {
-    const catExpenses = state.expenses.filter(e => e.categoryId === cat.id && e.date.startsWith(currentYM));
+    const catExpenses = state.expenses.filter(e => e.categoryId === cat.id);
     const spent = catExpenses.reduce((sum, item) => sum + item.amount, 0);
     const pendingTransfers = catExpenses.filter(e => e.status === 'pending').reduce((sum, item) => sum + item.amount, 0);
     const doneTransfers = spent - pendingTransfers;
@@ -2945,13 +3392,18 @@ function renderCategoryListView() {
       expenseItemsHtml = `<div class="empty-state">${ymText}에 등록된 세부 지출이 없습니다. 우측 [세부내역 기입/관리] 버튼을 눌러 추가하세요.</div>`;
     } else {
       catExpenses.forEach(item => {
+        // 관리자 모드에서는 수정 화면에 들어가지 않고 배지 클릭만으로 송금완료 ↔ 미송금을 바꿀 수 있다
         let statusBadge = '';
-        if (item.status === 'done') {
-          statusBadge = `<span class="status-badge-btn status-done">송금완료 ✓</span>`;
-        } else if (item.status === 'pending') {
-          statusBadge = `<span class="status-badge-btn status-pending">미송금</span>`;
-        } else {
+        if (item.status === 'self') {
           statusBadge = `<span class="status-badge-btn status-self">본인지출</span>`;
+        } else if (isAdmin) {
+          statusBadge = item.status === 'done'
+            ? `<button type="button" class="status-badge-btn status-done" style="cursor:pointer;" title="클릭하면 미송금으로 되돌립니다" onclick="toggleExpenseStatus(${item.id}, event)">송금완료 ✓</button>`
+            : `<button type="button" class="status-badge-btn status-pending" style="cursor:pointer;" title="클릭하면 송금완료로 표시합니다" onclick="toggleExpenseStatus(${item.id}, event)">미송금 · 클릭→완료</button>`;
+        } else {
+          statusBadge = item.status === 'done'
+            ? `<span class="status-badge-btn status-done">송금완료 ✓</span>`
+            : `<span class="status-badge-btn status-pending">미송금</span>`;
         }
 
         const isMe = item.buyer === '본인';
@@ -2975,15 +3427,15 @@ function renderCategoryListView() {
           <div class="expense-item">
             <div class="expense-item-main">
               <div class="expense-desc-wrap">
-                <div class="expense-desc">${item.desc}</div>
+                <div class="expense-desc">${escapeHtml(item.desc)}</div>
                 <div class="expense-amount">${formatWon(item.amount)}</div>
               </div>
               ${receiptHtml}
             </div>
             <div class="expense-meta-row">
               <div>
-                <span class="buyer-badge ${isMe ? 'me' : ''}">결제: ${item.buyer}</span>
-                <span style="margin-left: 6px;">${item.date}</span>
+                <span class="buyer-badge ${isMe ? 'me' : ''}">결제: ${escapeHtml(item.buyer)}</span>
+                <span style="margin-left: 6px;">${escapeHtml(item.date)}${expenseDateTag(item, currentYM)}</span>
               </div>
               <div>${statusBadge}</div>
             </div>
@@ -2997,7 +3449,7 @@ function renderCategoryListView() {
         <div class="category-top">
           <div class="category-name-wrap">
             <span class="toggle-badge ${isOpen ? 'open' : ''}" title="펼치기/접기">▶</span>
-            <span class="category-name">${cat.name}</span>
+            <span class="category-name">${escapeHtml(cat.name)}</span>
             <span style="font-size: 11.5px; color: var(--ink-secondary); font-weight: normal; flex-shrink: 0;">(${catExpenses.length}건)</span>
           </div>
           <div class="category-actions">
@@ -3040,7 +3492,7 @@ function renderCategoryListView() {
       <div class="category-card-body ${isOpen ? 'open' : ''}">
         <div class="accordion-header-sub">
           <h3 style="font-size: 13.5px; font-weight: 700; color: var(--ink-primary);">
-            [${cat.name}] ${ymText} 세부 지출 조회
+            [${escapeHtml(cat.name)}] ${ymText} 세부 지출 조회
           </h3>
           <button type="button" class="btn-go-detail" onclick="openDetailView(${cat.id})">+ 세부 지출 추가/수정하기</button>
         </div>
@@ -3075,7 +3527,7 @@ window.backToMainManage = function() {
 function renderSubExpenseList() {
   const catId = state.currentSubCategoryId;
   const currentYM = state.selectedYearMonth;
-  const catExpenses = state.expenses.filter(e => e.categoryId === catId && e.date.startsWith(currentYM));
+  const catExpenses = state.expenses.filter(e => e.categoryId === catId);
   const container = document.getElementById('subExpenseListContainer');
   const countEl = document.getElementById('subDetailExpenseCount');
   container.innerHTML = '';
@@ -3117,15 +3569,15 @@ function renderSubExpenseList() {
     card.innerHTML = `
       <div class="expense-item-main">
         <div class="expense-desc-wrap">
-          <div class="expense-desc">${item.desc}</div>
+          <div class="expense-desc">${escapeHtml(item.desc)}</div>
           <div class="expense-amount">${formatWon(item.amount)}</div>
         </div>
         ${receiptHtml}
       </div>
       <div class="expense-meta-row">
         <div>
-          <span class="buyer-badge ${isMe ? 'me' : ''}">결제: ${item.buyer}</span>
-          <span style="margin-left: 6px;">${item.date}</span>
+          <span class="buyer-badge ${isMe ? 'me' : ''}">결제: ${escapeHtml(item.buyer)}</span>
+          <span style="margin-left: 6px;">${escapeHtml(item.date)}${expenseDateTag(item, currentYM)}</span>
         </div>
         <div style="display: flex; align-items: center; gap: 6px;">
           ${statusBtn}
@@ -3309,6 +3761,27 @@ window.toggleSubExpenseStatus = function(id) {
   triggerAutoSave();
 };
 
+// 목록 배지를 눌러 수정 화면에 들어가지 않고 바로 송금완료 ↔ 미송금을 바꿔 저장한다
+window.toggleExpenseStatus = function(expId, ev) {
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  if (!isAdmin) { showToast('보기 전용 모드입니다. 관리자 모드로 로그인하세요.'); return; }
+  const item = state.expenses.find(e => e.id === expId);
+  if (!item) return;
+  if (item.status === 'self') {
+    showToast("본인 지출은 송금 상태가 없습니다. '수정'에서 결제자를 바꿔 주세요.");
+    return;
+  }
+  const nextStatus = item.status === 'done' ? 'pending' : 'done';
+  state.expenses = state.expenses.map(e => (e.id === expId ? { ...e, status: nextStatus } : e));
+  markDirty();
+  if (state.activeView === 'manage') renderCategoryListView();
+  if (state.currentSubCategoryId !== null) renderSubExpenseList();
+  if (state.activeView === 'receipts') renderReceiptsView();
+  // 로컬 저장 + 서버 저장 + 변경 이력 기록이 한 번에 따라온다
+  triggerAutoSave();
+  showToast(nextStatus === 'done' ? '송금완료로 표시했습니다.' : '미송금으로 되돌렸습니다.');
+};
+
 window.deleteSubExpenseItem = function(id) {
   state.expenses = state.expenses.filter(exp => exp.id !== id);
   renderSubExpenseList();
@@ -3413,7 +3886,7 @@ function getReportData() {
 
   let expenseRows = [];
   monthCats.forEach(cat => {
-    const catExpenses = state.expenses.filter(e => e.categoryId === cat.id && e.date.startsWith(currentYM));
+    const catExpenses = state.expenses.filter(e => e.categoryId === cat.id);
     const catTotalSpent = catExpenses.reduce((sum, item) => sum + item.amount, 0);
 
     expenseRows.push({
@@ -3478,7 +3951,7 @@ function renderVoucherPreview() {
 
   const lastDay = new Date(parseInt(yearStr, 10), monthNum, 0).getDate();
   document.getElementById('vPeriodText').innerText = `${yearStr}년 ${monthNum}월 1일부터 ${yearStr}년 ${monthNum}월 ${lastDay}일 까지`;
-  document.getElementById('vDeptText').innerHTML = `교회학교<br>${deptName}`;
+  document.getElementById('vDeptText').innerHTML = `교회학교<br>${escapeHtml(deptName)}`;
 
   const bank = (state.voucher && state.voucher.bank) || document.getElementById('vBankName').value || '';
   const holder = (state.voucher && state.voucher.holder) || document.getElementById('vAccountHolder').value || '';
@@ -3568,7 +4041,8 @@ function renderReceiptsView() {
   container.innerHTML = '';
 
   const monthCats = state.categories.filter(c => c.yearMonth === currentYM);
-  const monthExpenses = state.expenses.filter(e => e.date.startsWith(currentYM));
+  const monthCatIds = new Set(monthCats.map(c => c.id));
+  const monthExpenses = state.expenses.filter(e => monthCatIds.has(e.categoryId));
 
   // 영수증 첨부 유무와 상관없이 해당 월의 모든 지출 내역을 증빙 대상에 포함
   if (monthExpenses.length === 0) {
@@ -3651,8 +4125,8 @@ function renderReceiptsView() {
         imgs.forEach((imgUrl, imgIdx) => {
           const badgeLabel = isMulti ? `영수증 (${imgIdx + 1}/${imgs.length})` : `영수증 증빙 (1장)`;
           photosHtml += `
-            <div class="receipt-photo-box" onclick="openModal('${imgUrl}', '[${cat.name}] ${item.desc}${isMulti ? ` (${imgIdx+1}/${imgs.length})` : ''}')" title="클릭하여 원본 확대">
-              <img src="${imgUrl}" alt="영수증_${expIdx+1}_${imgIdx+1}">
+            <div class="receipt-photo-box" data-img="${escapeHtml(imgUrl)}" data-title="${escapeHtml('[' + cat.name + '] ' + item.desc + (isMulti ? ' (' + (imgIdx + 1) + '/' + imgs.length + ')' : ''))}" onclick="openPhotoBox(this)" title="클릭하여 원본 확대">
+              <img src="${escapeHtml(imgUrl)}" alt="영수증_${expIdx+1}_${imgIdx+1}">
               <span class="receipt-photo-badge">${badgeLabel}</span>
             </div>
           `;
@@ -3666,8 +4140,8 @@ function renderReceiptsView() {
       card.innerHTML = `
         <div class="expense-group-header">
           <div class="expense-header-left">
-            <span class="expense-title-text">[${cat.name}] ${item.desc}</span>
-            <span class="expense-meta-info">일자: <strong>${item.date}</strong> | 결제자: <strong>${item.buyer || '-'}</strong> | 첨부: ${attachBadge}</span>
+            <span class="expense-title-text">[${escapeHtml(cat.name)}] ${escapeHtml(item.desc)}</span>
+            <span class="expense-meta-info">일자: <strong>${escapeHtml(item.date)}</strong>${expenseDateTag(item, currentYM)} | 결제자: <strong>${escapeHtml(item.buyer || '-')}</strong> | 첨부: ${attachBadge}</span>
           </div>
           <div class="expense-header-right">
             <span class="expense-amount-badge">지출액: ₩ ${formatNum(item.amount)}</span>
@@ -3685,6 +4159,14 @@ function renderReceiptsView() {
     container.appendChild(groupSection);
   });
 }
+
+// 영수증 사진을 눌렀을 때 (제목에 항목명·내용이 들어가도 깨지지 않도록 data 속성으로 전달)
+window.openPhotoBox = function(el) {
+  if (!el) return;
+  const img = el.getAttribute('data-img') || '';
+  const title = el.getAttribute('data-title') || '영수증';
+  if (img) openModal(img, title);
+};
 
 window.openExpenseGallery = function(expId) {
   const item = state.expenses.find(e => e.id === expId);
@@ -4303,7 +4785,8 @@ window.downloadReceiptsExcelXml = function() {
   const ymText = `${yearStr}년 ${monthNum}월`;
 
   const monthCats = state.categories.filter(c => c.yearMonth === currentYM);
-  const monthExpenses = state.expenses.filter(e => e.date.startsWith(currentYM));
+  const monthCatIds = new Set(monthCats.map(c => c.id));
+  const monthExpenses = state.expenses.filter(e => monthCatIds.has(e.categoryId));
 
   if (monthExpenses.length === 0) {
     alert(`${ymText}에 등록된 지출 내역이 없습니다.`);
@@ -4761,55 +5244,13 @@ applyAdminMode();
     openPanel('📜 변경 이력 - ' + DEPT, html);
   };
 
-  /* ---------- 서버 저장 충돌 보호 (부서별 경로가 달라 유초등부/중고등부는 서로 영향 없음) ---------- */
-  var origSave = saveToFirebase, checking = false, again = false;
-  var base = FIREBASE_DB_URL + '/church_budget_system' + DB_SUFFIX;
-  function jget(u){ return fetch(u).then(function(r){ return r.json(); }); }
-  saveToFirebase = function(){
-    if (!isAdmin) return;
-    diffLog();
-    if (window.__forceSave) { window.__forceSave = false; origSave(); return; }
-    if (document.hidden) { origSave(); return; }
-    if (checking) { again = true; return; }
-    checking = true;
-    pendingSaves++;
-    var finish = function(){
-      checking = false; pendingSaves--;
-      if (again) { again = false; saveToFirebase(); }
-    };
-    Promise.all([jget(base + '/updatedAt.json'), jget(base + '/clientId.json')]).then(function(v){
-      if (typeof v[0] === 'number' && v[0] > lastRemoteUpdatedAt && v[1] && v[1] !== CLIENT_ID) {
-        if (confirm('다른 PC에서 먼저 저장한 내용이 있습니다.\n\n[확인] 내 내용으로 덮어쓰기\n[취소] 서버의 최신 내용 불러오기 (내 수정은 취소됨)')) origSave();
-        else loadFromFirebase(false);
-      } else origSave();
-    }).catch(function(){ origSave(); }).then(finish);
-  };
-
-  /* ---------- 오프라인/저장 실패 안내 ---------- */
-  var saveFailed = false;
-  var banner = document.createElement('div');
-  banner.className = 'no-print';
-  banner.style.cssText = 'display:none;position:fixed;top:0;left:0;right:0;z-index:99998;background:#b91c1c;color:#fff;text-align:center;padding:8px 10px;font-size:13px;font-weight:700;';
-  document.body.appendChild(banner);
-  var origFetch = window.fetch.bind(window);
-  window.fetch = function(url, opt){
-    var p = origFetch(url, opt);
-    if (opt && opt.method === 'PUT' && typeof url === 'string' && url.indexOf(FIREBASE_DB_URL) === 0) {
-      p.then(function(r){ saveFailed = !r.ok; updBanner(); if (r.ok) showToast('서버 저장 완료 ✓ (이제 새로고침해도 안전합니다)'); }, function(){ saveFailed = true; updBanner(); });
-    }
-    return p;
-  };
-  function updBanner(){
-    var msg = '';
-    if (!navigator.onLine) msg = isAdmin ? '⚠ 인터넷 연결이 끊겼습니다. 연결될 때까지 수정 내용이 저장되지 않습니다.' : '⚠ 인터넷 연결이 끊겼습니다. 최신 데이터가 아닐 수 있습니다.';
-    else if (saveFailed && isAdmin) msg = '⚠ 서버 저장에 실패했습니다. 자동으로 다시 시도합니다. (다른 PC에 아직 반영되지 않음)';
-    banner.textContent = msg;
-    banner.style.display = msg ? 'block' : 'none';
-  }
-  window.addEventListener('online', function(){ updBanner(); if (isAdmin) saveToFirebase(); });
+  /* ---------- 서버 저장 충돌 보호는 상단 스크립트의 saveToFirebase() 로 통합 ---------- */
+  // 예전에는 이곳에서 saveToFirebase 를 다시 감싸고 window.fetch 까지 바꿔치기해서
+  // 저장이 두 겹으로 돌았다. 이제는 저장 직전 후처리(변경 이력 기록)만 등록한다.
+  window.onBeforeFirebaseSave = function(){ diffLog(); };
+  window.addEventListener('online', function(){ updBanner(); if (isAdmin && (saveFailed || hasUnsavedChanges())) saveToFirebase(); });
   window.addEventListener('offline', updBanner);
-  setInterval(function(){ updBanner(); if (saveFailed && isAdmin && navigator.onLine && !checking) saveToFirebase(); }, 10000);
-  setInterval(updBanner, 1000);
+  setInterval(function(){ updBanner(); if (saveFailed && isAdmin && navigator.onLine && !conflictChecking) saveToFirebase(); }, 10000);
 
   /* ---------- 자동 백업 (관리자 접속 시 하루 1회, 최근 14개 보관) ---------- */
   function autoBackup(){
@@ -4839,7 +5280,7 @@ applyAdminMode();
     for (var m = 1; m <= 12; m++) {
       var ym = year + '-' + pad(m);
       var b = state.categories.filter(function(c){ return c.yearMonth === ym; }).reduce(function(s, c){ return s + (+c.budget || 0); }, 0);
-      var sp = state.expenses.filter(function(e){ return (e.date || '').indexOf(ym) === 0; }).reduce(function(s, e){ return s + (+e.amount || 0); }, 0);
+      var sp = state.expenses.filter(function(e){ var c = catById[e.categoryId]; return !!c && c.yearMonth === ym; }).reduce(function(s, e){ return s + (+e.amount || 0); }, 0);
       tb += b; ts += sp;
       var rate = b > 0 ? Math.round(sp / b * 1000) / 10 : (sp > 0 ? 100 : 0);
       var col = rate > 100 ? '#dc2626' : '#2563eb';
@@ -4857,7 +5298,7 @@ applyAdminMode();
     });
     state.expenses.forEach(function(e){
       var c = catById[e.categoryId];
-      if (c && (c.yearMonth || '').indexOf(year + '-') === 0 && (e.date || '').indexOf(year + '-') === 0) byName[c.name].s += (+e.amount || 0);
+      if (c && (c.yearMonth || '').indexOf(year + '-') === 0) byName[c.name].s += (+e.amount || 0);
     });
     var names = Object.keys(byName);
     html += '<h4 style="margin:16px 0 6px;">항목별 연간 합계 (' + year + '년)</h4>';
