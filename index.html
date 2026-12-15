@@ -2023,15 +2023,108 @@ let changeLog = [];
 const CHANGELOG_KEY = 'church_budget_changelog_v1' + DB_SUFFIX;
 try { const cl = JSON.parse(localStorage.getItem(CHANGELOG_KEY)); if (Array.isArray(cl)) changeLog = cl; } catch (e) {}
 
-// 서버 저장 시 같은 사진은 한 번만 저장(현재 데이터와 모든 백업 내역이 공유)
-function packForServer() {
-  const table = [];
-  const indexOf = new Map();
-  const toRef = u => {
-    if (typeof u !== 'string' || !u.startsWith('data:image')) return u;
-    if (!indexOf.has(u)) { indexOf.set(u, table.length); table.push(u); }
-    return '@img:' + indexOf.get(u);
+/* ================= 영수증 사진 저장소 (사진별 개별 업로드) =================
+   예전에는 저장할 때마다 imageTable(사진 전부, 4MB 이상)을 통째로 다시 올렸다.
+   지금은 사진마다 고유 키를 붙여 /imageTable/<key>.json 에 '새 사진만' 하나씩 올리고,
+   회계 데이터(state)에는 '@img:<key>' 참조만 남긴다.
+   기존 서버 데이터(imageTable 이 배열, '@img:0'~'@img:28' 참조)도 그대로 읽고 그대로 쓴다. */
+const imageStore = new Map();         // key -> dataURL (이 브라우저가 아는 모든 사진)
+const uploadedImageKeys = new Set();  // 서버에 올라가 있는 것이 확인된 키
+const imageKeyByUrl = new Map();      // dataURL -> key (같은 사진은 한 번만 저장·업로드)
+
+// 사진 내용에서 만드는 고유 키. 같은 사진이면 언제나 같은 키가 나온다.
+function contentKey(url) {
+  let digest = '';
+  try { digest = sha256(url); } catch (e) { digest = ''; }
+  if (!digest) digest = simpleHash(url); // TextEncoder 가 없는 환경 대비
+  return 'h' + String(digest).slice(0, 24);
+}
+
+function imageKeyFor(url) {
+  const known = imageKeyByUrl.get(url);
+  if (known && imageStore.get(known) === url) return known;
+  const key = contentKey(url);
+  imageKeyByUrl.set(url, key);
+  imageStore.set(key, url);
+  return key;
+}
+
+// 안전한 대체 해시 (32비트 2회 교차) — 키가 겹칠 때는 뒤에 길이를 붙여 구분한다
+function simpleHash(str) {
+  let h1 = 0x811c9dc5, h2 = 0x1000193;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    h1 = ((h1 ^ c) * 16777619) >>> 0;
+    h2 = ((h2 + c * (i + 1)) * 2654435761) >>> 0;
+  }
+  return ('00000000' + h1.toString(16)).slice(-8) + ('00000000' + h2.toString(16)).slice(-8) + str.length.toString(16);
+}
+
+// 서버의 imageTable 은 예전엔 배열, 지금은 키-사진 객체다. 둘 다 같은 모양(객체)으로 읽는다.
+function normalizeImageTable(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  Object.keys(raw).forEach(k => {
+    if (typeof raw[k] === 'string' && raw[k]) out[String(k)] = raw[k];
+  });
+  return out;
+}
+
+// 서버에서 받은 사진표를 이 브라우저의 사진 저장소에 등록한다 (이미 서버에 있는 사진이므로 업로드 대상이 아니다)
+function adoptServerImageTable(raw) {
+  const table = normalizeImageTable(raw);
+  Object.keys(table).forEach(key => {
+    const url = table[key];
+    if (!imageStore.has(key)) imageStore.set(key, url);
+    if (!imageKeyByUrl.has(url)) imageKeyByUrl.set(url, key);
+    uploadedImageKeys.add(key);
+  });
+  return table;
+}
+
+// 백업 파일(.json)에서 불러온 사진표 등록.
+// 파일은 서버에 없는 사진일 수 있으므로 업로드 대상에서 빼지 않고,
+// 기존 번호 키와 내용이 다르면 내용 기반 새 키로 옮겨 서버 사진을 덮어쓰지 않게 한다.
+function adoptImportedImageTable(raw) {
+  const table = normalizeImageTable(raw);
+  Object.keys(table).forEach(key => {
+    const url = table[key];
+    const knownKey = imageKeyByUrl.get(url);
+    if (knownKey && imageStore.get(knownKey) === url) return; // 이미 아는 같은 사진
+    if (imageStore.has(key) && imageStore.get(key) !== url) {
+      const nk = contentKey(url);
+      imageStore.set(nk, url);
+      imageKeyByUrl.set(url, nk);
+      return;
+    }
+    imageStore.set(key, url);
+    imageKeyByUrl.set(url, key);
+  });
+  return table;
+}
+
+// state 안의 '@img:<key>' 참조가 가리키는 사진 키 모으기 (쓰이지 않는 사진 정리용)
+function collectUsedImageKeys(packed) {
+  const used = new Set();
+  const refKey = u => (typeof u === 'string' && u.startsWith('@img:')) ? u.slice(5) : null;
+  const scanExpense = e => {
+    if (!e || typeof e !== 'object') return;
+    if (Array.isArray(e.receiptImgs)) e.receiptImgs.forEach(u => { const k = refKey(u); if (k !== null) used.add(k); });
+    const k = refKey(e.receiptImg);
+    if (k !== null) used.add(k);
   };
+  const scanState = st => {
+    if (!st || !Array.isArray(st.expenses)) return;
+    st.expenses.forEach(scanExpense);
+  };
+  if (packed && packed.state) scanState(packed.state);
+  if (packed && Array.isArray(packed.snaps)) packed.snaps.forEach(s => scanState(s && s.data));
+  return used;
+}
+
+// 서버 저장용으로 state 를 줄인다. 같은 사진은 한 번만(키 하나) 참조한다.
+function packForServer() {
+  const toRef = u => (typeof u === 'string' && u.startsWith('data:image')) ? '@img:' + imageKeyFor(u) : u;
   const pack = st => {
     if (!st || !Array.isArray(st.expenses)) return st;
     return { ...st, expenses: st.expenses.map(e => {
@@ -2041,7 +2134,11 @@ function packForServer() {
       return o;
     }) };
   };
-  return { state: pack(state), snaps: backupSnapshots.map(s => ({ ...s, data: pack(s.data) })), table };
+  const packedState = pack(state);
+  const packedSnaps = backupSnapshots.map(s => ({ ...s, data: pack(s.data) }));
+  const packed = { state: packedState, snaps: packedSnaps };
+  packed.usedKeys = collectUsedImageKeys(packed);
+  return packed;
 }
 
 const PW_KEY = 'church_budget_restore_pw_v1' + DB_SUFFIX;
@@ -2320,48 +2417,119 @@ function isUserEditing() {
   return false;
 }
 
-/* ================= 서버 저장 (실제 PUT 은 여기서 한 번만) ================= */
-function putToServer() {
+/* ================= 서버 저장 =================
+   저장 요청은 세 갈래로 나뉜다.
+   1) 새 사진 → PUT /imageTable/<key>.json  (사진 한 장씩, 이미 올린 사진은 다시 보내지 않음)
+   2) state·snapshots → PUT /state.json, /snapshots.json  (배열이 줄어들 때 서버에 옛 항목이 남지 않도록 통째 교체)
+      ※ PATCH 는 깊은 병합이라 expenses 같은 배열이 짧아지면 뒤쪽 항목이 서버에 그대로 남는다(유령 지출·유령 영수증).
+        그래서 배열을 담은 두 값만 PUT 으로 교체하고, imageTable 은 어느 경우에도 다시 보내지 않는다.
+   3) 그 밖의 작은 값 → PATCH /church_budget_system<부서>.json  { changeLog, restorePw, clientId, updatedAt }
+   updatedAt 을 마지막에 올려 다른 PC의 실시간 동기화(EventSource)를 깨운다. */
+function putJson(url, value) {
+  return fetch(url, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(value)
+  }).then(res => res.ok).catch(() => false);
+}
+
+function patchJson(url, value) {
+  return fetch(url, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(value)
+  }).then(res => res.ok).catch(() => false);
+}
+
+// 사진 한 장만 서버에 저장 (같은 키면 덮어쓰기 — 내용이 같으니 결과도 같다)
+async function uploadImageToServer(base, key) {
+  const url = imageStore.get(key);
+  if (typeof url !== 'string' || !url.startsWith('data:image')) return true;
+  const ok = await putJson(`${base}/imageTable/${encodeURIComponent(key)}.json`, url);
+  if (ok) uploadedImageKeys.add(key);
+  return ok;
+}
+
+// 서버에서 더 이상 쓰지 않는 사진 지우기 (지출·백업 어디에서도 참조하지 않는 사진만)
+async function removeUnusedImages(base, usedKeys) {
+  if (!remoteLoaded) return; // 서버 내용을 한 번도 못 받았다면 지우지 않는다(사진을 통째로 날리는 사고 방지)
+  const doomed = [];
+  imageStore.forEach((url, key) => { if (!usedKeys.has(key)) doomed.push(key); });
+  for (let i = 0; i < doomed.length; i++) {
+    const key = doomed[i];
+    let ok = false;
+    try {
+      const res = await fetch(`${base}/imageTable/${encodeURIComponent(key)}.json`, { method: 'DELETE' });
+      ok = res.ok;
+    } catch (e) { ok = false; }
+    if (!ok) continue;
+    const url = imageStore.get(key);
+    imageStore.delete(key);
+    uploadedImageKeys.delete(key);
+    if (url && imageKeyByUrl.get(url) === key) imageKeyByUrl.delete(url);
+  }
+}
+
+async function putToServer() {
+  const ts = Date.now();
+  const sendVersion = dirtyVersion;
+  const prevRemoteTs = lastRemoteUpdatedAt;
+  const prevOwnTs = lastOwnSaveTs;
+  lastRemoteUpdatedAt = ts;
+  lastOwnSaveTs = ts;
+  pendingSaves++;
+  const base = `${FIREBASE_DB_URL}/church_budget_system${DB_SUFFIX}`;
+  let stage = '사진';
   try {
-    const ts = Date.now();
-    const sendVersion = dirtyVersion;
-    lastRemoteUpdatedAt = ts;
-    lastOwnSaveTs = ts;
-    pendingSaves++;
     const packed = packForServer();
-    fetch(`${FIREBASE_DB_URL}/church_budget_system${DB_SUFFIX}.json`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        state: packed.state,
-        snapshots: packed.snaps,
-        imageTable: packed.table,
-        changeLog: changeLog,
-        restorePw: restorePw || false,
-        clientId: CLIENT_ID,
-        updatedAt: ts
-      })
-    }).then(res => {
-      pendingSaves = Math.max(0, pendingSaves - 1);
-      if (!res.ok) {
+
+    // 1) 새로 추가·수정된 사진만 개별 업로드 (실패하면 state 는 올리지 않는다 — 사진 없는 참조를 남기지 않기 위해)
+    const pendingKeys = [];
+    imageStore.forEach((url, key) => { if (!uploadedImageKeys.has(key)) pendingKeys.push(key); });
+    for (let i = 0; i < pendingKeys.length; i++) {
+      const ok = await uploadImageToServer(base, pendingKeys[i]);
+      if (!ok) {
+        // 서버에 아무것도 쓰지 못했으므로 '저장한 시각'도 되돌린다 (다음 저장이 충돌 확인을 다시 하도록)
+        lastRemoteUpdatedAt = prevRemoteTs;
+        lastOwnSaveTs = prevOwnTs;
         saveFailed = true;
         updBanner();
-        showToast('서버 저장 실패 (' + res.status + ') - 다른 PC에 반영되지 않았습니다.');
+        showToast('영수증 사진 업로드에 실패했습니다 (' + (i + 1) + '/' + pendingKeys.length + '). 잠시 후 자동으로 다시 시도합니다.');
         return;
       }
-      if (sendVersion > savedVersion) savedVersion = sendVersion;
-      saveFailed = false;
-      updBanner();
-      showToast('서버 저장 완료 ✓ (이제 새로고침해도 안전합니다)');
-    }).catch(() => {
-      pendingSaves = Math.max(0, pendingSaves - 1);
-      saveFailed = true;
-      updBanner();
-      showToast('서버 저장 실패 - 인터넷 연결을 확인하세요. 다른 PC에 반영되지 않았습니다.');
+    }
+
+    // 2) 회계 데이터·백업 기록 교체 (imageTable 은 보내지 않는다)
+    stage = '회계 데이터';
+    if (!(await putJson(`${base}/state.json`, packed.state))) throw new Error('state');
+    if (!(await putJson(`${base}/snapshots.json`, packed.snaps))) throw new Error('snapshots');
+
+    // 3) 그 밖의 값 + 갱신 시각 (다른 PC에 알리는 신호)
+    stage = '동기화 정보';
+    const metaOk = await patchJson(`${base}.json`, {
+      changeLog: changeLog,
+      restorePw: restorePw || false,
+      clientId: CLIENT_ID,
+      updatedAt: ts
     });
+    if (!metaOk) throw new Error('meta');
+
+    if (sendVersion > savedVersion) savedVersion = sendVersion;
+    saveFailed = false;
+    updBanner();
+    showToast('서버 저장 완료 ✓ (이제 새로고침해도 안전합니다)');
+
+    // 4) 지출·백업에서 빠진 사진은 서버에서도 정리한다 (저장을 막지 않도록 뒤에서 조용히)
+    removeUnusedImages(base, packed.usedKeys);
   } catch (e) {
+    // 실패했으면 '저장한 시각'을 되돌린다 — 다음 저장이 다른 PC의 최신 내용과 겹치지 않게 다시 확인하도록
+    lastRemoteUpdatedAt = prevRemoteTs;
+    lastOwnSaveTs = prevOwnTs;
+    saveFailed = true;
+    updBanner();
+    showToast('서버 저장 실패 (' + stage + ') - 인터넷 연결을 확인하세요. 자동으로 다시 시도합니다.');
+  } finally {
     pendingSaves = Math.max(0, pendingSaves - 1);
-    showToast('서버 저장 중 오류가 발생했습니다: ' + e.message);
   }
 }
 
@@ -2382,7 +2550,7 @@ async function saveToFirebase(options) {
   if (window.__forceSave) window.__forceSave = false;
   if (forced) {
     pendingConflict = null;
-    putToServer();
+    await putToServer();
     return;
   }
   if (conflictChecking) { conflictRetry = true; return; }
@@ -2412,9 +2580,9 @@ async function saveToFirebase(options) {
       pendingConflict = null;
       hideSyncNotice();
     }
-    putToServer();
+    await putToServer();
   } catch (e) {
-    putToServer();
+    await putToServer();
   } finally {
     pendingSaves = Math.max(0, pendingSaves - 1);
     conflictChecking = false;
@@ -2501,9 +2669,12 @@ async function loadFromFirebase(fromRemoteEvent) {
     if (!res.ok) return;
     remoteLoaded = true;
     const remote = await res.json();
-    if (remote && Array.isArray(remote.imageTable)) {
-      resolveImgRefs(remote.state, remote.imageTable);
-      if (Array.isArray(remote.snapshots)) remote.snapshots.forEach(s => resolveImgRefs(s && s.data, remote.imageTable));
+    if (remote) {
+      // imageTable 은 예전 데이터가 배열([사진, 사진, ...])이고, 새 데이터는 { 키: 사진 } 객체다.
+      // 둘 다 읽어서 '@img:0'(예전 참조)과 '@img:h...'(새 참조) 모두 같은 방식으로 풀어 준다.
+      const table = adoptServerImageTable(remote.imageTable);
+      resolveImgRefs(remote.state, table);
+      if (Array.isArray(remote.snapshots)) remote.snapshots.forEach(s => resolveImgRefs(s && s.data, table));
     }
     if (remote && typeof remote.updatedAt === 'number' && remote.updatedAt > lastRemoteUpdatedAt) lastRemoteUpdatedAt = remote.updatedAt;
     // 내가 방금 저장한 내용이면 무시
@@ -2923,30 +3094,89 @@ window.deleteSnapshot = function(snapshotId) {
   showToast('백업 기록이 삭제되었습니다.');
 };
 
+/* ================= 영수증 사진 압축 ================= */
+// 영수증은 '글자가 읽히는 정도'가 중요해서 최대 1280px · JPEG 0.75 로 줄인다.
+// (휴대폰 원본 3~5MB → 보통 100~250KB) 그림을 못 읽거나 canvas 가 막혀 있으면 원본을 그대로 쓴다.
+const RECEIPT_MAX_DIM = 1280;
+const RECEIPT_JPEG_QUALITY = 0.75;
+const RECEIPT_TARGET_BYTES = 400 * 1024; // 이보다 크면 한 단계 더 줄인다
+
+function dataUrlBytes(url) {
+  if (typeof url !== 'string') return 0;
+  const comma = url.indexOf(',');
+  if (comma < 0) return url.length;
+  const b64 = url.slice(comma + 1);
+  let pad = 0;
+  if (b64.endsWith('==')) pad = 2;
+  else if (b64.endsWith('=')) pad = 1;
+  return Math.max(0, Math.floor(b64.length * 3 / 4) - pad);
+}
+
 function compressDataUrl(url, maxDim, quality) {
   return new Promise(resolve => {
-    const img = new Image();
-    img.onload = () => {
-      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-      const w = Math.max(1, Math.round(img.width * scale));
-      const h = Math.max(1, Math.round(img.height * scale));
-      const canvas = document.createElement('canvas');
-      canvas.width = w; canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(img, 0, 0, w, h);
-      const out = canvas.toDataURL('image/jpeg', quality);
-      resolve(out.length < url.length ? out : url);
+    if (typeof url !== 'string' || !url.startsWith('data:image')) { resolve(url); return; }
+    let done = false;
+    let timer = null;
+    const finish = v => {
+      if (done) return;
+      done = true;
+      if (timer) clearTimeout(timer);
+      resolve(typeof v === 'string' && v ? v : url);
     };
-    img.onerror = () => resolve(url);
-    img.src = url;
+    // 그림 디코드가 끝나지 않는 경우에도 입력이 멈추지 않도록 안전장치
+    timer = setTimeout(() => finish(url), 8000);
+    try {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const iw = img.naturalWidth || img.width || 0;
+          const ih = img.naturalHeight || img.height || 0;
+          if (!iw || !ih) { finish(url); return; }
+          const scale = Math.min(1, maxDim / Math.max(iw, ih));
+          const w = Math.max(1, Math.round(iw * scale));
+          const h = Math.max(1, Math.round(ih * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) { finish(url); return; }
+          // 투명 PNG 영수증이 검게 나오지 않도록 흰색 바탕을 깔고 그린다
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          const out = canvas.toDataURL('image/jpeg', quality);
+          finish((typeof out === 'string' && out.startsWith('data:image') && out.length < url.length) ? out : url);
+        } catch (e) { finish(url); }
+      };
+      img.onerror = () => finish(url);
+      img.src = url;
+    } catch (e) { finish(url); }
   });
+}
+
+// 영수증 한 장 압축: 1280px/0.75 로 시작해, 아직 크면 화질을 한두 단계 더 낮춘다.
+async function compressReceiptImage(url) {
+  let out;
+  try { out = await compressDataUrl(url, RECEIPT_MAX_DIM, RECEIPT_JPEG_QUALITY); } catch (e) { out = url; }
+  const steps = [[RECEIPT_MAX_DIM, 0.62], [1000, 0.6]];
+  for (let i = 0; i < steps.length && dataUrlBytes(out) > RECEIPT_TARGET_BYTES; i++) {
+    let smaller;
+    try { smaller = await compressDataUrl(out, steps[i][0], steps[i][1]); } catch (e) { break; }
+    if (dataUrlBytes(smaller) >= dataUrlBytes(out)) break;
+    out = smaller;
+  }
+  return out;
 }
 
 function resolveImgRefs(st, table) {
   if (!st || !Array.isArray(st.expenses)) return st;
-  const f = u => (typeof u === 'string' && u.startsWith('@img:')) ? (table[+u.slice(5)] || '') : u;
+  const t = table || {};
+  const f = u => {
+    if (typeof u !== 'string' || !u.startsWith('@img:')) return u;
+    const key = u.slice(5);
+    let v = t[key];
+    if (v === undefined) v = t[+key]; // 예전 사진표(배열) 호환
+    return (typeof v === 'string' && v) ? v : '';
+  };
   st.expenses.forEach(e => {
     if (Array.isArray(e.receiptImgs)) e.receiptImgs = e.receiptImgs.map(f);
     if (e.receiptImg) e.receiptImg = f(e.receiptImg);
@@ -3009,8 +3239,9 @@ window.importBackupFile = function(inputEl) {
   reader.onload = function(evt) {
     try {
       const imported = JSON.parse(evt.target.result);
-      if (Array.isArray(imported.imageTable)) {
-        const table = imported.imageTable;
+      if (imported.imageTable) {
+        // 파일 사진표(배열 또는 객체)를 이 브라우저 사진 저장소에 등록한다
+        const table = adoptImportedImageTable(imported.imageTable);
         resolveImgRefs(imported.currentState, table);
         resolveImgRefs(imported.state, table);
         if (Array.isArray(imported.snapshots)) imported.snapshots.forEach(s => resolveImgRefs(s && s.data, table));
@@ -3605,18 +3836,34 @@ window.handleSubReceiptMultiSelect = function(inputEl) {
   const files = Array.from(inputEl.files || []);
   if (files.length === 0) return;
 
+  // 고른 순서대로 담는다 (압축이 늦게 끝난 사진이 순서를 바꾸지 않도록)
+  const baseList = currentSubReceiptDataUrls.slice();
+  const slots = new Array(files.length).fill(null);
   let loaded = 0;
-  files.forEach(file => {
+  let finished = false;
+
+  const finishAll = () => {
+    if (finished) return;
+    finished = true;
+    currentSubReceiptDataUrls = baseList.concat(slots.filter(Boolean));
+    renderSubMultiPreview();
+  };
+  const onOne = (idx, url) => {
+    slots[idx] = url;
+    loaded++;
+    if (loaded === files.length) finishAll();
+  };
+
+  showToast('영수증 사진을 압축하는 중... (' + files.length + '장)');
+  files.forEach((file, idx) => {
     const reader = new FileReader();
     reader.onload = async function(evt) {
-      const small = await compressDataUrl(evt.target.result, 1600, 0.78);
-      currentSubReceiptDataUrls.push(small);
-      loaded++;
-      if (loaded === files.length) {
-        renderSubMultiPreview();
-      }
+      let small = evt.target.result;
+      try { small = await compressReceiptImage(small); } catch (e) {}
+      onOne(idx, small);
     };
-    reader.readAsDataURL(file);
+    reader.onerror = function() { onOne(idx, null); };
+    try { reader.readAsDataURL(file); } catch (e) { onOne(idx, null); }
   });
   inputEl.value = '';
 };
