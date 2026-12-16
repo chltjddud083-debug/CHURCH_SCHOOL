@@ -124,6 +124,7 @@
         };
         bar.appendChild(b);
       });
+      if (C.noticeAdminBar) C.noticeAdminBar(wrap, u);
       wrap.appendChild(bar);
     } else if (tab !== 'home' && tab !== 'members') {
       var body = el('div', '', undefined, 'ch-card');
@@ -142,6 +143,8 @@
       wrap.appendChild(body);
     }
     root.appendChild(wrap);
+    /* 유초등부 화면에 들어오면 아직 확인하지 않은 전체공지를 팝업으로 보여준다 */
+    if (u && tab !== 'home' && tab !== 'members' && C.noticeCheck) C.noticeCheck(u);
   }
   C.hubView = hubView;
 

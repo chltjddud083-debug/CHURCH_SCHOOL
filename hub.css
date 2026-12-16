@@ -457,3 +457,35 @@
 .ch-deptscope.dept-kinder .ch-tal input.nt,
 .ch-deptscope.dept-kinder .ch-tal .aw { border-color: #fde68a; }
 .ch-deptscope.dept-kinder .ch-tal .aw.on { border-color: #facc15; background: #fef3c7; color: #422006; }
+
+/* ===== 유초등부 전체공지: 관리자 버튼 · 공지 팝업 · 작성/수정 모달 ===== */
+.ch-notice-admbar { display: flex; margin: 0 0 8px; }
+.ch-notice-admbtn { width: 100%; min-height: 42px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 10px; border-radius: 12px; border: 2px solid #fdba74; background: #fff7ed; color: #9a3412; font-family: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.ch-notice-admbtn:active { transform: scale(.99); }
+.ch-notice-admbtn .s { font-size: 11.5px; font-weight: 600; opacity: .75; white-space: nowrap; }
+.ch-modal-ov { position: fixed; inset: 0; z-index: 100050; background: rgba(15,23,42,.55); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+.ch-notice-card { width: min(100%, 430px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 18px 50px rgba(15,23,42,.35); border: 1px solid #bfdbfe; font-family: inherit; }
+.ch-notice-hd { flex: 0 0 auto; background: linear-gradient(135deg, #1d4ed8, #3b82f6); color: #fff; padding: 14px 18px 12px; }
+.ch-notice-tag { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 800; letter-spacing: .2px; }
+.ch-notice-date { font-size: 11.5px; font-weight: 500; opacity: .88; white-space: nowrap; }
+.ch-notice-sub { margin-top: 3px; font-size: 12px; font-weight: 500; opacity: .9; }
+.ch-notice-x { border: 0; background: rgba(255,255,255,.18); color: #fff; width: 30px; height: 30px; border-radius: 50%; font-size: 15px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+.ch-notice-bodywrap { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 18px 18px 6px; -webkit-overflow-scrolling: touch; }
+.ch-notice-title { margin: 0 0 10px; font-size: 20px; font-weight: 800; color: #0f172a; line-height: 1.35; word-break: break-word; }
+.ch-notice-content { font-size: 15.5px; line-height: 1.7; color: #1e293b; white-space: pre-wrap; word-break: break-word; }
+.ch-notice-foot { flex: 0 0 auto; padding: 12px 18px 16px; display: flex; flex-direction: column; gap: 8px; }
+.ch-notice-hint { font-size: 12px; color: #64748b; text-align: center; line-height: 1.4; }
+.ch-notice-ok { width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: linear-gradient(180deg, #3b82f6, #2563eb); color: #fff; font-family: inherit; font-size: 17px; font-weight: 800; cursor: pointer; box-shadow: 0 3px 10px rgba(37,99,235,.3); }
+.ch-notice-ok:disabled { opacity: .6; }
+.ch-notice-admin-card .ch-notice-bodywrap { padding: 14px 16px 4px; }
+.ch-notice-status { font-size: 12.5px; font-weight: 700; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 6px 9px; margin-bottom: 10px; }
+.ch-notice-lb { display: block; font-size: 12.5px; font-weight: 700; color: #475569; margin: 6px 0 3px; }
+.ch-notice-admin-card .ch-input { margin-bottom: 6px; font-size: 15px; }
+.ch-notice-admin-card textarea.ch-input { resize: vertical; line-height: 1.55; }
+.ch-notice-note { font-size: 11.5px; color: #64748b; line-height: 1.4; margin: 2px 0 4px; }
+.ch-notice-msg { min-height: 18px; font-size: 12.5px; color: #b91c1c; font-weight: 600; }
+.ch-notice-adm-acts { display: flex; gap: 8px; }
+.ch-notice-adm-acts .ch-btn { flex: 1 1 0; min-width: 0; padding: 9px 4px; font-size: 13.5px; white-space: nowrap; }
+.ch-notice-adm-acts.has-del { display: grid; grid-template-columns: 1fr 1fr; }
+.ch-notice-adm-acts.has-del #chNoticeSave { grid-column: 1 / -1; }
+.ch-notice-toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 100060; background: #1e293b; color: #fff; font-size: 13.5px; font-weight: 600; padding: 10px 16px; border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: 90vw; text-align: center; box-sizing: border-box; }
