@@ -239,14 +239,14 @@
 
   /* 2027년 공과표: 첫 일요일(1/3)=1과, 이후 주 순서대로 (유치부=kinder, 초등부=elem) */
   var LESSONS = (function () {
-    var L = '친구야 안녕|학년을 시작하며\n나는 교회학교가 좋아요|하나님의 말씀 성경\n보이지 않는 하나님|천지창조\n나를 사랑하시는 하나님|사람의 창조\n성경은 하나님이 보내신 편지|죄를 지은 아담과 하와\n빛을 만드신 하나님|가죽옷을 입혀 주셨어요\n하늘을 만드신 하나님|가인과 아벨의 제사\n땅에는 나무와 꽃들이 있어요|노아의 방주\n해와 달과 별을 만드신 하나님|무지개와 하나님의 약속\n새를 만드신 하나님|바벨탑\n물고기를 만드신 하나님|하나님을 경외한 욥\n땅에는 동물들이 살아요|아브라함을 부르신 하나님\n하나님은 흙으로 사람을 만드셨어요|아브라함의 조카 롯\n에덴동산|이삭을 바친 아브라함\n방주에 타세요|오래 참은 이삭\n바벨탑을 쌓았어요|하나님의 축복을 버린 에서\n하나님 말씀을 따른 아브람|하나님과 씨름한 야곱\n이삭을 바친 아브라함|총리가 된 요셉\n쌍둥이 형제 에서와 야곱|형들을 용서한 요셉\n총리가 된 요셉|보호를 받은 아기 모세\n물에서 건진 모세|애굽에 재앙을 내리신 하나님\n열가지 재앙|하나님의 유월절\n홍해를 건넜어요|홍해를 가르신 하나님\n광야에서 지켜주신 하나님|하늘에서 내려 온 만나\n하나님을 의지한 여호수아와 갈렙|하나님께서 주신 율법\n무너진 여리고성|금송아지를 숭배한 이스라엘 백성\n믿음의 승리자 기드온|성막을 지은 이스라엘 백성\n힘을 잃은 삼손|죄를 용서받는 제사\n말씀을 따르지 않은 사울 왕|정탐꾼들의 보고\n용감한 다윗|놋뱀을 바라봄\n다윗과 요나단|새 지도자 여호수아\n지혜의 왕 솔로몬|요단강을 건너감\n선지자 엘리야|무너진 여리고 성벽\n기도하는 다니엘|아간의 범죄\n물고기 뱃속에 갇힌 요나|가나안을 정복한 이스라엘\n말씀대로 예수님께서 태어나셨어요|도피성\n지혜로우신 예수님|섬길 자를 택하라\n시험을 이기신 예수님|이스라엘을 구한 사사\n예수님께서는 어린이를 사랑하세요|기드온과 삼백용사\n물로 포도주를 만드셨어요|사사 삼손\n예수님께서 아픈 사람을 고쳐 주셨어요|룻의 믿음\n많은 사람을 먹이셨어요|사무엘을 부르신 하나님\n거친 바다를 잔잔하게 하셨어요|사울의 불순종\n죽은 나사로를 살리셨어요|골리앗을 죽인 다윗\n다시 찾은 아들|다윗과 요나단의 우정\n삭개오는 예수님을 만났어요|사울의 목숨을 살려준 다윗\n예수님께서 제자의 발을 씻기셨어요|왕이 된 다윗\n고난 받으신 예수님|다윗과 절뚝발이 왕자\n예수님께서 다시 살아나셨어요|지혜를 구한 솔로몬\n다시 오실 예수님|성전을 지은 솔로몬\n천국|나누어진 나라\n하나님 감사해요|학년을 마치며'.split('\n');
+    var L = '1과 친구야 안녕|1과 학년을 시작하며\n2과 나는 교회학교가 좋아요|2과 하나님의 말씀 성경\n3과 보이지 않는 하나님|3과 천지창조\n4과 나를 사랑하시는 하나님|4과 사람의 창조\n5과 성경은 하나님이 보내신 편지|5과 죄를 지은 아담과 하와\n6과 빛을 만드신 하나님|6과 가죽옷을 입혀 주셨어요\n7과 하늘을 만드신 하나님|7과 가인과 아벨의 제사\n8과 땅에는 나무와 꽃들이 있어요|8과 노아의 방주\n9과 해와 달과 별을 만드신 하나님|9과 무지개와 하나님의 약속\n10과 새를 만드신 하나님|10과 바벨탑\n11과 물고기를 만드신 하나님|11과 하나님을 경외한 욥\n12과 땅에는 동물들이 살아요|12과 아브라함을 부르신 하나님\n13과 하나님은 흙으로 사람을 만드셨어요|13과 아브라함의 조카 롯\n14과 에덴동산|14과 이삭을 바친 아브라함\n15과 방주에 타세요|15과 오래 참은 이삭\n16과 바벨탑을 쌓았어요|16과 하나님의 축복을 버린 에서\n17과 하나님 말씀을 따른 아브람|17과 하나님과 씨름한 야곱\n18과 이삭을 바친 아브라함|18과 총리가 된 요셉\n19과 쌍둥이 형제 에서와 야곱|19과 형들을 용서한 요셉\n20과 총리가 된 요셉|20과 보호를 받은 아기 모세\n21과 물에서 건진 모세|21과 애굽에 재앙을 내리신 하나님\n22과 열가지 재앙|22과 하나님의 유월절\n23과 홍해를 건넜어요|23과 홍해를 가르신 하나님\n24과 광야에서 지켜주신 하나님|24과 하늘에서 내려 온 만나\n25과 하나님을 의지한 여호수아와 갈렙|25과 하나님께서 주신 율법\n26과 무너진 여리고성|26과 금송아지를 숭배한 이스라엘 백성\n27과 믿음의 승리자 기드온|27과 성막을 지은 이스라엘 백성\n28과 힘을 잃은 삼손|28과 죄를 용서받는 제사\n29과 말씀을 따르지 않은 사울 왕|29과 정탐꾼들의 보고\n30과 용감한 다윗|30과 놋뱀을 바라봄\n31과 다윗과 요나단|31과 새 지도자 여호수아\n32과 지혜의 왕 솔로몬|32과 요단강을 건너감\n33과 선지자 엘리야|33과 무너진 여리고 성벽\n34과 기도하는 다니엘|34과 아간의 범죄\n35과 물고기 뱃속에 갇힌 요나|35과 가나안을 정복한 이스라엘\n36과 말씀대로 예수님께서 태어나셨어요|36과 도피성\n37과 지혜로우신 예수님|37과 섬길 자를 택하라\n38과 시험을 이기신 예수님|38과 이스라엘을 구한 사사\n39과 예수님께서는 어린이를 사랑하세요|39과 기드온과 삼백용사\n40과 물로 포도주를 만드셨어요|40과 사사 삼손\n41과 예수님께서 아픈 사람을 고쳐 주셨어요|41과 룻의 믿음\n42과 많은 사람을 먹이셨어요|42과 사무엘을 부르신 하나님\n43과 거친 바다를 잔잔하게 하셨어요|43과 사울의 불순종\n44과 죽은 나사로를 살리셨어요|44과 골리앗을 죽인 다윗\n45과 다시 찾은 아들|45과 다윗과 요나단의 우정\n46과 삭개오는 예수님을 만났어요|46과 사울의 목숨을 살려준 다윗\n47과 예수님께서 제자의 발을 씻기셨어요|47과 왕이 된 다윗\n48과 고난 받으신 예수님|48과 다윗과 절뚝발이 왕자\n49과 예수님께서 다시 살아나셨어요|49과 지혜를 구한 솔로몬\n50과 다시 오실 예수님|50과 성전을 지은 솔로몬\n51과 천국|51과 나누어진 나라\n52과 하나님 감사해요|52과 학년을 마치며'.split('\n');
     return L.map(function (s) { var p = s.split('|'); return { kinder: p[0], elem: p[1] }; });
   })();
   /* 2026·2028년 초등부(6학년 과정) 공과표: 그 해 첫 일요일(1/4·1/2)=1과, 이후 주 순서대로. 유치부는 해당 없음(빈칸) */
-  var LESSONS_6TH = '학년을 시작하며|엘리야를 돌보신 하나님|갈멜산의 대결|엘리야를 따른 엘리사|엘리사를 대접한 수넴여인|깨끗해진 나아만|게하시의 탐심|눈에 보이지 않는 하나님의 군대|기쁜 소식을 전한 문둥병자|물고기 뱃속의 요나|이스라엘의 멸망|히스기야왕의 기도|예수님을 예언한 이사야|성경책을 발견한 요시아|눈물의 선지자 예레미야|포로로 잡혀간 유다|뜻을 정한 다니엘|다니엘의 세친구|벽에 쓰인 글씨|사자굴에서 살아나온 다니엘|기쁘게 돌아온 하나님의 백성|율법을 가르친 에스라|성전을 재건한 느헤미아|자기 백성을 구한 에스더|베들레헴에서 태어나신 예수님|성전의 예수님|침례 요한의 외침|침례를 받으신 예수님|광야에서의 세가지 시험|기도하신 예수님|제자를 부르신 예수님|전도하신 예수님|나사로를 살리신 예수님|오천명을 먹이신 예수님|과부의 두렙돈(헌금)|발을 씻기신 예수님|부자와 나사로(천국과 지옥)|선한 사마리아인|겟세마네의 기도|구원을 이루신 예수님|살아나신 예수님|다시 오실 예수님|포도나무의 비유|예수님을 증거한 베드로|빌립의 전도|변화된 바울|고넬료 가족에게 전해진 복음|이방인에게 복음을 전한 바울|하나님의 사람 디모데|성령의 열매|새 하늘과 새 땅|학년을 마치며'.split('|');
+  var LESSONS_6TH = '1과 학년을 시작하며|2과 엘리야를 돌보신 하나님|3과 갈멜산의 대결|4과 엘리야를 따른 엘리사|5과 엘리사를 대접한 수넴여인|6과 깨끗해진 나아만|7과 게하시의 탐심|8과 눈에 보이지 않는 하나님의 군대|9과 기쁜 소식을 전한 문둥병자|10과 물고기 뱃속의 요나|11과 이스라엘의 멸망|12과 히스기야왕의 기도|13과 예수님을 예언한 이사야|14과 성경책을 발견한 요시아|15과 눈물의 선지자 예레미야|16과 포로로 잡혀간 유다|17과 뜻을 정한 다니엘|18과 다니엘의 세친구|19과 벽에 쓰인 글씨|20과 사자굴에서 살아나온 다니엘|21과 기쁘게 돌아온 하나님의 백성|22과 율법을 가르친 에스라|23과 성전을 재건한 느헤미아|24과 자기 백성을 구한 에스더|25과 베들레헴에서 태어나신 예수님|26과 성전의 예수님|27과 침례 요한의 외침|28과 침례를 받으신 예수님|29과 광야에서의 세가지 시험|30과 기도하신 예수님|31과 제자를 부르신 예수님|32과 전도하신 예수님|33과 나사로를 살리신 예수님|34과 오천명을 먹이신 예수님|35과 과부의 두렙돈(헌금)|36과 발을 씻기신 예수님|37과 부자와 나사로(천국과 지옥)|38과 선한 사마리아인|39과 겟세마네의 기도|40과 구원을 이루신 예수님|41과 살아나신 예수님|42과 다시 오실 예수님|43과 포도나무의 비유|44과 예수님을 증거한 베드로|45과 빌립의 전도|46과 변화된 바울|47과 고넬료 가족에게 전해진 복음|48과 이방인에게 복음을 전한 바울|49과 하나님의 사람 디모데|50과 성령의 열매|51과 새 하늘과 새 땅|52과 학년을 마치며'.split('|');
   /* 찬율(곡명1) 제목 (찬율계획표 K열): 2027년=5학년 과정(R5~R56), 2026·2028년=6학년 과정(R60~R111) */
-  var HYMNS_5TH = '싱글 벙글|말씀은 편지|맨 처음에 하나님은|옛날 옛적 하나님|선악과|예수님의 보혈로|어리석은 자|뚝딱 뚝딱|하나님의 약속은|바벨탑|욥 이야기|주님만 따라갈래|어떤 길로 갈까|나 주의 믿음 갖고|나의 입술의 모든 말과|어리석은 자|하나님 우리와|우리에게 향하신|용서하는 아이|날 도우시네|열 재앙 이야기|오 우리 영혼이|열려라 바다야|날 도우시네|아름다운 마음들이 모여서|악마사탄|호산나|그 나라 갈 때에|주님과 담대히 나아가|눈 깜짝할 사이에|손을 높이 들고|나 주의 믿음 갖고|무너진 여리고 성|악마사탄|내 하나님은|오직 한길|주님만 생각할래|날 도우시네|호산나|노아 할아버지(2절만)|주님만 생각할래|정말 즐거워|마귀는 도망갔네|꼬마 다윗|문을 열어요|내 마음 내 믿음|왕왕왕|예수님처럼|나의 한가지 소원|아름다운 마음들이|늘 조심해|내 마음에 사랑이'.split('|');
-  var HYMNS_6TH = '아름다운 마음들이 모여서|내가 산을 향하여|주님과 담대히|아름다운 사랑을 나눠요|사랑은 참으로 버리는 것|예수님의 보혈|악마사탄|나 주의 믿음 갖고|복음 들고 산을 넘는 자|가라 가라 세상을 향해|어리석은 자|들어주소서|알고 싶어요|성경 말씀 너무 사랑해|우리에게 향하신|어떤 길로 갈까|주님만 생각할래|나 주의 믿음 갖고|와와 찬양|다니엘|내 하나님은|들어봐요 예수님의 음성|난 여호와로 즐거워하리|내 마음 내 믿음|예수님 날 사랑하사|나의 한 가지 소원|복음 들고 산을 넘는 자|나는 하나님의 것|마귀는 도망갔네|들어주소서,기도|예수님께서 부르셨어요|가라 가라 세상을 향해|살아난 나사로|다섯개 밖에 없어요|예수님처럼|아름다운 마음들이|어떤 길로 갈까|와와송|기도할 수 있는데|예수님의 보혈|예수님 맞을 준비됐나|이 세상의 예수님|아름다운 사랑을 나눠요|알고 싶어요|스톱 들어보세요|나는 하나님의 것|사랑의 띠|하나님 말씀으로|예수님처럼|내 마음 내 믿음|그 나라 갈 때에|나는야 친구되신'.split('|');
+  var HYMNS_5TH = '5장 싱글 벙글|11장 말씀은 편지|119장 맨 처음에 하나님은|50장 옛날 옛적 하나님|96장 선악과|141장 예수님의 보혈로|12장 어리석은 자|20장 뚝딱 뚝딱|101장 하나님의 약속은|92장 바벨탑|94장 욥 이야기|42장 주님만 따라갈래|63장 어떤 길로 갈까|166장 나 주의 믿음 갖고|147장 나의 입술의 모든 말과|12장 어리석은 자|134장 하나님 우리와|88장 우리에게 향하신|113장 용서하는 아이|89장 날 도우시네|24장 열 재앙 이야기|144장 오 우리 영혼이|25장 열려라 바다야|89장 날 도우시네|57장 아름다운 마음들이 모여서|38장 악마사탄|192장 호산나|61장 그 나라 갈 때에|180장 주님과 담대히 나아가|138장 눈 깜짝할 사이에|186장 손을 높이 들고|166장 나 주의 믿음 갖고|27장 무너진 여리고 성|38장 악마사탄|55장 내 하나님은|87장 오직 한길|42장 주님만 생각할래|89장 날 도우시네|192장 호산나|17장 노아 할아버지(2절만)|42장 주님만 생각할래|70장 정말 즐거워|41장 마귀는 도망갔네|16장 꼬마 다윗|56장 문을 열어요|34장 내 마음 내 믿음|40장 왕왕왕|111장 예수님처럼|80장 나의 한가지 소원|57장 아름다운 마음들이|81장 늘 조심해|9장 내 마음에 사랑이'.split('|');
+  var HYMNS_6TH = '57장 아름다운 마음들이 모여서|90장 내가 산을 향하여|180장 주님과 담대히|130장 아름다운 사랑을 나눠요|155장 사랑은 참으로 버리는 것|141장 예수님의 보혈|38장 악마사탄|166장 나 주의 믿음 갖고|179장 복음 들고 산을 넘는 자|174장 가라 가라 세상을 향해|12장 어리석은 자|149장 들어주소서|85장 알고 싶어요|79장 성경 말씀 너무 사랑해|88장 우리에게 향하신|63장 어떤 길로 갈까|42장 주님만 생각할래|166장 나 주의 믿음 갖고|44장 와와 찬양|26장 다니엘|55장 내 하나님은|75장 들어봐요 예수님의 음성|184장 난 여호와로 즐거워하리|34장 내 마음 내 믿음|86장 예수님 날 사랑하사|80장 나의 한 가지 소원|179장 복음 들고 산을 넘는 자|107장 나는 하나님의 것|41장 마귀는 도망갔네|149,150장 들어주소서,기도|14장 예수님께서 부르셨어요|174장 가라 가라 세상을 향해|19장 살아난 나사로|18장 다섯개 밖에 없어요|111장 예수님처럼|57장 아름다운 마음들이|63장 어떤 길로 갈까|44장 와와송|145장 기도할 수 있는데|141장 예수님의 보혈|104장 예수님 맞을 준비됐나|127장 이 세상의 예수님|130장 아름다운 사랑을 나눠요|85장 알고 싶어요|103장 스톱 들어보세요|107장 나는 하나님의 것|105장 사랑의 띠|106장 하나님 말씀으로|111장 예수님처럼|34장 내 마음 내 믿음|61장 그 나라 갈 때에|136장 나는야 친구되신'.split('|');
   /* 찬율 52곡 유튜브 링크 (찬양하세_유튜브링크_1~207장.xlsx, 찬율계획표 '장' 번호 기준): 2027년=5학년 K열 R5~R56, 2026·2028년=6학년 K열 R60~R111 */
   var HYMN_URLS_5TH = 'https://youtu.be/b6bbFSPLQKM|https://youtu.be/nMh4XcGo5i8|https://youtu.be/OsjH-EnBQQs|https://youtu.be/-1JXJj-XZwY|https://youtu.be/fgyC6QO7FzY|https://youtu.be/wswZjmj52Y0|https://youtu.be/bMpsK4513TI|https://youtu.be/Gm5Hrtgi9E4|https://youtu.be/gsFVlI_5k3o|https://youtu.be/pmVrojCnh8E|https://youtu.be/AsuEyHM5dLA|https://youtu.be/2T_ZWQ0Zjdk|https://youtu.be/f4K1BQEGpVw|https://youtu.be/YNLqqG-bfYE|https://youtu.be/6Ydw_1VBL_k|https://youtu.be/bMpsK4513TI|https://youtu.be/uPhwJB5znqE|https://youtu.be/Ea_2l_EsI9k|https://youtu.be/KgeNYQO-o-M|https://youtu.be/oT6GLabtVlo|https://youtu.be/wueksbg0yWc|https://youtu.be/JCPoNe5z85w|https://youtu.be/034sM1wsHIk|https://youtu.be/oT6GLabtVlo|https://youtu.be/fQupmq6uO10|https://youtu.be/3tdXV1G0Yw0|https://youtu.be/5FNXGYnmUJ0|https://youtu.be/F2Zc16Xb3nM|https://youtu.be/FxUaMQ3zSCA|https://youtu.be/pDEiwUsO1uQ|https://youtu.be/sfscbtNGQrg|https://youtu.be/YNLqqG-bfYE|https://youtu.be/UnL-DxMuXsQ|https://youtu.be/3tdXV1G0Yw0|https://youtu.be/L6ZP-TDeXBk|https://youtu.be/ITWidEsCCrw|https://youtu.be/2T_ZWQ0Zjdk|https://youtu.be/oT6GLabtVlo|https://youtu.be/5FNXGYnmUJ0|https://youtu.be/DhAKKHEMZHk|https://youtu.be/2T_ZWQ0Zjdk|https://youtu.be/8JcacKdmcbM|https://youtu.be/jpsPs-4_WFA|https://youtu.be/ejwRxCOJffc|https://youtu.be/OYgmT9lVZUQ|https://youtu.be/PbWhsMnoJDg|https://youtu.be/5cQi6ek8Xo0|https://youtu.be/O3PRAP0KX6E|https://youtu.be/Ornss2zsF0k|https://youtu.be/fQupmq6uO10|https://youtu.be/MtINCbxUp-U|https://youtu.be/9ypLflX-PIU'.split('|');
   var HYMN_URLS_6TH = 'https://youtu.be/fQupmq6uO10|https://youtu.be/R_8gQY1I3-E|https://youtu.be/FxUaMQ3zSCA|https://youtu.be/zd7vNcDksl0|https://youtu.be/S3g2WupR2Tg|https://youtu.be/wswZjmj52Y0|https://youtu.be/3tdXV1G0Yw0|https://youtu.be/YNLqqG-bfYE|https://youtu.be/q0Dw0gsUjRg|https://youtu.be/0MEzyN9kIRA|https://youtu.be/bMpsK4513TI|https://youtu.be/m1EbDIc4tKY|https://youtu.be/iBllj0SMlck|https://youtu.be/0Vj-nK7JRXM|https://youtu.be/Ea_2l_EsI9k|https://youtu.be/f4K1BQEGpVw|https://youtu.be/2T_ZWQ0Zjdk|https://youtu.be/YNLqqG-bfYE|https://youtu.be/BfswmI450pk|https://youtu.be/y53J2Dq9te8|https://youtu.be/L6ZP-TDeXBk|https://youtu.be/4sIJSFCCgAY|https://youtu.be/sWJEuzf3V1c|https://youtu.be/PbWhsMnoJDg|https://youtu.be/zmqPw0L4DOI|https://youtu.be/Ornss2zsF0k|https://youtu.be/q0Dw0gsUjRg|https://youtu.be/6AvP_aNlkxY|https://youtu.be/jpsPs-4_WFA|https://youtu.be/m1EbDIc4tKY|https://youtu.be/3hSb-_Wv52A|https://youtu.be/0MEzyN9kIRA|https://youtu.be/VD4xV7HnUbA|https://youtu.be/rlR8Rj_kjhA|https://youtu.be/O3PRAP0KX6E|https://youtu.be/fQupmq6uO10|https://youtu.be/f4K1BQEGpVw|https://youtu.be/BfswmI450pk|https://youtu.be/GUfJ3jERbhI|https://youtu.be/wswZjmj52Y0|https://youtu.be/U4eQD4k4GhI|https://youtu.be/LFE7nobPqaM|https://youtu.be/zd7vNcDksl0|https://youtu.be/iBllj0SMlck|https://youtu.be/HfNYmLm5pLI|https://youtu.be/6AvP_aNlkxY|https://youtu.be/aSBIDqgfomU|https://youtu.be/5lN31H8hqlg|https://youtu.be/O3PRAP0KX6E|https://youtu.be/PbWhsMnoJDg|https://youtu.be/F2Zc16Xb3nM|https://youtu.be/Lx7M8lAFmso'.split('|');
@@ -258,24 +258,24 @@
   var MONTH_6TH = '또 네가 어려서부터 성경을 알았나니 성경은 능히 너로 하여금 그리스도 예수 안에 있는 믿음으로 말미암아 구원에 이르는 지혜가 있게 하느니라 모든 성경은 하나님의 감동으로 된 것으로 교훈과 책망과 바르게 함과 의로 교육하기에 유익하니 이는 하나님의 사람으로 온전케 하며 모든 선한 일을 행하기에 온전케 하려 함이니라 (딤후 3:15-17)|그는 보이지 아니하시는 하나님의 형상이요 모든 창조물보다 먼저 나신 자니 만물이 그에게 창조되되 하늘과 땅에서 보이는 것들과 보이지 않는 것들과 혹은 보좌들이나 주관들이나 정사들이나 권세들이나 만물이 다 그로 말미암고 그를 위하여 창조되었고 또한 그가 만물보다 먼저 계시고 만물이 그 안에 함께 섰느니라 (골 1:15-17)|이와 같이 성령도 우리 연약함을 도우시나니 우리가 마땅히 빌 바를 알지 못하나 오직 성령이 말할 수 없는 탄식으로 우리를 위하여 친히 간구하시느니라 마음을 감찰하시는 이가 성령의 생각을 아시나니 이는 성령이 하나님의 뜻대로 성도를 위하여 간구하심이니라 우리가 알거니와 하나님을 사랑하는 자 곧 그 뜻대로 부르심을 입은 자들에게는 모든 것이 합력하여 선을 이루느니라 (롬 8:26-28)|우리로 하여금 빛 가운데서 성도의 기업의 부분을 얻기에 합당하게 하신 아버지께 감사하게 하시기를 원하노라 그가 우리를 흑암의 권세에서 건져내사 그의 사랑의 아들의 나라로 옮기셨으니 그 아들 안에서 우리가 구속 곧 죄 사함을 얻었도다 (골 1:12-14)|하나님이 그들로 하여금 이 비밀의 영광이 이방인 가운데 어떻게 풍성한 것을 알게 하려 하심이라 이 비밀은 너희 안에 계신 그리스도시니 곧 영광의 소망이니라 우리가 그를 전파하여 각 사람을 권하고 모든 지혜로 각 사람을 가르침은 각 사람을 그리스도 안에서 완전한 자로 세우려 함이니 (골 1:27-28)|아내들아 남편에게 복종하라 이는 주 안에서 마땅하니라 남편들아 아내를 사랑하며 괴롭게 하지 말라 자녀들아 모든 일에 부모에게 순종하라 이는 주 안에서 기쁘게 하는 것이니라 아비들아 너희 자녀를 격노케 말찌니 낙심할까 함이라 (골 3:18-21)|주 안에서 항상 기뻐하라 내가 다시 말하노니 기뻐하라 너희 관용을 모든 사람에게 알게 하라 주께서 가까우시니라 아무 것도 염려하지 말고 오직 모든 일에 기도와 간구로, 너희 구할 것을 감사함으로 하나님께 아뢰라 그리하면 모든 지각에 뛰어난 하나님의 평강이 그리스도 예수 안에서 너희 마음과 생각을 지키시리라 (빌 4:4-7)|우리 중에 누구든지 자기를 위하여 사는 자가 없고 자기를 위하여 죽는 자도 없도다 우리가 살아도 주를 위하여 살고 죽어도 주를 위하여 죽나니 그러므로 사나 죽으나 우리가 주의 것이로라 이를 위하여 그리스도께서 죽었다가 다시 살으셨으니 곧 죽은 자와 산 자의 주가 되려 하심이니라 (롬 14:7-9)|만물의 마지막이 가까웠으니 그러므로 너희는 정신을 차리고 근신하여 기도하라 무엇보다도 열심으로 서로 사랑할지니 사랑은 허다한 죄를 덮느니라 서로 대접하기를 원망 없이 하고 각각 은사를 받은 대로 하나님의 각양 은혜를 맡은 선한 청지기 같이 서로 봉사하라 (베드로전서 4:7-10)|오직 성령의 열매는 사랑과 희락과 화평과 오래 참음과 자비와 양선과 충성과 온유와 절제니 이같은 것을 금지할 법이 없느니라 그리스도 예수의 사람들은 육체와 함께 그 정과 욕심을 십자가에 못 박았느니라 만일 우리가 성령으로 살면 또한 성령으로 행할지니 헛된 영광을 구하여 서로 격동하고 서로 투기하지 말지니라 (갈 5:22-26)|하나님의 날이 임하기를 바라보고 간절히 사모하라 그 날에 하늘이 불에 타서 풀어지고 체질이 뜨거운 불에 녹아지려니와 우리는 그의 약속대로 의의 거하는 바 새 하늘과 새 땅을 바라보도다 그러므로 사랑하는 자들아 너희가 이것을 바라보나니 주 앞에서 점도 없고 흠도 없이 평강 가운데서 나타나기를 힘쓰라 (베드로후서 3:12-14)|그리스도의 평강이 너희 마음을 주장하게 하라 평강을 위하여 너희가 한 몸으로 부르심을 받았나니 또한 너희는 감사하는 자가 되라 그리스도의 말씀이 너희 속에 풍성히 거하여 모든 지혜로 피차 가르치며 권면하고 시와 찬미와 신령한 노래를 부르며 마음에 감사함으로 하나님을 찬양하고 또 무엇을 하든지 말에나 일에나 다 주 예수의 이름으로 하고 그를 힘입어 하나님 아버지께 감사하라 (골 3:15-17)'.split('|');
   /* 2027년 초등부 「노래로 외우는 성경」 3주 순환 곡 순서: 버전2 11~20번(10곡=30주) → 버전3 1~7번(7곡=21주) → 버전3 8번(1주) = 52주 */
   var SONGS_2027 = [
-    ['내가 증거하노니', 'https://youtu.be/XBL15m0JiQ4'],
-    ['너희는 여호와의 책을', 'https://youtu.be/thIm9Kvk6fo'],
-    ['이같이 너희 빛을', 'https://youtu.be/NeX2B0OpbCk'],
-    ['산을 넘는 발', 'https://youtu.be/qzQuQ2eWtJQ'],
-    ['태초에 말씀이 계시니라', 'https://youtu.be/Zazjof9FxN0'],
-    ['너희중에 누구든지', 'https://youtu.be/3vJavhOn1gw'],
-    ['고운 것도 거짓되고', 'https://youtu.be/0-s2Hjuh3pg'],
-    ['네가 의로운 들', 'https://youtu.be/dYTEfOyL92Y'],
-    ['너희는 귀를 기울이고', 'https://youtu.be/-B6RukdCymQ'],
-    ['그러므로 믿음은', 'https://youtu.be/Qye6wntscrc'],
-    ['아무것도 염려하지 말고', 'https://youtu.be/Odbq3E-PDHs'],
-    ['두려워 말라 너희가 과연', 'https://youtu.be/TeP6Hv8KEHc'],
-    ['이 모든 일에 전심전력하여', 'https://youtu.be/_YTFyHbXr_0'],
-    ['너희가 믿음에 있는가', 'https://youtu.be/95tquP8MHmY'],
-    ['우리가 그리스도 안에서', 'https://youtu.be/8CljbfW0vJE'],
-    ['네가 좀더 자자', 'https://youtu.be/uQ4MI75GwGo'],
-    ['네가 혹시 심중에 이르기를', 'https://youtu.be/8BPdEdEIBvI'],
-    ['그 날에 많은 사람이', 'https://youtu.be/Ov9-w4GsVks']
+    ['2-11 내가 증거하노니', 'https://youtu.be/XBL15m0JiQ4'],
+    ['2-12 너희는 여호와의 책을', 'https://youtu.be/thIm9Kvk6fo'],
+    ['2-13 이같이 너희 빛을', 'https://youtu.be/NeX2B0OpbCk'],
+    ['2-14 산을 넘는 발', 'https://youtu.be/qzQuQ2eWtJQ'],
+    ['2-15 태초에 말씀이 계시니라', 'https://youtu.be/Zazjof9FxN0'],
+    ['2-16 너희중에 누구든지', 'https://youtu.be/3vJavhOn1gw'],
+    ['2-17 고운 것도 거짓되고', 'https://youtu.be/0-s2Hjuh3pg'],
+    ['2-18 네가 의로운 들', 'https://youtu.be/dYTEfOyL92Y'],
+    ['2-19 너희는 귀를 기울이고', 'https://youtu.be/-B6RukdCymQ'],
+    ['2-20 그러므로 믿음은', 'https://youtu.be/Qye6wntscrc'],
+    ['3-1 아무것도 염려하지 말고', 'https://youtu.be/Odbq3E-PDHs'],
+    ['3-2 두려워 말라 너희가 과연', 'https://youtu.be/TeP6Hv8KEHc'],
+    ['3-3 이 모든 일에 전심전력하여', 'https://youtu.be/_YTFyHbXr_0'],
+    ['3-4 너희가 믿음에 있는가', 'https://youtu.be/95tquP8MHmY'],
+    ['3-5 우리가 그리스도 안에서', 'https://youtu.be/8CljbfW0vJE'],
+    ['3-6 네가 좀더 자자', 'https://youtu.be/uQ4MI75GwGo'],
+    ['3-7 네가 혹시 심중에 이르기를', 'https://youtu.be/8BPdEdEIBvI'],
+    ['3-8 그 날에 많은 사람이', 'https://youtu.be/Ov9-w4GsVks']
   ];
   /* 주차(0부터) → 곡 제목+링크. 한 곡당 3주: ' 1' → ' 2' → ' 발표' */
   function songFor(i) {
@@ -323,6 +323,19 @@
   }
   C.ytLink = ytLink;
   C.lessonFor = lessonFor;
+  /* 제목 앞의 번호(1과·134장·2-11)를 뗀 나머지 — 번호가 붙기 전에 저장된 값과 비교할 때 쓴다 */
+  function bareTitle(s) {
+    var m = String(s || '').match(/^(\d+-\d+|\d[\d,]*(?:과|장))\s+([\s\S]+)$/);
+    return m ? m[2] : String(s || '');
+  }
+  /* 저장된 값이 번호 없는 예전 기본 제목이면 지금 기본 제목을 쓴다 (직접 고친 값은 그대로 둔다) */
+  function keepDef(saved, def) {
+    var s = String(saved || ''), d = String(def || '');
+    if (!s) return d;
+    if (!d) return s;
+    return (s === d || s === bareTitle(d)) ? d : s;
+  }
+  C.keepDef = keepDef;
   function sundaysOf(y) {
     var d = new Date(y, 0, 1), out = [];
     d.setDate(1 + (7 - d.getDay()) % 7);
@@ -427,9 +440,9 @@
       var init = sundaysOf(year).map(function (sd) {
         var mk = fmt(monday(parse(sd))), w = data[mk] || {}, c = curr[sd] || {}, ls = lessonFor(sd) || {}, st = w.staff || [];
         var vs = w.verse ? (w.verseText ? w.verse + ' ' + w.verseText : w.verse) : (w.verseText || (isElem ? ls.verse || '' : ''));
-        var hy = w.hymn || (isElem ? ls.hymn : '') || '', hu = w.hymnUrl || (isElem ? ls.hymnUrl : '') || '';
-        var so = w.song || (isElem ? ls.song : '') || '', su = w.songUrl || (isElem ? ls.songUrl : '') || '';
-        return [sd, c.no || ls.no || '', w.topic || c[div] || ls[div] || ''].concat(D.roles.map(function (role) {
+        var hy = keepDef(w.hymn, isElem ? ls.hymn : ''), hu = keepDef(w.hymnUrl, isElem ? ls.hymnUrl : '');
+        var so = keepDef(w.song, isElem ? ls.song : ''), su = keepDef(w.songUrl, isElem ? ls.songUrl : '');
+        return [sd, c.no || ls.no || '', w.topic || keepDef(c[div], ls[div])].concat(D.roles.map(function (role) {
           var s = st.filter(function (x) { return x.role === role; })[0]; return s ? s.name : '';
         }), [hy, hu, so, su, vs].concat(D.noMonth ? [] : [w.monthVerse || (isElem ? monthVerseFor(sd) : '')]));
       });
@@ -449,18 +462,21 @@
         function put(map, path, v, had) { if (v) map[path] = v; else if (had) map[path] = null; }
         g.rows().forEach(function (r) {
           var sd = normDate(r[0], String(year)); if (!sd) return;
-          var mk = fmt(monday(parse(sd))), sk = addDays(mk, 6), w = data[mk] || {}, c = curr[sk] || {};
+          var mk = fmt(monday(parse(sd))), sk = addDays(mk, 6), w = data[mk] || {}, c = curr[sk] || {}, ls = lessonFor(sk) || {};
           put(cp, sk + '/no', r[1], c.no);
-          put(cp, sk + '/' + div, r[2], c[div]);
+          /* 기본 제목과 같은 값은 DB에 남기지 않음 (예전에 복사 저장된 기본값도 이때 지워짐) */
+          put(cp, sk + '/' + div, r[2] === (ls[div] || '') ? '' : r[2], c[div]);
           if (w.topic) wp[mk + '/topic'] = null;
           var staff = [];
           D.roles.forEach(function (role, i) { if (r[3 + i]) staff.push({ role: role, name: r[3 + i] }); });
           put(wp, mk + '/staff', staff.length ? staff : null, w.staff && w.staff.length);
-          put(wp, mk + '/hymn', r[3 + nr], w.hymn);
-          put(wp, mk + '/hymnUrl', r[4 + nr], w.hymnUrl);
-          put(wp, mk + '/song', r[5 + nr], w.song);
-          put(wp, mk + '/songUrl', r[6 + nr], w.songUrl);
-          var v = splitVerse(r[7 + nr]), dvs = isElem ? ((lessonFor(sk) || {}).verse || '') : '', dms = isElem ? monthVerseFor(sk) : '';
+          var dHy = isElem ? (ls.hymn || '') : '', dHu = isElem ? (ls.hymnUrl || '') : '';
+          var dSo = isElem ? (ls.song || '') : '', dSu = isElem ? (ls.songUrl || '') : '';
+          put(wp, mk + '/hymn', r[3 + nr] === dHy ? '' : r[3 + nr], w.hymn);
+          put(wp, mk + '/hymnUrl', r[4 + nr] === dHu ? '' : r[4 + nr], w.hymnUrl);
+          put(wp, mk + '/song', r[5 + nr] === dSo ? '' : r[5 + nr], w.song);
+          put(wp, mk + '/songUrl', r[6 + nr] === dSu ? '' : r[6 + nr], w.songUrl);
+          var v = splitVerse(r[7 + nr]), dvs = isElem ? (ls.verse || '') : '', dms = isElem ? monthVerseFor(sk) : '';
           put(wp, mk + '/verse', v.verse === dvs && !w.verse ? '' : v.verse, w.verse);
           put(wp, mk + '/verseText', v.verseText, w.verseText);
           if (!D.noMonth) put(wp, mk + '/monthVerse', r[8 + nr] === dms && !w.monthVerse ? '' : r[8 + nr], w.monthVerse);
@@ -529,7 +545,7 @@
         vs[d] = verseOf(data[wk]) || (div === 'elem' ? ((lessonFor(addDays(wk, 6)) || {}).verse || '') : '');
       });
       var isElem = div === 'elem';
-      editing = { key: viewKey, topic: w.topic || cr[div] || ls[div] || '', hymn: w.hymn || (isElem ? ls.hymn : '') || '', hymnUrl: w.hymnUrl || (isElem ? ls.hymnUrl : '') || '', song: w.song || (isElem ? ls.song : '') || '', songUrl: w.songUrl || (isElem ? ls.songUrl : '') || '', monthVerse: monthVerseOf(viewKey), staff: staff, verses: vs, origVerses: JSON.parse(JSON.stringify(vs)) };
+      editing = { key: viewKey, topic: w.topic || keepDef(cr[div], ls[div]), hymn: keepDef(w.hymn, isElem ? ls.hymn : ''), hymnUrl: keepDef(w.hymnUrl, isElem ? ls.hymnUrl : ''), song: keepDef(w.song, isElem ? ls.song : ''), songUrl: keepDef(w.songUrl, isElem ? ls.songUrl : ''), monthVerse: monthVerseOf(viewKey), staff: staff, verses: vs, origVerses: JSON.parse(JSON.stringify(vs)) };
       setEditBar(true); render();
     }
     function setEditBar(on) {
@@ -544,16 +560,17 @@
     }
     function saveEdit(ok) {
       var e = editing, k = e.key, w = data[k] || {}, sk = addDays(k, 6), nowT = Date.now(), body = {};
-      var cr = curr[sk] || {}, ls = lessonFor(sk) || {}, def = cr[div] || ls[div] || '';
+      var cr = curr[sk] || {}, ls = lessonFor(sk) || {}, def = keepDef(cr[div], ls[div]);
       function put(path, v, had) { if (v) body[path] = v; else if (had) body[path] = null; }
       var defHymn = div === 'elem' ? (ls.hymn || '') : '', defHymnUrl = div === 'elem' ? (ls.hymnUrl || '') : '';
       var defSong = div === 'elem' ? (ls.song || '') : '', defSongUrl = div === 'elem' ? (ls.songUrl || '') : '';
-      put(k + '/topic', e.topic.trim() === def && !w.topic ? '' : e.topic.trim(), w.topic);
-      put(k + '/hymn', e.hymn.trim() === defHymn && !w.hymn ? '' : e.hymn.trim(), w.hymn);
-      put(k + '/hymnUrl', e.hymnUrl.trim() === defHymnUrl && !w.hymnUrl ? '' : e.hymnUrl.trim(), w.hymnUrl);
-      put(k + '/song', e.song.trim() === defSong && !w.song ? '' : e.song.trim(), w.song);
-      put(k + '/songUrl', e.songUrl.trim() === defSongUrl && !w.songUrl ? '' : e.songUrl.trim(), w.songUrl);
-      if (!D.noMonth) put(k + '/monthVerse', e.monthVerse.trim() === monthVerseOf(k).trim() && !w.monthVerse ? '' : e.monthVerse.trim(), w.monthVerse);
+      /* 기본값과 같으면 저장하지 않고, 예전에 남은 값은 지움 */
+      put(k + '/topic', e.topic.trim() === def ? '' : e.topic.trim(), w.topic);
+      put(k + '/hymn', e.hymn.trim() === defHymn ? '' : e.hymn.trim(), w.hymn);
+      put(k + '/hymnUrl', e.hymnUrl.trim() === defHymnUrl ? '' : e.hymnUrl.trim(), w.hymnUrl);
+      put(k + '/song', e.song.trim() === defSong ? '' : e.song.trim(), w.song);
+      put(k + '/songUrl', e.songUrl.trim() === defSongUrl ? '' : e.songUrl.trim(), w.songUrl);
+      if (!D.noMonth) put(k + '/monthVerse', e.monthVerse.trim() === monthVerseOf(k).trim() ? '' : e.monthVerse.trim(), w.monthVerse);
       var staff = e.staff.filter(function (r) { return r.role.trim() && r.name.trim(); }).map(function (r) { return { role: r.role.trim(), name: r.name.trim() }; });
       put(k + '/staff', staff.length ? staff : null, w.staff && w.staff.length);
       body[k + '/sunday'] = sk; body[k + '/updatedAt'] = nowT; body[k + '/updatedBy'] = user.name;
@@ -588,21 +605,21 @@
       view.textContent = '';
       var w = data[viewKey] || {};
       var grid = el('div', '', undefined, 'ch-wk-grid');
-      var cr = curr[addDays(viewKey, 6)] || {}, ls = lessonFor(addDays(viewKey, 6)) || {}, ct = cr[div] || ls[div] || '';
+      var cr = curr[addDays(viewKey, 6)] || {}, ls = lessonFor(addDays(viewKey, 6)) || {}, ct = keepDef(cr[div], ls[div]);
       var b1 = box('📖 공과 주제', 'wide');
       if (ed) b1.appendChild(inp(ed.topic, function (v) { ed.topic = v; })); else val(b1, w.topic || ct, true);
       grid.appendChild(b1);
       var isElem = div === 'elem';
       /* 유튜브 배지는 곡 제목이 아니라 박스 제목(🎵 찬율 / 🎶 노래로 외우는 암송) 옆에 */
-      var hymnUrl = w.hymnUrl || (isElem ? ls.hymnUrl : '') || '';
+      var hymnUrl = keepDef(w.hymnUrl, isElem ? ls.hymnUrl : '');
       var b2 = box('🎵 찬율', '', ed ? null : ytLink(hymnUrl));
       if (ed) { b2.appendChild(inp(ed.hymn, function (v) { ed.hymn = v; })); urlInput(b2, ed.hymnUrl, function (v) { ed.hymnUrl = v; }); }
-      else val(b2, w.hymn || (isElem ? ls.hymn : '') || '', true);
+      else val(b2, keepDef(w.hymn, isElem ? ls.hymn : ''), true);
       grid.appendChild(b2);
-      var songUrl = w.songUrl || (isElem ? ls.songUrl : '') || '';
+      var songUrl = keepDef(w.songUrl, isElem ? ls.songUrl : '');
       var b3 = box('🎶 ' + D.song, '', ed ? null : ytLink(songUrl));
       if (ed) { b3.appendChild(inp(ed.song, function (v) { ed.song = v; })); urlInput(b3, ed.songUrl, function (v) { ed.songUrl = v; }); }
-      else val(b3, w.song || (isElem ? ls.song : '') || '', true);
+      else val(b3, keepDef(w.song, isElem ? ls.song : ''), true);
       grid.appendChild(b3);
 
       var b4 = box('👥 기능 담당자', 'wide');
