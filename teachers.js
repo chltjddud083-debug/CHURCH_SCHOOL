@@ -64,7 +64,8 @@
       return;
     }
     var teachers = C.normTeachers(null), att = {}, absn = {};
-    var tab = 'att', day = 'sun', fDept = '', wk = sundayOf(fmt(new Date()));
+    /* 부서 필터도 가입 때 고른 부서로 시작한다 (유치부·초등부가 아니면 기존처럼 '전체') */
+    var tab = 'att', day = 'sun', fDept = (C.divOf ? C.divOf(user) : '') || '', wk = sundayOf(fmt(new Date()));
     var nowD = new Date(), cMode = 'q', cYear = nowD.getFullYear(), cQ = Math.floor(nowD.getMonth() / 3) + 1;
 
     body.appendChild(el('div', '', '교사 출석체크', 'ch-h2'));
