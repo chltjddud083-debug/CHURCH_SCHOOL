@@ -16,17 +16,18 @@
     var wrap = el('div', '', undefined, 'ch-wrap');
 
     var top = el('div', '', undefined, 'ch-top');
-    top.appendChild(el('h1', '', '광양교회 교회학교 관리 시스템'));
+    top.appendChild(el('h1', '', '광양교회 교회학교'));
     var who = el('div', '', undefined, 'ch-who');
     if (u) {
-      who.appendChild(el('span', '', (isAdminUser ? '👑 ' : '') + u.name + (/선생(님)?$/.test(u.name) ? '' : ' 선생님') + (isAdminUser ? ' (관리자)' : '')));
+      var wnm = el('span', '', (isAdminUser ? '👑 ' : '') + u.name); wnm.title = u.name + (/선생(님)?$/.test(u.name) ? '' : ' 선생님') + (isAdminUser ? ' (관리자)' : '');
+      who.appendChild(wnm);
       if (isAdminUser) {
-        var mb = el('button', '', '회원관리', 'ch-btn sm'); mb.type = 'button';
+        var mb = el('button', '', '회원', 'ch-btn sm'); mb.type = 'button'; mb.title = '회원관리';
         mb.onclick = function () { go('members'); };
         who.appendChild(mb);
       }
       if (C.secure) {
-        var pb = el('button', '', '🔑', 'ch-btn sm'); pb.type = 'button'; pb.title = '비밀번호 변경';
+      var pb = el('button', '', '🔑', 'ch-btn sm'); pb.type = 'button'; pb.title = '비밀번호 변경';
         pb.onclick = function () {
           var np = prompt('새 비밀번호 (4자 이상)');
           if (!np) return;
@@ -40,12 +41,12 @@
       who.appendChild(lo);
     } else {
       who.appendChild(el('span', '', '비로그인 (보기 전용)'));
-      var li = el('button', '', '🔑 로그인 / 회원가입', 'ch-btn sm primary'); li.type = 'button';
+      var li = el('button', '', '🔑 로그인', 'ch-btn sm primary'); li.type = 'button';
       li.onclick = function () { C.authView('login'); };
       who.appendChild(li);
     }
     if (!window.matchMedia('(display-mode: standalone)').matches) {
-      var ib = el('button', 'margin-left:auto;min-height:32px;padding:2px 8px;', '📲', 'ch-btn sm'); ib.type = 'button'; ib.title = '앱 설치';
+      var ib = el('button', 'min-height:26px;padding:1px 6px;', '📲', 'ch-btn sm ch-install'); ib.type = 'button'; ib.title = '앱 설치';
       ib.onclick = function () {
         if (window.__installEv) { window.__installEv.prompt(); window.__installEv = null; }
         else alert('휴대폰 브라우저 메뉴에서 "홈 화면에 추가"(iPhone: 공유 버튼 → 홈 화면에 추가, Android: ⋮ → 앱 설치)를 선택하세요.');
@@ -53,8 +54,9 @@
       top.appendChild(ib);
     }
     wrap.appendChild(top);
-    var whoPlaced = false;
+    /* 이름·회원·🔑·로그아웃을 맨 위 첫 줄 오른쪽에 컴팩트하게 */
     who.style.marginLeft = 'auto';
+    top.appendChild(who);
 
     function go(t) {
       if (t === 'acct' && u && C.perm(u, '유초등부') !== 'none') { window.chooseProgramDept('유초등부'); return; }
@@ -100,17 +102,21 @@
       bk.onclick = goBack;
       nav.appendChild(bk);
       nav.appendChild(el('strong', '', cur ? cur[1] + ' ' + cur[2] : '유초등부'));
-      nav.appendChild(who); whoPlaced = true;
       wrap.appendChild(nav);
     }
-    if (!whoPlaced) { who.style.margin = '0 0 8px'; wrap.insertBefore(who, wrap.children[1] || null); }
     if (tab === 'portal') {
-      var bar = el('div', '', undefined, 'ch-tabs');
+      /* 4개 메뉴를 1열 세로(1×4)로 크게 나열 — 부서 선택 후 첫 화면 */
+      var SUB = { sunday: '이번 주 공과 · 찬율 · 암송 · 담당자', event: '행사 일정 · 준비물 체크', student: '출석 · 달란트 · 생일 · 결석', acct: '지출 · 수입 · 영수증' };
+      var bar = el('div', '', undefined, 'ch-menu');
       TABS.forEach(function (t) {
         var locked = (t[0] === 'acct' && C.perm(u, '유초등부') === 'none') || (t[0] !== 'acct' && C.featView && !C.featView(u, t[0]));
-        var b = el('button', '', undefined, 'ch-tab' + (locked ? ' locked' : '')); b.type = 'button';
+        var b = el('button', '', undefined, 'ch-menu-item ' + t[0] + (locked ? ' locked' : '')); b.type = 'button';
         b.appendChild(el('span', '', t[1], 'ic'));
-        b.appendChild(el('span', '', (locked ? '🔒 ' : '') + t[2]));
+        var tx = el('span', '', undefined, 'tx');
+        tx.appendChild(el('span', '', (locked ? '🔒 ' : '') + t[2], 'nm'));
+        tx.appendChild(el('span', '', SUB[t[0]] || '', 'sub'));
+        b.appendChild(tx);
+        b.appendChild(el('span', '', '›', 'go'));
         b.onclick = function () {
           if (t[0] === 'acct' && !u) { sessionStorage.setItem(C.HUB_TAB_KEY, 'acct'); C.authView('login'); return; }
           if (locked) { if (t[0] === 'acct') go('acct'); else alert('이 메뉴는 접근 권한이 없습니다. 관리자에게 요청하세요.'); return; }
@@ -119,7 +125,6 @@
         bar.appendChild(b);
       });
       wrap.appendChild(bar);
-      if (C.overviewView) { var ovb = el('div'); wrap.appendChild(ovb); C.overviewView(ovb, u); }
     } else if (tab !== 'home' && tab !== 'members') {
       var body = el('div', '', undefined, 'ch-card');
       if (tab === 'acct') {

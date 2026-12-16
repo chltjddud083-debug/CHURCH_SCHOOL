@@ -1,6 +1,7 @@
 /* 메뉴(허브) / 로그인 / 탭 화면 스타일 - PC·모바일 공통 */
 #authGate, #deptLauncher { -webkit-overflow-scrolling: touch; }
 .ch-wrap { max-width: 900px; margin: 0 auto; }
+#deptLauncher .ch-wrap, #authGate .ch-wrap { padding: 0; }
 .ch-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .ch-top h1 { margin: 0; font-size: 20px; color: #1e293b; }
 .ch-who { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: #475569; }
@@ -42,9 +43,11 @@
 .ch-empty { grid-column: 1 / -1; color: #64748b; padding: 20px 0; text-align: center; }
 
 @media (max-width: 600px) {
-  #authGate, #deptLauncher { padding: 10px !important; }
+  #authGate, #deptLauncher { padding: 4px !important; }
   .ch-top h1 { font-size: 17px; }
-  .ch-card { padding: 14px; }
+  .ch-card { padding: 10px 8px; }
+  .ch-item { padding: 10px 8px; }
+  .ch-form { padding: 10px 8px; }
   .ch-tabs { gap: 4px; }
   .ch-tab { font-size: 12.5px; padding: 8px 2px; border-width: 1.5px; }
   .ch-tab .ic { font-size: 18px; }
@@ -64,7 +67,7 @@
 .ch-wk-v.big{font-size:19px;font-weight:700}
 .ch-wk-v.empty{color:#94a3b8;font-weight:400}
 .ch-wk-ref{font-weight:700;color:#1d4ed8;margin-bottom:4px}
-.ch-wk-staff{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.ch-wk-staff{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
 .ch-wk-st{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px;display:flex;flex-direction:column}
 .ch-wk-st .r{font-size:12px;color:#64748b}
 .ch-wk-st .n{font-size:16px;font-weight:700}
@@ -144,13 +147,21 @@
  .ch-toolbar>.ch-btn{flex:1 1 auto;white-space:nowrap}
  input[type=date].ch-input{min-width:130px}
 }
-/* 상단 여백 최소화 */
+/* 상단 여백 최소화 + 헤더 1~2줄 슬림 */
 .ch-wrap { padding-top: 0; }
-.ch-top { margin-bottom: 6px; flex-wrap: nowrap; }
-.ch-top h1 { font-size: 17px; }
-.ch-nav { flex-wrap: wrap; gap: 6px 8px; margin-bottom: 6px; }
-.ch-nav .ch-who { gap: 4px; }
-.ch-nav .ch-btn.sm, .ch-top .ch-btn.sm { min-height: 32px; padding: 2px 8px; }
+.ch-top { margin-bottom: 6px; flex-wrap: nowrap; gap: 6px; align-items: center; }
+.ch-top h1 { font-size: 16px; margin: 0; flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; letter-spacing: -.2px; }
+.ch-top .ch-who { flex: 0 0 auto; flex-wrap: nowrap; gap: 3px; font-size: 12.5px; color: #475569; }
+.ch-top .ch-who > span { max-width: 7.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-top .ch-btn.sm, .ch-nav .ch-btn.sm { min-height: 26px; padding: 2px 6px; font-size: 12.5px; }
+.ch-nav { flex-wrap: nowrap; gap: 6px; margin-bottom: 5px; font-size: 14px; color: #1d4ed8; align-items: center; }
+.ch-nav strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+@media (max-width: 430px) {
+  .ch-top h1 { font-size: 15px; }
+  .ch-top .ch-who { font-size: 12.5px; gap: 2px; }
+  .ch-top .ch-btn.sm, .ch-nav .ch-btn.sm { min-height: 24px; padding: 1px 5px; font-size: 12.5px; }
+  .ch-nav strong { font-size: 13px; }
+}
 /* 유튜브 바로가기 배지 (찬율·노래로 외우는 암송 박스 제목 옆) */
 .ch-yt { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: #ff0000; color: #fff !important; font-size: 12px; font-weight: 800; text-decoration: none !important; line-height: 1; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.25); vertical-align: middle; }
 .ch-yt:hover, .ch-yt:active { background: #cc0000; color: #fff !important; }
@@ -158,15 +169,80 @@
 /* 박스 헤더 줄: 제목 + 배지 */
 .ch-wk-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 .ch-wk-h > .ch-wk-t { margin-bottom: 0; }
+/* ===== 유초등부 첫 화면: 메뉴 4개 1열 세로(1×4) ===== */
+.ch-menu { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(72px, 1fr); gap: 10px; margin-top: 2px; min-height: calc(100dvh - 150px); }
+.ch-menu-item { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; padding: 12px 16px; border-radius: 14px; border: 2px solid #93c5fd; background: linear-gradient(135deg, #f8fbff, #eaf2ff); color: #1e40af; text-align: left; cursor: pointer; font-family: inherit; box-shadow: 0 2px 8px rgba(37,99,235,.10); transition: transform .12s, box-shadow .12s; }
+.ch-menu-item:active { transform: scale(.99); }
+.ch-menu-item .ic { flex: 0 0 auto; font-size: 30px; line-height: 1; }
+.ch-menu-item .tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ch-menu-item .nm { font-size: 19px; font-weight: 800; letter-spacing: -.2px; word-break: keep-all; }
+.ch-menu-item .sub { font-size: 12.5px; font-weight: 500; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-menu-item .go { flex: 0 0 auto; font-size: 26px; font-weight: 700; line-height: 1; opacity: .5; }
+.ch-menu-item.event { border-color: #fcd34d; background: linear-gradient(135deg, #fffdf5, #fef9c3); color: #a16207; }
+.ch-menu-item.event .sub { color: #a16207; opacity: .85; }
+.ch-menu-item.student { border-color: #86efac; background: linear-gradient(135deg, #f7fffb, #dcfce7); color: #15803d; }
+.ch-menu-item.student .sub { color: #15803d; opacity: .85; }
+.ch-menu-item.acct { border-color: #c4b5fd; background: linear-gradient(135deg, #fbf8ff, #ede9fe); color: #6d28d9; }
+.ch-menu-item.acct .sub { color: #6d28d9; opacity: .85; }
+.ch-menu-item.locked { opacity: .6; }
+@media (max-width: 600px) {
+  .ch-menu { gap: 8px; min-height: calc(100dvh - 132px); }
+  .ch-menu-item { gap: 10px; padding: 10px 12px; }
+  .ch-menu-item .ic { font-size: 26px; }
+  .ch-menu-item .nm { font-size: 17px; }
+  .ch-menu-item .sub { font-size: 11.5px; }
+  .ch-menu-item .go { font-size: 22px; }
+}
+@media (min-width: 601px) { .ch-menu { min-height: min(calc(100dvh - 170px), 560px); } }
+
+/* 출석체크 상단 버튼 줄(전원 출석·초기화·제외일) 한 줄 유지 */
+.ch-att-acts { flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .ch-att-acts { gap: 4px; }
+  .ch-att-acts .ch-btn { flex: 1 1 0; min-width: 0; white-space: nowrap; padding: 5px 2px; font-size: 12.5px; }
+}
+
+/* ===== 학생관리: 생일·장기결석 컴팩트 요약 바 ===== */
+.ch-stu-brief { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0 0 6px; }
+.ch-stu-brief .ch-brief { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; padding: 3px 8px; border-radius: 8px; font-size: 12.5px; line-height: 1.35; background: #f8fafc; border: 1px solid #e2e8f0; }
+.ch-stu-brief .ch-brief .lb { font-weight: 800; white-space: nowrap; color: #475569; }
+.ch-stu-brief .ch-brief.bd { background: #fdf2f8; border-color: #f9a8d4; }
+.ch-stu-brief .ch-brief.ab { background: #fff7ed; border-color: #fdba74; }
+.ch-stu-brief .ch-brief .none { color: #94a3b8; }
+.ch-stu-brief .ch-brief .who { flex: 0 0 auto; border: 0; background: transparent; padding: 0 1px; font: inherit; font-weight: 700; color: #1e40af; cursor: pointer; white-space: nowrap; }
+.ch-stu-brief .ch-brief.ab .who { color: #c2410c; }
+
 /* ===== 학생관리 · 달란트 지급 화면 컴팩트 배치 ===== */
 .ch-h2 { margin-bottom: 8px; }
 .ch-div { margin-bottom: 6px; }
 .ch-wrap .ch-div .ch-btn { min-height: 32px; padding: 3px 8px; font-size: 13px; }
+/* 4개 탭은 모바일에서도 한 줄 유지 */
 .ch-stu-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; }
-.ch-wrap .ch-stu-tabs .ch-btn { min-height: 32px; padding: 3px 2px; font-size: 11.5px; line-height: 1.2; white-space: normal; word-break: keep-all; }
+.ch-wrap .ch-stu-tabs .ch-btn { min-height: 34px; padding: 4px 0; font-size: 12.5px; line-height: 1.2; white-space: nowrap; word-break: keep-all; display: inline-flex; align-items: center; justify-content: center; gap: 2px; overflow: hidden; }
+.ch-wrap .ch-stu-tabs .ch-btn .ic { font-size: 13px; line-height: 1; }
+@media (max-width: 420px) {
+  .ch-wrap .ch-stu-tabs .ch-btn .ic { display: none; }
+}
+/* 좁은 화면에서는 설치 버튼을 숨겨 제목이 잘리지 않게 */
+@media (max-width: 430px) {
+  .ch-top .ch-install { display: none; }
+}
+/* 카드 안 버튼 줄: 글씨는 그대로, 패딩만 줄여 한 줄 유지 */
+.ch-wrap .ch-actions .ch-btn { padding: 5px 4px; font-size: 12.5px; white-space: nowrap; }
+/* 학생 카드 버튼: 2×2 로 고르게 */
+.ch-stu-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ch-stu-acts .ch-btn { width: 100%; }
+/* 학생 명단 상단 버튼: 2열 + 긴 버튼은 한 줄 전체 */
+.ch-roster-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.ch-roster-bar .wide { grid-column: 1 / -1; }
+.ch-roster-bar .ch-btn { width: 100%; white-space: nowrap; padding: 7px 4px; font-size: 13px; }
+/* 주 이동 줄(◀ 날짜 ▶ 이번 주) 한 줄 유지 */
+.ch-stu-nav { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; min-width: 0; }
+.ch-stu-nav .ch-btn { flex: 0 0 auto; padding: 0 8px; white-space: nowrap; }
+.ch-stu-nav .ch-input { flex: 1 1 auto; width: auto; min-width: 0; margin: 0; }
 .ch-tal { border-collapse: collapse; width: 100%; font-size: 12.5px; }
-.ch-tal th { padding: 3px 2px; font-size: 10.5px; font-weight: 700; color: #1e3a8a; background: #eaf2ff; border-bottom: 1px solid #bfdbfe; white-space: nowrap; line-height: 1.15; text-align: center; }
-.ch-tal td { padding: 2px 3px; border-bottom: 1px solid #e8eef7; text-align: center; }
+.ch-tal th { padding: 4px 3px; font-size: 12px; font-weight: 700; color: #1e3a8a; background: #eaf2ff; border-bottom: 1px solid #bfdbfe; white-space: nowrap; line-height: 1.15; text-align: center; }
+.ch-tal td { padding: 3px; border-bottom: 1px solid #e8eef7; text-align: center; font-size: 12.5px; }
 .ch-tal td.nm { width: 70px; max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; text-align: left; color: #1e293b; }
 .ch-tal th:first-child, .ch-tal td.nm, .ch-tal td.sf.stick { position: sticky; left: 0; z-index: 2; background: #fff; }
 .ch-tal th:first-child { background: #eaf2ff; }
@@ -180,9 +256,36 @@
 .ch-tal input.num { width: 44px; height: 26px; margin: 0; padding: 0 2px; font-size: 12.5px; text-align: center; border-radius: 6px; }
 .ch-tal input.nt { width: 100%; min-width: 84px; height: 24px; margin: 0; padding: 0 4px; font-size: 12px; border-radius: 6px; }
 .ch-tal td.sv { width: 40px; font-weight: 800; color: #b45309; white-space: nowrap; }
-.ch-tal tr.grp td { padding: 1px 6px; background: #e8edfb; color: #3730a3; font-weight: 700; font-size: 11px; text-align: left; }
+.ch-tal tr.grp td { padding: 2px 6px; background: #e8edfb; color: #3730a3; font-weight: 700; font-size: 12px; text-align: left; }
 .ch-tal td.sf { background: #f1f6ff; font-weight: 800; font-size: 12px; color: #1e3a8a; white-space: nowrap; }
 .ch-tal td.sf.total { color: #b45309; }
+/* ===== 모바일: 주일 교회학교·행사관리 버튼 줄을 한 줄씩 깔끔하게 ===== */
+.ch-wknav { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.ch-wknav .ch-btn { flex: 0 0 auto; white-space: nowrap; }
+.ch-wknav .ch-wkdate { white-space: nowrap; }
+.ch-wkbar .grow { flex: 1; }
+.ch-wkbar .eb-slot { display: inline-flex; gap: 6px; }
+.ch-wkbar .wr1, .ch-wkbar .wr2 { display: contents; }
+.ch-wkmid { min-width: 0; }
+@media (max-width: 560px) {
+  .ch-wknav { gap: 4px; }
+  .ch-wknav .ch-btn { padding: 4px 5px; font-size: 12.5px; min-height: 32px; }
+  .ch-wknav .ch-wkdate { font-size: 14px; }
+  .ch-wknav .ch-wksub { font-size: 12px; }
+  /* 주 이동: [이번 주로][날짜] / [공과·담당자표][수정하기] — 각 줄 한 줄 유지 */
+  .ch-wkbar { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+  .ch-wkbar .wr1 { display: flex; gap: 6px; align-items: center; }
+  .ch-wkbar .wr2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .ch-wkbar .grow { display: none; }
+  .ch-wkbar .tb-date { width: 100%; max-width: none; min-width: 0; margin: 0; height: 34px; padding: 0 8px; font-size: 13px; }
+  .ch-wkbar > .ch-btn, .ch-wkbar .eb-slot .ch-btn { width: 100%; white-space: nowrap; padding: 6px 4px; font-size: 13px; }
+  .ch-wkbar .eb-slot { display: block; min-width: 0; }
+  /* 행사관리: [검색] / [행사 추가][달력 보기] */
+  .ch-evbar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .ch-evbar .ch-input { grid-column: 1 / -1; margin: 0; height: 34px; padding: 0 10px; font-size: 14px; }
+  .ch-evbar > .ch-btn { width: 100%; white-space: nowrap; padding: 6px 4px; font-size: 13px; }
+  .ch-evbar > .ch-btn:only-of-type { grid-column: 1 / -1; }
+}
 @media (max-width: 420px) {
   .ch-tal td.nm { width: 60px; max-width: 60px; }
   .ch-tal .aw { min-width: 28px; font-size: 12px; }

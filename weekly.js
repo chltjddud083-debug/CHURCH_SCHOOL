@@ -349,7 +349,8 @@
         body: b ? JSON.stringify(b) : undefined
       }).then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); return r.json(); });
     }
-    function sun(key) { var d = parse(addDays(key, 6)); return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일(일)'; }
+    /* 올해 주일은 연도를 빼고 짧게 (모바일에서 주 이동 줄이 한 줄에 들어가도록) */
+    function sun(key) { var d = parse(addDays(key, 6)), y = d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + '년 '; return y + (d.getMonth() + 1) + '월 ' + d.getDate() + '일(일)'; }
     function sunShort(key) { var d = parse(addDays(key, 6)); return (d.getMonth() + 1) + '/' + d.getDate() + '(일)'; }
 
     body.appendChild(el('div', '', D.name + ' 주일 교회학교', 'ch-h2'));
@@ -365,24 +366,26 @@
     next.onclick = function () { move(7); };
     function move(n) { viewKey = addDays(viewKey, n); render(); }
 
-    var bar = el('div', '', undefined, 'ch-toolbar');
+    var bar = el('div', '', undefined, 'ch-toolbar ch-wkbar');
+    var wr1 = el('div', '', undefined, 'wr1'), wr2 = el('div', '', undefined, 'wr2');
+    bar.appendChild(wr1); bar.appendChild(wr2);
     var todayB = el('button', '', '이번 주로', 'ch-btn sm'); todayB.type = 'button';
     todayB.onclick = function () { viewKey = todayKey; render(); };
-    bar.appendChild(todayB);
-    var jump = el('input', 'max-width:150px;', undefined, 'ch-input'); jump.type = 'date'; jump.title = '날짜를 선택해 해당 주로 이동';
+    wr1.appendChild(todayB);
+    var jump = el('input', 'max-width:150px;', undefined, 'ch-input tb-date'); jump.type = 'date'; jump.title = '날짜를 선택해 해당 주로 이동';
     jump.onchange = function () { if (jump.value) { viewKey = fmt(monday(parse(jump.value))); render(); } };
-    bar.appendChild(jump);
-    bar.appendChild(el('span', 'flex:1;'));
+    wr1.appendChild(jump);
+    wr1.appendChild(el('span', '', undefined, 'grow'));
     var ebSlot = null, ebBtn = null;
     function closeForm() { formBox.textContent = ''; }
     if (canEdit) {
       var eb = el('button', '', '✏️ 수정하기', 'ch-btn primary'); eb.type = 'button';
       ebBtn = eb; eb.onclick = startEdit;
-      ebSlot = el('span', 'display:inline-flex;gap:6px;'); ebSlot.appendChild(eb);
-      var tb = el('button', '', '📋 공과·담당자표', 'ch-btn'); tb.type = 'button';
+      ebSlot = el('span', '', undefined, 'eb-slot'); ebSlot.appendChild(eb);
+      var tb = el('button', '', '📋 공과·담당자표', 'ch-btn sm'); tb.type = 'button';
       tb.onclick = function () { tableForm(parse(addDays(viewKey, 6)).getFullYear()); };
-      bar.appendChild(tb);
-      bar.appendChild(ebSlot);
+      wr2.appendChild(tb);
+      wr2.appendChild(ebSlot);
 
 
 
@@ -390,9 +393,9 @@
 
 
     } else {
-      var lb = el('button', '', user ? '🔒 수정 권한 없음' : '✏️ 수정하려면 로그인', 'ch-btn'); lb.type = 'button';
+      var lb = el('button', '', user ? '🔒 수정 권한 없음' : '✏️ 수정하려면 로그인', 'ch-btn sm'); lb.type = 'button';
       lb.onclick = function () { if (!user) C.authView('login'); else alert('수정 권한이 없습니다. 관리자에게 유초등부 수정 권한을 요청하세요.'); };
-      bar.appendChild(lb);
+      wr2.appendChild(lb);
     }
     body.appendChild(bar);
     var formBox = el('div');
