@@ -4,6 +4,48 @@
   var FB = C.FB, RESET_CODE = C.RESET_CODE, DEPTS = C.DEPTS, PK = C.PK, PLABEL = C.PLABEL;
   var ukey = C.ukey, newSalt = C.newSalt, api = C.api, el = C.el, setSession = C.setSession, getUser = C.getUser, INPUT = C.INPUT, BTN = C.BTN;
   function hubView() { C.hubView(); }
+  /* ---------- 보안 로그인 (Firebase Authentication) ---------- */
+  function putRaw(path, method, val) {
+    return fetch(FB + '/' + path + '.json', { method: method, headers: { 'Content-Type': 'application/json' }, body: val === undefined ? undefined : JSON.stringify(val) })
+      .then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); return r.json(); });
+  }
+  var BAD = '이름 또는 비밀번호가 올바르지 않습니다.';
+  function secureLogin(key, name, pw, keep) {
+    return FBA.login(key, pw).catch(function (e) {
+      if (e.message !== 'NOACCT') throw e;
+      // 아직 새 방식으로 옮겨지지 않은 기존 회원: 기존 비밀번호가 맞으면 이 자리에서 옮긴다
+      return api('/' + key, 'GET').then(function (rec) {
+        if (!rec || !rec.hash || sha256(rec.salt + pw) !== rec.hash) throw new Error(BAD);
+        return FBA.signUp(key, 0, pw).then(function (t) {
+          t.ver = 0; FBA.save(t, false);
+          return putRaw('church_ok/' + t.uid, 'PUT', rec.role === 'admin' ? 'admin' : 'member')
+            .then(function () { return api('/' + key, 'PATCH', { uid: t.uid, salt: null, hash: null }); })
+            .then(function () { return t; });
+        }, function () { throw new Error(BAD); });
+      }, function () { throw new Error(BAD + ' (아직 전환되지 않은 계정이면 회원가입으로 다시 신청하세요)'); });
+    }).then(function (t) {
+      FBA.save(t, keep);
+      return putRaw('church_ok/' + t.uid, 'GET').then(function (ok) {
+        if (!ok) { FBA.clear(); throw new Error('승인 대기 중입니다. 관리자가 승인하면 로그인할 수 있습니다.'); }
+        return api('/' + key, 'GET');
+      }).then(function (rec) {
+        if (!rec) { FBA.clear(); throw new Error('회원 정보가 없습니다. 관리자에게 문의하세요.'); }
+        setSession(key, rec, keep);
+      });
+    });
+  }
+  function secureSignup(key, name, dept, pw) {
+    return api('/' + key, 'GET').catch(function () { return null; }).then(function (ex) {
+      if (ex) throw new Error('이미 사용 중인 이름입니다. 동명이인은 이름 뒤에 숫자를 붙이세요. (예: 홍길동2)');
+      return FBA.signUp(key, 0, pw);
+    }).then(function (t) {
+      FBA.save(t, false);
+      return putRaw('church_pending/' + t.uid, 'PUT', { key: key, name: name, dept: dept, createdAt: Date.now() }).then(function () { FBA.clear(); });
+    }, function (e) {
+      if (/EMAIL_EXISTS/.test(e.code || '')) throw new Error('이미 사용 중인 이름입니다. 동명이인은 이름 뒤에 숫자를 붙이세요. (예: 홍길동2)');
+      throw e;
+    });
+  }
   /* ---------- 로그인 / 회원가입 ---------- */
   function authView(mode) {
     var root = document.getElementById('authGate');
@@ -50,6 +92,7 @@
           var name = n.value.trim();
           if (!name || !p.value) throw new Error('이름과 비밀번호를 입력하세요.');
           var key = ukey(name);
+          if (C.secure) return secureLogin(key, name, p.value, kb1.checked).then(function () { storeId(sid1, name); location.reload(); });
           return api('/' + key, 'GET').then(function (rec) {
             if (!rec || sha256(rec.salt + p.value) !== rec.hash) throw new Error('이름 또는 비밀번호가 올바르지 않습니다.');
             storeId(sid1, name);
@@ -79,6 +122,13 @@
           if (p1.value.length < 4) throw new Error('비밀번호는 4자 이상이어야 합니다.');
           if (p1.value !== p2.value) throw new Error('비밀번호 확인이 일치하지 않습니다.');
           var key = ukey(name);
+          if (C.secure) {
+            return secureSignup(key, name, sel.value, p1.value).then(function () {
+              storeId(sid2, name);
+              alert('가입 신청되었습니다. 관리자가 승인하면 로그인할 수 있습니다.');
+              authView('login');
+            });
+          }
           return api('/' + key, 'GET').then(function (ex) {
             if (ex) throw new Error('이미 사용 중인 이름입니다. 동명이인은 이름 뒤에 숫자를 붙이세요. (예: 홍길동2)');
             return fetch(FB + '/church_users.json?shallow=true&_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); });
@@ -104,6 +154,7 @@
       box.appendChild(msg); go.textContent = '비밀번호 초기화'; box.appendChild(go);
       go.onclick = function () {
         run(function () {
+          if (C.secure) throw new Error('비밀번호 초기화는 관리자에게 요청하세요. (관리자가 회원관리에서 임시 비밀번호를 지정합니다)');
           if (c.value !== RESET_CODE) throw new Error('초기화 코드가 올바르지 않습니다.');
           if (np.value.length < 4) throw new Error('비밀번호는 4자 이상이어야 합니다.');
           var key = ukey(n3.value);
@@ -127,7 +178,7 @@
       sessionStorage.removeItem('church_want_login');
       if (history.state && history.state.auth) history.back(); else root.style.display = 'none';
     };
-    nav.appendChild(back);
+    if (!C.secure) nav.appendChild(back);
     box.appendChild(nav);
     root.appendChild(box);
   }

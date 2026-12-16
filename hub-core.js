@@ -4,6 +4,7 @@
   var C = window.CH = {};
   C.FB = 'https://churchschool-7aad6-default-rtdb.firebaseio.com';
   C.RESET_CODE = '0833';
+  C.secure = !!(window.FBA && window.FBA.on);
   C.DEPTS = ['유초등부', '중고등부'];
   C.PK = { '유초등부': 'elem', '중고등부': 'mid' };
   C.PLABEL = { none: '회계 접근 불가', view: '회계 보기', edit: '수정 가능' };
@@ -100,7 +101,7 @@
         var m = (o && o.method) || 'GET';
         if (m !== 'GET' && typeof u === 'string' && u.indexOf(C.FB + '/church_') === 0) {
           var p = u.slice(C.FB.length + 1).split('.json')[0];
-          if (!/^church_(log|backup)/.test(p) && !/imageTable/.test(p)) {
+          if (!/^church_(log|backup|ok|pending)/.test(p) && !/imageTable/.test(p)) {
             var usr = C.getUser && C.getUser(), L = C.logLabel(p), b = o && o.body, sum = '';
             if (m === 'PATCH' || m === 'PUT') {
               try {

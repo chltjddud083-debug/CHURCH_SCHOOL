@@ -25,6 +25,16 @@
         mb.onclick = function () { go('members'); };
         who.appendChild(mb);
       }
+      if (C.secure) {
+        var pb = el('button', '', '🔑', 'ch-btn sm'); pb.type = 'button'; pb.title = '비밀번호 변경';
+        pb.onclick = function () {
+          var np = prompt('새 비밀번호 (4자 이상)');
+          if (!np) return;
+          if (np.length < 4) { alert('4자 이상이어야 합니다.'); return; }
+          FBA.changePw(u.key, np).then(function () { alert('비밀번호가 변경되었습니다.'); }).catch(function (e) { alert('실패: ' + (e.code || e.message) + '\n(오래 로그인한 상태면 로그아웃 후 다시 로그인해서 시도하세요)'); });
+        };
+        who.appendChild(pb);
+      }
       var lo = el('button', '', '로그아웃', 'ch-btn sm'); lo.type = 'button';
       lo.onclick = function () { window.logoutUser(); };
       who.appendChild(lo);
@@ -129,7 +139,7 @@
   C.hubView = hubView;
 
   hubView();
-  if (sessionStorage.getItem('church_want_login') && !getUser()) C.authView('login');
+  if ((C.secure || sessionStorage.getItem('church_want_login')) && !getUser()) C.authView('login');
   sessionStorage.removeItem('church_want_login');
   if (sessionStorage.getItem('church_denied')) {
     sessionStorage.removeItem('church_denied');

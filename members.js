@@ -55,6 +55,39 @@
         abl.appendChild(b);
       });
     }).catch(function () { abl.textContent = '불러오기 실패'; });
+    function okSet(uid, val) { return fetch(C.FB + '/church_ok/' + uid + '.json', { method: val === null ? 'DELETE' : 'PUT', body: val === null ? undefined : JSON.stringify(val) }).then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); }); }
+    if (C.secure) {
+      var pend = el('div', 'margin-bottom:14px;padding:10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:10px;display:none;');
+      body.appendChild(pend);
+      fetch(C.FB + '/church_pending.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (p) {
+        var ids = Object.keys(p || {});
+        if (!ids.length) return;
+        pend.style.display = 'block';
+        pend.appendChild(el('div', 'font-weight:700;color:#b45309;margin-bottom:6px;', '⏳ 가입 승인 대기 (' + ids.length + '명)'));
+        ids.forEach(function (uid) {
+          var r = p[uid] || {};
+          var row = el('div', 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0;');
+          row.appendChild(el('span', 'font-weight:700;', r.name || '-'));
+          row.appendChild(el('span', 'font-size:12px;color:#64748b;', (r.dept || '') + ' · ' + (r.createdAt ? new Date(r.createdAt).toLocaleDateString('ko-KR') : '')));
+          var ok = el('button', '', '승인', 'ch-btn sm primary'); ok.type = 'button';
+          var no = el('button', '', '거절', 'ch-btn sm'); no.type = 'button';
+          ok.onclick = function () {
+            ok.disabled = true;
+            api('/' + r.key, 'GET').then(function (ex) {
+              var rec = Object.assign({ name: r.name, dept: r.dept, role: 'user', perms: { elem: 'none', mid: 'none' }, createdAt: r.createdAt || Date.now() }, ex || {});
+              rec.uid = uid; rec.salt = null; rec.hash = null;
+              return okSet(uid, rec.role === 'admin' ? 'admin' : 'member').then(function () { return api('/' + r.key, 'PUT', rec); });
+            }).then(function () { return fetch(C.FB + '/church_pending/' + uid + '.json', { method: 'DELETE' }); })
+              .then(function () { hubView(); }).catch(function (e) { ok.disabled = false; alert('실패: ' + e.message); });
+          };
+          no.onclick = function () {
+            if (!confirm((r.name || '') + ' 가입 신청을 거절할까요?')) return;
+            fetch(C.FB + '/church_pending/' + uid + '.json', { method: 'DELETE' }).then(function () { hubView(); });
+          };
+          row.appendChild(ok); row.appendChild(no); pend.appendChild(row);
+        });
+      }).catch(function () {});
+    }
     var list = el('div', '', '불러오는 중...');
     body.appendChild(list);
     api('', 'GET').then(function (all) {
@@ -109,7 +142,7 @@
         rs.disabled = self;
         rs.onchange = function () {
           r.role = rs.value;
-          api('/' + k + '/role', 'PUT', rs.value).then(function () { rs.style.background = '#dcfce7'; hubView(); }).catch(function (e) { alert('저장 실패: ' + e.message); });
+          api('/' + k + '/role', 'PUT', rs.value).then(function () { return (C.secure && r.uid) ? okSet(r.uid, rs.value === 'admin' ? 'admin' : 'member') : null; }).then(function () { rs.style.background = '#dcfce7'; hubView(); }).catch(function (e) { alert('저장 실패: ' + e.message); });
         };
         td(rs);
         var act = td('');
@@ -118,6 +151,17 @@
           var np = prompt(r.name + ' 님의 새 비밀번호 (4자 이상)');
           if (!np) return;
           if (np.length < 4) { alert('4자 이상이어야 합니다.'); return; }
+          if (C.secure) {
+            var ver = (r.ver || 0) + 1;
+            if (ver > 7) { alert('초기화 가능 횟수를 넘었습니다.'); return; }
+            FBA.signUp(k, ver, np).then(function (t2) {
+              return okSet(t2.uid, r.role === 'admin' ? 'admin' : 'member')
+                .then(function () { return r.uid ? okSet(r.uid, null).catch(function () {}) : null; })
+                .then(function () { return api('/' + k, 'PATCH', { uid: t2.uid, ver: ver, salt: null, hash: null }); })
+                .then(function () { r.uid = t2.uid; r.ver = ver; });
+            }).then(function () { alert('변경되었습니다. ' + r.name + ' 님은 이 임시 비밀번호로 로그인한 뒤 🔑 버튼으로 바꾸게 하세요.'); }).catch(function (e) { alert('실패: ' + (e.code || e.message)); });
+            return;
+          }
           var salt = newSalt();
           api('/' + k, 'PATCH', { salt: salt, hash: sha256(salt + np) }).then(function () { alert('변경되었습니다.'); }).catch(function (e) { alert('실패: ' + e.message); });
         };
@@ -125,7 +169,7 @@
         dl.disabled = self;
         dl.onclick = function () {
           if (!confirm(r.name + ' 회원을 삭제할까요?')) return;
-          api('/' + k, 'DELETE').then(function () { hubView(); }).catch(function (e) { alert('실패: ' + e.message); });
+          api('/' + k, 'DELETE').then(function () { return (C.secure && r.uid) ? okSet(r.uid, null).catch(function () {}) : null; }).then(function () { hubView(); }).catch(function (e) { alert('실패: ' + e.message); });
         };
         act.appendChild(rp); act.appendChild(dl);
         t.appendChild(tr);
