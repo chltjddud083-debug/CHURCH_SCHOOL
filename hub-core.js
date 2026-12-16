@@ -87,6 +87,13 @@
     if (!u || u.role === 'admin') return true;
     return (u.perms || {})[f] !== 'hide';
   };
+  /* 가입(회원정보) 때 고른 부서 → 화면 부서 키(kinder/elem). 유치부·초등부로 특정되지 않으면 '' */
+  C.divOf = function (u) {
+    var d = u && u.dept ? String(u.dept).trim() : '';
+    if (d === '유치부' || d === 'kinder' || d === '유치') return 'kinder';
+    if (d === '초등부' || d === 'elem' || d === '초등') return 'elem';
+    return '';
+  };
   C.perm = function (u, d) {
     if (!u) return 'none';
     if (u.role === 'admin') return 'edit';

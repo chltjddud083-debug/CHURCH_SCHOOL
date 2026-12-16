@@ -3,6 +3,16 @@
   if (!window.__gateMode) return;
   var C = window.CH, el = C.el, P = 'church_events';
   var NAMES = { kinder: '유치부', elem: '초등부' };
+  /* 행사를 구분하는 색: 공통=파랑 / 초등부=초록 / 유치부=노랑 */
+  var EVCLR = {
+    common: { label: '공통', line: '#2563eb', edge: '#bfdbfe', chip: '#dbeafe', chipInk: '#1e3a8a' },
+    elem: { label: '초등부', line: '#16a34a', edge: '#bbf7d0', chip: '#dcfce7', chipInk: '#14532d' },
+    kinder: { label: '유치부', line: '#eab308', edge: '#fde68a', chip: '#fde68a', chipInk: '#422006' }
+  };
+  function evKind(e) {
+    if (e && e.divs && e.divs.kinder && e.divs.elem) return 'common';
+    return (e && e.divs && e.divs.kinder) ? 'kinder' : 'elem';
+  }
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function fmt(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -35,7 +45,15 @@
       bar.appendChild(lb);
     }
     body.appendChild(bar);
-    body.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:8px;', '유치부·초등부 공통으로 등록한 행사는 양쪽 화면에 모두 나타납니다.'));
+    body.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:4px;', '유치부·초등부 공통으로 등록한 행사는 양쪽 화면에 모두 나타납니다.'));
+    var lg = el('div', 'display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:12px;color:#475569;margin:0 0 8px;');
+    [['common', '공통'], ['elem', '초등부'], ['kinder', '유치부']].forEach(function (x) {
+      var s = el('span', 'display:inline-flex;align-items:center;gap:5px;');
+      s.appendChild(el('span', 'display:inline-block;width:12px;height:12px;border-radius:3px;background:' + EVCLR[x[0]].chip + ';border-left:4px solid ' + EVCLR[x[0]].line + ';box-sizing:border-box;'));
+      s.appendChild(el('span', '', x[1]));
+      lg.appendChild(s);
+    });
+    body.appendChild(lg);
     var formBox = el('div'), list = el('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;align-items:start;', '불러오는 중...', 'ch-list');
     var calBox = el('div'), showCal = false, cm = new Date(); cm.setDate(1);
     var cb0 = el('button', '', '📆 달력 보기', 'ch-btn sm'); cb0.type = 'button';
@@ -62,7 +80,12 @@
         cell.appendChild(el('div', 'font-size:11px;color:#64748b;' + (k === today ? 'font-weight:800;color:#2563eb;' : ''), String(day)));
         ids.forEach(function (id) {
           var e = data[id], st = e.start || '', en = endOf(e);
-          if (st && st <= k && k <= en) cell.appendChild(el('div', 'font-size:10px;line-height:1.3;margin-top:1px;padding:1px 4px;border-radius:4px;background:' + (en < today ? '#cbd5e1;color:#475569' : 'var(--d-chip,#dbeafe);color:var(--d-chip-ink,#1e3a8a)') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;', e.title || ''));
+          if (st && st <= k && k <= en) {
+            var kd = evKind(e), kc = EVCLR[kd];
+            var ch = el('div', 'font-size:10px;line-height:1.3;margin-top:1px;padding:1px 4px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;border-left:3px solid ' + (en < today ? '#94a3b8' : kc.line) + ';background:' + (en < today ? '#e2e8f0;color:#475569' : kc.chip + ';color:' + kc.chipInk) + ';', e.title || '', 'ch-ev-chip ev-' + kd);
+            ch.title = (kc.label + ' · ' + (e.title || ''));
+            cell.appendChild(ch);
+          }
         });
         g.appendChild(cell);
       }
@@ -75,11 +98,12 @@
     }
 
     function card(id, e, past) {
-      var item = el('div', past ? 'background:#e2e8f0;border-color:#94a3b8;opacity:.85;' : '', undefined, 'ch-item');
+      var kind = evKind(e), K = EVCLR[kind], both = kind === 'common';
+      var css = 'background:' + (past ? '#f1f5f9' : '#ffffff') + ';border-color:' + (past ? '#cbd5e1' : K.edge) + ';border-left-color:' + K.line + ';' + (past ? 'opacity:.88;' : '');
+      var item = el('div', css, undefined, 'ch-item ch-ev-item ev-' + kind + (past ? ' is-past' : ''));
       var head = el('div', 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;');
       head.appendChild(el('b', 'font-size:16px;', e.title || '(제목 없음)'));
-      var both = e.divs && e.divs.kinder && e.divs.elem;
-      head.appendChild(el('span', '', both ? '공통' : (e.divs && e.divs.kinder ? '🐣 유치부' : '🎒 초등부'), 'ch-dep-badge ' + (both ? 'both' : (e.divs && e.divs.kinder ? 'kinder' : 'elem'))));
+      head.appendChild(el('span', '', both ? '공통' : (kind === 'kinder' ? '🐣 유치부' : '🎒 초등부'), 'ch-dep-badge ch-ev-badge ev-' + kind));
       if (past) head.appendChild(el('span', 'font-size:11px;padding:2px 8px;border-radius:10px;background:#e2e8f0;color:#475569;', '지난 행사'));
       else if (e.start) {
         var today = fmt(new Date()), dd = Math.round((parse(e.start) - parse(today)) / 86400000);

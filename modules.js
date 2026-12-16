@@ -142,6 +142,9 @@
   /* 유치부 / 초등부 선택 (선택값은 세 탭이 공유) */
   C.moduleView = function (body, key, user) {
     if (C.featView && !C.featView(user, key)) { body.appendChild(C.el('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 이 메뉴는 접근 권한이 없습니다. 관리자에게 요청하세요.')); return; }
+    /* 화면에 들어올 때는 가입(회원정보) 때 고른 부서를 초기 탭으로 연다. 화면 안에서 직접 고른 값은 그대로 쓴다. */
+    var myDiv = C.divOf ? C.divOf(user) : '';
+    if (myDiv) sessionStorage.setItem('church_div', myDiv);
     var wrap = el('div', 'border-radius:12px;padding:6px;transition:background .2s;', undefined, 'ch-deptscope');
     var box = el('div');
     var sw = el('div', '', undefined, 'ch-div');

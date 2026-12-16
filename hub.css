@@ -448,6 +448,10 @@
 .ch-dep-badge.kinder { background: #fef3c7; border-color: #facc15; color: #422006; }
 .ch-dep-badge.elem { background: #dbeafe; border-color: #93c5fd; color: #1e3a8a; }
 .ch-dep-badge.both { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+/* --- 행사관리: 행사 대상 부서 색 (공통=파랑 / 초등부=초록 / 유치부=노랑) --- */
+.ch-ev-badge.ev-common { background: #dbeafe; border-color: #60a5fa; color: #1e3a8a; }
+.ch-ev-badge.ev-elem { background: #dcfce7; border-color: #22c55e; color: #14532d; }
+.ch-ev-badge.ev-kinder { background: #fde68a; border-color: #eab308; color: #422006; }
 /* 부서별 묶음 머리 줄 */
 .ch-dep-head { margin: 10px 0 6px; padding: 4px 10px; border-radius: 8px; font-weight: 800; font-size: 14px; }
 .ch-dep-head.kinder { background: #fef9c3; color: #5c3d0e; border-left: 4px solid #facc15; }
