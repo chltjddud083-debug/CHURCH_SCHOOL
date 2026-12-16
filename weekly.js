@@ -470,21 +470,17 @@
       req('', 'GET').then(function (d) { data = d || {}; render(); })
         .catch(function (e) { view.textContent = '불러오기 실패: ' + e.message; });
     }
-    function box(title, cls) {
+    /* 박스 헤더 줄: 제목 + (있으면) 바로가기 배지 */
+    function box(title, cls, badge) {
       var b = el('div', '', undefined, 'ch-wk ' + (cls || ''));
-      b.appendChild(el('div', '', title, 'ch-wk-t'));
+      var h = el('div', '', undefined, 'ch-wk-h');
+      h.appendChild(el('div', '', title, 'ch-wk-t'));
+      if (badge) h.appendChild(badge);
+      b.appendChild(h);
       return b;
     }
     function val(b, text, big) {
       b.appendChild(el('div', 'white-space:pre-wrap;', text || '미정', 'ch-wk-v' + (big ? ' big' : '') + (text ? '' : ' empty')));
-    }
-    /* 제목 옆에 유튜브 바로가기 배지 */
-    function showTitle(b, text, url, big) {
-      var row = el('div', 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;');
-      row.appendChild(el('div', 'white-space:pre-wrap;', text || '미정', 'ch-wk-v' + (big ? ' big' : '') + (text ? '' : ' empty')));
-      var a = ytLink(url);
-      if (a) row.appendChild(a);
-      b.appendChild(row);
     }
     /* 수정 중 링크 칸: 입력 + 미리보기 배지 */
     function urlInput(b, v, set) {
@@ -576,13 +572,16 @@
       if (ed) b1.appendChild(inp(ed.topic, function (v) { ed.topic = v; })); else val(b1, w.topic || ct, true);
       grid.appendChild(b1);
       var isElem = div === 'elem';
-      var b2 = box('🎵 찬율');
+      /* 유튜브 배지는 곡 제목이 아니라 박스 제목(🎵 찬율 / 🎶 노래로 외우는 암송) 옆에 */
+      var hymnUrl = w.hymnUrl || (isElem ? ls.hymnUrl : '') || '';
+      var b2 = box('🎵 찬율', '', ed ? null : ytLink(hymnUrl));
       if (ed) { b2.appendChild(inp(ed.hymn, function (v) { ed.hymn = v; })); urlInput(b2, ed.hymnUrl, function (v) { ed.hymnUrl = v; }); }
-      else showTitle(b2, w.hymn || (isElem ? ls.hymn : '') || '', w.hymnUrl || (isElem ? ls.hymnUrl : '') || '', true);
+      else val(b2, w.hymn || (isElem ? ls.hymn : '') || '', true);
       grid.appendChild(b2);
-      var b3 = box('🎶 ' + D.song);
+      var songUrl = w.songUrl || (isElem ? ls.songUrl : '') || '';
+      var b3 = box('🎶 ' + D.song, '', ed ? null : ytLink(songUrl));
       if (ed) { b3.appendChild(inp(ed.song, function (v) { ed.song = v; })); urlInput(b3, ed.songUrl, function (v) { ed.songUrl = v; }); }
-      else showTitle(b3, w.song || (isElem ? ls.song : '') || '', w.songUrl || (isElem ? ls.songUrl : '') || '', true);
+      else val(b3, w.song || (isElem ? ls.song : '') || '', true);
       grid.appendChild(b3);
 
       var b4 = box('👥 기능 담당자', 'wide');
