@@ -101,7 +101,7 @@
       changeLog.map(function(l){
         return '<tr><td ' + TD + '>' + stamp(l.t) + '</td><td ' + TD + '><b style="color:' + (colors[l.a] || '#000') + '">' + esc(l.a) + '</b></td><td ' + TD + '>' + esc(l.k) + '</td><td ' + TD + '>' + esc(l.x) + '</td></tr>';
       }).join('') + '</table><div style="margin-top:8px;color:#64748b;">최근 500건까지 보관됩니다. (' + esc(DEPT) + ')</div>'
-      : '<div style="padding:30px;text-align:center;color:#64748b;">아직 기록된 변경 이력이 없습니다.<br>관리자 모드에서 수정하면 여기에 기록됩니다.</div>';
+      : '<div style="padding:30px;text-align:center;color:#64748b;">아직 기록된 변경 이력이 없습니다.<br>수정 권한이 있으면 변경 내용이 여기에 기록됩니다.</div>';
     openPanel('📜 변경 이력 - ' + DEPT, html);
   };
 
@@ -227,31 +227,7 @@
     run();
   };
 
-  /* ---------- 버튼 추가 ---------- */
-  var grp = document.querySelector('.backup-btn-group');
-  if (grp) {
-    [['🔍', '검색', 'openSearch()'], ['📊', '통계', 'openStats()'], ['📜', '변경이력', 'openChangeLog()']].forEach(function(b){
-      var el = document.createElement('button');
-      el.type = 'button'; el.className = 'btn-backup icon'; el.title = b[1]; el.setAttribute('aria-label', b[1]);
-      var ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = b[0];
-      var lb = document.createElement('span'); lb.className = 'lbl'; lb.textContent = b[1];
-      el.appendChild(ic); el.appendChild(lb);
-      el.setAttribute('onclick', b[2]);
-      grp.insertBefore(el, grp.firstChild);
-    });
-  }
-  if (grp) {
-    grp.classList.add('collapsed');
-    Array.prototype.forEach.call(grp.querySelectorAll('#adminModeBtn'), function(el){ el.classList.add('keep'); });
-    var tg = document.createElement('button');
-    tg.type = 'button'; tg.id = 'btnMoreToggle'; tg.className = 'btn-backup icon keep';
-    tg.title = '더보기';
-    var tic = document.createElement('span'); tic.className = 'ic more-ic'; tic.textContent = '▾';
-    var tlb = document.createElement('span'); tlb.className = 'lbl'; tlb.textContent = '더보기';
-    tg.appendChild(tic); tg.appendChild(tlb);
-    tg.onclick = function(){ var c = grp.classList.toggle('collapsed'); tic.textContent = c ? '▾' : '▴'; tlb.textContent = c ? '더보기' : '접기'; tg.title = tlb.textContent; };
-    grp.appendChild(tg);
-  }
+  /* 상단 기능 버튼 6개(백업 저장·백업 내역·파일저장·변경이력·통계·검색)는 index.html에 한 줄로 직접 배치한다. */
   try { prevSig = sigs(); } catch (e) {}
   updBanner();
 
@@ -265,9 +241,9 @@
       var ne = np === 'edit';
       if (ne !== canEdit) {
         canEdit = ne;
-        if (!ne) isAdmin = false;
+        isAdmin = ne;
         applyAdminMode();
-        showToast(ne ? '수정 권한이 부여되었습니다. "수정 모드 켜기"를 누르세요.' : '수정 권한이 해제되어 보기 전용으로 전환되었습니다.');
+        showToast(ne ? '수정 권한이 부여되어 수정 모드로 전환되었습니다.' : '수정 권한이 해제되어 보기 전용으로 전환되었습니다.');
       }
       CUR_USER.role = rec.role || 'user'; CUR_USER.perms = rec.perms || {};
       try { sessionStorage.setItem('church_user', JSON.stringify(CUR_USER)); } catch (e) {}
