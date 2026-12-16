@@ -1,0 +1,163 @@
+/* 유초등부 주일 교회학교 / 행사관리 / 학생관리 - 목록형 기록 모듈 (보기: 누구나, 수정: 유초등부 수정 권한) */
+(function () {
+  if (!window.__gateMode) return;
+  var C = window.CH, el = C.el;
+  var DEFS = {
+    sunday: {
+      title: '주일 교회학교', path: 'church_elem_sunday', sort: 'date', desc: true, add: '+ 주일 기록 추가', empty: '등록된 주일 교회학교 기록이 없습니다.',
+      cols: [{ k: 'date', l: '날짜', t: 'date' }, { k: 'title', l: '말씀/주제' }, { k: 'teacher', l: '담당 교사' }, { k: 'attend', l: '출석 인원' }, { k: 'note', l: '내용/메모', t: 'textarea' }]
+    },
+    event: {
+      title: '교회학교 행사관리', path: 'church_elem_event', sort: 'date', desc: true, add: '+ 행사 추가', empty: '등록된 행사가 없습니다.',
+      cols: [{ k: 'date', l: '날짜', t: 'date' }, { k: 'title', l: '행사명' }, { k: 'place', l: '장소' }, { k: 'owner', l: '담당' }, { k: 'note', l: '내용/메모', t: 'textarea' }]
+    },
+    student: {
+      title: '학생관리', path: 'church_elem_student', sort: 'name', desc: false, add: '+ 학생 추가', empty: '등록된 학생이 없습니다.',
+      cols: [{ k: 'name', l: '이름' }, { k: 'grade', l: '학년/반' }, { k: 'phone', l: '연락처' }, { k: 'guardian', l: '보호자' }, { k: 'note', l: '특이사항', t: 'textarea' }]
+    }
+  };
+  C.MODULES = DEFS;
+
+  function url(def, id) { return C.FB + '/' + def.path + (id ? '/' + id : '') + '.json'; }
+  function req(u, method, body) {
+    return fetch(u + (method === 'GET' ? '?_=' + Date.now() : ''), {
+      method: method, cache: 'no-store',
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); return r.json(); });
+  }
+
+  function inner(body, key, user, div) {
+    var def = {};
+    Object.keys(DEFS[key]).forEach(function (k) { def[k] = DEFS[key][k]; });
+    def.path = DEFS[key].path + '_' + div;
+    if (key === 'sunday' && C.weeklyView) { C.weeklyView(body, user, div); return; }
+    if (key === 'event' && C.eventsView) { C.eventsView(body, user, div); return; }
+    if (key === 'student' && C.studentsView) { C.studentsView(body, user, div); return; }
+    var canEdit = C.perm(user, '유초등부') === 'edit';
+    var data = {};
+    body.appendChild(el('div', '', def.title, 'ch-h2'));
+
+    var bar = el('div', '', undefined, 'ch-toolbar');
+    var search = el('input', '', undefined, 'ch-input');
+    search.placeholder = '🔍 검색';
+    bar.appendChild(search);
+    if (canEdit) {
+      var addBtn = el('button', '', def.add, 'ch-btn primary'); addBtn.type = 'button';
+      addBtn.onclick = function () { form(null, {}); };
+      bar.appendChild(addBtn);
+    } else {
+      var lb = el('button', '', user ? '🔒 수정 권한 없음' : '✏️ 수정하려면 로그인', 'ch-btn'); lb.type = 'button';
+      lb.onclick = function () {
+        if (!user) C.authView('login');
+        else alert('수정 권한이 없습니다. 관리자에게 유초등부 수정 권한을 요청하세요.');
+      };
+      bar.appendChild(lb);
+    }
+    body.appendChild(bar);
+    var formBox = el('div');
+    var list = el('div', '', '불러오는 중...', 'ch-list');
+    body.appendChild(formBox);
+    body.appendChild(list);
+
+    function load() {
+      req(url(def), 'GET').then(function (d) { data = d || {}; render(); })
+        .catch(function (e) { list.textContent = '불러오기 실패: ' + e.message; });
+    }
+
+    function render() {
+      list.textContent = '';
+      var q = search.value.trim().toLowerCase();
+      var ids = Object.keys(data).filter(function (id) {
+        if (!data[id]) return false;
+        return !q || def.cols.some(function (c) { return String(data[id][c.k] || '').toLowerCase().indexOf(q) >= 0; });
+      });
+      ids.sort(function (a, b) {
+        var x = String(data[a][def.sort] || ''), y = String(data[b][def.sort] || '');
+        var r = x < y ? -1 : x > y ? 1 : 0;
+        return def.desc ? -r : r;
+      });
+      if (!ids.length) { list.appendChild(el('div', '', q ? '검색 결과가 없습니다.' : def.empty, 'ch-empty')); return; }
+      ids.forEach(function (id) {
+        var r = data[id];
+        var item = el('div', '', undefined, 'ch-item');
+        def.cols.forEach(function (c, i) {
+          if (!r[c.k]) return;
+          var line = el('div', '', undefined, i === 0 ? 'ch-line first' : 'ch-line');
+          line.appendChild(el('span', '', c.l, 'ch-lbl'));
+          line.appendChild(el('span', 'white-space:pre-wrap;', r[c.k], 'ch-val'));
+          item.appendChild(line);
+        });
+        if (canEdit) {
+          var act = el('div', '', undefined, 'ch-actions');
+          var eb = el('button', '', '수정', 'ch-btn sm'); eb.type = 'button';
+          eb.onclick = function () { form(id, r); };
+          var db = el('button', '', '삭제', 'ch-btn sm danger'); db.type = 'button';
+          db.onclick = function () {
+            if (!confirm('삭제할까요?')) return;
+            req(url(def, id), 'DELETE').then(load).catch(function (e) { alert('삭제 실패: ' + e.message); });
+          };
+          act.appendChild(eb); act.appendChild(db);
+          item.appendChild(act);
+        }
+        list.appendChild(item);
+      });
+    }
+
+    function form(id, rec) {
+      formBox.textContent = '';
+      var box = el('div', '', undefined, 'ch-form');
+      var inputs = {};
+      def.cols.forEach(function (c) {
+        box.appendChild(el('label', '', c.l, 'ch-flabel'));
+        var i = c.t === 'textarea' ? el('textarea', '', undefined, 'ch-input') : el('input', '', undefined, 'ch-input');
+        if (c.t === 'textarea') i.rows = 3; else i.type = c.t || 'text';
+        i.value = rec[c.k] || '';
+        inputs[c.k] = i;
+        box.appendChild(i);
+      });
+      var row = el('div', '', undefined, 'ch-actions');
+      var save = el('button', '', '저장', 'ch-btn primary'); save.type = 'button';
+      var cancel = el('button', '', '취소', 'ch-btn'); cancel.type = 'button';
+      cancel.onclick = function () { formBox.textContent = ''; };
+      save.onclick = function () {
+        var out = { updatedBy: user.name, updatedAt: Date.now() };
+        def.cols.forEach(function (c) { out[c.k] = inputs[c.k].value.trim(); });
+        if (!out[def.cols[0].k] && !out[def.cols[1].k]) { alert('내용을 입력하세요.'); return; }
+        var nid = id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+        save.disabled = true;
+        req(url(def, nid), 'PUT', out).then(function () { formBox.textContent = ''; load(); })
+          .catch(function (e) { save.disabled = false; alert('저장 실패: ' + e.message); });
+      };
+      row.appendChild(save); row.appendChild(cancel);
+      box.appendChild(row);
+      formBox.appendChild(box);
+      box.scrollIntoView({ block: 'nearest' });
+    }
+
+    search.oninput = render;
+    load();
+  }
+
+  /* 유치부 / 초등부 선택 (선택값은 세 탭이 공유) */
+  C.moduleView = function (body, key, user) {
+    if (C.featView && !C.featView(user, key)) { body.appendChild(C.el('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 이 메뉴는 접근 권한이 없습니다. 관리자에게 요청하세요.')); return; }
+    var box = el('div');
+    var sw = el('div', '', undefined, 'ch-div');
+    function draw() {
+      var cur = sessionStorage.getItem('church_div') === 'kinder' ? 'kinder' : 'elem';
+      if (!sessionStorage.getItem('church_div')) cur = 'kinder';
+      sw.textContent = '';
+      [['kinder', '🐣 유치부'], ['elem', '🎒 초등부']].forEach(function (d) {
+        var b = el('button', '', d[1], 'ch-btn' + (d[0] === cur ? ' primary' : '')); b.type = 'button';
+        b.onclick = function () { sessionStorage.setItem('church_div', d[0]); draw(); };
+        sw.appendChild(b);
+      });
+      box.textContent = '';
+      inner(box, key, user, cur);
+    }
+    body.appendChild(sw);
+    body.appendChild(box);
+    draw();
+  };
+})();

@@ -1,0 +1,146 @@
+/* 첫 화면: 부서 선택 → 유초등부는 상단 탭(주일 교회학교 / 행사관리 / 학생관리 / 회계시스템) */
+(function () {
+  if (!window.__gateMode) return;
+  var C = window.CH, el = C.el, getUser = C.getUser;
+  var TABS = [['sunday', '⛪', '주일 교회학교'], ['event', '🎉', '행사관리'], ['student', '🧑‍🎓', '학생관리'], ['acct', '💰', '회계시스템']];
+
+  function hubView() {
+    var root = document.getElementById('deptLauncher');
+    root.style.display = 'block';
+    var u = getUser();
+    var isAdminUser = !!u && u.role === 'admin';
+    var tab = sessionStorage.getItem(C.HUB_TAB_KEY) || 'home';
+    if (tab === 'members' && !isAdminUser) tab = 'home';
+    if (tab === 'acct' && u && C.perm(u, '유초등부') !== 'none') { window.chooseProgramDept('유초등부'); return; }
+    root.innerHTML = '';
+    var wrap = el('div', '', undefined, 'ch-wrap');
+
+    var top = el('div', '', undefined, 'ch-top');
+    top.appendChild(el('h1', '', '광양교회 교회학교 관리 시스템'));
+    var who = el('div', '', undefined, 'ch-who');
+    if (u) {
+      who.appendChild(el('span', '', (isAdminUser ? '👑 ' : '') + u.name + (/선생(님)?$/.test(u.name) ? '' : ' 선생님') + (isAdminUser ? ' (관리자)' : '')));
+      if (isAdminUser) {
+        var mb = el('button', '', '회원관리', 'ch-btn sm'); mb.type = 'button';
+        mb.onclick = function () { go('members'); };
+        who.appendChild(mb);
+      }
+      var lo = el('button', '', '로그아웃', 'ch-btn sm'); lo.type = 'button';
+      lo.onclick = function () { window.logoutUser(); };
+      who.appendChild(lo);
+    } else {
+      who.appendChild(el('span', '', '비로그인 (보기 전용)'));
+      var li = el('button', '', '🔑 로그인 / 회원가입', 'ch-btn sm primary'); li.type = 'button';
+      li.onclick = function () { C.authView('login'); };
+      who.appendChild(li);
+    }
+    if (!window.matchMedia('(display-mode: standalone)').matches) {
+      var ib = el('button', 'margin-left:auto;min-height:32px;padding:2px 8px;', '📲', 'ch-btn sm'); ib.type = 'button'; ib.title = '앱 설치';
+      ib.onclick = function () {
+        if (window.__installEv) { window.__installEv.prompt(); window.__installEv = null; }
+        else alert('휴대폰 브라우저 메뉴에서 "홈 화면에 추가"(iPhone: 공유 버튼 → 홈 화면에 추가, Android: ⋮ → 앱 설치)를 선택하세요.');
+      };
+      top.appendChild(ib);
+    }
+    wrap.appendChild(top);
+    var whoPlaced = false;
+    who.style.marginLeft = 'auto';
+
+    function go(t) {
+      if (t === 'acct' && u && C.perm(u, '유초등부') !== 'none') { window.chooseProgramDept('유초등부'); return; }
+      sessionStorage.setItem(C.HUB_TAB_KEY, t);
+      if (window.NAV) window.NAV.push(t);
+      hubView();
+    }
+    function goBack() {
+      if (history.state && history.state.ch === 1 && history.state.tab !== 'home') history.back(); else go('home');
+    }
+
+    if (tab === 'home') {
+      var card = el('div', '', undefined, 'ch-card');
+      card.appendChild(el('div', '', '부서를 선택하세요', 'ch-h2'));
+      var row = el('div', '', undefined, 'ch-depts');
+      C.DEPTS.forEach(function (d, i) {
+        var pm = C.perm(u, d);
+        var b = el('button', '', undefined, 'ch-dept ' + (i === 0 ? 'blue' : 'green')); b.type = 'button';
+        b.appendChild(el('span', '', d));
+        b.appendChild(el('small', '', d === '유초등부' ? '주일 교회학교 · 행사 · 학생 · 회계' : '회계시스템'));
+        b.appendChild(el('small', '', u ? (pm === 'edit' ? '' : C.PLABEL[pm]) : '로그인하면 권한에 따라 이용'));
+        b.onclick = function () {
+          if (d === '유초등부') { go('portal'); return; }
+          if (pm === 'none') { if (!u) C.authView('login'); else alert('회계시스템 접근 권한이 없습니다. 관리자에게 요청하세요.'); return; }
+          window.chooseProgramDept(d);
+        };
+        row.appendChild(b);
+      });
+      card.appendChild(row);
+      wrap.appendChild(card);
+    } else if (tab === 'members') {
+      var back = el('button', '', '← 돌아가기', 'ch-btn sm'); back.type = 'button';
+      back.onclick = goBack;
+      wrap.appendChild(back);
+      var mc = el('div', 'margin-top:10px;', undefined, 'ch-card');
+      C.membersView(mc, u);
+      wrap.appendChild(mc);
+    } else {
+      var cur = null;
+      TABS.forEach(function (t) { if (t[0] === tab) cur = t; });
+      var nav = el('div', '', undefined, 'ch-nav');
+      var bk = el('button', '', cur ? '← 유초등부 메뉴' : '← 부서 선택', 'ch-btn sm'); bk.type = 'button';
+      bk.onclick = goBack;
+      nav.appendChild(bk);
+      nav.appendChild(el('strong', '', cur ? cur[1] + ' ' + cur[2] : '유초등부'));
+      nav.appendChild(who); whoPlaced = true;
+      wrap.appendChild(nav);
+    }
+    if (!whoPlaced) { who.style.margin = '0 0 8px'; wrap.insertBefore(who, wrap.children[1] || null); }
+    if (tab === 'portal') {
+      var bar = el('div', '', undefined, 'ch-tabs');
+      TABS.forEach(function (t) {
+        var locked = (t[0] === 'acct' && C.perm(u, '유초등부') === 'none') || (t[0] !== 'acct' && C.featView && !C.featView(u, t[0]));
+        var b = el('button', '', undefined, 'ch-tab' + (locked ? ' locked' : '')); b.type = 'button';
+        b.appendChild(el('span', '', t[1], 'ic'));
+        b.appendChild(el('span', '', (locked ? '🔒 ' : '') + t[2]));
+        b.onclick = function () {
+          if (t[0] === 'acct' && !u) { sessionStorage.setItem(C.HUB_TAB_KEY, 'acct'); C.authView('login'); return; }
+          if (locked) { if (t[0] === 'acct') go('acct'); else alert('이 메뉴는 접근 권한이 없습니다. 관리자에게 요청하세요.'); return; }
+          go(t[0]);
+        };
+        bar.appendChild(b);
+      });
+      wrap.appendChild(bar);
+      if (C.overviewView) { var ovb = el('div'); wrap.appendChild(ovb); C.overviewView(ovb, u); }
+    } else if (tab !== 'home' && tab !== 'members') {
+      var body = el('div', '', undefined, 'ch-card');
+      if (tab === 'acct') {
+        body.appendChild(el('div', '', u ? '🔒 회계시스템 접근 권한이 없습니다. 관리자에게 권한을 요청하세요.' : '🔒 회계시스템은 권한이 있는 회원만 이용할 수 있습니다. 로그인하세요.', 'ch-h2'));
+        if (!u) {
+          var lb = el('button', '', '🔑 로그인 / 회원가입', 'ch-btn primary'); lb.type = 'button';
+          lb.onclick = function () { C.authView('login'); };
+          body.appendChild(lb);
+        }
+      } else {
+        C.moduleView(body, tab, u);
+      }
+      wrap.appendChild(body);
+    }
+    root.appendChild(wrap);
+  }
+  C.hubView = hubView;
+
+  hubView();
+  if (sessionStorage.getItem('church_want_login') && !getUser()) C.authView('login');
+  sessionStorage.removeItem('church_want_login');
+  if (sessionStorage.getItem('church_denied')) {
+    sessionStorage.removeItem('church_denied');
+    alert('회계시스템 접근 권한이 없습니다. 관리자에게 요청하세요.');
+  }
+  var u0 = getUser();
+  if (!u0) return;
+  C.api('/' + u0.key, 'GET').then(function (rec) {
+    if (!rec) { window.logoutUser(); return; }
+    var before = JSON.stringify([u0.role, u0.perms]);
+    C.setSession(u0.key, rec);
+    if (JSON.stringify([rec.role || 'user', rec.perms || {}]) !== before) hubView();
+  }).catch(function () {});
+})();

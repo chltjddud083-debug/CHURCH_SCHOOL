@@ -1,0 +1,118 @@
+/* 메뉴/로그인 화면 공통 도우미 (window.CH) */
+(function () {
+  if (!window.__gateMode) return;
+  var C = window.CH = {};
+  C.FB = 'https://churchschool-7aad6-default-rtdb.firebaseio.com';
+  C.RESET_CODE = '0833';
+  C.DEPTS = ['유초등부', '중고등부'];
+  C.PK = { '유초등부': 'elem', '중고등부': 'mid' };
+  C.PLABEL = { none: '회계 접근 불가', view: '회계 보기', edit: '수정 가능' };
+  C.HUB_TAB_KEY = 'church_hub_tab';
+  C.INPUT = 'width:100%;box-sizing:border-box;padding:11px;font-size:15px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:10px;';
+  C.BTN = 'width:100%;padding:12px;font-size:16px;font-weight:700;border:0;border-radius:8px;background:#1d4ed8;color:#fff;cursor:pointer;';
+
+  C.ukey = function (n) { return 'u_' + sha256('user:' + String(n).trim().toLowerCase()).slice(0, 20); };
+  C.newSalt = function () { return Math.random().toString(36).slice(2) + Date.now().toString(36); };
+  C.api = function (path, method, body) {
+    return fetch(C.FB + '/church_users' + path + '.json' + (method === 'GET' ? '?_=' + Date.now() : ''), {
+      method: method, cache: 'no-store',
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); return r.json(); });
+  };
+  C.el = function (tag, css, text, cls) {
+    var e = document.createElement(tag);
+    if (css) e.style.cssText = css;
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  C.setSession = function (key, rec, keep) {
+    var obj = { key: key, name: rec.name, role: rec.role || 'user', perms: rec.perms || {}, dept: rec.dept || '' };
+    sessionStorage.setItem('church_user', JSON.stringify(obj));
+    try {
+      var old = JSON.parse(localStorage.getItem('church_user_keep'));
+      if (keep === true) localStorage.setItem('church_user_keep', JSON.stringify({ user: obj, exp: Date.now() + 30 * 86400000 }));
+      else if (keep === undefined && old && old.user && old.user.key === key) { old.user = obj; localStorage.setItem('church_user_keep', JSON.stringify(old)); }
+      else if (keep === false) localStorage.removeItem('church_user_keep');
+    } catch (e) {}
+  };
+  C.getUser = function () { try { return JSON.parse(sessionStorage.getItem('church_user')); } catch (e) { return null; } };
+  C.FEATS = [['sunday', '주일 교회학교'], ['event', '행사관리'], ['student', '학생관리']];
+  // 기능별 수정 권한. 개별 설정이 없는 기존 회원은 유초등부 수정 권한을 따른다.
+  C.featEdit = function (u, f) {
+    if (!u) return false;
+    if (u.role === 'admin') return true;
+    var v = (u.perms || {})[f];
+    if (v === 'edit') return true;
+    if (v === 'none' || v === 'hide') return false;
+    return C.perm(u, '유초등부') === 'edit';
+  };
+  C.featView = function (u, f) {
+    if (!u || u.role === 'admin') return true;
+    return (u.perms || {})[f] !== 'hide';
+  };
+  C.perm = function (u, d) {
+    if (!u) return 'none';
+    if (u.role === 'admin') return 'edit';
+    var v = (u.perms || {})[C.PK[d]];
+    return v === 'edit' ? 'edit' : v === 'view' ? 'view' : 'none';
+  };
+  // 실시간 동기화: 화면(owner)이 살아있는 동안 paths(배열 또는 함수)를 주기적으로 읽어, 다른 기기·탭에서 바뀌면 onChange 호출.
+  // 입력 중이거나 팝업이 열려 있으면(busy) 건드리지 않고 다음 주기에 다시 확인한다.
+  C.watch = function (owner, paths, onChange, busy) {
+    var last = null, run = false, timer;
+    function tick() {
+      if (!document.body.contains(owner)) { clearInterval(timer); document.removeEventListener('visibilitychange', tick); return; }
+      if (document.hidden || run) return;
+      var ps = typeof paths === 'function' ? paths() : paths;
+      run = true;
+      Promise.all(ps.map(function (p) {
+        return fetch(C.FB + '/' + p + '.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; });
+      })).then(function (res) {
+        run = false;
+        var sig = JSON.stringify([ps, res]);
+        if (last === null) { last = sig; return; }
+        if (sig === last) return;
+        var a = document.activeElement;
+        if (document.querySelector('div[style*="100001"]') || (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && owner.contains(a)) || (busy && busy())) return;
+        last = sig; onChange();
+      }).catch(function () { run = false; });
+    }
+    timer = setInterval(tick, 6000);
+    document.addEventListener('visibilitychange', tick);
+    tick();
+    return { reset: function () { last = null; } };
+  };
+  // 변경 이력: church_* 데이터에 쓰는 모든 요청을 church_log에 기록한다 (값 전체는 저장하지 않음)
+  (function () {
+    var _f = window.fetch.bind(window);
+    var LAB = [[/^church_week_|^church_elem_week/, '주일 교회학교'], [/^church_curriculum/, '공과·담당자표'], [/^church_events/, '행사관리'], [/^church_stu_/, '학생'], [/^church_att_/, '출석'], [/^church_absn_/, '불참 사유'], [/^church_off_/, '출석 제외일'], [/^church_evatt/, '행사 참가'], [/^church_talset_/, '달란트 설정'], [/^church_tal_/, '달란트'], [/^church_budget_system/, '회계'], [/^church_users/, '회원']];
+    C.logLabel = function (p) {
+      var seg = p.split('/'), root = seg[0], lab = '기타';
+      LAB.some(function (l) { if (l[0].test(root)) { lab = l[1]; return true; } });
+      var div = /_kinder$/.test(root) ? '유치부' : /_elem$/.test(root) ? '초등부' : /_mid$/.test(root) ? '중고등부' : '';
+      if (/^church_budget_system/.test(root)) div = /_mid$/.test(root) ? '중고등부' : '유초등부';
+      return { cat: lab, div: div, target: seg.slice(1).join('/') };
+    };
+    window.fetch = function (u, o) {
+      try {
+        var m = (o && o.method) || 'GET';
+        if (m !== 'GET' && typeof u === 'string' && u.indexOf(C.FB + '/church_') === 0) {
+          var p = u.slice(C.FB.length + 1).split('.json')[0];
+          if (!/^church_(log|backup)/.test(p) && !/imageTable/.test(p)) {
+            var usr = C.getUser && C.getUser(), L = C.logLabel(p), b = o && o.body, sum = '';
+            if (m === 'PATCH' || m === 'PUT') {
+              try {
+                var v = JSON.parse(b);
+                if (v !== null && typeof v === 'object') { var ks = Object.keys(v); sum = ks.length + '개 항목' + (ks.length <= 3 ? ' (' + ks.join(', ') + ')' : ''); }
+                else sum = String(v).slice(0, 40);
+              } catch (e) {}
+            }
+            _f(C.FB + '/church_log.json', { method: 'POST', body: JSON.stringify({ at: Date.now(), by: usr ? usr.name : '(비로그인)', m: m, cat: L.cat, div: L.div, target: L.target.slice(0, 80), sum: sum.slice(0, 80) }) }).catch(function () {});
+          }
+        }
+      } catch (e) {}
+      return _f(u, o);
+    };
+  })();})();

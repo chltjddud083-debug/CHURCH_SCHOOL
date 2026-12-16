@@ -1,0 +1,135 @@
+(function () {
+  if (!window.__gateMode) return;
+  var C = window.CH;
+  var FB = C.FB, RESET_CODE = C.RESET_CODE, DEPTS = C.DEPTS, PK = C.PK, PLABEL = C.PLABEL;
+  var ukey = C.ukey, newSalt = C.newSalt, api = C.api, el = C.el, setSession = C.setSession, getUser = C.getUser, INPUT = C.INPUT, BTN = C.BTN;
+  function hubView() { C.hubView(); }
+  /* ---------- 로그인 / 회원가입 ---------- */
+  function authView(mode) {
+    var root = document.getElementById('authGate');
+    if (root.style.display !== 'block') history.pushState({ ch: 1, tab: (history.state && history.state.tab) || 'home', auth: 1 }, '');
+    root.style.display = 'block';
+    root.innerHTML = '';
+    var box = el('div', 'max-width:380px;margin:40px auto;background:#fff;border-radius:14px;padding:24px;box-shadow:0 4px 20px rgba(0,0,0,.1);');
+    box.appendChild(el('h1', 'margin:0 0 4px;font-size:21px;color:#1e293b;text-align:center;', '광양교회 교회학교 관리 시스템'));
+    box.appendChild(el('div', 'color:#64748b;font-size:13px;text-align:center;margin-bottom:16px;', mode === 'login' ? '로그인하세요' : mode === 'signup' ? '회원가입' : '비밀번호 초기화'));
+    var msg = el('div', 'color:#b91c1c;font-size:13px;min-height:18px;margin-bottom:8px;');
+    function keepBox() {
+      var lab = el('label', 'display:flex;align-items:flex-start;gap:8px;font-size:13px;color:#475569;margin:2px 0 10px;cursor:pointer;');
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = true; cb.style.cssText = 'margin-top:2px;width:18px;height:18px;flex:none;';
+      lab.appendChild(cb);
+      lab.appendChild(el('span', '', '이 기기에서 로그인 유지에 동의합니다 (30일). 공용 기기에서는 선택하지 마세요.'));
+      box.appendChild(lab);
+      return cb;
+    }
+    function saveIdBox() {
+      var lab = el('label', 'display:flex;align-items:center;gap:8px;font-size:13px;color:#475569;margin:2px 0 6px;cursor:pointer;');
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.style.cssText = 'width:18px;height:18px;flex:none;';
+      cb.checked = !!localStorage.getItem('church_saved_id');
+      lab.appendChild(cb); lab.appendChild(el('span', '', '아이디(이름) 저장'));
+      box.appendChild(lab);
+      return cb;
+    }
+    function storeId(cb, name) { try { if (cb.checked) localStorage.setItem('church_saved_id', name); else localStorage.removeItem('church_saved_id'); } catch (e) {} }
+    function field(ph, type) { var i = el('input', INPUT); i.placeholder = ph; i.type = type || 'text'; box.appendChild(i); return i; }
+    var go = el('button', BTN);
+    go.type = 'button';
+    function run(fn) {
+      msg.style.color = '#b91c1c'; msg.textContent = '';
+      go.disabled = true;
+      Promise.resolve().then(fn).catch(function (e) { msg.textContent = e.message || String(e); }).then(function () { go.disabled = false; });
+    }
+    if (mode === 'login') {
+      var n = field('이름 (아이디)'), p = field('비밀번호', 'password');
+      n.value = localStorage.getItem('church_saved_id') || ''; n.autocomplete = 'username'; p.autocomplete = 'current-password';
+      var sid1 = saveIdBox();
+      var kb1 = keepBox();
+      box.appendChild(msg); go.textContent = '로그인'; box.appendChild(go);
+      var doLogin = function () {
+        run(function () {
+          var name = n.value.trim();
+          if (!name || !p.value) throw new Error('이름과 비밀번호를 입력하세요.');
+          var key = ukey(name);
+          return api('/' + key, 'GET').then(function (rec) {
+            if (!rec || sha256(rec.salt + p.value) !== rec.hash) throw new Error('이름 또는 비밀번호가 올바르지 않습니다.');
+            storeId(sid1, name);
+            setSession(key, rec, kb1.checked);
+            location.reload();
+          });
+        });
+      };
+      go.onclick = doLogin;
+      p.onkeydown = function (e) { if (e.key === 'Enter') doLogin(); };
+    } else if (mode === 'signup') {
+      var n2 = field('이름 (로그인 아이디로 사용)');
+      n2.value = localStorage.getItem('church_saved_id') || '';
+      var sel = el('select', INPUT);
+      var SDEPTS = ['유치부', '초등부', '중고등부'], SPK = { '유치부': 'elem', '초등부': 'elem', '중고등부': 'mid' };
+      SDEPTS.forEach(function (d) { var o = document.createElement('option'); o.value = d; o.textContent = d; sel.appendChild(o); });
+      box.appendChild(sel);
+      var p1 = field('비밀번호 (4자 이상)', 'password'), p2 = field('비밀번호 확인', 'password');
+      var sid2 = saveIdBox(); sid2.checked = true;
+      var kb2 = keepBox();
+      box.appendChild(msg); go.textContent = '가입하기'; box.appendChild(go);
+      go.onclick = function () {
+        run(function () {
+          var name = n2.value.trim();
+          if (!name) throw new Error('이름을 입력하세요.');
+          if (name.length > 20) throw new Error('이름은 20자 이하로 입력하세요.');
+          if (p1.value.length < 4) throw new Error('비밀번호는 4자 이상이어야 합니다.');
+          if (p1.value !== p2.value) throw new Error('비밀번호 확인이 일치하지 않습니다.');
+          var key = ukey(name);
+          return api('/' + key, 'GET').then(function (ex) {
+            if (ex) throw new Error('이미 사용 중인 이름입니다. 동명이인은 이름 뒤에 숫자를 붙이세요. (예: 홍길동2)');
+            return fetch(FB + '/church_users.json?shallow=true&_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); });
+          }).then(function (all) {
+            var first = !all || Object.keys(all).length === 0;
+            var salt = newSalt();
+            var d = sel.value;
+            var perms = { elem: 'none', mid: 'none' };
+            perms[SPK[d]] = first ? 'edit' : 'none';
+            var rec = { name: name, dept: d, salt: salt, hash: sha256(salt + p1.value), role: first ? 'admin' : 'user', perms: perms, createdAt: Date.now() };
+            return api('/' + key, 'PUT', rec).then(function () {
+              storeId(sid2, name);
+              setSession(key, rec, kb2.checked);
+              if (first) alert('첫 가입자이므로 관리자로 등록되었습니다.');
+              else alert('가입되었습니다. 회계시스템 이용·수정 권한은 관리자가 부여해야 합니다.');
+              location.reload();
+            });
+          });
+        });
+      };
+    } else {
+      var n3 = field('이름'), c = field('관리자 초기화 코드', 'password'), np = field('새 비밀번호 (4자 이상)', 'password');
+      box.appendChild(msg); go.textContent = '비밀번호 초기화'; box.appendChild(go);
+      go.onclick = function () {
+        run(function () {
+          if (c.value !== RESET_CODE) throw new Error('초기화 코드가 올바르지 않습니다.');
+          if (np.value.length < 4) throw new Error('비밀번호는 4자 이상이어야 합니다.');
+          var key = ukey(n3.value);
+          return api('/' + key, 'GET').then(function (rec) {
+            if (!rec) throw new Error('해당 이름의 회원이 없습니다.');
+            var salt = newSalt();
+            return api('/' + key, 'PATCH', { salt: salt, hash: sha256(salt + np.value) });
+          }).then(function () { msg.style.color = '#15803d'; msg.textContent = '초기화되었습니다. 로그인하세요.'; });
+        });
+      };
+    }
+    var nav = el('div', 'text-align:center;margin-top:14px;font-size:13px;');
+    [['login', '로그인'], ['signup', '회원가입'], ['reset', '비밀번호 분실']].forEach(function (m) {
+      if (m[0] === mode) return;
+      var a = el('a', 'color:#1d4ed8;cursor:pointer;margin:0 8px;', m[1]);
+      a.onclick = function () { authView(m[0]); };
+      nav.appendChild(a);
+    });
+    var back = el('a', 'color:#64748b;cursor:pointer;margin:0 8px;', '← 로그인 없이 둘러보기');
+    back.onclick = function () {
+      sessionStorage.removeItem('church_want_login');
+      if (history.state && history.state.auth) history.back(); else root.style.display = 'none';
+    };
+    nav.appendChild(back);
+    box.appendChild(nav);
+    root.appendChild(box);
+  }
+  C.authView = authView;
+})();

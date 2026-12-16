@@ -1,0 +1,153 @@
+/* 메뉴(허브) / 로그인 / 탭 화면 스타일 - PC·모바일 공통 */
+#authGate, #deptLauncher { -webkit-overflow-scrolling: touch; }
+.ch-wrap { max-width: 900px; margin: 0 auto; }
+.ch-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.ch-top h1 { margin: 0; font-size: 20px; color: #1e293b; }
+.ch-who { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: #475569; }
+.ch-nav { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; color: #1d4ed8; font-size: 16px; }
+.ch-card { background: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+.ch-h2 { font-weight: 700; font-size: 17px; color: #334155; margin-bottom: 12px; }
+
+.ch-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
+.ch-tab { padding: 10px 4px; font-size: 15px; font-weight: 700; border-radius: 10px; border: 2px solid #1d4ed8; background: #fff; color: #1d4ed8; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.25; word-break: keep-all; text-align: center; }
+.ch-tab .ic { font-size: 20px; }
+.ch-tab.active { background: #1d4ed8; color: #fff; }
+.ch-tab.locked { opacity: .65; }
+.ch-pbar { max-width: 1100px; margin: 8px auto 0; padding: 0 12px; box-sizing: border-box; }
+
+.ch-depts { display: flex; gap: 14px; flex-wrap: wrap; }
+.ch-dept { flex: 1; min-width: 220px; padding: 24px 16px; border-radius: 14px; background: #fff; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.ch-dept > span { font-size: 20px; font-weight: 700; }
+.ch-dept small { font-size: 12px; color: #64748b; }
+.ch-dept.blue { border: 2px solid #1d4ed8; color: #1d4ed8; }
+.ch-dept.green { border: 2px solid #15803d; color: #15803d; }
+
+.ch-btn { padding: 10px 14px; font-size: 14px; font-weight: 600; border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; cursor: pointer; color: #334155; }
+.ch-btn.sm { padding: 6px 10px; font-size: 13px; }
+.ch-btn.primary { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.ch-btn.danger { color: #b91c1c; }
+.ch-btn:disabled { opacity: .5; }
+.ch-toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
+.ch-toolbar .ch-input { margin: 0; flex: 1; min-width: 0; }
+.ch-input { width: 100%; box-sizing: border-box; padding: 10px; font-size: 15px; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 8px; font-family: inherit; }
+.ch-flabel { display: block; font-size: 12px; color: #64748b; margin: 4px 0 2px; }
+.ch-form { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+.ch-actions { display: flex; gap: 8px; margin-top: 8px; }
+.ch-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.ch-item { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; background: #fff; }
+.ch-line { display: flex; gap: 8px; font-size: 14px; padding: 2px 0; }
+.ch-line.first .ch-val { font-weight: 700; color: #1e293b; }
+.ch-lbl { flex: 0 0 64px; color: #64748b; font-size: 12px; padding-top: 2px; }
+.ch-val { flex: 1; min-width: 0; word-break: break-word; }
+.ch-empty { grid-column: 1 / -1; color: #64748b; padding: 20px 0; text-align: center; }
+
+@media (max-width: 600px) {
+  #authGate, #deptLauncher { padding: 10px !important; }
+  .ch-top h1 { font-size: 17px; }
+  .ch-card { padding: 14px; }
+  .ch-tabs { gap: 4px; }
+  .ch-tab { font-size: 12.5px; padding: 8px 2px; border-width: 1.5px; }
+  .ch-tab .ic { font-size: 18px; }
+  .ch-dept { min-width: 100%; padding: 18px 12px; }
+  .ch-list { grid-template-columns: 1fr; }
+  .ch-pbar { padding: 0 6px; }
+}
+@media print { .ch-pbar { display: none !important; } }
+
+/* 주일 교회학교 주간 화면 */
+.ch-wk-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ch-wk{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px}
+.ch-wk.wide{grid-column:1/-1}
+.ch-wk.now{background:#eff6ff;border-color:#93c5fd}
+.ch-wk-t{font-size:13px;font-weight:700;color:#475569;margin-bottom:6px}
+.ch-wk-v{font-size:15px;color:#0f172a;line-height:1.5}
+.ch-wk-v.big{font-size:19px;font-weight:700}
+.ch-wk-v.empty{color:#94a3b8;font-weight:400}
+.ch-wk-ref{font-weight:700;color:#1d4ed8;margin-bottom:4px}
+.ch-wk-staff{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.ch-wk-st{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px;display:flex;flex-direction:column}
+.ch-wk-st .r{font-size:12px;color:#64748b}
+.ch-wk-st .n{font-size:16px;font-weight:700}
+.ch-wk-verses{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:600px){.ch-wk-grid,.ch-wk-verses{grid-template-columns:1fr}.ch-wk-v.big{font-size:17px}}
+.ch-div{display:flex;gap:8px;margin-bottom:10px}.ch-div .ch-btn{flex:1}
+.ch-wk-who{margin-top:6px;font-size:14px;color:#1d4ed8;font-weight:600}
+
+.ch-wknav{display:flex;align-items:center;gap:8px;margin-bottom:8px}.ch-wkmid{flex:1;text-align:center}.ch-wkdate{font-weight:800;font-size:17px}.ch-wksub{font-size:12px;color:#64748b}
+@media (max-width:600px){.ch-wkdate{font-size:15px}}
+
+.ch-gridwrap{max-height:340px;overflow:auto;border:1px solid #cbd5e1;border-radius:8px;background:#fff}
+.ch-grid{border-collapse:collapse;width:100%;min-width:100%}
+.ch-grid th{position:sticky;top:0;background:#e2e8f0;font-size:12px;padding:6px;border:1px solid #cbd5e1;white-space:nowrap;z-index:1}
+.ch-grid td{border:1px solid #e2e8f0;padding:0}
+.ch-grid input{width:100%;min-width:70px;box-sizing:border-box;border:0;padding:6px;font-size:13px;background:transparent}
+.ch-grid input:focus{outline:2px solid #3b82f6;outline-offset:-2px;background:#eff6ff}
+.ch-grid td:nth-child(3) input{min-width:220px}
+.ch-grid td:nth-last-child(-n+4) input{min-width:160px}
+.ch-grid td:first-child input{min-width:92px}
+.ch-grid td:nth-child(2) input{min-width:40px;width:44px}
+
+/* ===== 색감 테마 (시인성·편안함) ===== */
+#authGate, #deptLauncher { background: linear-gradient(180deg,#e0efff 0%,#eef6ff 45%,#fdf6ec 100%) !important; }
+.ch-top h1 { color: #1e3a8a; }
+.ch-card { background: #fffefb; border: 1px solid #dbeafe; box-shadow: 0 4px 14px rgba(37,99,235,.10); }
+.ch-h2 { color: #1e3a8a; border-left: 5px solid #3b82f6; padding-left: 10px; background: linear-gradient(90deg,#e0efff,transparent); border-radius: 4px; padding-top: 4px; padding-bottom: 4px; }
+.ch-btn { border-color: #93c5fd; color: #1e40af; background: #f5faff; }
+.ch-btn:hover:not(:disabled) { background: #dbeafe; }
+.ch-btn.primary { background: linear-gradient(180deg,#3b82f6,#2563eb); border-color: #1d4ed8; color: #fff; box-shadow: 0 2px 6px rgba(37,99,235,.3); }
+.ch-btn.danger { color: #dc2626; border-color: #fca5a5; background: #fff5f5; }
+.ch-input { border-color: #93c5fd; background: #fff; }
+.ch-input:focus { outline: 2px solid #60a5fa; border-color: #3b82f6; }
+.ch-form { background: #eff8ff; border-color: #bae6fd; }
+.ch-item { background: #f8fbff; border: 1px solid #bfdbfe; border-left: 5px solid #60a5fa; box-shadow: 0 1px 4px rgba(37,99,235,.08); }
+.ch-list > .ch-item:nth-child(3n+2) { border-left-color: #34d399; background: #f4fdf9; }
+.ch-list > .ch-item:nth-child(3n) { border-left-color: #fbbf24; background: #fffcf2; }
+.ch-lbl { color: #475569; }
+.ch-wk { background: #f0f7ff; border-color: #bfdbfe; }
+.ch-wk-t { color: #1e40af; }
+.ch-wk-v { color: #0f172a; }
+.ch-wk.now { background: #fef9c3; border-color: #facc15; box-shadow: 0 0 0 2px rgba(250,204,21,.35); }
+.ch-wk-grid > .ch-wk:nth-child(2) { background: #f0fdf4; border-color: #86efac; }
+.ch-wk-grid > .ch-wk:nth-child(3) { background: #fdf4ff; border-color: #f0abfc; }
+.ch-wk-st { background: #fff7ed; border-color: #fed7aa; }
+.ch-wk-st .r { color: #c2410c; font-weight: 600; }
+.ch-wk-verses > .ch-wk:first-child { background: #f1f5f9; border-color: #cbd5e1; }
+.ch-wk-verses > .ch-wk:last-child { background: #f0fdf4; border-color: #86efac; }
+.ch-wk-ref { color: #1d4ed8; }
+.ch-wkdate { color: #1e3a8a; }
+.ch-nav { color: #1d4ed8; }
+.ch-empty { color: #475569; }
+.ch-grid th { background: #dbeafe; color: #1e3a8a; }
+
+/* 버튼 크기 통일 */
+.ch-wrap .ch-btn { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.ch-wrap .ch-btn.sm { min-height: 38px; padding: 6px 12px; }
+.ch-wrap .ch-actions .ch-btn { flex: 1; }
+.ch-wrap .ch-toolbar .ch-btn { white-space: nowrap; }
+
+
+.ch-gridwrap{max-height:70vh}
+.ch-grid{user-select:none}
+.ch-grid input{user-select:text}
+.ch-grid td{position:relative}
+.ch-grid td.gsel{background:#bfdbfe!important}
+.ch-grid td.gsel input{background:transparent}
+.ch-grid.stu td input{min-width:90px;width:100%}
+.ch-grid.stu td:nth-child(1) input,.ch-grid.stu td:nth-child(2) input{min-width:110px}
+
+@media (pointer:coarse){.ghandle{width:24px!important;height:24px!important;right:-8px!important;bottom:-8px!important;border-radius:50%}.ch-grid td.gsel{touch-action:none}}
+
+@media (max-width:560px){
+ .ch-toolbar{flex-wrap:wrap!important;gap:8px!important}
+ .ch-toolbar>.ch-input[type=date]{flex:1 1 130px;max-width:none!important;min-width:130px}
+ .ch-toolbar>span{display:none}
+ .ch-toolbar>.ch-btn{flex:1 1 auto;white-space:nowrap}
+ input[type=date].ch-input{min-width:130px}
+}
+/* 상단 여백 최소화 */
+.ch-wrap { padding-top: 0; }
+.ch-top { margin-bottom: 6px; flex-wrap: nowrap; }
+.ch-top h1 { font-size: 17px; }
+.ch-nav { flex-wrap: wrap; gap: 6px 8px; margin-bottom: 6px; }
+.ch-nav .ch-who { gap: 4px; }
+.ch-nav .ch-btn.sm, .ch-top .ch-btn.sm { min-height: 32px; padding: 2px 8px; }

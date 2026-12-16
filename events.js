@@ -1,0 +1,261 @@
+/* 교회학교 행사관리 - 유치부/초등부 공용 저장소(church_events), 여러 날 행사, 체크리스트, 복사 */
+(function () {
+  if (!window.__gateMode) return;
+  var C = window.CH, el = C.el, P = 'church_events';
+  var NAMES = { kinder: '유치부', elem: '초등부' };
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function fmt(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function parse(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  var DOW = ['일', '월', '화', '수', '목', '금', '토'];
+  function nice(s) { var d = parse(s); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + DOW[d.getDay()] + ')'; }
+  function endOf(e) { return e.end || e.start || ''; }
+  function req(path, method, body) {
+    return fetch(C.FB + '/' + path + '.json' + (method === 'GET' ? '?_=' + Date.now() : ''), {
+      method: method, cache: 'no-store',
+      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined
+    }).then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); return r.json(); });
+  }
+
+  C.eventsView = function (body, user, div) {
+    var canEdit = C.featEdit(user, 'event');
+    var data = {}, evatt = {};
+    body.appendChild(el('div', '', '교회학교 행사관리 · ' + NAMES[div], 'ch-h2'));
+    var bar = el('div', '', undefined, 'ch-toolbar');
+    var search = el('input', '', undefined, 'ch-input'); search.placeholder = '🔍 검색';
+    bar.appendChild(search);
+    if (canEdit) {
+      var ab = el('button', '', '+ 행사 추가', 'ch-btn primary'); ab.type = 'button';
+      ab.onclick = function () { form(null, { divs: (function () { var o = {}; o[div] = 1; return o; })(), checklist: [] }, false); };
+      bar.appendChild(ab);
+    } else {
+      var lb = el('button', '', user ? '🔒 수정 권한 없음' : '✏️ 수정하려면 로그인', 'ch-btn'); lb.type = 'button';
+      lb.onclick = function () { if (!user) C.authView('login'); else alert('수정 권한이 없습니다. 관리자에게 유초등부 수정 권한을 요청하세요.'); };
+      bar.appendChild(lb);
+    }
+    body.appendChild(bar);
+    body.appendChild(el('div', 'font-size:12px;color:#64748b;margin-bottom:8px;', '유치부·초등부 공통으로 등록한 행사는 양쪽 화면에 모두 나타납니다.'));
+    var formBox = el('div'), list = el('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;align-items:start;', '불러오는 중...', 'ch-list');
+    var calBox = el('div'), showCal = false, cm = new Date(); cm.setDate(1);
+    var cb0 = el('button', '', '📆 달력 보기', 'ch-btn'); cb0.type = 'button';
+    cb0.onclick = function () { showCal = !showCal; cb0.textContent = showCal ? '📆 달력 숨기기' : '📆 달력 보기'; render(); };
+    bar.appendChild(cb0);
+    body.appendChild(formBox); body.appendChild(calBox); body.appendChild(list);
+    function drawCal(ids) {
+      calBox.textContent = '';
+      if (!showCal) return;
+      var box = el('div', 'background:#f8fbff;border:1px solid #bfdbfe;border-radius:12px;padding:10px;margin-bottom:12px;');
+      var hd = el('div', 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;');
+      var pv = el('button', '', '◀', 'ch-btn sm'), nx = el('button', '', '▶', 'ch-btn sm'); pv.type = nx.type = 'button';
+      pv.onclick = function () { cm.setMonth(cm.getMonth() - 1); render(); };
+      nx.onclick = function () { cm.setMonth(cm.getMonth() + 1); render(); };
+      hd.appendChild(pv); hd.appendChild(el('b', 'font-size:15px;', cm.getFullYear() + '년 ' + (cm.getMonth() + 1) + '월')); hd.appendChild(nx);
+      box.appendChild(hd);
+      var g = el('div', 'display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;');
+      DOW.forEach(function (n, i) { g.appendChild(el('div', 'text-align:center;font-size:12px;font-weight:700;color:' + (i === 0 ? '#dc2626' : i === 6 ? '#2563eb' : '#475569') + ';', n)); });
+      var first = new Date(cm.getFullYear(), cm.getMonth(), 1), last = new Date(cm.getFullYear(), cm.getMonth() + 1, 0), today = fmt(new Date());
+      for (var i = 0; i < first.getDay(); i++) g.appendChild(el('div'));
+      for (var day = 1; day <= last.getDate(); day++) {
+        var k = fmt(new Date(cm.getFullYear(), cm.getMonth(), day));
+        var cell = el('div', 'min-height:62px;background:#fff;border:1px solid ' + (k === today ? '#2563eb' : '#e2e8f0') + ';border-radius:6px;padding:2px 3px;overflow:hidden;');
+        cell.appendChild(el('div', 'font-size:11px;color:#64748b;' + (k === today ? 'font-weight:800;color:#2563eb;' : ''), String(day)));
+        ids.forEach(function (id) {
+          var e = data[id], st = e.start || '', en = endOf(e);
+          if (st && st <= k && k <= en) cell.appendChild(el('div', 'font-size:10px;line-height:1.3;margin-top:1px;padding:1px 4px;border-radius:4px;background:' + (en < today ? '#cbd5e1;color:#475569' : '#dbeafe;color:#1e3a8a') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;', e.title || ''));
+        });
+        g.appendChild(cell);
+      }
+      box.appendChild(g); calBox.appendChild(box);
+    }
+
+    function load() {
+      Promise.all([req(P, 'GET'), req('church_evatt', 'GET')]).then(function (r) { data = r[0] || {}; evatt = r[1] || {}; render(); })
+        .catch(function (e) { list.textContent = '불러오기 실패: ' + e.message; });
+    }
+
+    function card(id, e, past) {
+      var item = el('div', past ? 'background:#e2e8f0;border-color:#94a3b8;opacity:.85;' : '', undefined, 'ch-item');
+      var head = el('div', 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;');
+      head.appendChild(el('b', 'font-size:16px;', e.title || '(제목 없음)'));
+      var both = e.divs && e.divs.kinder && e.divs.elem;
+      head.appendChild(el('span', 'font-size:11px;padding:2px 8px;border-radius:10px;background:' + (both ? '#fef3c7;color:#92400e' : '#dbeafe;color:#1d4ed8'), both ? '공통' : (e.divs && e.divs.kinder ? '유치부' : '초등부')));
+      if (past) head.appendChild(el('span', 'font-size:11px;padding:2px 8px;border-radius:10px;background:#e2e8f0;color:#475569;', '지난 행사'));
+      else if (e.start) {
+        var today = fmt(new Date()), dd = Math.round((parse(e.start) - parse(today)) / 86400000);
+        head.appendChild(el('span', 'font-size:11px;padding:2px 8px;border-radius:10px;background:#dcfce7;color:#15803d;', dd > 0 ? 'D-' + dd : (endOf(e) >= today && dd <= 0 ? '진행 중' : 'D-day')));
+      }
+      item.appendChild(head);
+      if (e.start) item.appendChild(el('div', 'margin-top:4px;font-weight:600;color:#1e293b;', '📅 ' + nice(e.start) + (e.end && e.end !== e.start ? ' ~ ' + nice(e.end) + ' (' + (Math.round((parse(e.end) - parse(e.start)) / 86400000) + 1) + '일간)' : '')));
+      if (e.place) item.appendChild(el('div', 'margin-top:2px;', '📍 ' + e.place));
+      if (e.owner) item.appendChild(el('div', 'margin-top:2px;', '👤 ' + e.owner));
+      if (e.note) item.appendChild(el('div', 'margin-top:4px;white-space:pre-wrap;color:#475569;', e.note));
+      var cl = (e.checklist || []).filter(Boolean);
+      if (cl.length) {
+        var done = cl.filter(function (x) { return x.d; }).length;
+        var cb = el('div', 'margin-top:8px;padding:8px 10px;background:#f8fafc;border-radius:8px;');
+        cb.appendChild(el('div', 'font-size:12px;font-weight:700;color:#334155;margin-bottom:4px;', '✅ 준비 체크리스트 ' + done + '/' + cl.length));
+        var barOut = el('div', 'height:6px;background:#e2e8f0;border-radius:3px;margin-bottom:6px;overflow:hidden;');
+        barOut.appendChild(el('div', 'height:100%;background:#16a34a;width:' + Math.round(done / cl.length * 100) + '%;'));
+        cb.appendChild(barOut);
+        cl.forEach(function (x, i) {
+          var row = el('label', 'display:flex;gap:8px;align-items:center;padding:3px 0;cursor:' + (canEdit ? 'pointer' : 'default') + ';' + (x.d ? 'color:#94a3b8;text-decoration:line-through;' : ''));
+          var c = el('input'); c.type = 'checkbox'; c.checked = !!x.d; c.disabled = !canEdit;
+          c.onchange = function () {
+            var arr = (e.checklist || []).slice(); arr[i] = { t: x.t, d: c.checked };
+            req(P + '/' + id + '/checklist', 'PUT', arr).then(function () { e.checklist = arr; render(); })
+              .catch(function (er) { c.checked = !c.checked; alert('저장 실패: ' + er.message); });
+          };
+          row.appendChild(c); row.appendChild(el('span', '', x.t));
+          cb.appendChild(row);
+        });
+        item.appendChild(cb);
+      }
+      var pc = Object.keys(evatt[id] || {}).length;
+      var pb = el('button', 'margin-top:8px;', '👥 참가자 체크' + (pc ? ' (' + pc + '명)' : ''), 'ch-btn sm'); pb.type = 'button';
+      pb.onclick = function () { partic(id, e); }; item.appendChild(pb);
+      if (canEdit) {
+        var act = el('div', '', undefined, 'ch-actions');
+        var eb = el('button', '', '수정', 'ch-btn sm'); eb.type = 'button'; eb.onclick = function () { form(id, e, false); };
+        var cp = el('button', '', '복사', 'ch-btn sm'); cp.type = 'button'; cp.onclick = function () { form(null, e, true); };
+        var db = el('button', '', '삭제', 'ch-btn sm danger'); db.type = 'button';
+        db.onclick = function () { if (confirm('이 행사를 삭제할까요? (' + (both ? '유치부·초등부 양쪽에서 삭제됩니다' : '') + ')')) req(P + '/' + id, 'DELETE').then(function () { return req('church_evatt/' + id, 'DELETE'); }).then(load).catch(function (er) { alert('삭제 실패: ' + er.message); }); };
+        act.appendChild(eb); act.appendChild(cp); act.appendChild(db);
+        item.appendChild(act);
+      }
+      return item;
+    }
+
+    function render() {
+      list.textContent = '';
+      var q = search.value.trim().toLowerCase(), today = fmt(new Date());
+      var ids = Object.keys(data).filter(function (id) {
+        var e = data[id]; if (!e || !e.divs || !e.divs[div]) return false;
+        return !q || [e.title, e.place, e.owner, e.note].join(' ').toLowerCase().indexOf(q) >= 0;
+      });
+      drawCal(ids);
+      var up = ids.filter(function (id) { return !endOf(data[id]) || endOf(data[id]) >= today; });
+      var past = ids.filter(function (id) { return endOf(data[id]) && endOf(data[id]) < today; });
+      up.sort(function (a, b) { return (data[a].start || '9999') < (data[b].start || '9999') ? -1 : 1; });
+      past.sort(function (a, b) { return (data[a].start || '') < (data[b].start || '') ? 1 : -1; });
+      if (!ids.length) { list.appendChild(el('div', 'grid-column:1/-1;', q ? '검색 결과가 없습니다.' : '등록된 행사가 없습니다.', 'ch-empty')); return; }
+      up.forEach(function (id) { list.appendChild(card(id, data[id], false)); });
+      if (past.length) {
+        list.appendChild(el('div', 'grid-column:1/-1;margin:14px 0 4px;font-weight:700;color:#475569;border-top:3px dashed #94a3b8;padding-top:10px;', '🗂 지난 행사 (' + past.length + ')'));
+        past.forEach(function (id) { list.appendChild(card(id, data[id], true)); });
+      }
+    }
+
+    function partic(eid, e) {
+      var ov = el('div', 'position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:100001;display:flex;align-items:center;justify-content:center;padding:10px;');
+      var bx = el('div', 'background:#fff;border-radius:14px;max-width:640px;width:100%;max-height:92vh;overflow:auto;padding:14px;box-sizing:border-box;');
+      ov.appendChild(bx); document.body.appendChild(ov);
+      ov.onclick = function (ev) { if (ev.target === ov) { ov.remove(); render(); } };
+      bx.textContent = '불러오는 중...';
+      var ds = ['kinder', 'elem'].filter(function (d) { return e.divs && e.divs[d]; });
+      Promise.all(ds.map(function (d) { return req('church_stu_' + d, 'GET'); })).then(function (res) {
+        var list = [];
+        ds.forEach(function (d, i) {
+          var m = res[i] || {};
+          Object.keys(m).forEach(function (k) { var s = m[k]; if (s && s.name && !(s.lta && e.start && s.lta <= e.start)) list.push({ id: k, d: d, s: s }); });
+        });
+        evatt[eid] = evatt[eid] || {};
+        var cur = evatt[eid];
+        function save(id, on) {
+          if (!canEdit) return;
+          if (on) cur[id] = true; else delete cur[id];
+          (on ? req('church_evatt/' + eid + '/' + id, 'PUT', true) : req('church_evatt/' + eid + '/' + id, 'DELETE')).catch(function (er) { alert('저장 실패: ' + er.message); });
+        }
+        function paint() {
+          bx.textContent = '';
+          var hd = el('div', 'display:flex;align-items:center;gap:8px;margin-bottom:6px;');
+          var n = list.filter(function (x) { return cur[x.id]; }).length;
+          hd.appendChild(el('b', 'flex:1;font-size:17px;', '👥 ' + (e.title || '행사') + ' 참가자 ' + n + ' / ' + list.length + '명'));
+          var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { ov.remove(); render(); }; hd.appendChild(cl); bx.appendChild(hd);
+          if (canEdit) {
+            var bt = el('div', 'display:flex;gap:6px;margin-bottom:8px;');
+            var a = el('button', '', '전원 체크', 'ch-btn sm'), z = el('button', '', '전원 해제', 'ch-btn sm danger'); a.type = z.type = 'button';
+            a.onclick = function () { var b = {}; list.forEach(function (x) { cur[x.id] = true; b[x.id] = true; }); req('church_evatt/' + eid, 'PATCH', b).catch(function () {}); paint(); };
+            z.onclick = function () { if (!confirm('참가 체크를 모두 해제할까요?')) return; Object.keys(cur).forEach(function (k) { delete cur[k]; }); req('church_evatt/' + eid, 'DELETE').catch(function () {}); paint(); };
+            bt.appendChild(a); bt.appendChild(z); bx.appendChild(bt);
+          } else bx.appendChild(el('div', 'font-size:12px;color:#64748b;margin-bottom:6px;', '보기 전용입니다.'));
+          if (!list.length) bx.appendChild(el('div', 'color:#94a3b8;padding:10px;', '등록된 학생이 없습니다. 학생관리에서 먼저 학생을 등록하세요.'));
+          var groups = {};
+          list.forEach(function (x) { var g = (ds.length > 1 ? NAMES[x.d] + ' ' : '') + (x.s.grade || '학년 미지정'); (groups[g] = groups[g] || []).push(x); });
+          Object.keys(groups).sort(function (a, b) { return a.localeCompare(b, 'ko', { numeric: true }); }).forEach(function (g) {
+            var tn = {}; groups[g].forEach(function (x) { if (x.s.teacher) tn[x.s.teacher] = 1; });
+            var tk = Object.keys(tn);
+            bx.appendChild(el('div', 'margin:8px 0 4px;padding:3px 10px;background:#e0e7ff;color:#3730a3;font-weight:700;border-radius:8px;font-size:13px;', '🏫 ' + g + (tk.length ? ' · ' + tk.join(', ') + ' 선생님' : '') + ' (' + groups[g].length + '명)'));
+            var gr = el('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;');
+            groups[g].sort(function (a, b) { return String(a.s.name).localeCompare(String(b.s.name), 'ko'); }).forEach(function (x) {
+              var on = !!cur[x.id];
+              var c = el('div', 'padding:8px;border-radius:8px;border:2px solid ' + (on ? '#16a34a' : '#e2e8f0') + ';background:' + (on ? '#f0fdf4' : '#fff') + ';font-weight:600;font-size:14px;cursor:' + (canEdit ? 'pointer' : 'default') + ';', (on ? '✅ ' : '⬜ ') + x.s.name);
+              c.onclick = function () { save(x.id, !on); paint(); };
+              gr.appendChild(c);
+            });
+            bx.appendChild(gr);
+          });
+        }
+        paint();
+      }).catch(function (er) { bx.textContent = '불러오기 실패: ' + er.message; });
+    }
+
+    function form(id, rec, isCopy) {
+      formBox.textContent = '';
+      var box = el('div', '', undefined, 'ch-form');
+      box.appendChild(el('div', 'font-weight:700;margin-bottom:6px;', isCopy ? '📄 행사 복사 (날짜 등을 고쳐서 저장하세요)' : id ? '행사 수정' : '행사 추가'));
+      var f = {};
+      [['title', '행사명'], ['start', '시작 날짜', 'date'], ['end', '끝 날짜 (하루 행사면 비워두세요)', 'date'], ['place', '장소'], ['owner', '담당'], ['note', '내용/메모', 'ta']].forEach(function (c) {
+        box.appendChild(el('label', '', c[1], 'ch-flabel'));
+        var i = c[2] === 'ta' ? el('textarea', '', undefined, 'ch-input') : el('input', '', undefined, 'ch-input');
+        if (c[2] === 'ta') i.rows = 3; else i.type = c[2] || 'text';
+        i.value = (rec[c[0]] || '') + (isCopy && c[0] === 'title' ? ' (복사)' : '');
+        f[c[0]] = i; box.appendChild(i);
+      });
+      box.appendChild(el('label', '', '보이는 곳 (둘 다 체크하면 공통)', 'ch-flabel'));
+      var dv = el('div', 'display:flex;gap:14px;margin-bottom:6px;'), dc = {};
+      ['kinder', 'elem'].forEach(function (d) {
+        var l = el('label', 'display:flex;gap:6px;align-items:center;'); var c = el('input'); c.type = 'checkbox';
+        c.checked = !!(rec.divs && rec.divs[d]); dc[d] = c; l.appendChild(c); l.appendChild(el('span', '', NAMES[d])); dv.appendChild(l);
+      });
+      box.appendChild(dv);
+      box.appendChild(el('label', '', '✅ 준비 체크리스트', 'ch-flabel'));
+      var clBox = el('div'), rows = [];
+      function addRow(t, d) {
+        var r = el('div', '', undefined, 'ch-actions'); r.style.marginBottom = '4px';
+        var i = el('input', 'flex:1;', undefined, 'ch-input'); i.placeholder = '준비 항목'; i.value = t || '';
+        var x = el('button', '', '✕', 'ch-btn sm danger'); x.type = 'button';
+        var o = { i: i, d: !!d, r: r };
+        x.onclick = function () { clBox.removeChild(r); rows.splice(rows.indexOf(o), 1); };
+        r.appendChild(i); r.appendChild(x); clBox.appendChild(r); rows.push(o); return i;
+      }
+      (rec.checklist || []).filter(Boolean).forEach(function (x) { addRow(x.t, isCopy ? false : x.d); });
+      box.appendChild(clBox);
+      var add = el('button', '', '+ 항목 추가', 'ch-btn sm'); add.type = 'button'; add.onclick = function () { addRow('').focus(); };
+      box.appendChild(add);
+      var act = el('div', 'margin-top:10px;', undefined, 'ch-actions');
+      var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button';
+      var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = function () { formBox.textContent = ''; };
+      sv.onclick = function () {
+        var out = { title: f.title.value.trim(), start: f.start.value, end: f.end.value, place: f.place.value.trim(), owner: f.owner.value.trim(), note: f.note.value.trim(), updatedBy: user.name, updatedAt: Date.now() };
+        if (!out.title) { alert('행사명을 입력하세요.'); return; }
+        if (!out.start) { alert('시작 날짜를 선택하세요.'); return; }
+        if (out.end && out.end < out.start) { alert('끝 날짜가 시작 날짜보다 빠릅니다.'); return; }
+        if (!out.end || out.end === out.start) out.end = '';
+        out.divs = {}; ['kinder', 'elem'].forEach(function (d) { if (dc[d].checked) out.divs[d] = 1; });
+        if (!out.divs.kinder && !out.divs.elem) { alert('유치부 또는 초등부를 하나 이상 선택하세요.'); return; }
+        out.checklist = rows.filter(function (o) { return o.i.value.trim(); }).map(function (o) { return { t: o.i.value.trim(), d: o.d }; });
+        var nid = id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+        sv.disabled = true;
+        req(P + '/' + nid, 'PUT', out).then(function () { formBox.textContent = ''; load(); })
+          .catch(function (e) { sv.disabled = false; alert('저장 실패: ' + e.message); });
+      };
+      act.appendChild(sv); act.appendChild(cn); box.appendChild(act);
+      formBox.appendChild(box); box.scrollIntoView({ block: 'nearest' });
+    }
+
+    search.oninput = render;
+    load();
+    C.watch(list, ['church_events', 'church_evatt'], load, function () { return !!formBox.firstChild; });
+  };
+})();
