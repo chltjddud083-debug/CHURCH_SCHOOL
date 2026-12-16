@@ -33,19 +33,29 @@
     var wk = sundayOf(fmt(new Date())), tab = 'att', fGrade = '', fTeacher = '', cMode = 'q', cYear = new Date().getFullYear(), cQ = Math.floor(new Date().getMonth() / 3) + 1, showSet = false, selId = '';
 
     body.appendChild(el('div', '', '학생관리 · ' + NAMES[div], 'ch-h2'));
-    var tabs = el('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px;margin-bottom:10px;');
-    var filt = el('div', 'display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:stretch;');
+    var tabs = el('div', '', undefined, 'ch-stu-tabs');
+    var filt = el('div', 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:stretch;');
     var main = el('div', '', '불러오는 중...');
     body.appendChild(tabs); body.appendChild(filt); body.appendChild(main);
 
     function load() {
       Promise.all([req(SP, 'GET'), req(AP, 'GET'), req(TP, 'GET'), req(TS, 'GET'), req(RP, 'GET'), req(OP, 'GET')]).then(function (r) {
         stu = r[0] || {}; att = r[1] || {}; tal = r[2] || {}; rsn = r[4] || {}; off = r[5] || {}; snapSet = JSON.stringify([r[3] || null, r[4] || null, r[5] || null]);
-        if (r[3] && r[3].length) cats = r[3].filter(function (c) { return c && c.k && c.n; }).map(function (c) { return { k: c.k, n: c.n, v: Number(c.v) || 0 }; });
+        cats = parseCats(r[3]);
         draw();
       }).catch(function (e) { main.textContent = '불러오기 실패: ' + e.message; });
     }
     function allIds() { return Object.keys(stu).filter(function (id) { return stu[id] && stu[id].name; }); }
+    // 달란트 항목 설정: v 가 빈칸(또는 숫자 아님)이면 지급할 때 직접 입력하는 '임의' 항목으로 본다.
+    function parseCats(list) {
+      if (!list || !list.length) return cats;
+      return list.filter(function (c) { return c && c.k && c.n; }).map(function (c) {
+        var v = c.v;
+        if (v === '' || v == null) v = null;
+        else { v = Number(v); v = isFinite(v) ? Math.trunc(v) : null; }
+        return { k: c.k, n: c.n, v: v };
+      });
+    }
     function sortAge(a, b) {
       var x = stu[a], y = stu[b];
       if (x.birth && y.birth) { if (x.birth !== y.birth) return x.birth < y.birth ? -1 : 1; }
@@ -82,13 +92,13 @@
     function drawTabs() {
       tabs.textContent = '';
       [['att', '✅ 출석체크'], ['tal', '🪙 달란트 지급'], ['rank', '🏆 달란트 현황'], ['roster', '👥 학생 명단']].forEach(function (t) {
-        var b = el('button', 'width:100%;', t[1], 'ch-btn' + (tab === t[0] ? ' primary' : '')); b.type = 'button';
+        var b = el('button', '', t[1], 'ch-btn' + (tab === t[0] ? ' primary' : '')); b.type = 'button';
         b.onclick = function () { tab = t[0]; draw(); };
         tabs.appendChild(b);
       });
     }
     function sel(label, vals, cur, set) {
-      var s = el('select', 'flex:1 1 0;min-width:0;height:38px;margin:0;padding:0 8px;', undefined, 'ch-input');
+      var s = el('select', 'flex:1 1 0;min-width:0;height:32px;margin:0;padding:0 6px;font-size:13px;', undefined, 'ch-input');
       var o = el('option', '', label); o.value = ''; s.appendChild(o);
       vals.forEach(function (v) { var x = el('option', '', v); x.value = v; s.appendChild(x); });
       s.value = cur; s.onchange = function () { set(s.value); draw(); };
@@ -96,18 +106,18 @@
     }
     function drawFilter() {
       filt.textContent = '';
-      var fa = el('div', 'display:flex;gap:8px;flex:1 1 280px;min-width:0;'); filt.appendChild(fa);
-      var fnav = el('div', 'display:flex;flex-wrap:wrap;gap:8px;flex:2 1 400px;min-width:0;display:' + ((tab === 'att' || tab === 'tal') ? 'flex' : 'none') + ';'); filt.appendChild(fnav);
+      var fa = el('div', 'display:flex;gap:6px;flex:1 1 240px;min-width:0;'); filt.appendChild(fa);
+      var fnav = el('div', 'display:flex;flex-wrap:wrap;gap:6px;flex:2 1 320px;min-width:0;display:' + ((tab === 'att' || tab === 'tal') ? 'flex' : 'none') + ';'); filt.appendChild(fnav);
       var fadd = filt.appendChild.bind(fa);
       fadd(sel('전체 반(학년)', uniq('grade'), fGrade, function (v) { fGrade = v; }));
       fadd(sel('전체 교사', uniq('teacher'), fTeacher, function (v) { fTeacher = v; }));
       if (tab === 'att' || tab === 'tal') {
-        var p = el('button', 'white-space:nowrap;', '◀ 이전 주', 'ch-btn sm'); p.type = 'button'; p.onclick = function () { wk = addDays(wk, -7); draw(); };
-        var d = el('input', 'height:38px;margin:0;padding:0 8px;', undefined, 'ch-input'); d.type = 'date'; d.value = wk; d.style.minWidth = '150px';
+        var p = el('button', 'white-space:nowrap;', '◀', 'ch-btn sm'); p.type = 'button'; p.title = '이전 주'; p.onclick = function () { wk = addDays(wk, -7); draw(); };
+        var d = el('input', 'height:32px;margin:0;padding:0 6px;font-size:13px;', undefined, 'ch-input'); d.type = 'date'; d.value = wk; d.style.minWidth = '128px';
         d.onchange = function () { if (d.value) { wk = sundayOf(d.value); draw(); } };
-        var n = el('button', 'white-space:nowrap;', '다음 주 ▶', 'ch-btn sm'); n.type = 'button'; n.onclick = function () { wk = addDays(wk, 7); draw(); };
+        var n = el('button', 'white-space:nowrap;', '▶', 'ch-btn sm'); n.type = 'button'; n.title = '다음 주'; n.onclick = function () { wk = addDays(wk, 7); draw(); };
         var t = el('button', 'white-space:nowrap;', '이번 주', 'ch-btn sm'); t.type = 'button'; t.onclick = function () { wk = sundayOf(fmt(new Date())); draw(); };
-        [p, d, n, t].forEach(function (x) { x.style.height = '38px'; x.style.margin = '0'; x.style.width = x === d ? 'auto' : ''; x.style.flex = x === d ? '1 1 120px' : '0 0 auto'; x.style.minWidth = x === d ? '0' : ''; fnav.appendChild(x); });
+        [p, d, n, t].forEach(function (x) { x.style.height = '32px'; x.style.margin = '0'; x.style.minHeight = '0'; x.style.width = x === d ? 'auto' : ''; x.style.flex = x === d ? '1 1 110px' : '0 0 auto'; x.style.minWidth = x === d ? '0' : ''; fnav.appendChild(x); });
       }
     }
     function draw() { drawTabs(); drawFilter(); main.textContent = ''; ({ att: drawAtt, tal: drawTal, rank: drawRank, roster: drawRoster })[tab](); }
@@ -128,11 +138,17 @@
       var r = el('div', 'display:flex;align-items:center;gap:8px;margin:3px 0;font-size:13px;');
       r.appendChild(el('span', 'width:90px;flex-shrink:0;', label));
       var o = el('div', 'flex:1;height:14px;background:#e2e8f0;border-radius:7px;overflow:hidden;');
-      o.appendChild(el('div', 'height:100%;background:' + (color || '#16a34a') + ';width:' + (max ? Math.round(v / max * 100) : 0) + '%;'));
+      o.appendChild(el('div', 'height:100%;background:' + (color || '#16a34a') + ';width:' + (max > 0 ? Math.max(0, Math.min(100, Math.round(v / max * 100))) : 0) + '%;'));
       r.appendChild(o); r.appendChild(el('span', 'width:80px;text-align:right;font-weight:700;', text));
       return r;
     }
-    function section(title) { var b = el('div', 'background:#f8fbff;border:1px solid #bfdbfe;border-left:5px solid #3b82f6;border-radius:12px;padding:12px;margin-bottom:12px;'); b.appendChild(el('div', 'font-weight:700;margin-bottom:6px;color:#1e3a8a;', title)); return b; }
+    function section(title, right) {
+      var b = el('div', 'background:#f8fbff;border:1px solid #bfdbfe;border-left:5px solid #3b82f6;border-radius:12px;padding:12px;margin-bottom:12px;');
+      var h = el('div', 'display:flex;align-items:center;gap:6px;margin-bottom:6px;');
+      h.appendChild(el('div', 'font-weight:700;color:#1e3a8a;flex:1;min-width:0;', title));
+      if (right) h.appendChild(right);
+      b.appendChild(h); return b;
+    }
 
     function dl(name, rows) {
       var t = '\ufeff' + rows.map(function (r) { return r.map(function (c) { return '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
@@ -212,7 +228,7 @@
           mc.appendChild(mr); yg.appendChild(mc);
         }
         bx.appendChild(yg);
-        bx.appendChild(el('div', 'font-size:11px;color:#94a3b8;margin-top:6px;', '✅ 출석 · ❌ 불참 · 💤 장기결석 · 🚫 출석 제외일 (숫자는 일요일 날짜, 기록 없는 주일은 빈칸)'));
+        bx.appendChild(el('div', 'font-size:11px;color:#94a3b8;margin-top:6px;', '✅ 출석 · ❌ 불참 · 💤 장기결석 · 🚫 제외'));
         if (notes.length) bx.appendChild(el('div', 'margin-top:6px;font-size:12px;color:#b45309;white-space:pre-wrap;', '불참/제외 사유\n' + notes.join('\n')));
       }
       paint();
@@ -327,7 +343,7 @@
       }
       items.forEach(function (it) { mx = Math.max(mx, it.v); });
       g1.appendChild(bars(items, mx, cMode === 'y' ? '#86efac' : '#93c5fd', null));
-      g1.appendChild(el('div', 'font-size:11px;color:#64748b;', cMode === 'y' ? '월별 주일 출석 인원 합계' : '주일별 출석 인원 (파란 막대 = 이번 주)'));
+      g1.appendChild(el('div', 'font-size:11px;color:#64748b;', cMode === 'y' ? '월별 합계' : '주일별 출석 인원'));
       g1.appendChild(csvBtn('⬇ ' + cYear + '년 출석 엑셀(CSV)', function () {
         var sun = [], d = new Date(cYear, 0, 1); while (d.getDay() !== 0) d.setDate(d.getDate() + 1);
         for (; d.getFullYear() === cYear; d.setDate(d.getDate() + 7)) sun.push(fmt(d));
@@ -373,7 +389,7 @@
         topL.appendChild(g2);
       }
 
-      var lst = section('📝 출석체크 (나이 많은 순)' + (canEdit ? ' - 이름을 누르면 바로 체크' : ''));
+      var lst = section('📝 출석체크 (나이 많은 순)');
       if (!ids.length) lst.appendChild(el('div', 'color:#94a3b8;padding:10px;', allIds().length ? '조건에 맞는 학생이 없습니다.' : '등록된 학생이 없습니다. "학생 명단" 탭에서 학생을 추가하세요.'));
       var total = Object.keys(att).filter(function (s) { return s <= wk; });
       groups(ids).forEach(function (grp) { lst.appendChild(gHead(grp.g, grp.ids.length, null, grp.ids)); var gg = el('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:6px;'); lst.appendChild(gg); grp.ids.forEach(function (id) {
@@ -410,6 +426,9 @@
     }
 
     /* ---- 달란트 지급 ---- */
+    // 항목 설정값: ''(빈칸) 또는 숫자가 아닌 값은 '임의 지급'(null)으로 본다.
+    function catNum(v) { if (v === '' || v == null) return null; var n = Number(v); return isFinite(n) ? Math.trunc(n) : null; }
+    function intOr(v) { var t = String(v == null ? '' : v).trim(); if (!t) return ''; var n = Number(t); return isFinite(n) ? Math.trunc(n) : ''; }
     function tv(s, id, k) { return Number(((tal[s] || {})[id] || {})[k]) || 0; }
     function setTal(id, k, v) {
       var p = TP + '/' + wk + '/' + id + '/' + k;
@@ -419,102 +438,92 @@
     }
     function saveCats(list) {
       cats = list;
-      return req(TS, 'PUT', list);
+      // 서버에는 빈칸을 ''로 보낸다 (빈칸 = 임의 지급 항목)
+      return req(TS, 'PUT', list.map(function (c) { return { k: c.k, n: c.n, v: c.v == null ? '' : c.v }; }));
     }
     function drawSettings(box) {
-      var wrap = el('div', 'background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:10px;margin-bottom:10px;');
-      wrap.appendChild(el('div', 'font-weight:700;margin-bottom:6px;', '⚙ 달란트 기준 설정 (항목별 1회 지급 달란트)'));
+      var wrap = el('div', 'background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:8px;margin-bottom:8px;');
+      wrap.appendChild(el('div', 'font-weight:700;margin-bottom:6px;font-size:13px;', '⚙ 달란트 항목 설정'));
       var rows = cats.map(function (c) { return { k: c.k, n: c.n, v: c.v }; }), list = el('div');
       function paint() {
         list.textContent = '';
         rows.forEach(function (r, i) {
           var row = el('div', 'display:flex;gap:6px;align-items:center;margin-bottom:4px;');
-          var n = el('input', 'flex:1;max-width:200px;', undefined, 'ch-input'); n.value = r.n; n.placeholder = '항목 이름'; n.oninput = function () { r.n = n.value; };
-          var v = el('input', 'width:70px;', undefined, 'ch-input'); v.type = 'number'; v.min = 0; v.value = r.v; v.oninput = function () { r.v = Math.max(0, parseInt(v.value, 10) || 0); };
-          var x = el('button', '', '✕', 'ch-btn sm danger'); x.type = 'button'; x.onclick = function () { rows.splice(i, 1); paint(); };
-          row.appendChild(n); row.appendChild(v); row.appendChild(el('span', 'font-size:12px;', '달란트')); row.appendChild(x); list.appendChild(row);
+          var n = el('input', 'flex:1;min-width:0;max-width:180px;height:32px;margin:0;padding:0 8px;font-size:13px;', undefined, 'ch-input'); n.value = r.n; n.placeholder = '항목 이름'; n.oninput = function () { r.n = n.value; };
+          var v = el('input', 'width:62px;height:32px;margin:0;padding:0 4px;font-size:13px;text-align:center;', undefined, 'ch-input');
+          v.type = 'number'; v.step = '1'; v.inputMode = 'numeric'; v.value = r.v == null ? '' : r.v; v.placeholder = '빈칸';
+          v.title = '빈칸이면 지급할 때 직접 입력 (마이너스 가능)';
+          v.oninput = function () { r.v = catNum(v.value); };
+          var x = el('button', '', '✕', 'ch-btn sm danger'); x.type = 'button'; x.style.minHeight = '32px'; x.onclick = function () { rows.splice(i, 1); paint(); };
+          row.appendChild(n); row.appendChild(v); row.appendChild(el('span', 'font-size:11px;color:#92400e;white-space:nowrap;', '개')); row.appendChild(x); list.appendChild(row);
         });
       }
       paint(); wrap.appendChild(list);
       var act = el('div', 'display:flex;gap:6px;margin-top:6px;');
       var add = el('button', '', '+ 항목 추가', 'ch-btn sm'); add.type = 'button';
       add.onclick = function () { rows.push({ k: 'c' + Date.now().toString(36), n: '', v: 1 }); paint(); };
-      var ok = el('button', '', '설정 저장', 'ch-btn sm primary'); ok.type = 'button';
+      var ok = el('button', '', '저장', 'ch-btn sm primary'); ok.type = 'button';
       ok.onclick = function () {
-        var clean = rows.filter(function (r) { return String(r.n).trim(); }).map(function (r) { return { k: r.k, n: String(r.n).trim(), v: r.v }; });
+        var clean = rows.filter(function (r) { return String(r.n).trim(); }).map(function (r) { return { k: r.k, n: String(r.n).trim(), v: r.v == null ? null : r.v }; });
         if (!clean.length) { alert('항목이 최소 하나는 있어야 합니다.'); return; }
         saveCats(clean).then(function () { showSet = false, selId = ''; draw(); }).catch(function (e) { alert('저장 실패: ' + e.message); });
       };
       var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { showSet = false, selId = ''; draw(); };
       act.appendChild(add); act.appendChild(ok); act.appendChild(cl); wrap.appendChild(act);
-      wrap.appendChild(el('div', 'font-size:11px;color:#92400e;margin-top:6px;', '항목을 삭제해도 이미 지급한 기록은 남아 있지만 합계에는 표시되지 않습니다. 기준을 바꿔도 이미 지급한 달란트는 변하지 않습니다.'));
       box.appendChild(wrap);
     }
     function drawTal() {
       var ids = visible();
-      var box = section('🪙 ' + nice(wk) + ' 달란트 지급' + (canEdit ? ' - 칸을 누르면 기준 달란트가 지급(다시 누르면 취소)' : ' (보기 전용)'));
-      var mini = el('div', 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;');
-      [''].concat(uniq('grade')).forEach(function (g) {
-        var b = el('button', '', g || '전체', 'ch-btn sm' + (fGrade === g ? ' primary' : '')); b.type = 'button';
-        b.onclick = function () { fGrade = g; draw(); }; mini.appendChild(b);
-      });
-      box.appendChild(mini);
+      var st = null;
       if (canEdit) {
-        var tb = el('div', 'display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;');
-        var st = el('button', '', '⚙ 달란트 기준·항목 설정', 'ch-btn sm'); st.type = 'button'; st.onclick = function () { showSet = !showSet; draw(); };
-        var b = el('button', '', '출석한 학생 출석 달란트 일괄 지급', 'ch-btn sm'); b.type = 'button';
-        b.onclick = function () {
-          var ac = cats.filter(function (c) { return c.k === 'att'; })[0];
-          if (!ac) { alert('"출석" 항목이 설정에 없습니다.'); return; }
-          var cur = att[wk] || {}, patch = {};
-          ids.forEach(function (id) { if (cur[id] && ac.v) { tal[wk] = tal[wk] || {}; tal[wk][id] = tal[wk][id] || {}; tal[wk][id].att = ac.v; patch[id + '/att'] = ac.v; } });
-          if (!Object.keys(patch).length) { alert('이 주에 출석 체크된 학생이 없습니다.'); return; }
-          draw(); req(TP + '/' + wk, 'PATCH', patch).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
-        };
-        tb.appendChild(st); tb.appendChild(b); box.appendChild(tb);
-        if (showSet) drawSettings(box);
+        st = el('button', '', '⚙ 항목 설정', 'ch-btn sm'); st.type = 'button'; st.title = '달란트 기준·항목 설정';
+        st.onclick = function () { showSet = !showSet; draw(); };
       }
+      var box = section('🪙 달란트 지급' + (canEdit ? '' : ' (보기 전용)'), st);
+      if (showSet && canEdit) drawSettings(box);
       if (!ids.length) box.appendChild(el('div', 'color:#94a3b8;padding:10px;', '표시할 학생이 없습니다.'));
       else {
         var wrap = el('div', 'overflow-x:auto;');
-        var t = el('table', 'border-collapse:collapse;width:100%;font-size:13px;');
-        var th = 'padding:6px;border-bottom:2px solid #cbd5e1;white-space:nowrap;text-align:center;background:#f8fafc;';
-        var hr = el('tr'); hr.appendChild(el('th', th, '이름'));
-        cats.forEach(function (c) { hr.appendChild(el('th', th, c.k === 'etc' ? c.n + ' (직접 입력)' : c.n + ' (' + c.v + ')')); });
-        hr.appendChild(el('th', th, '합계')); hr.appendChild(el('th', th + 'min-width:180px;', '특이사항 / 비고'));
+        var t = el('table', '', undefined, 'ch-tal');
+        var hr = el('tr'); hr.appendChild(el('th', '', '이름'));
+        cats.forEach(function (c) { hr.appendChild(el('th', '', c.k === 'etc' || c.v == null ? c.n + (c.k === 'etc' ? '' : ' (±)') : c.n + ' (' + c.v + ')')); });
+        hr.appendChild(el('th', '', '합계')); hr.appendChild(el('th', '', '비고'));
         t.appendChild(hr);
         var colSum = {}, grand = 0, ncol = cats.length + 3;
         groups(ids).forEach(function (grp) {
-          var gr = el('tr'), gtd = el('td', 'padding:5px 8px;background:#e0e7ff;color:#3730a3;font-weight:700;', '🏫 ' + grp.g + tHead(grp.ids) + ' (' + grp.ids.length + '명)'); gtd.colSpan = ncol; gr.appendChild(gtd); t.appendChild(gr);
+          var gr = el('tr', '', undefined, 'grp'), gtd = el('td', '', grp.g + tHead(grp.ids) + ' (' + grp.ids.length + '명)'); gtd.colSpan = ncol; gr.appendChild(gtd); t.appendChild(gr);
           grp.ids.forEach(function (id) {
             var r = el('tr'), sum = 0;
-            r.appendChild(el('td', 'padding:5px 6px;border-bottom:1px solid #e2e8f0;white-space:nowrap;font-weight:700;', stu[id].name));
+            var nm = el('td', '', stu[id].name, 'nm'); nm.title = stu[id].name; r.appendChild(nm);
             cats.forEach(function (c) {
-              var td = el('td', 'padding:3px;border-bottom:1px solid #e2e8f0;text-align:center;'), v = tv(wk, id, c.k);
+              var td = el('td', '', undefined, 'c'), v = tv(wk, id, c.k);
               sum += v; colSum[c.k] = (colSum[c.k] || 0) + v;
-              if (c.k === 'etc') {
-                var ei = el('input', 'width:60px;text-align:center;', undefined, 'ch-input'); ei.type = 'number'; ei.min = 0; ei.value = v || ''; ei.disabled = !canEdit; ei.placeholder = '직접';
-                ei.onchange = function () { setTal(id, 'etc', Math.max(0, parseInt(ei.value, 10) || 0)); draw(); };
+              if (c.k === 'etc' || c.v == null) {
+                var ei = el('input', '', undefined, 'ch-input num'); ei.type = 'number'; ei.step = '1'; ei.inputMode = 'numeric';
+                ei.value = v ? String(v) : ''; ei.disabled = !canEdit; ei.placeholder = '±';
+                ei.title = '직접 입력 (마이너스 가능)';
+                ei.onchange = function () { setTal(id, c.k, intOr(ei.value)); draw(); };
                 td.appendChild(ei); r.appendChild(td); return;
               }
-              var bt = el('button', 'min-width:48px;padding:6px 8px;border-radius:8px;font-weight:700;cursor:' + (canEdit ? 'pointer' : 'default') + ';border:1px solid ' + (v ? '#f59e0b' : '#cbd5e1') + ';background:' + (v ? '#fef3c7' : '#fff') + ';color:' + (v ? '#b45309' : '#94a3b8') + ';', v ? String(v) : '·');
+              var bt = el('button', '', v ? String(v) : '·', 'aw' + (v ? ' on' : ''));
               bt.type = 'button'; bt.disabled = !canEdit;
+              bt.title = c.n + ' ' + (v ? '취소' : c.v + '개 지급');
               bt.onclick = function () { setTal(id, c.k, v ? 0 : c.v); draw(); };
               td.appendChild(bt); r.appendChild(td);
             });
             grand += sum;
-            r.appendChild(el('td', 'padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-weight:800;color:#b45309;', String(sum)));
-            var nt = el('td', 'padding:3px;border-bottom:1px solid #e2e8f0;');
-            var ni = el('input', 'width:100%;min-width:170px;', undefined, 'ch-input'); ni.value = ((tal[wk] || {})[id] || {}).note || ''; ni.placeholder = '비고'; ni.disabled = !canEdit;
+            r.appendChild(el('td', '', String(sum), 'sv'));
+            var nt = el('td', '', undefined, 'ntc');
+            var ni = el('input', '', undefined, 'ch-input nt'); ni.value = ((tal[wk] || {})[id] || {}).note || ''; ni.placeholder = '비고'; ni.disabled = !canEdit;
             ni.onchange = function () { setTal(id, 'note', ni.value.trim()); };
             nt.appendChild(ni); r.appendChild(nt);
             t.appendChild(r);
           });
         });
-        var fr = el('tr'); fr.appendChild(el('td', 'padding:6px;font-weight:800;background:#f8fafc;white-space:nowrap;', '이번 주 합계'));
-        cats.forEach(function (c) { fr.appendChild(el('td', 'padding:6px;text-align:center;font-weight:700;background:#f8fafc;', String(colSum[c.k] || 0))); });
-        fr.appendChild(el('td', 'padding:6px;text-align:center;font-weight:800;color:#b45309;background:#f8fafc;', String(grand)));
-        fr.appendChild(el('td', 'background:#f8fafc;'));
+        var fr = el('tr'); fr.appendChild(el('td', '', '합계', 'sf stick'));
+        cats.forEach(function (c) { fr.appendChild(el('td', '', String(colSum[c.k] || 0), 'sf')); });
+        fr.appendChild(el('td', '', String(grand), 'sf total'));
+        fr.appendChild(el('td', '', undefined, 'sf'));
         t.appendChild(fr); wrap.appendChild(t); box.appendChild(wrap);
       }
       main.appendChild(box);
@@ -554,7 +563,7 @@
       cs.forEach(function (c) { g.appendChild(hbar(c.l, c.v, cmax, c.v + '개', '#f59e0b')); });
       main.appendChild(g);
 
-      var rkBox = section('🏆 순위 (많이 받은 순) - 학생을 누르면 위에 개인 누적량이 표시됩니다');
+      var rkBox = section('🏆 순위 (많이 받은 순)');
       if (!rows.length) rkBox.appendChild(el('div', 'color:#94a3b8;padding:10px;', '표시할 학생이 없습니다.'));
       rows.forEach(function (r) {
         var row = el('div', 'padding:8px 6px;border-bottom:1px solid #e2e8f0;cursor:pointer;border-radius:8px;' + (r.id === selId ? 'background:#fef3c7;' : ''));
@@ -565,7 +574,7 @@
         top.appendChild(el('span', 'font-weight:800;color:#b45309;', r.tot + '개'));
         row.appendChild(top);
         var o = el('div', 'height:8px;background:#e2e8f0;border-radius:4px;margin:4px 0;overflow:hidden;');
-        o.appendChild(el('div', 'height:100%;background:#f59e0b;width:' + (mx ? Math.round(r.tot / mx * 100) : 0) + '%;')); row.appendChild(o);
+        o.appendChild(el('div', 'height:100%;background:#f59e0b;width:' + (mx > 0 ? Math.max(0, Math.min(100, Math.round(r.tot / mx * 100))) : 0) + '%;')); row.appendChild(o);
         row.appendChild(el('div', 'font-size:11px;color:#64748b;', cats.map(function (c) { return c.n + ' ' + r.by[c.k]; }).join(' · ')));
         rkBox.appendChild(row);
       });
@@ -589,8 +598,7 @@
         fb.textContent = '';
         var box = el('div', '', undefined, 'ch-form');
         box.appendChild(el('div', 'font-weight:700;margin-bottom:6px;', '📋 학생 한번에 등록 (표)'));
-        box.appendChild(el('div', 'font-size:12px;color:#64748b;margin-bottom:6px;', '한 줄에 학년 → 담당 교사 → 학생들을 가로로 적습니다. 학생 칸 하나에 한 명씩 적고(한 칸에 쉼표로 여러 명도 가능), 엑셀에서 복사해 붙여넣거나 칸을 드래그해 여러 칸을 복사·붙여넣기·삭제할 수 있습니다. 파란 점을 아래로 끌면 같은 값이 채워집니다. 생년월일·연락처는 등록 후 "수정"에서 입력하세요.'));
-        var cols = ['학년', '담당 교사'], i;
+                var cols = ['학년', '담당 교사'], i;
         for (i = 1; i <= 10; i++) cols.push('학생 ' + i);
         var g = C.makeGrid(cols, 8, [], { freeze: 2 });
         g.el.firstChild.classList.add('stu'); box.appendChild(g.el);
@@ -704,7 +712,7 @@
         if (JSON.stringify([ns, na, nt]) === JSON.stringify([stu, att, tal]) && JSON.stringify([r[3] || null, r[4] || null, r[5] || null]) === snapSet) return;
         snapSet = JSON.stringify([r[3] || null, r[4] || null, r[5] || null]);
         stu = ns; att = na; tal = nt; rsn = r[4] || {}; off = r[5] || {};
-        if (r[3] && r[3].length) cats = r[3].filter(function (c) { return c && c.k && c.n; }).map(function (c) { return { k: c.k, n: c.n, v: Number(c.v) || 0 }; });
+        cats = parseCats(r[3]);
         draw();
       }).catch(function () {});
     }, 8000);
