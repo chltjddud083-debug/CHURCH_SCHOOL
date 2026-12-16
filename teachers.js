@@ -26,7 +26,7 @@
     items.forEach(function (it) {
       var col = el('div', 'flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;cursor:' + (onclick ? 'pointer' : 'default') + ';');
       col.appendChild(el('div', 'font-size:11px;font-weight:700;color:#334155;', String(it.v)));
-      col.appendChild(el('div', 'width:70%;border-radius:4px 4px 0 0;background:' + (it.cur ? '#1d4ed8' : color) + ';height:' + (max ? Math.max(2, it.v / max * 100 * ((h || 110) - 36) / 100) : 2) + 'px;'));
+      col.appendChild(el('div', 'width:70%;border-radius:4px 4px 0 0;background:' + (it.cur ? 'var(--d-bar-now,#1d4ed8)' : color) + ';height:' + (max ? Math.max(2, it.v / max * 100 * ((h || 110) - 36) / 100) : 2) + 'px;'));
       col.appendChild(el('div', 'font-size:9px;color:#64748b;margin-top:2px;white-space:nowrap;', it.l));
       if (onclick) col.onclick = function () { onclick(it); };
       wrap.appendChild(col);
@@ -34,9 +34,9 @@
     return wrap;
   }
   function section(title, right) {
-    var b = el('div', 'background:#f8fbff;border:1px solid #bfdbfe;border-left:4px solid #3b82f6;border-radius:10px;padding:10px 8px;margin-bottom:10px;');
+    var b = el('div', 'background:var(--d-tint,#f8fbff);border:1px solid var(--d-edge,#bfdbfe);border-left:4px solid var(--d-line,#3b82f6);border-radius:10px;padding:10px 8px;margin-bottom:10px;');
     var h = el('div', 'display:flex;align-items:center;gap:6px;margin-bottom:6px;');
-    h.appendChild(el('div', 'font-weight:700;color:#1e3a8a;flex:1;min-width:0;', title));
+    h.appendChild(el('div', 'font-weight:700;color:var(--d-ink,#1e3a8a);flex:1;min-width:0;', title));
     if (right) h.appendChild(right);
     b.appendChild(h); return b;
   }
@@ -126,7 +126,7 @@
     function seg(cls, items, cur, set) {
       var box = el('div', '', undefined, cls);
       items.forEach(function (it) {
-        var b = el('button', '', it[1], 'ch-btn' + (cur === it[0] ? ' primary' : '')); b.type = 'button';
+        var b = el('button', '', it[1], 'ch-btn' + (it[2] ? ' db-' + it[2] : '') + (cur === it[0] ? ' primary' : '')); b.type = 'button';
         b.onclick = function () { set(it[0]); draw(); };
         box.appendChild(b);
       });
@@ -152,7 +152,7 @@
         }
         filt.appendChild(seg('ch-tchr-day', [['sun', '일요일(주일)'], ['wed', '수요일(교사모임)']], day, function (v) { day = v; }));
       }
-      filt.appendChild(seg('ch-tchr-dept', [['', '전체'], ['kinder', '유치부'], ['elem', '초등부']], fDept, function (v) { fDept = v; }));
+      filt.appendChild(seg('ch-tchr-dept', [['', '전체'], ['kinder', '🐣 유치부', 'kinder'], ['elem', '🎒 초등부', 'elem']], fDept, function (v) { fDept = v; }));
     }
 
     function setStat(tid, st) {
@@ -187,7 +187,7 @@
       ids.forEach(function (id) { var s = cur(d, id); if (s === 'p') p++; else if (s === 'l') l++; else if (s === 'a') a++; });
       var none = ids.length - p - l - a, rec = p + l + a, rate = rec ? Math.round((p + l) / rec * 100) : 0;
       var sum = section('📅 ' + nice(d) + (day === 'sun' ? ' 주일 교사 출석' : ' 수요 교사모임 출석'));
-      sum.appendChild(el('div', 'font-size:22px;font-weight:800;color:#1d4ed8;', '참석 ' + p + ' · 지각 ' + l + ' · 결석 ' + a + ' / ' + ids.length + '명'));
+      sum.appendChild(el('div', 'font-size:22px;font-weight:800;color:var(--d-ink2,#1d4ed8);', '참석 ' + p + ' · 지각 ' + l + ' · 결석 ' + a + ' / ' + ids.length + '명'));
       sum.appendChild(el('div', 'font-size:13px;color:#64748b;margin-top:2px;', '미체크 ' + none + '명' + (rec ? ' · 출석률 ' + rate + '% (참석+지각 기준)' : '')));
       if (canEdit && ids.length) {
         var bt = el('div', 'margin-top:8px;display:flex;gap:6px;', undefined, 'ch-att-acts');
@@ -223,13 +223,14 @@
       depts.forEach(function (dk) {
         var gids = ids.filter(function (id) { return teachers[id].dept === dk; });
         if (!gids.length) return;
-        if (!fDept) main.appendChild(el('div', 'margin:10px 0 6px;padding:4px 10px;background:#e0e7ff;color:#3730a3;font-weight:800;border-radius:8px;font-size:14px;', '🏫 ' + NAMES[dk] + ' 교사 (' + gids.length + '명)'));
+        if (!fDept) main.appendChild(el('div', '', '🏫 ' + NAMES[dk] + ' 교사 (' + gids.length + '명)', 'ch-dep-head ' + dk));
         var grid = el('div', '', undefined, 'ch-tchr-grid');
         gids.forEach(function (id) {
           var t = teachers[id], st = statAt(d, id);
           var card = el('div', '', undefined, 'ch-tchr-card' + (st ? ' ' + st : ''));
           var top = el('div', 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;');
           top.appendChild(el('span', '', t.name, 'nm'));
+          top.appendChild(el('span', '', NAMES[t.dept] || '미지정', 'ch-dep-badge ' + (t.dept === 'elem' ? 'elem' : 'kinder')));
           if (t.grade) top.appendChild(el('span', '', t.grade, 'gr'));
           card.appendChild(top);
           var stBox = el('div', '', undefined, 'ch-tchr-st');
@@ -266,7 +267,7 @@
       ids.forEach(function (id) { dates.forEach(function (d) { var s = statAt(d, id); if (s === 'p') totP++; else if (s === 'l') totL++; else if (s === 'a') totA++; }); });
       var totR = totP + totL + totA;
       var sum = section('📊 ' + cYear + '년 교사 출석 현황' + (fDept ? ' · ' + NAMES[fDept] : ''));
-      sum.appendChild(el('div', 'font-size:20px;font-weight:800;color:#1d4ed8;', '출석률 ' + (totR ? Math.round((totP + totL) / totR * 100) : 0) + '%'));
+      sum.appendChild(el('div', 'font-size:20px;font-weight:800;color:var(--d-ink2,#1d4ed8);', '출석률 ' + (totR ? Math.round((totP + totL) / totR * 100) : 0) + '%'));
       sum.appendChild(el('div', 'font-size:13px;color:#64748b;margin-top:2px;', '기록된 모임 ' + dates.length + '회 (주일 ' + sunN + ' · 수요 교사모임 ' + wedN + ') · 참석 ' + totP + ' · 지각 ' + totL + ' · 결석 ' + totA));
       main.appendChild(sum);
 
@@ -297,7 +298,7 @@
         if (cMode === 'y') items[dd.getMonth()].v += cn; else items.push({ l: short(ss), v: cn, cur: ss === dateKey() });
       }
       items.forEach(function (it) { mx = Math.max(mx, it.v); });
-      g1.appendChild(bars(items, mx, cMode === 'y' ? '#86efac' : '#93c5fd', null));
+      g1.appendChild(bars(items, mx, cMode === 'y' ? 'var(--d-bar-year,#86efac)' : 'var(--d-bar,#93c5fd)', null));
       g1.appendChild(el('div', 'font-size:11px;color:#64748b;', cMode === 'y' ? '월별 합계 (참석+지각)' : (day === 'sun' ? '주일별' : '수요일별') + ' 출석 인원 (참석+지각)'));
 
       function rowsFor(id) {
@@ -377,11 +378,12 @@
       depts.forEach(function (dk) {
         var gids = ids.filter(function (id) { return teachers[id].dept === dk; });
         if (!gids.length) return;
-        main.appendChild(el('div', 'margin:10px 0 6px;padding:4px 10px;background:#e0e7ff;color:#3730a3;font-weight:800;border-radius:8px;font-size:14px;', '🏫 ' + NAMES[dk] + ' (' + gids.length + '명)'));
+        main.appendChild(el('div', '', '🏫 ' + NAMES[dk] + ' (' + gids.length + '명)', 'ch-dep-head ' + dk));
         var grid = el('div', '', undefined, 'ch-tchr-grid');
         gids.forEach(function (id) {
           var t = teachers[id], card = el('div', '', undefined, 'ch-item');
           card.appendChild(el('div', 'font-weight:800;font-size:17px;', t.name));
+          card.appendChild(el('div', 'margin:2px 0 2px;')).appendChild(el('span', '', NAMES[t.dept] || '미지정', 'ch-dep-badge ' + (t.dept === 'elem' ? 'elem' : 'kinder')));
           if (t.grade) card.appendChild(el('div', 'font-size:14px;color:#1d4ed8;font-weight:700;', t.grade));
           if (t.phone) { var pl = el('div', 'color:#475569;font-size:13px;', '📞 '); pl.appendChild(telLinks(t.phone)); card.appendChild(pl); }
           if (t.note) card.appendChild(el('div', 'white-space:pre-wrap;color:#64748b;font-size:13px;', t.note));
@@ -431,7 +433,7 @@
       }
     }
 
-    function draw() { drawTabs(); drawFilter(); main.textContent = ''; if (tab === 'att') drawAtt(); else if (tab === 'stat') drawStat(); else drawRoster(); }
+    function draw() { body.className = 'ch-card ch-deptscope ' + (fDept === 'kinder' ? 'dept-kinder' : 'dept-elem'); drawTabs(); drawFilter(); main.textContent = ''; if (tab === 'att') drawAtt(); else if (tab === 'stat') drawStat(); else drawRoster(); }
 
     load();
     C.watch(main, ['church_teachers', 'church_teacher_att', 'church_teacher_absn'], load, function () { return !!main.querySelector('.ch-form'); });
