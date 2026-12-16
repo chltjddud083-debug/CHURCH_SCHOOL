@@ -134,6 +134,39 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   border-color: #059669;
   color: #fff;
 }
+/* 상단 버튼은 아이콘 위주 컴팩트형: 모바일에서는 아이콘만 한 줄로 나열된다 */
+.btn-backup.icon {
+  position: relative;
+  padding: 0 10px;
+  height: 34px;
+  min-height: 0;
+  justify-content: center;
+  gap: 5px;
+}
+.btn-backup.icon .ic {
+  font-size: 14px;
+  line-height: 1;
+}
+.btn-backup.icon .lbl {
+  font-size: 12px;
+  font-weight: 700;
+}
+.btn-backup.icon .ic-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 9px;
+  line-height: 14px;
+  font-weight: 800;
+  text-align: center;
+  pointer-events: none;
+}
 
 .month-selector-bar {
   background: var(--surface-color);
@@ -1488,8 +1521,12 @@ body.viewer-mode .status-badge-btn { pointer-events: none; }
   .modal-content, .modal-body { max-width: 96vw !important; }
   .tab-btn { flex: 1 1 0; min-width: 0; padding: 11px 4px; font-size: 13px; }
   .tab-hide { display: none; }
-  .backup-btn-group { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; width: 100%; }
-  .backup-btn-group .btn-backup { width: 100%; justify-content: center; text-align: center; padding: 0 4px; font-size: 12px; }
+  .backup-btn-group { display: flex; flex-wrap: nowrap; gap: 4px; width: 100%; }
+  .backup-btn-group .btn-backup { width: auto; flex: 1 1 0; min-width: 0; justify-content: center; text-align: center; padding: 0; }
+  .backup-btn-group .btn-backup.icon { height: 38px; min-height: 38px; padding: 0; gap: 0; }
+  .backup-btn-group .btn-backup.icon .ic { font-size: 15px; }
+  .backup-btn-group .btn-backup .lbl { display: none; }
+  .backup-btn-group .btn-backup.icon .ic-badge { top: -4px; right: -2px; }
   .btn-backup, .btn-action-icon, .btn-go-detail, .btn-primary, .btn-secondary, .btn-report-action, .btn-back-main { min-height: 44px; }
   .btn-action-icon { min-width: 44px; padding: 8px 10px; font-size: 12.5px; }
   .btn-nav-month { width: 44px; height: 44px; }

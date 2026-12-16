@@ -230,19 +230,26 @@
   /* ---------- 버튼 추가 ---------- */
   var grp = document.querySelector('.backup-btn-group');
   if (grp) {
-    [['📜 변경이력', 'openChangeLog()'], ['📊 통계', 'openStats()'], ['🔍 검색', 'openSearch()']].forEach(function(b){
+    [['🔍', '검색', 'openSearch()'], ['📊', '통계', 'openStats()'], ['📜', '변경이력', 'openChangeLog()']].forEach(function(b){
       var el = document.createElement('button');
-      el.type = 'button'; el.className = 'btn-backup'; el.textContent = b[0];
-      el.setAttribute('onclick', b[1]);
+      el.type = 'button'; el.className = 'btn-backup icon'; el.title = b[1]; el.setAttribute('aria-label', b[1]);
+      var ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = b[0];
+      var lb = document.createElement('span'); lb.className = 'lbl'; lb.textContent = b[1];
+      el.appendChild(ic); el.appendChild(lb);
+      el.setAttribute('onclick', b[2]);
       grp.insertBefore(el, grp.firstChild);
     });
   }
   if (grp) {
     grp.classList.add('collapsed');
-    Array.prototype.forEach.call(grp.querySelectorAll('[onclick*="changeProgramDept"], #adminModeBtn'), function(el){ el.classList.add('keep'); });
+    Array.prototype.forEach.call(grp.querySelectorAll('#adminModeBtn'), function(el){ el.classList.add('keep'); });
     var tg = document.createElement('button');
-    tg.type = 'button'; tg.id = 'btnMoreToggle'; tg.className = 'btn-backup keep'; tg.textContent = '▾ 더보기';
-    tg.onclick = function(){ var c = grp.classList.toggle('collapsed'); tg.textContent = c ? '▾ 더보기' : '▴ 접기'; };
+    tg.type = 'button'; tg.id = 'btnMoreToggle'; tg.className = 'btn-backup icon keep';
+    tg.title = '더보기';
+    var tic = document.createElement('span'); tic.className = 'ic more-ic'; tic.textContent = '▾';
+    var tlb = document.createElement('span'); tlb.className = 'lbl'; tlb.textContent = '더보기';
+    tg.appendChild(tic); tg.appendChild(tlb);
+    tg.onclick = function(){ var c = grp.classList.toggle('collapsed'); tic.textContent = c ? '▾' : '▴'; tlb.textContent = c ? '더보기' : '접기'; tg.title = tlb.textContent; };
     grp.appendChild(tg);
   }
   try { prevSig = sigs(); } catch (e) {}
