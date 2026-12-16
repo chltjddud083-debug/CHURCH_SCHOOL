@@ -1438,10 +1438,9 @@ body.viewer-mode .status-badge-btn { pointer-events: none; }
   .report-btn-group .btn-report-action { flex: 1 1 30%; justify-content: center; padding: 0 8px; }
   .dept-selector-group { width: 100%; justify-content: space-between; }
   .backup-bar { padding: 8px 10px; }
-  .view-tabs { scrollbar-width: none; }
-  .view-tabs::-webkit-scrollbar { display: none; }
+  .view-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; overflow-x: visible; }
   .modal-content, .modal-body { max-width: 96vw !important; }
-  .tab-btn { flex: 1 0 auto; min-width: 0; padding: 12px 14px; font-size: 13px; }
+  .tab-btn { min-width: 0; min-height: 44px; padding: 10px 6px; font-size: 13px; line-height: 1.25; white-space: normal; word-break: keep-all; display: flex; align-items: center; justify-content: center; }
   .backup-btn-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; }
   .backup-btn-group .btn-backup { width: 100%; justify-content: center; text-align: center; padding: 0 4px; font-size: 12px; }
   .btn-backup, .btn-action-icon, .btn-go-detail, .btn-primary, .btn-secondary, .btn-report-action, .btn-back-main { min-height: 44px; }
