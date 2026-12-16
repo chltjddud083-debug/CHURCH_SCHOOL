@@ -1432,6 +1432,8 @@ body.viewer-mode .status-badge-btn { pointer-events: none; }
   .container { padding: 8px !important; max-width: 100% !important; }
   .sheet-scroll-container { overflow-x: hidden !important; }
   .report-sheet-wrapper { width: 794px !important; min-width: 794px !important; max-width: none !important; transform-origin: top left; }
+  .month-summary-grid { font-size: 12px; }
+  .month-summary-grid span { white-space: normal; line-height: 1.35; word-break: keep-all; }
   input, select, textarea { font-size: 16px !important; }
   .report-view-actions { flex-direction: column; align-items: stretch; }
   .report-btn-group { width: 100%; }
@@ -1455,5 +1457,10 @@ body.viewer-mode .status-badge-btn { pointer-events: none; }
   .category-name { white-space: normal; word-break: keep-all; }
   .category-actions { flex: 1 1 100%; display: flex; gap: 6px; }
   .category-actions .btn-go-detail { flex: 1 1 auto; }
+}
+@media screen and (max-width: 560px) {
+  .month-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+  .month-summary-grid strong { font-size: 14px; }
+  .month-summary-grid strong span { font-size: 12px !important; }
 }
 @media print { .report-sheet-wrapper { zoom: 1 !important; width: auto !important; } }
