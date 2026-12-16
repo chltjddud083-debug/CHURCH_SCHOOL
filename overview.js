@@ -29,6 +29,7 @@
     function txt(b, v, big) { b.appendChild(el('div', 'white-space:pre-wrap;' + (big ? 'font-size:15px;font-weight:700;' : 'font-size:13px;') + (v ? '' : 'color:#94a3b8;'), v || '미정')); }
 
     function paint() {
+      card.style.background = cur === 'kinder' ? '#fffbe0' : '#e6f4ff';
       sw.textContent = '';
       [['kinder', '🐣 유치부'], ['elem', '🎒 초등부']].forEach(function (d) {
         var b = el('button', '', d[1], 'ch-btn sm' + (d[0] === cur ? ' primary' : '')); b.type = 'button';

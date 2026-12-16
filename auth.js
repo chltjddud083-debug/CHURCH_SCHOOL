@@ -21,7 +21,7 @@
           return putRaw('church_ok/' + t.uid, 'PUT', rec.role === 'admin' ? 'admin' : 'member')
             .then(function () { return api('/' + key, 'PATCH', { uid: t.uid, salt: null, hash: null }); })
             .then(function () { return t; });
-        }, function () { throw new Error(BAD); });
+        }, function (e2) { throw new Error('계정 전환 실패: ' + (e2.code || e2.message)); });
       }, function () { throw new Error(BAD + ' (아직 전환되지 않은 계정이면 회원가입으로 다시 신청하세요)'); });
     }).then(function (t) {
       FBA.save(t, keep);
