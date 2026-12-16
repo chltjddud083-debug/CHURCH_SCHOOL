@@ -2511,6 +2511,62 @@ function renderReportPreviewTable() {
   document.getElementById('printReportDate').innerText = formattedDateStr;
 }
 
+// 지출결의서 표가 A4 1장(세로)을 넘지 않도록 항목 수에 맞춰 행 높이·여백·글자 크기를 맞춘다.
+// 7개 이하일 때는 기존 서식 그대로(46px 행) 두고, 8개 이상이면 한 장에 들어가는 만큼 행 높이를 균등하게 맞춘다.
+function fitVoucherTableToPage(rowCount) {
+  const box = document.querySelector('#viewVoucherPreview .voucher-print-box');
+  const table = document.getElementById('vMainTable') || document.querySelector('#viewVoucherPreview .v-main-table');
+  if (!box || !table) return;
+
+  if (rowCount <= 7) {
+    box.style.removeProperty('--v-row-h');
+    box.style.removeProperty('--v-row-pad');
+    box.style.removeProperty('--v-row-font');
+    box.classList.remove('v-auto-fit');
+    return;
+  }
+
+  box.classList.add('v-auto-fit');
+
+  // 인쇄 박스는 A4 한 장 안(297mm - 위아래 여백 16mm = 281mm ≈ 1062px)의 278mm(≈1050px)를 쓴다.
+  // 페이지 끝에 딱 붙어 2장으로 넘어가지 않도록 여유분을 두고 1042px을 상한으로 잡는다.
+  const MAX_CONTENT_H = 1042;
+  const topWrap = box.firstElementChild;
+  const footer = box.querySelector('.v-footer-area');
+  const footerMargin = footer ? (parseFloat(getComputedStyle(footer).marginTop) || 36) : 36;
+
+  const applyVars = (rowH) => {
+    const padY = rowH >= 38 ? 4 : rowH >= 30 ? 2 : 1;
+    const fontPx = rowH >= 38 ? 13.5 : rowH >= 30 ? 12.5 : rowH >= 24 ? 11 : rowH >= 20 ? 10 : 9;
+    box.style.setProperty('--v-row-h', rowH + 'px');
+    box.style.setProperty('--v-row-pad', padY + 'px');
+    box.style.setProperty('--v-row-font', fontPx + 'px');
+  };
+  const contentHeight = () => {
+    if (!topWrap || !footer) return 0;
+    return topWrap.getBoundingClientRect().height + footerMargin + footer.getBoundingClientRect().height;
+  };
+
+  // 기본 행 높이로 먼저 그려 보고(보이지 않는 화면이면 측정 불가 → 고정 높이 기준으로 계산)
+  applyVars(46);
+  const base46 = contentHeight();
+  if (base46 <= 0) {
+    applyVars(Math.max(16, Math.floor((MAX_CONTENT_H - 660) / rowCount)));
+    return;
+  }
+
+  // 행을 제외한 고정 영역 높이를 빼고 남는 높이를 행 수로 균등 배분
+  const fixedH = base46 - 46 * rowCount;
+  let rowH = Math.max(16, Math.min(56, Math.floor((MAX_CONTENT_H - fixedH) / rowCount)));
+  applyVars(rowH);
+  // 테두리·선 높이 등 미세한 차이로 넘치면 1px씩 줄여 한 장 안에 확실히 들어오게 한다.
+  let guard = 0;
+  while (contentHeight() > MAX_CONTENT_H && rowH > 16 && guard++ < 40) {
+    rowH--;
+    applyVars(rowH);
+  }
+}
+
 function renderVoucherPreview() {
   const currentYM = state.selectedYearMonth;
   const [yearStr, monthStr] = currentYM.split('-');
@@ -2548,9 +2604,11 @@ function renderVoucherPreview() {
   tbody.innerHTML = '';
 
   let totalBudget = 0;
-  const V_FIXED_ROWS = 7;
+  // 기본 7칸은 그대로 두고, 지출 항목이 7개를 넘으면 실제 항목 수만큼 칸을 자동으로 추가한다.
+  const V_MIN_ROWS = 7;
+  const V_ROW_COUNT = Math.max(V_MIN_ROWS, monthCats.length);
 
-  for (let i = 0; i < V_FIXED_ROWS; i++) {
+  for (let i = 0; i < V_ROW_COUNT; i++) {
     const cat = monthCats[i];
     const tr = document.createElement('tr');
 
@@ -2581,6 +2639,9 @@ function renderVoucherPreview() {
     tbody.appendChild(tr);
   }
 
+  // 항목이 7개를 넘어도 지출결의서는 항상 A4 1장에 가득 차게 인쇄되도록 행 높이·여백·글자를 자동 조절
+  fitVoucherTableToPage(V_ROW_COUNT);
+
   document.getElementById('vTotalAmountText').innerText = formatNum(totalBudget);
   document.getElementById('vTotalKoreanText').innerText = `${numberToKorean(totalBudget)} (₩ ${formatNum(totalBudget)})`;
 
@@ -2589,11 +2650,12 @@ function renderVoucherPreview() {
   document.getElementById('vDateStr').innerText = formattedDateStr;
 }
 
-// [스마트 짝맞춤 2열 레이아웃 적용 + 영수증 미첨부 건도 포함]
+// [3열 그리드 레이아웃 적용 + 영수증 미첨부 건도 포함]
 // 1. 영수증이 첨부되지 않은 세부지출건도 누락 없이 '영수증 미첨부' 카드로 렌더링
-// 2. 0~2장 지출건은 짝이 맞으면 좌/우 2열, 홀수 마지막 1건은 1줄 전체(100%) 차지
-// 3. 3장 이상 지출건은 항상 가로 100%
-// 4. 지출건마다 독립된 카드와 헤더 유지
+// 2. 영수증이 0~1장인 지출건은 1열(한 행에 최대 3건까지 나열)
+// 3. 영수증이 2장인 지출건은 2열(사진 2장이 나란히)
+// 4. 영수증이 3장 이상인 지출건은 한 행 전체(3열) 차지 — 카드 안 사진도 한 줄에 3장씩
+// 5. 지출건마다 독립된 카드와 헤더 유지
 function renderReceiptsView() {
   const currentYM = state.selectedYearMonth;
   const ymText = formatYearMonthText(currentYM);
@@ -2647,33 +2709,17 @@ function renderReceiptsView() {
     const cardsGrid = document.createElement('div');
     cardsGrid.className = 'receipt-cards-grid';
 
-    // 0~2장 지출건들의 개수 파악 (스마트 2열 짝맞춤)
-    const smallCount = catExpenses.filter(e => getExpenseImages(e).length <= 2).length;
-    let smallProcessedIndex = 0;
-
     catExpenses.forEach((item, expIdx) => {
       const imgs = getExpenseImages(item);
       const isMulti = imgs.length > 1;
 
-      let isSpanFull = false;
-
-      if (imgs.length >= 3) {
-        // 3장 이상 대형 지출건은 항상 가로 100%
-        isSpanFull = true;
-      } else {
-        // 0~2장 지출건인 경우:
-        // 항목 내에 0~2장 지출건이 총 1개뿐이거나, 짝이 안 맞는 마지막 홀수 번째이면 1줄(가로 100%)을 채움!
-        // 짝이 맞는 경우에는 반폭(50%)씩 좌/우 2열로 쏙 들어감!
-        smallProcessedIndex++;
-        if (smallCount === 1 || (smallCount % 2 === 1 && smallProcessedIndex === smallCount)) {
-          isSpanFull = true;
-        } else {
-          isSpanFull = false;
-        }
-      }
+      // 한 행이 3열이므로: 3장 이상은 전체(3열), 2장은 2열, 0~1장은 1열
+      let spanClass = '';
+      if (imgs.length >= 3) spanClass = 'span-full';
+      else if (imgs.length === 2) spanClass = 'span-two';
 
       const card = document.createElement('div');
-      card.className = `expense-group-card ${isSpanFull ? 'span-full' : ''}`;
+      card.className = `expense-group-card${spanClass ? ' ' + spanClass : ''}`;
 
       let gridColsClass = 'cols-1';
       if (imgs.length === 2) gridColsClass = 'cols-2';
@@ -3074,15 +3120,17 @@ window.downloadVoucherExcelXml = function() {
 
   const monthCats = state.categories.filter(c => c.yearMonth === currentYM);
   let totalBudget = 0;
-  const V_FIXED_ROWS = 7;
+  // 기본 7칸 유지, 항목이 7개를 넘으면 실제 항목 수만큼 칸을 자동으로 늘린다(엑셀도 1장에 맞춤).
+  const V_ROW_COUNT = Math.max(7, monthCats.length);
+  const vRowHeight = monthCats.length > 7 ? Math.max(12, Math.floor(196 / monthCats.length)) : 28;
   let rowsXml = '';
 
-  for (let i = 0; i < V_FIXED_ROWS; i++) {
+  for (let i = 0; i < V_ROW_COUNT; i++) {
     const cat = monthCats[i];
     if (cat) {
       totalBudget += cat.budget;
       rowsXml += `
-        <Row ss:Height="28">
+        <Row ss:Height="${vRowHeight}">
           <Cell ss:StyleID="sVMainCenter"><Data ss:Type="String">${i === 0 ? '교회학교' : ''}</Data></Cell>
           <Cell ss:MergeAcross="3" ss:StyleID="sVMainLeft"><Data ss:Type="String">${cat.name}</Data></Cell>
           <Cell ss:MergeAcross="2" ss:StyleID="sVMainRight"><Data ss:Type="Number">${cat.budget}</Data></Cell>
@@ -3091,7 +3139,7 @@ window.downloadVoucherExcelXml = function() {
       `;
     } else if (i === monthCats.length && monthCats.length > 0) {
       rowsXml += `
-        <Row ss:Height="28">
+        <Row ss:Height="${vRowHeight}">
           <Cell ss:StyleID="sVMainCenter"><Data ss:Type="String">이</Data></Cell>
           <Cell ss:MergeAcross="3" ss:StyleID="sVMainCenter"><Data ss:Type="String">하</Data></Cell>
           <Cell ss:MergeAcross="2" ss:StyleID="sVMainCenter"><Data ss:Type="String">여</Data></Cell>
@@ -3100,7 +3148,7 @@ window.downloadVoucherExcelXml = function() {
       `;
     } else {
       rowsXml += `
-        <Row ss:Height="28">
+        <Row ss:Height="${vRowHeight}">
           <Cell ss:StyleID="sVMainCenter"><Data ss:Type="String"></Data></Cell>
           <Cell ss:MergeAcross="3" ss:StyleID="sVMainLeft"><Data ss:Type="String"></Data></Cell>
           <Cell ss:MergeAcross="2" ss:StyleID="sVMainRight"><Data ss:Type="String"></Data></Cell>
