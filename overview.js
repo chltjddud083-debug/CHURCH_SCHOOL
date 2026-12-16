@@ -61,7 +61,7 @@
         b = box('🎵 찬율', '', yt(wk.hymnUrl || (div === 'elem' ? ls.hymnUrl : ''))); txt(b, wk.hymn || (div === 'elem' ? ls.hymn : ''), true); g.appendChild(b);
         var sTitle = wk.song || (div === 'elem' ? ls.song : ''), sUrl = wk.songUrl || (div === 'elem' ? ls.songUrl : '');
         if (sTitle || sUrl) { b = box('🎶 노래로 외우는 암송', '', yt(sUrl)); txt(b, sTitle, true); g.appendChild(b); }
-        b = box('📜 이번 주 암송'); txt(b, wk.verse ? (wk.verseText ? wk.verse + ' ' + wk.verseText : wk.verse) : wk.verseText); g.appendChild(b);
+        b = box('📜 이번 주 암송'); txt(b, wk.verse ? (wk.verseText ? wk.verse + ' ' + wk.verseText : wk.verse) : (wk.verseText || (div === 'elem' ? ls.verse || '' : ''))); g.appendChild(b);
         var staff = (wk.staff || []).filter(function (s) { return s && s.role && s.name; });
         b = box('👥 담당자'); txt(b, staff.map(function (s) { return s.role + ' ' + s.name; }).join(' · ')); g.appendChild(b);
 
