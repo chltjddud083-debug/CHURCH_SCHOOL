@@ -157,9 +157,16 @@
 .ch-nav { flex-wrap: nowrap; gap: 6px; margin-bottom: 5px; font-size: 14px; color: #1d4ed8; align-items: center; }
 .ch-nav strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 @media (max-width: 430px) {
+  .ch-top { gap: 4px; }
   .ch-top h1 { font-size: 15px; }
   .ch-top .ch-who { font-size: 12.5px; gap: 2px; }
-  .ch-top .ch-btn.sm, .ch-nav .ch-btn.sm { min-height: 24px; padding: 1px 5px; font-size: 12.5px; }
+  .ch-top .ch-who > span { max-width: 6.4em; }
+  .ch-top .ch-who > span.ch-guest { max-width: none; }
+  .ch-top .ch-btn.sm, .ch-nav .ch-btn.sm { min-height: 24px; padding: 1px 4px; font-size: 12.5px; }
+  /* 이름·회원·🔑·로그아웃은 눌러서 줄어들지 않게 */
+  .ch-top .ch-who .ch-btn.sm { flex: 0 0 auto; }
+  /* 앱 설치 버튼: 좁은 화면에서도 숨기지 않고 제목·다른 버튼과 한 줄에 들어가게 */
+  .ch-top .ch-btn.sm.ch-install { flex: 0 0 auto; min-height: 24px; padding: 1px 4px; font-size: 12.5px; line-height: 1; }
   .ch-nav strong { font-size: 13px; }
 }
 /* 유튜브 바로가기 배지 (찬율·노래로 외우는 암송 박스 제목 옆) */
@@ -270,10 +277,6 @@
 .ch-wrap .ch-stu-tabs .ch-btn .ic { font-size: 13px; line-height: 1; }
 @media (max-width: 420px) {
   .ch-wrap .ch-stu-tabs .ch-btn .ic { display: none; }
-}
-/* 좁은 화면에서는 설치 버튼을 숨겨 제목이 잘리지 않게 */
-@media (max-width: 430px) {
-  .ch-top .ch-install { display: none; }
 }
 /* 카드 안 버튼 줄: 글씨는 그대로, 패딩만 줄여 한 줄 유지 */
 .ch-wrap .ch-actions .ch-btn { padding: 5px 4px; font-size: 12.5px; white-space: nowrap; }
