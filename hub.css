@@ -151,3 +151,7 @@
 .ch-nav { flex-wrap: wrap; gap: 6px 8px; margin-bottom: 6px; }
 .ch-nav .ch-who { gap: 4px; }
 .ch-nav .ch-btn.sm, .ch-top .ch-btn.sm { min-height: 32px; padding: 2px 8px; }
+/* 유튜브 바로가기 배지 (찬율·노래로 외우는 암송 제목 옆) */
+.ch-yt { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: #ff0000; color: #fff !important; font-size: 12px; font-weight: 800; text-decoration: none !important; line-height: 1; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.25); vertical-align: middle; }
+.ch-yt:hover, .ch-yt:active { background: #cc0000; color: #fff !important; }
+.ch-wk-v.big + .ch-yt { font-size: 12px; }

@@ -27,6 +27,16 @@
       return b;
     }
     function txt(b, v, big) { b.appendChild(el('div', 'white-space:pre-wrap;' + (big ? 'font-size:15px;font-weight:700;' : 'font-size:13px;') + (v ? '' : 'color:#94a3b8;'), v || '미정')); }
+    /* 유튜브 바로가기 배지 (새 탭) */
+    function yt(b, url) {
+      url = String(url || '').trim();
+      if (!/^https?:\/\//i.test(url)) return;
+      var a = el('a', 'display:inline-flex;align-items:center;gap:5px;margin-top:6px;padding:4px 9px;border-radius:999px;background:#ff0000;color:#fff;font-size:12px;font-weight:800;text-decoration:none;line-height:1;', undefined, 'ch-yt');
+      a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = '유튜브에서 열기 (새 탭)';
+      a.appendChild(el('span', 'width:0;height:0;border-left:6px solid #fff;border-top:4px solid transparent;border-bottom:4px solid transparent;'));
+      a.appendChild(el('span', '', '유튜브'));
+      b.appendChild(a);
+    }
 
     function paint() {
       card.style.background = cur === 'kinder' ? '#fffbe0' : '#e6f4ff';
@@ -45,7 +55,9 @@
         out.textContent = '';
         var g = el('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px;');
         var b = box('📖 공과 주제 · ' + NAMES[div]); txt(b, wk.topic || cr[div] || ls[div], true); g.appendChild(b);
-        b = box('🎵 찬율'); txt(b, wk.hymn, true); g.appendChild(b);
+        b = box('🎵 찬율'); txt(b, wk.hymn || (div === 'elem' ? ls.hymn : ''), true); yt(b, wk.hymnUrl || (div === 'elem' ? ls.hymnUrl : '')); g.appendChild(b);
+        var sTitle = wk.song || (div === 'elem' ? ls.song : ''), sUrl = wk.songUrl || (div === 'elem' ? ls.songUrl : '');
+        if (sTitle || sUrl) { b = box('🎶 노래로 외우는 암송'); txt(b, sTitle, true); yt(b, sUrl); g.appendChild(b); }
         b = box('📜 이번 주 암송'); txt(b, wk.verse ? (wk.verseText ? wk.verse + ' ' + wk.verseText : wk.verse) : wk.verseText); g.appendChild(b);
         var staff = (wk.staff || []).filter(function (s) { return s && s.role && s.name; });
         b = box('👥 담당자'); txt(b, staff.map(function (s) { return s.role + ' ' + s.name; }).join(' · ')); g.appendChild(b);
