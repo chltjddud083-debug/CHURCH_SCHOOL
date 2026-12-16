@@ -265,6 +265,21 @@
     2027: { '9': 'https://www.youtube.com/watch?v=f8863Hws_3U', '20': 'https://www.youtube.com/watch?v=tIsoECMOQOs' },
     2028: { '14': 'https://www.youtube.com/watch?v=P2G9y2E3xpo', '23': 'https://www.youtube.com/watch?v=CifB703chxI', '25': 'https://www.youtube.com/watch?v=1tXsS6UOQzQ', '27': 'https://www.youtube.com/watch?v=WPLZG-P1LAY' }
   };
+  /* 유치부 교사공과 영상: m.jbch.org/ko/school/true/list.php?cId=753 (유치부 연간공과 일정) 각 과 '설교' 칸의 유튜브
+     (www.jbch.org 같은 페이지의 설교 칸, 영상 제목이 '유치부 머릿돌 교사공과 N과 …'. 3,4세·5세 칸은 가정학습 영상)
+     2024~2027년 모두 같은 52과 제목·같은 영상이라 제목이 같으면 해와 상관없이 붙인다.
+     2027년 표에는 4과·21과 줄이 빠져 있어 2026년 표의 같은 과 영상을 쓴다. 2028년 목록은 사이트에 아직 없다
+     공과 이름과 표 제목이 같을 때만 붙이고, 철자만 달라 이름 대조로 빠지는 과는 TEACH_VID_KINDER_BY_NO(과 번호)로 붙인다 */
+  var TEACH_VID_KINDER = '친구야 안녕@@https://www.youtube.com/watch?v=ZNTtW3CCioo|나는 교회학교가 좋아요@@https://www.youtube.com/watch?v=fYdrfdFF4NA|보이지 않는 하나님@@https://www.youtube.com/watch?v=MfQQnR8vres|나를 사랑하시는 하나님@@https://www.youtube.com/watch?v=5FS83gAMBaQ|성경은 하나님이 보내신 편지@@https://www.youtube.com/watch?v=DmvOyL9y1Xg|빛을 만드신 하나님@@https://www.youtube.com/watch?v=auVPMGbZMPw|하늘을 만드신 하나님@@https://www.youtube.com/watch?v=EfYpsAzAjSQ|땅에는 나무와 꽃들이 있어요@@https://www.youtube.com/watch?v=QZT2E5irKYE|해와 달과 별을 만드신 하나님@@https://www.youtube.com/watch?v=H5ntYHeIUdc|새를 만드신 하나님@@https://www.youtube.com/watch?v=OhqPEXECArc|물고기를 만드신 하나님@@https://www.youtube.com/watch?v=pHbmXeU7LRs|땅에는 동물들이 살아요@@https://www.youtube.com/watch?v=SmtOIAUw398|하나님은 흙으로 사람을 만드셨어요@@https://www.youtube.com/watch?v=rL8i-1LIx7w|에덴동산@@https://www.youtube.com/watch?v=UfmseLAF2Ag|방주에 타세요@@https://www.youtube.com/watch?v=etojFkHlvPc|바벨탑을 쌓았어요@@https://www.youtube.com/watch?v=J46h3c-hgyE|하나님의 말씀을 따른 아브람@@https://www.youtube.com/watch?v=nLEjC27Dt3s|이삭을 바친 아브라함@@https://www.youtube.com/watch?v=qilhWA78NQs|쌍둥이 형제 에서와 야곱@@https://www.youtube.com/watch?v=HE0Kz_Fc5CI|총리가 된 요셉@@https://www.youtube.com/watch?v=lboCIejOLz0|물에서 건진 모세@@https://www.youtube.com/watch?v=hUQiNTIBSmk|열가지 재앙@@https://www.youtube.com/watch?v=qZ0JXzuOyIw|홍해를 건넜어요@@https://www.youtube.com/watch?v=DNobgocypGg|광야에서 지켜주신 하나님@@https://www.youtube.com/watch?v=6EFpcXMnBqQ|하나님을 의지한 여호수아와 갈렙@@https://www.youtube.com/watch?v=TMQ23YblBTw|무너진 여리고성@@https://www.youtube.com/watch?v=vN_Y_xgnGN8|믿음의 승리자 기드온@@https://www.youtube.com/watch?v=_qmoGeNKFtg|힘을 잃은 삼손@@https://www.youtube.com/watch?v=u-YsVamweh0|말씀을 따르지 않은 사울 왕@@https://www.youtube.com/watch?v=CCPJSFKgC3k|용감한 다윗@@https://www.youtube.com/watch?v=NnHXuqyJiUA|다윗과 요나단@@https://www.youtube.com/watch?v=fPP-3A-3xTA|지혜의 왕 솔로몬@@https://www.youtube.com/watch?v=l4Mm0LQN3Nw|선지자 엘리야@@https://www.youtube.com/watch?v=oLqwEaLNCG0|기도하는 다니엘@@https://www.youtube.com/watch?v=s69HbRa8WGA|물고기 뱃속에 갇힌 요나@@https://www.youtube.com/watch?v=IfeSAbyPR3k|말씀대로 예수님께서 태어나셨어요@@https://www.youtube.com/watch?v=ELSVsZeLy0k|지혜로우신 예수님@@https://www.youtube.com/watch?v=2nxxoH992D0|시험을 이기신 예수님@@https://www.youtube.com/watch?v=3ZJkCd33YeU|예수님께서는 어린이를 사랑하세요@@https://www.youtube.com/watch?v=pRm1frMVzKM|물로 포도주를 만드셨어요@@https://www.youtube.com/watch?v=08wt-_64FhA|예수님은 아픈 사람을 고쳐 주셨어요@@https://www.youtube.com/watch?v=Eq3AcUM8d6I|많은 사람을 먹이셨어요@@https://www.youtube.com/watch?v=4b_elKqe2Ek|거친 바다를 잔잔하게 하셨어요@@https://www.youtube.com/watch?v=BzeUs26z_bs|죽은 나사로를 살리셨어요@@https://www.youtube.com/watch?v=69_lEATZ_ZE|다시 찾은 아들@@https://www.youtube.com/watch?v=LNNibqH4X6c|삭개오는 예수님을 만났어요@@https://www.youtube.com/watch?v=azx-TFn75as|예수님께서 제자의 발을 씻기셨어요@@https://www.youtube.com/watch?v=uKld2pVCfY0|고난 받으신 예수님@@https://www.youtube.com/watch?v=4pv1gxg2HKQ|예수님은 다시 살아나셨어요@@https://www.youtube.com/watch?v=JEpZ1VwKLOU|다시 오실 예수님@@https://www.youtube.com/watch?v=XzHJNokflEA|천국@@https://www.youtube.com/watch?v=rOsDiEm9JhQ|하나님 감사해요@@https://www.youtube.com/watch?v=ENitiFDF8gs'.split('|');
+  /* 유치부 공과 이름과 표 제목의 철자만 달라 이름 대조로 빠진 과: 과 번호 → 링크. 공과 제목은 그대로 둔다
+     17과 '하나님 말씀을 따른 아브람' ↔ 표 '하나님의 말씀을 따른 아브람',
+     41과 '예수님께서 아픈 사람을 고쳐 주셨어요' ↔ 표 '예수님은 아픈 사람을 고쳐 주셨어요',
+     49과 '예수님께서 다시 살아나셨어요' ↔ 표 '예수님은 다시 살아나셨어요' */
+  var TEACH_VID_KINDER_BY_NO = {
+    '17': 'https://www.youtube.com/watch?v=nLEjC27Dt3s',
+    '41': 'https://www.youtube.com/watch?v=Eq3AcUM8d6I',
+    '49': 'https://www.youtube.com/watch?v=JEpZ1VwKLOU'
+  };
   /* 제목 맞춰보기용: '[초등부 교사공과]', '1-9과', '(김현동 목사)', 띄어쓰기·문장부호·괄호 설명을 뗀 글자 */
   function teachKey(s) {
     s = String(s || '').trim();
@@ -273,14 +288,26 @@
     return s.replace(/\([^)]*\)/g, '').replace(/[^0-9A-Za-z가-힣]/g, '');
   }
   /* 그 해·그 부서 공과 이름(기본값과 저장된 이름) 중 영상 제목과 똑같은 것이 있으면 그 링크.
-     철자만 달라 이름 대조로 빠진 과는 과 번호(TEACH_VID_BY_NO)로 그 링크 */
+     철자만 달라 이름 대조로 빠진 과는 과 번호(TEACH_VID_BY_NO / TEACH_VID_KINDER_BY_NO)로 그 링크
+     유치부는 공과 제목이 있는 주만(기본값 2027년·저장된 2026년), 제목이 없으면 빈칸 */
   function teachUrlFor(year, div, names, no) {
-    if (div !== 'elem' || !(year >= 2027)) return '';
-    var list = year === 2027 ? TEACH_VID_1ST : TEACH_VID_2ND;
-    var keys = (names || []).map(teachKey).filter(Boolean), found = '';
+    var keys = (names || []).map(teachKey).filter(Boolean), found = '', i, p, list;
     if (no == null) { var nm = String((names || [])[0] || '').match(/^\s*(\d+)\s*과/); no = nm ? nm[1] : ''; }
-    for (var i = 0; keys.length && i < list.length; i++) {
-      var p = list[i].split('@@');
+    if (div === 'kinder') {
+      if (!keys.length) return '';
+      for (i = 0; i < TEACH_VID_KINDER.length; i++) {
+        p = TEACH_VID_KINDER[i].split('@@');
+        if (keys.indexOf(teachKey(p[0])) < 0) continue;
+        if (found && found !== p[1]) return '';   /* 같은 제목 영상이 둘이면 붙이지 않음 */
+        found = p[1];
+      }
+      if (!found) found = TEACH_VID_KINDER_BY_NO[String(no)] || '';
+      return found;
+    }
+    if (div !== 'elem' || !(year >= 2027)) return '';
+    list = year === 2027 ? TEACH_VID_1ST : TEACH_VID_2ND;
+    for (i = 0; keys.length && i < list.length; i++) {
+      p = list[i].split('@@');
       if (keys.indexOf(teachKey(p[0])) < 0) continue;
       if (found && found !== p[1]) return '';   /* 같은 제목 영상이 둘이면 붙이지 않음 */
       found = p[1];
@@ -476,8 +503,8 @@
       f.appendChild(el('label', '', '📋 ' + D.name + ' 공과·담당자표', 'ch-flabel'));
       var cols = ['날짜', '과', '공과 주제'].concat(D.roles.map(function (r) { return r + ' 담당'; }), ['찬율 제목', '찬율 링크', D.songCol, D.songUrlCol, '암송 말씀'], D.noMonth ? [] : ['월암송']);
       /* 표 맨 끝에 교사공과 영상 링크 칸.
-         초등부는 2027년부터 공과 이름과 영상 제목이 같은 링크가 기본으로 들어 있고,
-         유치부는 기본 링크가 없으니 2026년부터 모든 해에 교사가 직접 넣는 빈 칸으로 둔다 */
+         초등부는 2027년부터, 유치부는 모든 해에 공과 이름과 교사공과 영상 제목이 같은 링크가 기본으로 들어 있고
+         (유치부 2026·2027년 공과 제목이 기본값이나 저장값으로 있을 때), 없으면 교사가 직접 넣는 빈 칸 */
       var tiCol = -1;
       if ((div === 'elem' && year >= 2027) || div === 'kinder') { tiCol = cols.length; cols.push('교사공과 링크'); }
       var isElem = div === 'elem';
