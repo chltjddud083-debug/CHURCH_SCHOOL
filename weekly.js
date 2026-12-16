@@ -237,18 +237,29 @@
     });
   }
 
-  /* 2027년 공과표: 첫 일요일(1/3)=1과, 이후 주 순서대로 */
+  /* 2027년 공과표: 첫 일요일(1/3)=1과, 이후 주 순서대로 (유치부=kinder, 초등부=elem) */
   var LESSONS = (function () {
-    var L = '친구야 안녕|학년을 시작하며\n나는 교회학교가 좋아요|하나님의 말씀, 성경\n보이지 않는 하나님|천지창조\n나를 사랑하시는 하나님|사람의 창조\n성경은 하나님이 보내신 편지|죄를 지은 아담과 하와\n빛을 만드신 하나님|가죽옷을 입혀 주신 하나님\n하늘을 만드신 하나님|가인과 아벨의 제사\n땅에는 나무와 꽃들이 있어요|노아의 방주\n해와 달과 별을 만드신 하나님|무지개와 하나님의 약속\n새를 만드신 하나님|바벨탑\n물고기를 만드신 하나님|하나님을 경외한 욥\n땅에는 동물들이 살아요|아브람을 부르신 하나님\n하나님은 흙으로 사람을 만드셨어요|아브람의 조카 롯\n에덴동산|이삭을 바친 아브라함\n방주에 타세요|오래 참은 이삭\n바벨탑을 쌓았어요|하나님의 축복을 버린 에서\n하나님 말씀을 따른 아브람|하나님과 씨름한 야곱\n이삭을 바친 아브라함|총리가 된 요셉\n쌍둥이 형제 에서와 야곱|형들을 용서한 요셉\n총리가 된 요셉|보호를 받은 아기 모세\n물에서 건진 모세|애굽에 재앙을 내리신 하나님\n열가지 재앙|하나님의 유월절\n홍해를 건넜어요|홍해를 가르신 하나님\n광야에서 지켜주신 하나님|하늘에서 내려 온 만나\n하나님을 의지한 여호수아와 갈렙|하나님께서 주신 율법\n무너진 여리고성|금송아지를 숭배한 이스라엘 백성\n믿음의 승리자 기드온|성막을 지은 이스라엘 백성\n힘을 잃은 삼손|죄를 용서받는 제사\n말씀을 따르지 않은 사울 왕|정탐꾼들의 보고\n용감한 다윗|놋뱀을 바라봄\n다윗과 요나단|새 지도자 여호수아\n지혜의 왕 솔로몬|요단강을 건너감\n선지자 엘리야|무너진 여리고 성벽\n기도하는 다니엘|아간의 범죄\n물고기 뱃속에 갇힌 요나|가나안을 정복한 이스라엘\n말씀대로 예수님께서 태어나셨어요|도피성\n지혜로우신 예수님|섬길 자를 택하라\n시험을 이기신 예수님|이스라엘을 구한 사사\n예수님께서는 어린이를 사랑하세요|기드온과 삼백용사\n물로 포도주를 만드셨어요|사사 삼손\n예수님께서 아픈 사람을 고쳐 주셨어요|룻의 믿음\n많은 사람을 먹이셨어요|사무엘을 부르신 하나님\n거친 바다를 잔잔하게 하셨어요|사울의 불순종\n죽은 나사로를 살리셨어요|골리앗을 죽인 다윗\n다시 찾은 아들|다윗과 요나단의 우정\n삭개오는 예수님을 만났어요|사울의 목숨을 살려준 다윗\n예수님께서 제자의 발을 씻기셨어요|왕이 된 다윗\n고난 받으신 예수님|다윗과 절뚝발이 왕자\n예수님께서 다시 살아나셨어요|지혜를 구한 솔로몬\n다시 오실 예수님|성전을 지은 솔로몬\n천국|나누어진 나라\n하나님 감사해요|학년을 마치며'.split('\n');
+    var L = '친구야 안녕|학년을 시작하며\n나는 교회학교가 좋아요|하나님의 말씀 성경\n보이지 않는 하나님|천지창조\n나를 사랑하시는 하나님|사람의 창조\n성경은 하나님이 보내신 편지|죄를 지은 아담과 하와\n빛을 만드신 하나님|가죽옷을 입혀 주셨어요\n하늘을 만드신 하나님|가인과 아벨의 제사\n땅에는 나무와 꽃들이 있어요|노아의 방주\n해와 달과 별을 만드신 하나님|무지개와 하나님의 약속\n새를 만드신 하나님|바벨탑\n물고기를 만드신 하나님|하나님을 경외한 욥\n땅에는 동물들이 살아요|아브라함을 부르신 하나님\n하나님은 흙으로 사람을 만드셨어요|아브라함의 조카 롯\n에덴동산|이삭을 바친 아브라함\n방주에 타세요|오래 참은 이삭\n바벨탑을 쌓았어요|하나님을 축복을 버린 에서\n하나님 말씀을 따른 아브람|하나님과 씨름한 야곱\n이삭을 바친 아브라함|총리가 된 요셉\n쌍둥이 형제 에서와 야곱|형들을 용서한 요셉\n총리가 된 요셉|보호를 받은 아기 모세\n물에서 건진 모세|애굽에 재앙을 내리신 하나님\n열가지 재앙|하나님의 유월절\n홍해를 건넜어요|홍해를 가르신 하나님\n광야에서 지켜주신 하나님|하늘에서 내려 온 만나\n하나님을 의지한 여호수아와 갈렙|하나님께서 주신 율법\n무너진 여리고성|금송아지를 숭배한 이스라엘 백성\n믿음의 승리자 기드온|성막을 지은 이스라엘 백성\n힘을 잃은 삼손|죄를 용서받는 제사\n말씀을 따르지 않은 사울 왕|정탐꾼들의 보고\n용감한 다윗|놋뱀을 바라봄\n다윗과 요나단|새 지도자 여호수아\n지혜의 왕 솔로몬|요단강을 건너감\n선지자 엘리야|무너진 여리고 성벽\n기도하는 다니엘|아간의 범죄\n물고기 뱃속에 갇힌 요나|가나안을 정복한 이스라엘\n말씀대로 예수님께서 태어나셨어요|도피성\n지혜로우신 예수님|섬길 자를 택하라\n시험을 이기신 예수님|이스라엘을 구한 사사\n예수님께서는 어린이를 사랑하세요|기드온과 삼백용사\n물로 포도주를 만드셨어요|사사 삼손\n예수님께서 아픈 사람을 고쳐 주셨어요|룻의 믿음\n많은 사람을 먹이셨어요|사무엘을 부르신 하나님\n거친 바다를 잔잔하게 하셨어요|사울의 불순종\n죽은 나사로를 살리셨어요|골리앗을 죽인 다윗\n다시 찾은 아들|다윗과 요나단의 우정\n삭개오는 예수님을 만났어요|사울의 목숨을 살려준 다윗\n예수님께서 제자의 발을 씻기셨어요|왕이 된 다윗\n고난 받으신 예수님|다윗과 절뚝발이 왕자\n예수님께서 다시 살아나셨어요|지혜를 구한 솔로몬\n다시 오실 예수님|성전을 지은 솔로몬\n천국|나누어진 나라\n하나님 감사해요|학년을 마치며'.split('\n');
     return L.map(function (s) { var p = s.split('|'); return { kinder: p[0], elem: p[1] }; });
   })();
-  /* 어느 해든 그 해 첫 일요일이 1과, 이후 매 주일이 2~52과 */
+  /* 2026·2028년 초등부(6학년 과정) 공과표: 그 해 첫 일요일(1/4·1/2)=1과, 이후 주 순서대로. 유치부는 해당 없음(빈칸) */
+  var LESSONS_6TH = '학년을 시작하며|엘리야를 돌보신 하나님|갈멜산의 대결|엘리야를 따른 엘리사|엘리사를 대접한 수넴여인|깨끗해진 나아만|게하시의 탐심|눈에 보이지 않는 하나님의 군대|기쁜 소식을 전한 문둥병자|물고기 뱃속의 요나|이스라엘의 멸망|히스기야왕의 기도|예수님을 예언한 이사야|성경책을 발견한 요시아|눈물의 선지자 예레미야|포로로 잡혀간 유다|뜻을 정한 다니엘|다니엘의 세친구|벽에 쓰인 글씨|사자굴에서 살아나온 다니엘|기쁘게 돌아온 하나님의 백성|율법을 가르친 에스라|성전을 재건한 느헤미아|자기 백성을 구한 에스더|베들레헴에서 태어나신 예수님|성전의 예수님|침례 요한의 외침|침례를 받으신 예수님|광야에서의 세가지 시험|기도하신 예수님|제자를 부르신 예수님|전도하신 예수님|나사로를 살리신 예수님|오천명을 먹이신 예수님|과부의 두렙돈(헌금)|발을 씻기신 예수님|부자와 나사로(천국과 지옥)|선한 사마리아인|겟세마네의 기도|구원을 이루신 예수님|살아나신 예수님|다시 오실 예수님|포도나무의 비유|예수님을 증거한 베드로|빌립의 전도|변화된 바울|고넬료 가족에게 전해진 복음|이방인에게 복음을 전한 바울|하나님의 사람 디모데|성령의 열매|새 하늘과 새 땅|학년을 마치며'.split('|');
+  /* 찬율(곡명1) 제목 (찬율계획표 K열): 2027년=5학년 과정(R5~R56), 2026·2028년=6학년 과정(R60~R111) */
+  var HYMNS_5TH = '싱글 벙글|말씀은 편지|맨 처음에 하나님은|옛날 옛적 하나님|선악과|예수님의 보혈로|어리석은 자|뚝딱 뚝딱|하나님의 약속은|바벨탑|욥 이야기|주님만 따라갈래|어떤 길로 갈까|나 주의 믿음 갖고|나의 입술의 모든 말과|어리석은 자|하나님 우리와|우리에게 향하신|용서하는 아이|날 도우시네|열 재앙 이야기|오 우리 영혼이|열려라 바다야|날 도우시네|아름다운 마음들이 모여서|악마사탄|호산나|그 나라 갈 때에|주님과 담대히 나아가|눈 깜짝할 사이에|손을 높이 들고|나 주의 믿음 갖고|무너진 여리고 성|악마사탄|내 하나님은|오직 한길|주님만 생각할래|날 도우시네|호산나|노아 할아버지(2절만)|주님만 생각할래|정말 즐거워|마귀는 도망갔네|꼬마 다윗|문을 열어요|내 마음 내 믿음|왕왕왕|예수님처럼|나의 한가지 소원|아름다운 마음들이|늘 조심해|내 마음에 사랑이'.split('|');
+  var HYMNS_6TH = '아름다운 마음들이 모여서|내가 산을 향하여|주님과 담대히|아름다운 사랑을 나눠요|사랑은 참으로 버리는 것|예수님의 보혈|악마사탄|나 주의 믿음 갖고|복음 들고 산을 넘는 자|가라 가라 세상을 향해|어리석은 자|들어주소서|알고 싶어요|성경 말씀 너무 사랑해|우리에게 향하신|어떤 길로 갈까|주님만 생각할래|나 주의 믿음 갖고|와와 찬양|다니엘|내 하나님은|들어봐요 예수님의 음성|난 여호와로 즐거워하리|내 마음 내 믿음|예수님 날 사랑하사|나의 한 가지 소원|복음 들고 산을 넘는 자|나는 하나님의 것|마귀는 도망갔네|들어주소서,기도|예수님께서 부르셨어요|가라 가라 세상을 향해|살아난 나사로|다섯개 밖에 없어요|예수님처럼|아름다운 마음들이|어떤 길로 갈까|와와송|기도할 수 있는데|예수님의 보혈|예수님 맞을 준비됐나|이 세상의 예수님|아름다운 사랑을 나눠요|알고 싶어요|스톱 들어보세요|나는 하나님의 것|사랑의 띠|하나님 말씀으로|예수님처럼|내 마음 내 믿음|그 나라 갈 때에|나는야 친구되신'.split('|');
+  /* 그 해 첫 일요일이 1과, 이후 매 주일이 2~52과 (53번째 주일은 해당 과 없음). 찬율 제목은 초등부에만 기본 입력 */
   function lessonFor(sundayKey) {
     var y = +sundayKey.slice(0, 4), f = new Date(y, 0, 1);
-    if (y !== 2027) return null;
+    if (y !== 2026 && y !== 2027 && y !== 2028) return null;
     f.setDate(1 + (7 - f.getDay()) % 7);
     var i = Math.round((parse(sundayKey) - f) / 604800000);
-    return i >= 0 && i < LESSONS.length ? { no: String(i + 1), kinder: LESSONS[i].kinder, elem: LESSONS[i].elem } : null;
+    if (i < 0 || i >= LESSONS.length) return null;
+    return {
+      no: String(i + 1),
+      kinder: y === 2027 ? LESSONS[i].kinder : '',
+      elem: y === 2027 ? LESSONS[i].elem : LESSONS_6TH[i],
+      hymn: (y === 2027 ? HYMNS_5TH[i] : HYMNS_6TH[i]) || ''
+    };
   }
   C.lessonFor = lessonFor;
   function sundaysOf(y) {
@@ -347,14 +358,14 @@
       closeForm();
       var f = el('div', '', undefined, 'ch-form');
       f.appendChild(el('label', '', '📋 ' + D.name + ' 공과·담당자표 (엑셀에서 복사 → 첫 칸 클릭 → 붙여넣기 · 칸을 드래그해 여러 칸 선택/복사/붙여넣기/Delete · 오른쪽 아래 파란 점을 끌면 아래로 채우기)', 'ch-flabel'));
-      f.appendChild(el('div', 'font-size:12px;color:#64748b;margin-bottom:6px;', '연도를 고르면 그 해의 모든 주일 날짜가 채워집니다(2027년은 1과~52과 공과 제목이 기본 입력, 저장된 내용이 있으면 그 내용이 우선). 칸을 직접 고치거나 엑셀에서 같은 순서로 붙여넣고 저장하면 계속 보관됩니다. 열 순서: 날짜, 과, 공과 주제, 기능 담당자(' + D.roles.join(', ') + '), 찬율 제목, ' + D.songCol + ', 암송 말씀' + (D.noMonth ? '' : ', 월암송') + '. ' + D.name + ' 내용만 저장되며 다른 부서에는 영향이 없습니다.'));
+      f.appendChild(el('div', 'font-size:12px;color:#64748b;margin-bottom:6px;', '연도를 고르면 그 해의 모든 주일 날짜가 채워집니다(2027년은 1과~52과 공과 제목, 2026·2028년 초등부는 6학년 과정 공과·찬율 제목이 기본 입력, 유치부는 2027년 공과 제목만, 저장된 내용이 있으면 그 내용이 우선). 칸을 직접 고치거나 엑셀에서 같은 순서로 붙여넣고 저장하면 계속 보관됩니다. 열 순서: 날짜, 과, 공과 주제, 기능 담당자(' + D.roles.join(', ') + '), 찬율 제목, ' + D.songCol + ', 암송 말씀' + (D.noMonth ? '' : ', 월암송') + '. ' + D.name + ' 내용만 저장되며 다른 부서에는 영향이 없습니다.'));
       var cols = ['날짜', '과', '공과 주제'].concat(D.roles.map(function (r) { return r + ' 담당'; }), ['찬율 제목', D.songCol, '암송 말씀'], D.noMonth ? [] : ['월암송']);
       var init = sundaysOf(year).map(function (sd) {
         var mk = fmt(monday(parse(sd))), w = data[mk] || {}, c = curr[sd] || {}, ls = lessonFor(sd) || {}, st = w.staff || [];
         var vs = w.verse ? (w.verseText ? w.verse + ' ' + w.verseText : w.verse) : (w.verseText || '');
         return [sd, c.no || ls.no || '', w.topic || c[div] || ls[div] || ''].concat(D.roles.map(function (role) {
           var s = st.filter(function (x) { return x.role === role; })[0]; return s ? s.name : '';
-        }), [w.hymn || '', w.song || '', vs].concat(D.noMonth ? [] : [w.monthVerse || '']));
+        }), [w.hymn || (div === 'elem' ? ls.hymn : '') || '', w.song || '', vs].concat(D.noMonth ? [] : [w.monthVerse || '']));
       });
       var g = C.makeGrid(cols, 10, init, { freeze: 3 });
       f.appendChild(g.el);
@@ -436,7 +447,7 @@
       saved.forEach(function (s) { if (D.roles.indexOf(s.role) < 0) staff.push({ role: s.role, name: s.name }); });
       var vs = {};
       [-7, 0, 7].forEach(function (d) { vs[d] = verseOf(data[addDays(viewKey, d)]); });
-      editing = { key: viewKey, topic: w.topic || cr[div] || ls[div] || '', hymn: w.hymn || '', song: w.song || '', monthVerse: monthVerseOf(viewKey), staff: staff, verses: vs, origVerses: JSON.parse(JSON.stringify(vs)) };
+      editing = { key: viewKey, topic: w.topic || cr[div] || ls[div] || '', hymn: w.hymn || (div === 'elem' ? ls.hymn : '') || '', song: w.song || '', monthVerse: monthVerseOf(viewKey), staff: staff, verses: vs, origVerses: JSON.parse(JSON.stringify(vs)) };
       setEditBar(true); render();
     }
     function setEditBar(on) {
@@ -453,8 +464,9 @@
       var e = editing, k = e.key, w = data[k] || {}, sk = addDays(k, 6), nowT = Date.now(), body = {};
       var cr = curr[sk] || {}, ls = lessonFor(sk) || {}, def = cr[div] || ls[div] || '';
       function put(path, v, had) { if (v) body[path] = v; else if (had) body[path] = null; }
+      var defHymn = div === 'elem' ? (ls.hymn || '') : '';
       put(k + '/topic', e.topic.trim() === def && !w.topic ? '' : e.topic.trim(), w.topic);
-      put(k + '/hymn', e.hymn.trim(), w.hymn);
+      put(k + '/hymn', e.hymn.trim() === defHymn && !w.hymn ? '' : e.hymn.trim(), w.hymn);
       put(k + '/song', e.song.trim(), w.song);
       if (!D.noMonth) put(k + '/monthVerse', e.monthVerse.trim() === monthVerseOf(k).trim() && !w.monthVerse ? '' : e.monthVerse.trim(), w.monthVerse);
       var staff = e.staff.filter(function (r) { return r.role.trim() && r.name.trim(); }).map(function (r) { return { role: r.role.trim(), name: r.name.trim() }; });
@@ -495,7 +507,7 @@
       if (ed) b1.appendChild(inp(ed.topic, function (v) { ed.topic = v; })); else val(b1, w.topic || ct, true);
       grid.appendChild(b1);
       var b2 = box('🎵 찬율');
-      if (ed) b2.appendChild(inp(ed.hymn, function (v) { ed.hymn = v; })); else val(b2, w.hymn, true);
+      if (ed) b2.appendChild(inp(ed.hymn, function (v) { ed.hymn = v; })); else val(b2, w.hymn || (div === 'elem' ? ls.hymn : '') || '', true);
       grid.appendChild(b2);
       var b3 = box('🎶 ' + D.song);
       if (ed) b3.appendChild(inp(ed.song, function (v) { ed.song = v; })); else val(b3, w.song, true);
