@@ -40,13 +40,13 @@
       lo.onclick = function () { window.logoutUser(); };
       who.appendChild(lo);
     } else {
-      who.appendChild(el('span', '', '비로그인 (보기 전용)'));
+      who.appendChild(el('span', '', '비로그인 (보기 전용)', 'ch-guest'));
       var li = el('button', '', '🔑 로그인', 'ch-btn sm primary'); li.type = 'button';
       li.onclick = function () { C.authView('login'); };
       who.appendChild(li);
     }
     if (!window.matchMedia('(display-mode: standalone)').matches) {
-      var ib = el('button', 'min-height:26px;padding:1px 6px;', '📲', 'ch-btn sm ch-install'); ib.type = 'button'; ib.title = '앱 설치';
+      var ib = el('button', '', '📲', 'ch-btn sm ch-install'); ib.type = 'button'; ib.title = '앱 설치';
       ib.onclick = function () {
         if (window.__installEv) { window.__installEv.prompt(); window.__installEv = null; }
         else alert('휴대폰 브라우저 메뉴에서 "홈 화면에 추가"(iPhone: 공유 버튼 → 홈 화면에 추가, Android: ⋮ → 앱 설치)를 선택하세요.');
