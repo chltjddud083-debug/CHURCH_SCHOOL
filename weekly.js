@@ -253,9 +253,18 @@
   /* 교사공과 영상: 유튜브 재생목록 '초등부 교사 공과말씀' 1년차·2년차에서 뽑은 [영상 제목@@링크]
      1년차 PLR08kG_Q4Ji7Uv_nFYKILYaDxP6m260GQ → 2027년(하나님의 말씀 성경 ~ 나누어진 나라)
      2년차 PLR08kG_Q4Ji6AlSSO52GNZp0H_TBJpGm6 → 2028년(엘리야를 돌보신 하나님 ~ 새 하늘과 새 땅)
-     공과 이름과 영상 제목이 같을 때만 붙인다 (띄어쓰기·문장부호·앞의 과 번호·괄호 설명은 무시). 2027년부터 초등부에만 씀 */
+     공과 이름과 영상 제목이 같을 때만 붙인다 (띄어쓰기·문장부호·앞의 과 번호·괄호 설명은 무시). 2027년부터 초등부에만 씀
+     철자만 달라 이름 대조로 빠지는 과는 아래 TEACH_VID_BY_NO(과 번호)로 붙인다 */
   var TEACH_VID_1ST = '학년을 시작하며@@https://www.youtube.com/watch?v=uAZRDWjiEyg|하나님의 말씀 성경@@https://www.youtube.com/watch?v=Xw2hjeWOzlU|천지창조@@https://www.youtube.com/watch?v=0YuKI2SrPG4|사람의 창조@@https://www.youtube.com/watch?v=_hHL21w6wWc|죄를 지은 아담과 하와@@https://www.youtube.com/watch?v=6x0KwE6skjM|가죽 옷을 입혀 주신 하나님@@https://www.youtube.com/watch?v=CAmbJs1cruI|가인과 아벨의 제사@@https://www.youtube.com/watch?v=zdnVKy6wiyY|노아의 방주@@https://www.youtube.com/watch?v=tqFhxQx8MA4|무지개와 하나님약속@@https://www.youtube.com/watch?v=f8863Hws_3U|바벨탑@@https://www.youtube.com/watch?v=tb8TvPlemHs|하나님을 경외한 욥@@https://www.youtube.com/watch?v=h0-frZCWjGs|아브라함을 부르신 하나님@@https://www.youtube.com/watch?v=Nl0yVv8K2-0|아브람의 조카 롯@@https://www.youtube.com/watch?v=vJdGbpD8O3Q|이삭을 바친 아브라함@@https://www.youtube.com/watch?v=1U3gp88-azA|오래 참은 이삭@@https://www.youtube.com/watch?v=NoNJ-YGOhP4|하나님의 축복을 버린 에서@@https://www.youtube.com/watch?v=42Y2htdrpm8|하나님과 씨름한 야곱@@https://www.youtube.com/watch?v=yVVX1Z4asRk|총리가 된 요셉@@https://www.youtube.com/watch?v=KQ4NR2xE1i8|형들을 용서한 요셉@@https://www.youtube.com/watch?v=Jnk2KnK19QU|보호받은 아기 모세@@https://www.youtube.com/watch?v=tIsoECMOQOs|애굽에 재앙을 내리신 하나님@@https://www.youtube.com/watch?v=xZA5redCT10|하나님의 유월절@@https://www.youtube.com/watch?v=zwmBXsmfmXc|홍해를 가르신 하나님@@https://www.youtube.com/watch?v=XafxfW4i7XA|하늘에서 내려 온 만나@@https://www.youtube.com/watch?v=o9NJgykrsKc|하나님께서 주신 율법@@https://www.youtube.com/watch?v=KZJLqI6jMZw|금송아지를 숭배한 이스라엘 백성@@https://www.youtube.com/watch?v=bSHOwKAkHyA|성막을 지은 이스라엘백성@@https://www.youtube.com/watch?v=henEdryCeuc|죄를 용서 받는 제사@@https://www.youtube.com/watch?v=gbZH-o4VgZw|정탐꾼들의 보고@@https://www.youtube.com/watch?v=TZnWzdBWcW4|놋뱀을 바라 봄@@https://www.youtube.com/watch?v=nk1dijg4jns|새 지도자 여호수아@@https://www.youtube.com/watch?v=WUUFcxqnomA|요단강을 건너감@@https://www.youtube.com/watch?v=grwyva1YIdo|무너진 여리고 성벽@@https://www.youtube.com/watch?v=9b1FHZHDaFY|아간의 범죄@@https://www.youtube.com/watch?v=PnhHvgqMHfM|가나안을 정복한 이스라엘@@https://www.youtube.com/watch?v=fJV-Ewpub7U|도피성@@https://www.youtube.com/watch?v=ge_8oF39g_M|섬길자를 택하라@@https://www.youtube.com/watch?v=J4cyZ7SGuIE|이스라엘을 구한 사사@@https://www.youtube.com/watch?v=qHG6kZ5Mkfw|기드온과 삼백용사@@https://www.youtube.com/watch?v=OSvIm-jeX7M|사사 삼손@@https://www.youtube.com/watch?v=gHkh3Ius1pY|룻의 믿음@@https://www.youtube.com/watch?v=qqrNxEW2rxE|사무엘을 부르신 하나님@@https://www.youtube.com/watch?v=CMbjEa5L4aE|사울의 불순종@@https://www.youtube.com/watch?v=xaDpYCSfDSo|골리앗을 죽인 다윗@@https://www.youtube.com/watch?v=VZ2H4zZ82Ps|다윗과 요나단의 우정@@https://www.youtube.com/watch?v=RTJ5EE-31UQ|사울의 목숨을 살려준 다윗@@https://www.youtube.com/watch?v=ZCHOAd24n_o|왕이 된 다윗@@https://www.youtube.com/watch?v=b0BrvuU4nC0|다윗과 절뚝발이 왕자@@https://www.youtube.com/watch?v=m413g-H4q-c|지혜를 구한 솔로몬@@https://www.youtube.com/watch?v=OV8x5Ym-oIc|성전을 지은 솔로몬@@https://www.youtube.com/watch?v=lLg1dnDq_Zs|나누어진 나라@@https://www.youtube.com/watch?v=Ri52kmAc2oY'.split('|');
   var TEACH_VID_2ND = '엘리야를 돌보신 하나님@@https://www.youtube.com/watch?v=2z56LnrPzQg|갈멜산의 대결@@https://www.youtube.com/watch?v=BChv1I3wmhg|엘리야를 따른 엘리사@@https://www.youtube.com/watch?v=BDF7QuFikOI|엘리사를 대접한 수넴여인@@https://www.youtube.com/watch?v=Qv-C2IXyylc|깨끗해진 나아만@@https://www.youtube.com/watch?v=IVKXrVlxABM|게하시의 탐심@@https://www.youtube.com/watch?v=YNkSqniXTIQ|눈에 보이지 않는 하나님의 군대@@https://www.youtube.com/watch?v=sXk49y2T9Xw|기쁜 소식을 전한 문둥병자@@https://www.youtube.com/watch?v=9rt2svPvLVU|물고기 뱃속의 요나@@https://www.youtube.com/watch?v=KyNBblwtY2U|이스라엘의 멸망@@https://www.youtube.com/watch?v=9VYCIEAiyv0|히스기야왕의 기도@@https://www.youtube.com/watch?v=5uayVz_jiKs|예수님을 예언한 이사야@@https://www.youtube.com/watch?v=N2ZKf5m5-94|성경책을 발견한 요시야@@https://www.youtube.com/watch?v=P2G9y2E3xpo|눈물의 선지자 예레미야@@https://www.youtube.com/watch?v=5sICR9yDZOA|포로로 잡혀간 유다@@https://www.youtube.com/watch?v=nopCz7u9RNM|뜻을 정한 다니엘@@https://www.youtube.com/watch?v=zqOl1UIjkLY|다니엘의 세 친구@@https://www.youtube.com/watch?v=Q074-WbDHlE|벽에 쓰인 글씨@@https://www.youtube.com/watch?v=vZRLcxOcha0|사자굴에서 살아나온 다니엘@@https://www.youtube.com/watch?v=IBsCDvxNsq0|기쁘게 돌아온 하나님의 백성@@https://www.youtube.com/watch?v=wZXusg6gC7U|율법을 가르친 에스라@@https://www.youtube.com/watch?v=ZUERSnOUDLM|성벽을 재건한 느헤미야@@https://www.youtube.com/watch?v=CifB703chxI|자기 백성을 구한 에스더@@https://www.youtube.com/watch?v=CRDinkvbDqg|베들레헴에서 태어난 예수님@@https://www.youtube.com/watch?v=1tXsS6UOQzQ|성전의 예수님@@https://www.youtube.com/watch?v=EhinnxCUM2c|세례 요한의 외침@@https://www.youtube.com/watch?v=WPLZG-P1LAY|침례를 받으신 예수님@@https://www.youtube.com/watch?v=HzxCnyaHUtw|광야에서의 세가지 시험@@https://www.youtube.com/watch?v=a_uss54gAkI|기도하신 예수님@@https://www.youtube.com/watch?v=VKjQXNcLdWk|제자를 부르신 예수님@@https://www.youtube.com/watch?v=gCQrpTAadZ4|전도하신 예수님@@https://www.youtube.com/watch?v=hywBCzP7ndo|나사로를 살리신 예수님@@https://www.youtube.com/watch?v=07OQa8GDA7g|오천 명을 먹이신 예수님@@https://www.youtube.com/watch?v=WFAvTBD8HcE|과부의 두 렙돈@@https://www.youtube.com/watch?v=6SfE1wEcN84|발을 씻기신 예수님@@https://www.youtube.com/watch?v=2bgRZWZ37mc|부자와 나사로@@https://www.youtube.com/watch?v=i7IOR9czVRM|선한 사마리아인@@https://www.youtube.com/watch?v=uQMlL-7_SXs|겟세마네의 기도@@https://www.youtube.com/watch?v=c3pugqYqwRI|구원을 이루신 예수님@@https://www.youtube.com/watch?v=XgyHg4-ERUk|살아나신 예수님@@https://www.youtube.com/watch?v=z0FbHIjShb0|다시 오실 예수님@@https://www.youtube.com/watch?v=L2vAvnyZhug|포도나무의 비유@@https://www.youtube.com/watch?v=zDNMEpVjHjM|예수님을 증거한 베드로@@https://www.youtube.com/watch?v=O5bxljlr_5k|빌립의 전도@@https://www.youtube.com/watch?v=unSF-9LnrT8|변화된 바울@@https://www.youtube.com/watch?v=UpO6ibITpzU|고넬료 가족에게 전해진 복음@@https://www.youtube.com/watch?v=TyxK9KoQ_pI|이방인에게 복음을 전한 바울@@https://www.youtube.com/watch?v=lyuvSzWG_R0|하나님의 사람 디모데@@https://www.youtube.com/watch?v=iipuBeqP3xI|성령의 열매@@https://www.youtube.com/watch?v=m6Cn-uxh3kw|새하늘과 새땅@@https://www.youtube.com/watch?v=bArfm4vp7mU|학년을 마치며@@https://www.youtube.com/watch?v=xe1pjVIv9dI'.split('|');
+  /* 공과 이름과 영상 제목의 철자만 달라 이름 대조로 빠진 과: 과 번호 → 링크 (초등부, 2027년부터). 공과 제목은 그대로 둔다
+     2027년 9과 '무지개와 하나님의 약속' ↔ 영상 '무지개와 하나님약속', 20과 '보호를 받은 아기 모세' ↔ 영상 '보호받은 아기 모세'
+     2028년 14과 '요시아' ↔ 영상 '요시야', 23과 '성전을 재건한 느헤미아' ↔ 영상 '성벽을 재건한 느헤미야',
+            25과 '태어나신' ↔ 영상 '태어난', 27과 '침례' ↔ 영상 '세례' */
+  var TEACH_VID_BY_NO = {
+    2027: { '9': 'https://www.youtube.com/watch?v=f8863Hws_3U', '20': 'https://www.youtube.com/watch?v=tIsoECMOQOs' },
+    2028: { '14': 'https://www.youtube.com/watch?v=P2G9y2E3xpo', '23': 'https://www.youtube.com/watch?v=CifB703chxI', '25': 'https://www.youtube.com/watch?v=1tXsS6UOQzQ', '27': 'https://www.youtube.com/watch?v=WPLZG-P1LAY' }
+  };
   /* 제목 맞춰보기용: '[초등부 교사공과]', '1-9과', '(김현동 목사)', 띄어쓰기·문장부호·괄호 설명을 뗀 글자 */
   function teachKey(s) {
     s = String(s || '').trim();
@@ -263,18 +272,20 @@
     s = s.replace(/^\(?\d+\)?\s*-\s*\d+\s*과?\s*/, '').replace(/^\d+\s*과\s*/, '');
     return s.replace(/\([^)]*\)/g, '').replace(/[^0-9A-Za-z가-힣]/g, '');
   }
-  /* 그 해·그 부서 공과 이름(기본값과 저장된 이름) 중 영상 제목과 똑같은 것이 있으면 그 링크 */
-  function teachUrlFor(year, div, names) {
+  /* 그 해·그 부서 공과 이름(기본값과 저장된 이름) 중 영상 제목과 똑같은 것이 있으면 그 링크.
+     철자만 달라 이름 대조로 빠진 과는 과 번호(TEACH_VID_BY_NO)로 그 링크 */
+  function teachUrlFor(year, div, names, no) {
     if (div !== 'elem' || !(year >= 2027)) return '';
     var list = year === 2027 ? TEACH_VID_1ST : TEACH_VID_2ND;
     var keys = (names || []).map(teachKey).filter(Boolean), found = '';
-    if (!keys.length) return '';
-    for (var i = 0; i < list.length; i++) {
+    if (no == null) { var nm = String((names || [])[0] || '').match(/^\s*(\d+)\s*과/); no = nm ? nm[1] : ''; }
+    for (var i = 0; keys.length && i < list.length; i++) {
       var p = list[i].split('@@');
       if (keys.indexOf(teachKey(p[0])) < 0) continue;
       if (found && found !== p[1]) return '';   /* 같은 제목 영상이 둘이면 붙이지 않음 */
       found = p[1];
     }
+    if (!found) found = (TEACH_VID_BY_NO[year] || {})[String(no)] || '';
     return found;
   }
   C.teachUrlFor = teachUrlFor;
@@ -476,7 +487,7 @@
         var row = [sd, c.no || ls.no || '', w.topic || keepDef(c[div], ls[div])].concat(D.roles.map(function (role) {
           var s = st.filter(function (x) { return x.role === role; })[0]; return s ? s.name : '';
         }), [hy, hu, so, su, vs].concat(D.noMonth ? [] : [w.monthVerse || (isElem ? monthVerseFor(sd) : '')]));
-        if (tiCol >= 0) row.push(keepDef(w.teachUrl, teachUrlFor(+sd.slice(0, 4), div, [ls[div], c[div]])));
+        if (tiCol >= 0) row.push(keepDef(w.teachUrl, teachUrlFor(+sd.slice(0, 4), div, [ls[div], c[div]], ls.no)));
         return row;
       });
       var g = C.makeGrid(cols, 10, init, { freeze: 3 });
@@ -513,7 +524,7 @@
           put(wp, mk + '/verse', v.verse === dvs && !w.verse ? '' : v.verse, w.verse);
           put(wp, mk + '/verseText', v.verseText, w.verseText);
           if (!D.noMonth) put(wp, mk + '/monthVerse', r[8 + nr] === dms && !w.monthVerse ? '' : r[8 + nr], w.monthVerse);
-          if (tiCol >= 0) { var dTu = teachUrlFor(+sd.slice(0, 4), div, [ls[div], c[div]]); put(wp, mk + '/teachUrl', r[tiCol] === dTu ? '' : r[tiCol], w.teachUrl); }
+          if (tiCol >= 0) { var dTu = teachUrlFor(+sd.slice(0, 4), div, [ls[div], c[div]], ls.no); put(wp, mk + '/teachUrl', r[tiCol] === dTu ? '' : r[tiCol], w.teachUrl); }
           if (r.slice(3).some(Boolean) || w.updatedAt) { wp[mk + '/sunday'] = sk; wp[mk + '/updatedAt'] = nowT; wp[mk + '/updatedBy'] = user.name; }
           n++;
         });
@@ -642,7 +653,7 @@
       var cr = curr[addDays(viewKey, 6)] || {}, ls = lessonFor(addDays(viewKey, 6)) || {}, ct = keepDef(cr[div], ls[div]);
       var isElem = div === 'elem';
       /* 공과 제목 옆 교사공과 유튜브 배지 (공과 이름과 영상 제목이 같은 주만) */
-      var teachUrl = keepDef(w.teachUrl, teachUrlFor(+addDays(viewKey, 6).slice(0, 4), div, [ls[div], cr[div]]));
+      var teachUrl = keepDef(w.teachUrl, teachUrlFor(+addDays(viewKey, 6).slice(0, 4), div, [ls[div], cr[div]], ls.no));
       var b1 = box('📖 공과 주제', 'wide', ytLink(teachUrl, '교사공과 영상 열기 (새 탭)'));
       if (ed) b1.appendChild(inp(ed.topic, function (v) { ed.topic = v; })); else val(b1, w.topic || ct, true);
       grid.appendChild(b1);
