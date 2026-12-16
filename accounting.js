@@ -514,7 +514,7 @@ function applyAdminMode() {
     btn.setAttribute('aria-label', titleText);
   }
   const badge = document.getElementById('modeBadge');
-  if (badge) { badge.textContent = (isAdmin ? '[수정 모드]' : '[보기 전용]') + ' · ' + (CUR_USER ? CUR_USER.name : '비로그인'); var vs = document.createElement('span'); vs.className = 'mode-ver'; vs.textContent = ' · v1217-22'; badge.appendChild(vs); }
+  if (badge) { badge.textContent = (isAdmin ? '[수정 모드]' : '[보기 전용]') + ' · ' + (CUR_USER ? CUR_USER.name : '비로그인'); var vs = document.createElement('span'); vs.className = 'mode-ver'; vs.textContent = ' · v1217-23'; badge.appendChild(vs); }
 }
 
 window.toggleAdminMode = async function() {
