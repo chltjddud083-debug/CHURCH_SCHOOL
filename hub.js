@@ -1,8 +1,8 @@
-/* 첫 화면: 부서 선택 → 유초등부는 상단 탭(주일 교회학교 / 행사관리 / 학생관리 / 회계시스템) */
+/* 첫 화면: 부서 선택 → 유초등부는 메뉴(주일 교회학교 / 행사관리 / 학생관리 / 교사 출석체크 / 교회학교 회계) */
 (function () {
   if (!window.__gateMode) return;
   var C = window.CH, el = C.el, getUser = C.getUser;
-  var TABS = [['sunday', '⛪', '주일 교회학교'], ['event', '🎉', '행사관리'], ['student', '🧑‍🎓', '학생관리'], ['acct', '💰', '회계시스템']];
+  var TABS = [['sunday', '⛪', '주일 교회학교'], ['event', '🎉', '행사관리'], ['student', '🧑‍🎓', '학생관리'], ['teacher', '👩‍🏫', '교사 출석체크'], ['acct', '💰', '교회학교 회계']];
 
   function hubView() {
     var root = document.getElementById('deptLauncher');
@@ -76,11 +76,11 @@
         var pm = C.perm(u, d);
         var b = el('button', '', undefined, 'ch-dept ' + (i === 0 ? 'blue' : 'green')); b.type = 'button';
         b.appendChild(el('span', '', d));
-        b.appendChild(el('small', '', d === '유초등부' ? '주일 교회학교 · 행사 · 학생 · 회계' : '회계시스템'));
+        b.appendChild(el('small', '', d === '유초등부' ? '주일 교회학교 · 행사 · 학생 · 교사 · 교회학교 회계' : '교회학교 회계'));
         b.appendChild(el('small', '', u ? (pm === 'edit' ? '' : C.PLABEL[pm]) : '로그인하면 권한에 따라 이용'));
         b.onclick = function () {
           if (d === '유초등부') { go('portal'); return; }
-          if (pm === 'none') { if (!u) C.authView('login'); else alert('회계시스템 접근 권한이 없습니다. 관리자에게 요청하세요.'); return; }
+          if (pm === 'none') { if (!u) C.authView('login'); else alert('교회학교 회계 접근 권한이 없습니다. 관리자에게 요청하세요.'); return; }
           window.chooseProgramDept(d);
         };
         row.appendChild(b);
@@ -105,8 +105,8 @@
       wrap.appendChild(nav);
     }
     if (tab === 'portal') {
-      /* 4개 메뉴를 1열 세로(1×4)로 크게 나열 — 부서 선택 후 첫 화면 */
-      var SUB = { sunday: '이번 주 공과 · 찬율 · 암송 · 담당자', event: '행사 일정 · 준비물 체크', student: '출석 · 달란트 · 생일 · 결석', acct: '지출 · 수입 · 영수증' };
+      /* 5개 메뉴를 1열 세로(1×5)로 크게 나열 — 부서 선택 후 첫 화면 */
+      var SUB = { sunday: '이번 주 공과 · 찬율 · 암송 · 담당자', event: '행사 일정 · 준비물 체크', student: '출석 · 달란트 · 생일 · 결석', teacher: '주일·수요 출석 · 교사 현황', acct: '지출 · 수입 · 영수증' };
       var bar = el('div', '', undefined, 'ch-menu');
       TABS.forEach(function (t) {
         var locked = (t[0] === 'acct' && C.perm(u, '유초등부') === 'none') || (t[0] !== 'acct' && C.featView && !C.featView(u, t[0]));
@@ -128,12 +128,14 @@
     } else if (tab !== 'home' && tab !== 'members') {
       var body = el('div', '', undefined, 'ch-card');
       if (tab === 'acct') {
-        body.appendChild(el('div', '', u ? '🔒 회계시스템 접근 권한이 없습니다. 관리자에게 권한을 요청하세요.' : '🔒 회계시스템은 권한이 있는 회원만 이용할 수 있습니다. 로그인하세요.', 'ch-h2'));
+        body.appendChild(el('div', '', u ? '🔒 교회학교 회계 접근 권한이 없습니다. 관리자에게 권한을 요청하세요.' : '🔒 교회학교 회계는 권한이 있는 회원만 이용할 수 있습니다. 로그인하세요.', 'ch-h2'));
         if (!u) {
           var lb = el('button', '', '🔑 로그인 / 회원가입', 'ch-btn primary'); lb.type = 'button';
           lb.onclick = function () { C.authView('login'); };
           body.appendChild(lb);
         }
+      } else if (tab === 'teacher' && C.teachersView) {
+        C.teachersView(body, u);
       } else {
         C.moduleView(body, tab, u);
       }
@@ -148,7 +150,7 @@
   sessionStorage.removeItem('church_want_login');
   if (sessionStorage.getItem('church_denied')) {
     sessionStorage.removeItem('church_denied');
-    alert('회계시스템 접근 권한이 없습니다. 관리자에게 요청하세요.');
+    alert('교회학교 회계 접근 권한이 없습니다. 관리자에게 요청하세요.');
   }
   var u0 = getUser();
   if (!u0) return;

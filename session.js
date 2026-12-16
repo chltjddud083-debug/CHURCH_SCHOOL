@@ -29,7 +29,7 @@ if ((DEPT === '유초등부' || DEPT === '중고등부') && permOf(CUR_USER, DEP
   if (!CUR_USER) sessionStorage.setItem('church_want_login', '1');
   else sessionStorage.setItem('church_denied', DEPT);
   window.__gateMode = 'hub';
-  throw new Error('회계시스템 접근 권한 없음');
+  throw new Error('교회학교 회계 접근 권한 없음');
 }
 if (DEPT !== '유초등부' && DEPT !== '중고등부') {
   window.__gateMode = 'hub';
