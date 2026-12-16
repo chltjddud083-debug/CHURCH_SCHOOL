@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="교회학교">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css?v=1217-21">
-<link rel="stylesheet" href="hub.css?v=1217-21">
+<link rel="stylesheet" href="app.css?v=1217-22">
+<link rel="stylesheet" href="hub.css?v=1217-22">
 </head>
 <body class="viewer-mode">
 
@@ -30,12 +30,10 @@
       <strong id="deptBadge" style="margin-left:6px;color:#1d4ed8;"></strong>
     </div>
     <div class="backup-btn-group">
-      <button type="button" class="btn-backup" onclick="changeProgramDept()">🏠 메뉴로</button>
-      <button type="button" class="btn-backup keep" id="authBtn" onclick="authBtnClick()">🚪 로그아웃</button>
-      <button type="button" class="btn-backup" id="adminModeBtn" onclick="toggleAdminMode()">🔒 관리자 로그인</button>
-      <button type="button" class="btn-backup save-point" onclick="createManualBackup()"> 지금 시점 백업 저장</button>
-      <button type="button" class="btn-backup" onclick="openRestoreModal()"> 백업 내역 (<span id="backupCountBadge">0</span>)</button>
-      <button type="button" class="btn-backup primary" onclick="exportBackupFile()"> 파일저장 (.json)</button>
+      <button type="button" class="btn-backup icon keep" id="adminModeBtn" onclick="toggleAdminMode()" title="관리자 로그인" aria-label="관리자 로그인"><span class="ic">🔒</span><span class="lbl">관리자 로그인</span></button>
+      <button type="button" class="btn-backup icon keep save-point" onclick="createManualBackup()" title="지금 시점 백업 저장" aria-label="지금 시점 백업 저장"><span class="ic">💾</span><span class="lbl">백업 저장</span></button>
+      <button type="button" class="btn-backup icon keep" onclick="openRestoreModal()" title="백업 내역" aria-label="백업 내역"><span class="ic">🗂</span><span class="ic-badge" id="backupCountBadge">0</span><span class="lbl">백업 내역</span></button>
+      <button type="button" class="btn-backup icon keep primary" onclick="exportBackupFile()" title="파일저장 (.json)" aria-label="파일저장 (.json)"><span class="ic">⬇</span><span class="lbl">파일저장</span></button>
     </div>
   </div>
 
@@ -469,22 +467,22 @@
 
 <script>if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
 window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.__installEv = e; });</script>
-<script src="fbauth.js?v=1217-21"></script>
-<script src="session.js?v=1217-21"></script>
-<script src="nav.js?v=1217-21"></script>
-<script src="hub-core.js?v=1217-21"></script>
-<script src="auth.js?v=1217-21"></script>
-<script src="members.js?v=1217-21"></script>
-<script src="modules.js?v=1217-21"></script>
-<script src="grid.js?v=1217-21"></script>
-<script src="weekly.js?v=1217-21"></script>
-<script src="events.js?v=1217-21"></script>
-<script src="students.js?v=1217-21"></script>
-<script src="teachers.js?v=1217-21"></script>
-<script src="hub.js?v=1217-21"></script>
-<script src="accounting.js?v=1217-21"></script>
-<script src="page-fit.js?v=1217-21"></script>
-<script src="accounting-extras.js?v=1217-21"></script>
-<script src="portal-bar.js?v=1217-21"></script>
+<script src="fbauth.js?v=1217-22"></script>
+<script src="session.js?v=1217-22"></script>
+<script src="nav.js?v=1217-22"></script>
+<script src="hub-core.js?v=1217-22"></script>
+<script src="auth.js?v=1217-22"></script>
+<script src="members.js?v=1217-22"></script>
+<script src="modules.js?v=1217-22"></script>
+<script src="grid.js?v=1217-22"></script>
+<script src="weekly.js?v=1217-22"></script>
+<script src="events.js?v=1217-22"></script>
+<script src="students.js?v=1217-22"></script>
+<script src="teachers.js?v=1217-22"></script>
+<script src="hub.js?v=1217-22"></script>
+<script src="accounting.js?v=1217-22"></script>
+<script src="page-fit.js?v=1217-22"></script>
+<script src="accounting-extras.js?v=1217-22"></script>
+<script src="portal-bar.js?v=1217-22"></script>
 </body>
 </html>

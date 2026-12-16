@@ -23,6 +23,18 @@ const defaultState = {
 let state = JSON.parse(JSON.stringify(defaultState));
 let backupSnapshots = [];
 
+/* 회계 화면에 들어올 때는 언제나 '이번 달'의 '지출 관리'부터 보여준다.
+   (지난번에 보던 달·화면이 서버·브라우저에 저장되어 있어도 무시한다. 월 이동 ‹ › 는 그대로 동작) */
+function applyEntryDefaults() {
+  state.selectedYearMonth = initYM;
+  state.activeView = 'manage';
+  state.currentSubCategoryId = null;
+  state.editingCategoryId = null;
+  state.editingExpenseId = null;
+  state.openCategoryIds = [];
+}
+let firstRemoteLoad = true;
+
 const STORAGE_KEY = 'church_budget_system_data_v1' + DB_SUFFIX;
 const SNAPSHOTS_KEY = 'church_budget_snapshots_v1' + DB_SUFFIX;
 
@@ -489,11 +501,20 @@ function applyAdminMode() {
     if (el) el.disabled = !isAdmin;
   });
   const btn = document.getElementById('adminModeBtn');
-  if (btn) btn.textContent = !canEdit ? '🔒 수정 권한 없음' : (isAdmin ? '👁 보기 전용으로 전환' : '✏️ 수정 모드 켜기');
+  if (btn) {
+    const iconText = !canEdit ? '🔒' : (isAdmin ? '👁' : '✏️');
+    const labelText = !canEdit ? '수정 권한 없음' : (isAdmin ? '보기 전용' : '수정 모드 켜기');
+    const titleText = !canEdit ? '수정 권한 없음' : (isAdmin ? '보기 전용으로 전환' : '수정 모드 켜기');
+    btn.innerHTML = '';
+    const ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = iconText;
+    const lb = document.createElement('span'); lb.className = 'lbl'; lb.textContent = labelText;
+    btn.appendChild(ic);
+    btn.appendChild(lb);
+    btn.title = titleText;
+    btn.setAttribute('aria-label', titleText);
+  }
   const badge = document.getElementById('modeBadge');
-  if (badge) { badge.textContent = (isAdmin ? '[수정 모드]' : '[보기 전용]') + ' · ' + (CUR_USER ? CUR_USER.name : '비로그인'); var vs = document.createElement('span'); vs.className = 'mode-ver'; vs.textContent = ' · v1210-12'; badge.appendChild(vs); }
-  const ab = document.getElementById('authBtn');
-  if (ab) ab.textContent = CUR_USER ? '🚪 로그아웃' : '🔑 로그인';
+  if (badge) { badge.textContent = (isAdmin ? '[수정 모드]' : '[보기 전용]') + ' · ' + (CUR_USER ? CUR_USER.name : '비로그인'); var vs = document.createElement('span'); vs.className = 'mode-ver'; vs.textContent = ' · v1217-22'; badge.appendChild(vs); }
 }
 
 window.toggleAdminMode = async function() {
@@ -797,7 +818,6 @@ async function putToServer() {
     if (sendVersion > savedVersion) savedVersion = sendVersion;
     saveFailed = false;
     updBanner();
-    showToast('서버 저장 완료 ✓ (이제 새로고침해도 안전합니다)');
 
     // 4) 지출·백업에서 빠진 사진은 서버에서도 정리한다 (저장을 막지 않도록 뒤에서 조용히)
     removeUnusedImages(base, packedNow.usedKeys, serverImageKeys);
@@ -982,7 +1002,10 @@ async function loadFromFirebase(fromRemoteEvent) {
     if (remote.state && Array.isArray(remote.state.categories)) {
       const prev = state;
       state = sanitizeState(remote.state);
-      if (fromRemoteEvent !== true) state.selectedDept = DEPT;
+      if (fromRemoteEvent !== true) {
+        state.selectedDept = DEPT;
+        if (firstRemoteLoad) applyEntryDefaults();
+      }
       if (fromRemoteEvent === true) {
         ['activeView', 'currentSubCategoryId', 'editingCategoryId', 'editingExpenseId', 'openCategoryIds', 'selectedYearMonth', 'selectedDept'].forEach(k => { state[k] = prev[k]; });
       }
@@ -999,6 +1022,7 @@ async function loadFromFirebase(fromRemoteEvent) {
       pendingConflict = null;
       hideSyncNotice();
       applyLoadedDataToUI();
+      firstRemoteLoad = false;
     } else if (state.categories.length > 0 || backupSnapshots.length > 0) {
       saveToFirebase();
     }
@@ -1109,6 +1133,8 @@ function loadFromLocalStorage() {
     state.selectedYearMonth = initYM;
   }
   state.selectedDept = DEPT;
+  // 화면에 들어올 때는 이번 달 지출관리부터 (저장된 달·화면은 무시)
+  applyEntryDefaults();
   loadFromFirebase();
 }
 
@@ -1298,7 +1324,11 @@ window.createManualBackup = function() {
 };
 
 function updateBackupCountBadge() {
-  document.getElementById('backupCountBadge').innerText = backupSnapshots.length;
+  const el = document.getElementById('backupCountBadge');
+  if (!el) return;
+  const n = backupSnapshots.length;
+  el.innerText = n;
+  el.style.display = n ? '' : 'none';
 }
 
 window.openRestoreModal = function() {
@@ -1581,7 +1611,7 @@ window.importBackupFile = function(inputEl) {
         renderReportPreviewTable();
         renderReceiptsView();
         closeRestoreModal();
-        showToast('백업 파일을 불러왔습니다. "서버 저장 완료" 표시가 뜰 때까지 새로고침하지 마세요.');
+        showToast('백업 파일을 불러왔습니다. 자동으로 서버에 저장되니 저장이 끝날 때까지 새로고침하지 마세요.');
       } else {
         alert('올바르지 않은 백업 파일 형식입니다.');
       }
