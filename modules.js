@@ -142,16 +142,18 @@
   /* 유치부 / 초등부 선택 (선택값은 세 탭이 공유) */
   C.moduleView = function (body, key, user) {
     if (C.featView && !C.featView(user, key)) { body.appendChild(C.el('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 이 메뉴는 접근 권한이 없습니다. 관리자에게 요청하세요.')); return; }
-    var wrap = el('div', 'border-radius:12px;padding:6px;transition:background .2s;');
+    var wrap = el('div', 'border-radius:12px;padding:6px;transition:background .2s;', undefined, 'ch-deptscope');
     var box = el('div');
     var sw = el('div', '', undefined, 'ch-div');
     function draw() {
       var cur = sessionStorage.getItem('church_div') === 'kinder' ? 'kinder' : 'elem';
       if (!sessionStorage.getItem('church_div')) cur = 'kinder';
       wrap.style.background = cur === 'kinder' ? '#fffbe0' : '#e6f4ff';
+      /* 부서 색 구별: 유치부=연노랑, 초등부=파랑 (hub.css 의 .ch-deptscope 변수) */
+      wrap.className = 'ch-deptscope dept-' + cur;
       sw.textContent = '';
       [['kinder', '🐣 유치부'], ['elem', '🎒 초등부']].forEach(function (d) {
-        var b = el('button', '', d[1], 'ch-btn' + (d[0] === cur ? ' primary' : '')); b.type = 'button';
+        var b = el('button', '', d[1], 'ch-btn db-' + d[0] + (d[0] === cur ? ' primary' : '')); b.type = 'button';
         b.onclick = function () { sessionStorage.setItem('church_div', d[0]); draw(); };
         sw.appendChild(b);
       });

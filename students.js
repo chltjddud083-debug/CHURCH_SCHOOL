@@ -83,7 +83,7 @@
       var t = Object.keys(o); return t.length ? ' · ' + t.join(', ') + ' 선생님' : '';
     }
     function gHead(g, n, onAdd, ids) {
-      var h = el('div', 'margin:10px 0 6px;padding:4px 10px;background:#e0e7ff;color:#3730a3;font-weight:700;border-radius:8px;font-size:13px;display:flex;align-items:center;gap:8px;');
+      var h = el('div', 'margin:10px 0 6px;padding:4px 10px;background:var(--d-head,#e0e7ff);color:var(--d-head-ink,#3730a3);font-weight:700;border-radius:8px;font-size:13px;display:flex;align-items:center;gap:8px;');
       h.appendChild(el('span', 'flex:1;', '🏫 ' + g + tHead(ids) + ' (' + n + '명)'));
       if (onAdd) { var b = el('button', 'white-space:nowrap;', '+ 학생 추가', 'ch-btn sm'); b.type = 'button'; b.onclick = onAdd; h.appendChild(b); }
       return h;
@@ -166,7 +166,7 @@
       items.forEach(function (it) {
         var col = el('div', 'flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;cursor:' + (onclick ? 'pointer' : 'default') + ';');
         col.appendChild(el('div', 'font-size:11px;font-weight:700;color:#334155;', String(it.v)));
-        col.appendChild(el('div', 'width:70%;border-radius:4px 4px 0 0;background:' + (it.cur ? '#1d4ed8' : color) + ';height:' + (max ? Math.max(2, it.v / max * 100 * ((h || 110) - 36) / 100) : 2) + 'px;'));
+        col.appendChild(el('div', 'width:70%;border-radius:4px 4px 0 0;background:' + (it.cur ? 'var(--d-bar-now,#1d4ed8)' : color) + ';height:' + (max ? Math.max(2, it.v / max * 100 * ((h || 110) - 36) / 100) : 2) + 'px;'));
         col.appendChild(el('div', 'font-size:9px;color:#64748b;margin-top:2px;white-space:nowrap;', it.l));
         if (onclick) col.onclick = function () { onclick(it); };
         wrap.appendChild(col);
@@ -176,15 +176,15 @@
     function hbar(label, v, max, text, color) {
       var r = el('div', 'display:flex;align-items:center;gap:8px;margin:3px 0;font-size:13px;');
       r.appendChild(el('span', 'width:90px;flex-shrink:0;', label));
-      var o = el('div', 'flex:1;height:14px;background:#e2e8f0;border-radius:7px;overflow:hidden;');
-      o.appendChild(el('div', 'height:100%;background:' + (color || '#16a34a') + ';width:' + (max > 0 ? Math.max(0, Math.min(100, Math.round(v / max * 100))) : 0) + '%;'));
+      var o = el('div', 'flex:1;height:14px;background:var(--d-track,#e2e8f0);border-radius:7px;overflow:hidden;');
+      o.appendChild(el('div', 'height:100%;background:' + (color || 'var(--d-fill,#16a34a)') + ';width:' + (max > 0 ? Math.max(0, Math.min(100, Math.round(v / max * 100))) : 0) + '%;'));
       r.appendChild(o); r.appendChild(el('span', 'width:80px;text-align:right;font-weight:700;', text));
       return r;
     }
     function section(title, right) {
-      var b = el('div', 'background:#f8fbff;border:1px solid #bfdbfe;border-left:4px solid #3b82f6;border-radius:10px;padding:10px 8px;margin-bottom:10px;');
+      var b = el('div', 'background:var(--d-tint,#f8fbff);border:1px solid var(--d-edge,#bfdbfe);border-left:4px solid var(--d-line,#3b82f6);border-radius:10px;padding:10px 8px;margin-bottom:10px;');
       var h = el('div', 'display:flex;align-items:center;gap:6px;margin-bottom:6px;');
-      h.appendChild(el('div', 'font-weight:700;color:#1e3a8a;flex:1;min-width:0;', title));
+      h.appendChild(el('div', 'font-weight:700;color:var(--d-ink,#1e3a8a);flex:1;min-width:0;', title));
       if (right) h.appendChild(right);
       b.appendChild(h); return b;
     }
@@ -297,7 +297,7 @@
       var tp = rows.slice().sort(function (a, b) { return b.p - a.p || b.t - a.t; }).slice(0, 5), tt = rows.slice().sort(function (a, b) { return b.t - a.t; }).slice(0, 5);
       var s3 = section('🏆 출석 TOP5 / 달란트 TOP5');
       s3.appendChild(el('div', 'font-size:13px;line-height:1.7;white-space:pre-wrap;', '출석: ' + tp.map(function (r, i) { return (i + 1) + '. ' + stu[r.id].name + ' ' + r.p + '회'; }).join(' · ') + '\n달란트: ' + tt.map(function (r, i) { return (i + 1) + '. ' + stu[r.id].name + ' ' + r.t + '개'; }).join(' · '))); bx.appendChild(s3);
-      var tb = el('table', 'width:100%;border-collapse:collapse;font-size:13px;'), th = 'border:1px solid #cbd5e1;padding:4px 6px;background:#e0e7ff;', td = 'border:1px solid #e2e8f0;padding:4px 6px;';
+      var tb = el('table', 'width:100%;border-collapse:collapse;font-size:13px;'), th = 'border:1px solid #cbd5e1;padding:4px 6px;background:var(--d-head,#e0e7ff);', td = 'border:1px solid #e2e8f0;padding:4px 6px;';
       var hr = el('tr'); ['이름', '학년/반', '출석', '출석률', '달란트'].forEach(function (h) { hr.appendChild(el('th', th, h)); }); tb.appendChild(hr);
       rows.forEach(function (r) {
         var tr = el('tr'); [stu[r.id].name, stu[r.id].grade || '', r.p + '/' + r.n, Math.round(r.rate * 100) + '%', r.t].forEach(function (v) { tr.appendChild(el('td', td, String(v))); }); tb.appendChild(tr);
@@ -323,7 +323,7 @@
       var top = el('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;align-items:stretch;margin-bottom:12px;'); main.appendChild(top);
       var topL = el('div', 'display:flex;flex-direction:column;gap:12px;'); top.appendChild(topL);
       var sum = section('📅 ' + nice(wk) + ' 출석'); sum.style.marginBottom = '0';
-      sum.appendChild(el('div', 'font-size:22px;font-weight:800;color:#1d4ed8;', pres + ' / ' + ids.length + '명 (' + (ids.length ? Math.round(pres / ids.length * 100) : 0) + '%)'));
+      sum.appendChild(el('div', 'font-size:22px;font-weight:800;color:var(--d-ink2,#1d4ed8);', pres + ' / ' + ids.length + '명 (' + (ids.length ? Math.round(pres / ids.length * 100) : 0) + '%)'));
       if (canEdit && ids.length) {
         var bt = el('div', 'margin-top:8px;display:flex;gap:6px;', undefined, 'ch-att-acts');
         var all = el('button', '', '전원 출석', 'ch-btn sm'); all.type = 'button';
@@ -382,7 +382,7 @@
         if (cMode === 'y') items[d.getMonth()].v += cn; else items.push({ l: short(ss), v: cn, cur: ss === wk });
       }
       items.forEach(function (it) { mx = Math.max(mx, it.v); });
-      g1.appendChild(bars(items, mx, cMode === 'y' ? '#86efac' : '#93c5fd', null));
+      g1.appendChild(bars(items, mx, cMode === 'y' ? 'var(--d-bar-year,#86efac)' : 'var(--d-bar,#93c5fd)', null));
       g1.appendChild(el('div', 'font-size:11px;color:#64748b;', cMode === 'y' ? '월별 합계' : '주일별 출석 인원'));
       g1.appendChild(csvBtn('⬇ ' + cYear + '년 출석 엑셀(CSV)', function () {
         var sun = [], d = new Date(cYear, 0, 1); while (d.getDay() !== 0) d.setDate(d.getDate() + 1);

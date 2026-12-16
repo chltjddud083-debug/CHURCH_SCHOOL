@@ -45,7 +45,7 @@
     function drawCal(ids) {
       calBox.textContent = '';
       if (!showCal) return;
-      var box = el('div', 'background:#f8fbff;border:1px solid #bfdbfe;border-radius:12px;padding:10px;margin-bottom:12px;');
+      var box = el('div', 'background:var(--d-tint,#f8fbff);border:1px solid var(--d-edge,#bfdbfe);border-radius:12px;padding:10px;margin-bottom:12px;');
       var hd = el('div', 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;');
       var pv = el('button', '', '◀', 'ch-btn sm'), nx = el('button', '', '▶', 'ch-btn sm'); pv.type = nx.type = 'button';
       pv.onclick = function () { cm.setMonth(cm.getMonth() - 1); render(); };
@@ -62,7 +62,7 @@
         cell.appendChild(el('div', 'font-size:11px;color:#64748b;' + (k === today ? 'font-weight:800;color:#2563eb;' : ''), String(day)));
         ids.forEach(function (id) {
           var e = data[id], st = e.start || '', en = endOf(e);
-          if (st && st <= k && k <= en) cell.appendChild(el('div', 'font-size:10px;line-height:1.3;margin-top:1px;padding:1px 4px;border-radius:4px;background:' + (en < today ? '#cbd5e1;color:#475569' : '#dbeafe;color:#1e3a8a') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;', e.title || ''));
+          if (st && st <= k && k <= en) cell.appendChild(el('div', 'font-size:10px;line-height:1.3;margin-top:1px;padding:1px 4px;border-radius:4px;background:' + (en < today ? '#cbd5e1;color:#475569' : 'var(--d-chip,#dbeafe);color:var(--d-chip-ink,#1e3a8a)') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;', e.title || ''));
         });
         g.appendChild(cell);
       }
@@ -79,7 +79,7 @@
       var head = el('div', 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;');
       head.appendChild(el('b', 'font-size:16px;', e.title || '(제목 없음)'));
       var both = e.divs && e.divs.kinder && e.divs.elem;
-      head.appendChild(el('span', 'font-size:11px;padding:2px 8px;border-radius:10px;background:' + (both ? '#fef3c7;color:#92400e' : '#dbeafe;color:#1d4ed8'), both ? '공통' : (e.divs && e.divs.kinder ? '유치부' : '초등부')));
+      head.appendChild(el('span', '', both ? '공통' : (e.divs && e.divs.kinder ? '🐣 유치부' : '🎒 초등부'), 'ch-dep-badge ' + (both ? 'both' : (e.divs && e.divs.kinder ? 'kinder' : 'elem'))));
       if (past) head.appendChild(el('span', 'font-size:11px;padding:2px 8px;border-radius:10px;background:#e2e8f0;color:#475569;', '지난 행사'));
       else if (e.start) {
         var today = fmt(new Date()), dd = Math.round((parse(e.start) - parse(today)) / 86400000);
@@ -203,7 +203,7 @@
             sub.sort(function (a, b) { return String(a.t.grade || '').localeCompare(String(b.t.grade || ''), 'ko', { numeric: true }) || String(a.t.name).localeCompare(String(b.t.name), 'ko'); }).forEach(function (x) {
               var on = !!cur[x.key];
               var c = el('div', 'padding:7px 6px;border-radius:8px;border:2px solid ' + (on ? '#16a34a' : '#e2e8f0') + ';background:' + (on ? '#f0fdf4' : '#fff') + ';font-weight:700;font-size:14px;cursor:' + (canEdit ? 'pointer' : 'default') + ';');
-              c.appendChild(el('div', '', (on ? '✅ ' : '⬜ ') + x.t.name));
+              c.appendChild(el('div', 'display:flex;align-items:center;gap:4px;flex-wrap:wrap;', (on ? '✅ ' : '⬜ ') + x.t.name)).appendChild(el('span', '', NAMES[x.d] || '', 'ch-dep-badge ' + (x.d === 'elem' ? 'elem' : 'kinder')));
               if (x.t.grade) c.appendChild(el('div', 'font-size:11.5px;color:#64748b;font-weight:500;', x.t.grade));
               c.onclick = function () { save(x.key, !on); paint(); };
               tg.appendChild(c);
@@ -222,7 +222,10 @@
             var gr = el('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;');
             groups[g].sort(function (a, b) { return String(a.s.name).localeCompare(String(b.s.name), 'ko'); }).forEach(function (x) {
               var on = !!cur[x.id];
-              var c = el('div', 'padding:8px;border-radius:8px;border:2px solid ' + (on ? '#16a34a' : '#e2e8f0') + ';background:' + (on ? '#f0fdf4' : '#fff') + ';font-weight:600;font-size:14px;cursor:' + (canEdit ? 'pointer' : 'default') + ';', (on ? '✅ ' : '⬜ ') + x.s.name);
+              var nc = el('div', 'display:flex;align-items:center;gap:4px;flex-wrap:wrap;', (on ? '✅ ' : '⬜ ') + x.s.name);
+              if (ds.length > 1) nc.appendChild(el('span', '', NAMES[x.d] || '', 'ch-dep-badge ' + (x.d === 'elem' ? 'elem' : 'kinder')));
+              var c = el('div', 'padding:8px;border-radius:8px;border:2px solid ' + (on ? '#16a34a' : '#e2e8f0') + ';background:' + (on ? '#f0fdf4' : '#fff') + ';font-weight:600;font-size:14px;cursor:' + (canEdit ? 'pointer' : 'default') + ';');
+              c.appendChild(nc);
               c.onclick = function () { save(x.id, !on); paint(); };
               gr.appendChild(c);
             });
