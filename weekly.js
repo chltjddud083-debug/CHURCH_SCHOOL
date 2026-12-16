@@ -403,8 +403,7 @@
     function tableForm(year) {
       closeForm();
       var f = el('div', '', undefined, 'ch-form');
-      f.appendChild(el('label', '', '📋 ' + D.name + ' 공과·담당자표 (엑셀에서 복사 → 첫 칸 클릭 → 붙여넣기 · 칸을 드래그해 여러 칸 선택/복사/붙여넣기/Delete · 오른쪽 아래 파란 점을 끌면 아래로 채우기)', 'ch-flabel'));
-      f.appendChild(el('div', 'font-size:12px;color:#64748b;margin-bottom:6px;', '연도를 고르면 그 해의 모든 주일 날짜가 채워집니다(2027년은 1과~52과 공과 제목, 2026·2028년 초등부는 6학년 과정 공과·찬율 제목이 기본 입력, 2027년 초등부는 「노래로 외우는 성경」 3주 순환(1·2·발표)도 기본 입력, 유치부는 2027년 공과 제목만, 저장된 내용이 있으면 그 내용이 우선). 찬율·노래 제목을 지우지 않고 그대로 두면 해당 곡의 유튜브 링크가 옆 칸에 자동으로 채워집니다. 칸을 직접 고치거나 엑셀에서 같은 순서로 붙여넣고 저장하면 계속 보관됩니다. 열 순서: 날짜, 과, 공과 주제, 기능 담당자(' + D.roles.join(', ') + '), 찬율 제목, 찬율 링크, ' + D.songCol + ', ' + D.songUrlCol + ', 암송 말씀' + (D.noMonth ? '' : ', 월암송') + '. ' + D.name + ' 내용만 저장되며 다른 부서에는 영향이 없습니다.'));
+      f.appendChild(el('label', '', '📋 ' + D.name + ' 공과·담당자표', 'ch-flabel'));
       var cols = ['날짜', '과', '공과 주제'].concat(D.roles.map(function (r) { return r + ' 담당'; }), ['찬율 제목', '찬율 링크', D.songCol, D.songUrlCol, '암송 말씀'], D.noMonth ? [] : ['월암송']);
       var isElem = div === 'elem';
       var init = sundaysOf(year).map(function (sd) {
