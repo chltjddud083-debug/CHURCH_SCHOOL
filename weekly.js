@@ -475,9 +475,11 @@
       var f = el('div', '', undefined, 'ch-form');
       f.appendChild(el('label', '', '📋 ' + D.name + ' 공과·담당자표', 'ch-flabel'));
       var cols = ['날짜', '과', '공과 주제'].concat(D.roles.map(function (r) { return r + ' 담당'; }), ['찬율 제목', '찬율 링크', D.songCol, D.songUrlCol, '암송 말씀'], D.noMonth ? [] : ['월암송']);
-      /* 2027년부터 초등부 표 맨 끝에 교사공과 영상 링크 칸 (유치부 공과 영상은 재생목록에 없음) */
+      /* 표 맨 끝에 교사공과 영상 링크 칸.
+         초등부는 2027년부터 공과 이름과 영상 제목이 같은 링크가 기본으로 들어 있고,
+         유치부는 기본 링크가 없으니 2026년부터 모든 해에 교사가 직접 넣는 빈 칸으로 둔다 */
       var tiCol = -1;
-      if (year >= 2027 && div === 'elem') { tiCol = cols.length; cols.push('교사공과 링크'); }
+      if ((div === 'elem' && year >= 2027) || div === 'kinder') { tiCol = cols.length; cols.push('교사공과 링크'); }
       var isElem = div === 'elem';
       var init = sundaysOf(year).map(function (sd) {
         var mk = fmt(monday(parse(sd))), w = data[mk] || {}, c = curr[sd] || {}, ls = lessonFor(sd) || {}, st = w.staff || [];

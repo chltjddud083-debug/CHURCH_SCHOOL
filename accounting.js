@@ -500,7 +500,7 @@ function applyAdminMode() {
     if (el) el.disabled = !isAdmin;
   });
   const badge = document.getElementById('modeBadge');
-  if (badge) { badge.textContent = (isAdmin ? '[수정 모드]' : '[보기 전용]') + ' · ' + (CUR_USER ? CUR_USER.name : '비로그인'); var vs = document.createElement('span'); vs.className = 'mode-ver'; vs.textContent = ' · v1217-25'; badge.appendChild(vs); }
+  if (badge) { badge.textContent = (isAdmin ? '[수정 모드]' : '[보기 전용]') + ' · ' + (CUR_USER ? CUR_USER.name : '비로그인'); var vs = document.createElement('span'); vs.className = 'mode-ver'; vs.textContent = ' · v1217-29'; badge.appendChild(vs); }
 }
 
 window.setRestorePassword = async function() {
