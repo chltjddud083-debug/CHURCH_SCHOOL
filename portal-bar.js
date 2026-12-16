@@ -5,8 +5,8 @@
   bar.className = 'ch-nav ch-pbar no-print';
   var h = document.createElement('div');
   h.className = 'ch-pbar no-print';
-  h.style.cssText = 'font-size:20px;font-weight:700;color:#1e3a8a;margin:12px auto 0;';
-  h.textContent = '광양교회 교회학교 관리 시스템';
+  h.style.cssText = 'font-size:15px;font-weight:800;color:#1e3a8a;margin:6px auto 0;letter-spacing:-.2px;';
+  h.textContent = '광양교회 교회학교';
   var b = document.createElement('button');
   b.type = 'button';
   b.className = 'ch-btn sm';

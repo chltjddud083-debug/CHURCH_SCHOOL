@@ -22,7 +22,7 @@
     var canEdit = C.featEdit(user, 'event');
     var data = {}, evatt = {};
     body.appendChild(el('div', '', '교회학교 행사관리 · ' + NAMES[div], 'ch-h2'));
-    var bar = el('div', '', undefined, 'ch-toolbar');
+    var bar = el('div', '', undefined, 'ch-toolbar ch-evbar');
     var search = el('input', '', undefined, 'ch-input'); search.placeholder = '🔍 검색';
     bar.appendChild(search);
     if (canEdit) {
@@ -35,10 +35,10 @@
       bar.appendChild(lb);
     }
     body.appendChild(bar);
-    body.appendChild(el('div', 'font-size:12px;color:#64748b;margin-bottom:8px;', '유치부·초등부 공통으로 등록한 행사는 양쪽 화면에 모두 나타납니다.'));
+    body.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:8px;', '유치부·초등부 공통으로 등록한 행사는 양쪽 화면에 모두 나타납니다.'));
     var formBox = el('div'), list = el('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;align-items:start;', '불러오는 중...', 'ch-list');
     var calBox = el('div'), showCal = false, cm = new Date(); cm.setDate(1);
-    var cb0 = el('button', '', '📆 달력 보기', 'ch-btn'); cb0.type = 'button';
+    var cb0 = el('button', '', '📆 달력 보기', 'ch-btn sm'); cb0.type = 'button';
     cb0.onclick = function () { showCal = !showCal; cb0.textContent = showCal ? '📆 달력 숨기기' : '📆 달력 보기'; render(); };
     bar.appendChild(cb0);
     body.appendChild(formBox); body.appendChild(calBox); body.appendChild(list);
@@ -178,7 +178,7 @@
             a.onclick = function () { var b = {}; list.forEach(function (x) { cur[x.id] = true; b[x.id] = true; }); req('church_evatt/' + eid, 'PATCH', b).catch(function () {}); paint(); };
             z.onclick = function () { if (!confirm('참가 체크를 모두 해제할까요?')) return; Object.keys(cur).forEach(function (k) { delete cur[k]; }); req('church_evatt/' + eid, 'DELETE').catch(function () {}); paint(); };
             bt.appendChild(a); bt.appendChild(z); bx.appendChild(bt);
-          } else bx.appendChild(el('div', 'font-size:12px;color:#64748b;margin-bottom:6px;', '보기 전용입니다.'));
+          } else bx.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:6px;', '보기 전용입니다.'));
           if (!list.length) bx.appendChild(el('div', 'color:#94a3b8;padding:10px;', '등록된 학생이 없습니다. 학생관리에서 먼저 학생을 등록하세요.'));
           var groups = {};
           list.forEach(function (x) { var g = (ds.length > 1 ? NAMES[x.d] + ' ' : '') + (x.s.grade || '학년 미지정'); (groups[g] = groups[g] || []).push(x); });

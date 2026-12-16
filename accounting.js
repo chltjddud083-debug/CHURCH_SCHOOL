@@ -491,7 +491,7 @@ function applyAdminMode() {
   const btn = document.getElementById('adminModeBtn');
   if (btn) btn.textContent = !canEdit ? '🔒 수정 권한 없음' : (isAdmin ? '👁 보기 전용으로 전환' : '✏️ 수정 모드 켜기');
   const badge = document.getElementById('modeBadge');
-  if (badge) badge.textContent = (isAdmin ? '[수정 모드]' : '[보기 전용]') + ' · ' + (CUR_USER ? CUR_USER.name : '비로그인') + ' · v1210-12';
+  if (badge) { badge.textContent = (isAdmin ? '[수정 모드]' : '[보기 전용]') + ' · ' + (CUR_USER ? CUR_USER.name : '비로그인'); var vs = document.createElement('span'); vs.className = 'mode-ver'; vs.textContent = ' · v1210-12'; badge.appendChild(vs); }
   const ab = document.getElementById('authBtn');
   if (ab) ab.textContent = CUR_USER ? '🚪 로그아웃' : '🔑 로그인';
 }
@@ -1899,7 +1899,7 @@ function renderCategoryListView() {
   const monthTotalSource = monthTotalBudget + monthTotalSupport + monthTotalReserve;
   const monthRemain = monthTotalSource - monthTotalSpent;
 
-  document.getElementById('bannerTotalIncome').innerHTML = `${formatWon(monthTotalSource)} <span style="font-size:10px; opacity:0.85; font-weight:normal;">(예산 ${formatNum(monthTotalBudget)}${monthTotalSupport > 0 ? ` + 찬조 ${formatNum(monthTotalSupport)}` : ''}${monthTotalReserve > 0 ? ` + 예비비 ${formatNum(monthTotalReserve)}` : ''})</span>`;
+  document.getElementById('bannerTotalIncome').innerHTML = `${formatWon(monthTotalSource)} <span style="font-size:12px; opacity:0.85; font-weight:normal; white-space:nowrap;">(예산 ${formatNum(monthTotalBudget)}${monthTotalSupport > 0 ? ` + 찬조 ${formatNum(monthTotalSupport)}` : ''}${monthTotalReserve > 0 ? ` + 예비비 ${formatNum(monthTotalReserve)}` : ''})</span>`;
   document.getElementById('bannerTotalExpense').innerText = formatWon(monthTotalSpent);
   document.getElementById('bannerTotalSpent').innerText = formatWon(monthTotalSpent);
   document.getElementById('bannerDoneTransfers').innerText = formatWon(monthDoneTransfers);

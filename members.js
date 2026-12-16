@@ -8,10 +8,10 @@
   var FEATS_ALL = ['sunday', 'event', 'student'];
   function membersView(body, me) {
     body.appendChild(el('div', 'font-weight:700;color:#334155;margin-bottom:6px;', '회원 목록 및 권한 부여'));
-    body.appendChild(el('div', 'font-size:12px;color:#64748b;margin-bottom:10px;', '수정 권한을 주일 교회학교 / 행사관리 / 학생관리 / 회계시스템(부서별) 4가지로 나눠 지정합니다. 기능 권한이 "보기만"이면 열람만 가능합니다. 회계는 "접근 불가"면 들어갈 수 없고, "보기"는 열람만, "수정 가능"은 수정까지 가능합니다. 변경은 즉시 저장됩니다.'));
+    body.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:10px;', '수정 권한을 주일 교회학교 / 행사관리 / 학생관리 / 회계시스템(부서별) 4가지로 나눠 지정합니다. 기능 권한이 "보기만"이면 열람만 가능합니다. 회계는 "접근 불가"면 들어갈 수 없고, "보기"는 열람만, "수정 가능"은 수정까지 가능합니다. 변경은 즉시 저장됩니다.'));
     var bk = el('div', 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;');
     var bb = el('button', '', '💾 전체 데이터 백업 다운로드', 'ch-btn primary'); bb.type = 'button';
-    var bs = el('span', 'font-size:12px;color:#64748b;', '모든 데이터를 JSON 파일 하나로 저장합니다 (비밀번호 정보 제외, 회계 사진 제외).');
+    var bs = el('span', 'font-size:12.5px;color:#64748b;', '모든 데이터를 JSON 파일 하나로 저장합니다 (비밀번호 정보 제외, 회계 사진 제외).');
     bb.onclick = function () {
       bb.disabled = true; bs.textContent = '백업 중...';
       C.collectBackup().then(function (out) {
@@ -26,7 +26,7 @@
     var rs0 = el('div', 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;');
     var fl = document.createElement('input'); fl.type = 'file'; fl.accept = '.json,application/json'; fl.style.display = 'none';
     var rb = el('button', '', '📂 백업 파일 불러와 복원', 'ch-btn'); rb.type = 'button';
-    var rst = el('span', 'font-size:12px;color:#64748b;', '다운로드한 백업(.json)을 첨부하면 그 시점으로 되돌립니다. 회원 정보는 복원되지 않습니다.');
+    var rst = el('span', 'font-size:12.5px;color:#64748b;', '다운로드한 백업(.json)을 첨부하면 그 시점으로 되돌립니다. 회원 정보는 복원되지 않습니다.');
     rb.onclick = function () { fl.click(); };
     function restoreData(data, label) {
       var keys = Object.keys(data || {}).filter(function (k) { return k !== 'church_users' && /^church_/.test(k); });
@@ -44,7 +44,7 @@
     };
     rs0.appendChild(rb); rs0.appendChild(rst); rs0.appendChild(fl); body.appendChild(rs0);
     var ab = el('div', 'margin-bottom:12px;');
-    ab.appendChild(el('div', 'font-size:12px;color:#64748b;margin-bottom:4px;', '자동 백업 (관리자가 접속한 날 하루 한 번, 14일 보관)'));
+    ab.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:4px;', '자동 백업 (관리자가 접속한 날 하루 한 번, 14일 보관)'));
     var abl = el('div', 'display:flex;gap:6px;flex-wrap:wrap;', '불러오는 중...'); ab.appendChild(abl); body.appendChild(ab);
     fetch(C.FB + '/church_backup.json?shallow=true&_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (ks) {
       abl.textContent = ''; ks = Object.keys(ks || {}).sort().reverse();
@@ -68,7 +68,7 @@
           var r = p[uid] || {};
           var row = el('div', 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0;');
           row.appendChild(el('span', 'font-weight:700;', r.name || '-'));
-          row.appendChild(el('span', 'font-size:12px;color:#64748b;', (r.dept || '') + ' · ' + (r.createdAt ? new Date(r.createdAt).toLocaleDateString('ko-KR') : '')));
+          row.appendChild(el('span', 'font-size:12.5px;color:#64748b;', (r.dept || '') + ' · ' + (r.createdAt ? new Date(r.createdAt).toLocaleDateString('ko-KR') : '')));
           var ok = el('button', '', '승인', 'ch-btn sm primary'); ok.type = 'button';
           var no = el('button', '', '거절', 'ch-btn sm'); no.type = 'button';
           ok.onclick = function () {
