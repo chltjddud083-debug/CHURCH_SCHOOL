@@ -418,8 +418,7 @@
     function tableForm(year) {
       closeForm();
       var f = el('div', '', undefined, 'ch-form');
-      f.appendChild(el('label', '', '📋 ' + D.name + ' 공과·담당자표 (엑셀에서 복사 → 첫 칸 클릭 → 붙여넣기 · 칸을 드래그해 여러 칸 선택/복사/붙여넣기/Delete · 오른쪽 아래 파란 점을 끌면 아래로 채우기)', 'ch-flabel'));
-      f.appendChild(el('div', 'font-size:12px;color:#64748b;margin-bottom:6px;', '연도를 고르면 그 해의 모든 주일 날짜가 채워집니다(2027년은 1과~52과 공과 제목, 2026·2028년 초등부는 6학년 과정 공과·찬율 제목이 기본 입력, 2027년 초등부는 「노래로 외우는 성경」 3주 순환(1·2·발표)도 기본 입력, 유치부는 2027년 공과 제목만, 초등부는 주암송·월암송도 기본 입력, 저장된 내용이 있으면 그 내용이 우선). 찬율·노래 제목을 지우지 않고 그대로 두면 해당 곡의 유튜브 링크가 옆 칸에 자동으로 채워집니다. 칸을 직접 고치거나 엑셀에서 같은 순서로 붙여넣고 저장하면 계속 보관됩니다. 열 순서: 날짜, 과, 공과 주제, 기능 담당자(' + D.roles.join(', ') + '), 찬율 제목, 찬율 링크, ' + D.songCol + ', ' + D.songUrlCol + ', 암송 말씀' + (D.noMonth ? '' : ', 월암송') + '. ' + D.name + ' 내용만 저장되며 다른 부서에는 영향이 없습니다.'));
+      f.appendChild(el('label', '', '📋 ' + D.name + ' 공과·담당자표', 'ch-flabel'));
       var cols = ['날짜', '과', '공과 주제'].concat(D.roles.map(function (r) { return r + ' 담당'; }), ['찬율 제목', '찬율 링크', D.songCol, D.songUrlCol, '암송 말씀'], D.noMonth ? [] : ['월암송']);
       var isElem = div === 'elem';
       var init = sundaysOf(year).map(function (sd) {
@@ -485,21 +484,17 @@
       req('', 'GET').then(function (d) { data = d || {}; render(); })
         .catch(function (e) { view.textContent = '불러오기 실패: ' + e.message; });
     }
-    function box(title, cls) {
+    /* 박스 헤더 줄: 제목 + (있으면) 바로가기 배지 */
+    function box(title, cls, badge) {
       var b = el('div', '', undefined, 'ch-wk ' + (cls || ''));
-      b.appendChild(el('div', '', title, 'ch-wk-t'));
+      var h = el('div', '', undefined, 'ch-wk-h');
+      h.appendChild(el('div', '', title, 'ch-wk-t'));
+      if (badge) h.appendChild(badge);
+      b.appendChild(h);
       return b;
     }
     function val(b, text, big) {
       b.appendChild(el('div', 'white-space:pre-wrap;', text || '미정', 'ch-wk-v' + (big ? ' big' : '') + (text ? '' : ' empty')));
-    }
-    /* 제목 옆에 유튜브 바로가기 배지 */
-    function showTitle(b, text, url, big) {
-      var row = el('div', 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;');
-      row.appendChild(el('div', 'white-space:pre-wrap;', text || '미정', 'ch-wk-v' + (big ? ' big' : '') + (text ? '' : ' empty')));
-      var a = ytLink(url);
-      if (a) row.appendChild(a);
-      b.appendChild(row);
     }
     /* 수정 중 링크 칸: 입력 + 미리보기 배지 */
     function urlInput(b, v, set) {
@@ -595,13 +590,16 @@
       if (ed) b1.appendChild(inp(ed.topic, function (v) { ed.topic = v; })); else val(b1, w.topic || ct, true);
       grid.appendChild(b1);
       var isElem = div === 'elem';
-      var b2 = box('🎵 찬율');
+      /* 유튜브 배지는 곡 제목이 아니라 박스 제목(🎵 찬율 / 🎶 노래로 외우는 암송) 옆에 */
+      var hymnUrl = w.hymnUrl || (isElem ? ls.hymnUrl : '') || '';
+      var b2 = box('🎵 찬율', '', ed ? null : ytLink(hymnUrl));
       if (ed) { b2.appendChild(inp(ed.hymn, function (v) { ed.hymn = v; })); urlInput(b2, ed.hymnUrl, function (v) { ed.hymnUrl = v; }); }
-      else showTitle(b2, w.hymn || (isElem ? ls.hymn : '') || '', w.hymnUrl || (isElem ? ls.hymnUrl : '') || '', true);
+      else val(b2, w.hymn || (isElem ? ls.hymn : '') || '', true);
       grid.appendChild(b2);
-      var b3 = box('🎶 ' + D.song);
+      var songUrl = w.songUrl || (isElem ? ls.songUrl : '') || '';
+      var b3 = box('🎶 ' + D.song, '', ed ? null : ytLink(songUrl));
       if (ed) { b3.appendChild(inp(ed.song, function (v) { ed.song = v; })); urlInput(b3, ed.songUrl, function (v) { ed.songUrl = v; }); }
-      else showTitle(b3, w.song || (isElem ? ls.song : '') || '', w.songUrl || (isElem ? ls.songUrl : '') || '', true);
+      else val(b3, w.song || (isElem ? ls.song : '') || '', true);
       grid.appendChild(b3);
 
       var b4 = box('👥 기능 담당자', 'wide');
