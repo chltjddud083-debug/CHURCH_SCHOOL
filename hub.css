@@ -155,3 +155,34 @@
 .ch-yt { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: #ff0000; color: #fff !important; font-size: 12px; font-weight: 800; text-decoration: none !important; line-height: 1; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.25); vertical-align: middle; }
 .ch-yt:hover, .ch-yt:active { background: #cc0000; color: #fff !important; }
 .ch-wk-v.big + .ch-yt { font-size: 12px; }
+/* ===== 학생관리 · 달란트 지급 화면 컴팩트 배치 ===== */
+.ch-h2 { margin-bottom: 8px; }
+.ch-div { margin-bottom: 6px; }
+.ch-wrap .ch-div .ch-btn { min-height: 32px; padding: 3px 8px; font-size: 13px; }
+.ch-stu-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; }
+.ch-wrap .ch-stu-tabs .ch-btn { min-height: 32px; padding: 3px 2px; font-size: 11.5px; line-height: 1.2; white-space: normal; word-break: keep-all; }
+.ch-tal { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+.ch-tal th { padding: 3px 2px; font-size: 10.5px; font-weight: 700; color: #1e3a8a; background: #eaf2ff; border-bottom: 1px solid #bfdbfe; white-space: nowrap; line-height: 1.15; text-align: center; }
+.ch-tal td { padding: 2px 3px; border-bottom: 1px solid #e8eef7; text-align: center; }
+.ch-tal td.nm { width: 70px; max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; text-align: left; color: #1e293b; }
+.ch-tal th:first-child, .ch-tal td.nm, .ch-tal td.sf.stick { position: sticky; left: 0; z-index: 2; background: #fff; }
+.ch-tal th:first-child { background: #eaf2ff; }
+.ch-tal th:first-child, .ch-tal td.nm { box-shadow: 1px 0 0 #dbeafe; }
+.ch-tal td.sf.stick { background: #f1f6ff; }
+.ch-tal td.c { width: 34px; }
+.ch-tal td.ntc { width: 100%; }
+.ch-tal .aw { box-sizing: border-box; min-width: 32px; height: 26px; padding: 0 3px; border-radius: 6px; font-size: 12.5px; font-weight: 700; line-height: 1; cursor: pointer; border: 1px solid #cbd5e1; background: #fff; color: #94a3b8; }
+.ch-tal .aw.on { border-color: #f59e0b; background: #fef3c7; color: #b45309; }
+.ch-tal .aw:disabled { opacity: .55; cursor: default; }
+.ch-tal input.num { width: 44px; height: 26px; margin: 0; padding: 0 2px; font-size: 12.5px; text-align: center; border-radius: 6px; }
+.ch-tal input.nt { width: 100%; min-width: 84px; height: 24px; margin: 0; padding: 0 4px; font-size: 12px; border-radius: 6px; }
+.ch-tal td.sv { width: 40px; font-weight: 800; color: #b45309; white-space: nowrap; }
+.ch-tal tr.grp td { padding: 1px 6px; background: #e8edfb; color: #3730a3; font-weight: 700; font-size: 11px; text-align: left; }
+.ch-tal td.sf { background: #f1f6ff; font-weight: 800; font-size: 12px; color: #1e3a8a; white-space: nowrap; }
+.ch-tal td.sf.total { color: #b45309; }
+@media (max-width: 420px) {
+  .ch-tal td.nm { width: 60px; max-width: 60px; }
+  .ch-tal .aw { min-width: 28px; font-size: 12px; }
+  .ch-tal input.num { width: 40px; }
+  .ch-tal input.nt { min-width: 70px; }
+}
