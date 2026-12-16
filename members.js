@@ -5,10 +5,10 @@
   var ukey = C.ukey, newSalt = C.newSalt, api = C.api, el = C.el, setSession = C.setSession, getUser = C.getUser, INPUT = C.INPUT, BTN = C.BTN;
   function hubView() { C.hubView(); }
   /* ---------- 회원관리 (관리자 전용) ---------- */
-  var FEATS_ALL = ['sunday', 'event', 'student'];
+  var FEATS_ALL = ['sunday', 'event', 'student', 'teacher'];
   function membersView(body, me) {
     body.appendChild(el('div', 'font-weight:700;color:#334155;margin-bottom:6px;', '회원 목록 및 권한 부여'));
-    body.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:10px;', '수정 권한을 주일 교회학교 / 행사관리 / 학생관리 / 회계시스템(부서별) 4가지로 나눠 지정합니다. 기능 권한이 "보기만"이면 열람만 가능합니다. 회계는 "접근 불가"면 들어갈 수 없고, "보기"는 열람만, "수정 가능"은 수정까지 가능합니다. 변경은 즉시 저장됩니다.'));
+    body.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:10px;', '수정 권한을 주일 교회학교 / 행사관리 / 학생관리 / 교사 출석체크 / 교회학교 회계(부서별) 5가지로 나눠 지정합니다. 기능 권한이 "보기만"이면 열람만 가능합니다. 회계는 "접근 불가"면 들어갈 수 없고, "보기"는 열람만, "수정 가능"은 수정까지 가능합니다. 변경은 즉시 저장됩니다.'));
     var bk = el('div', 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;');
     var bb = el('button', '', '💾 전체 데이터 백업 다운로드', 'ch-btn primary'); bb.type = 'button';
     var bs = el('span', 'font-size:12.5px;color:#64748b;', '모든 데이터를 JSON 파일 하나로 저장합니다 (비밀번호 정보 제외, 회계 사진 제외).');
@@ -98,7 +98,7 @@
       var t = document.createElement('table');
       t.style.cssText = 'width:100%;border-collapse:collapse;font-size:13px;';
       var hr = document.createElement('tr');
-      ['이름', '신청부서', '가입일', '주일 교회학교', '행사관리', '학생관리', '회계 유초등부', '회계 중고등부', '구분', '관리'].forEach(function (h) { hr.appendChild(el('th', 'border-bottom:2px solid #e2e8f0;padding:6px;text-align:left;white-space:nowrap;', h)); });
+      ['이름', '신청부서', '가입일', '주일 교회학교', '행사관리', '학생관리', '교사 출석체크', '회계 유초등부', '회계 중고등부', '구분', '관리'].forEach(function (h) { hr.appendChild(el('th', 'border-bottom:2px solid #e2e8f0;padding:6px;text-align:left;white-space:nowrap;', h)); });
       t.appendChild(hr);
       keys.forEach(function (k) {
         var r = all[k]; if (!r) return;
@@ -217,7 +217,7 @@
   C.collectBackup = function () {
     var P = [], out = {}, base = C.FB;
     ['kinder', 'elem'].forEach(function (d) { ['church_stu_', 'church_att_', 'church_absn_', 'church_off_', 'church_tal_', 'church_talset_', 'church_week_'].forEach(function (p) { P.push(p + d); }); });
-    P.push('church_users', 'church_events', 'church_evatt', 'church_curriculum', 'church_elem_week', 'church_budget_system/state', 'church_budget_system/snapshots', 'church_budget_system_mid/state', 'church_budget_system_mid/snapshots');
+    P.push('church_users', 'church_events', 'church_evatt', 'church_teachers', 'church_teacher_att', 'church_teacher_absn', 'church_curriculum', 'church_elem_week', 'church_budget_system/state', 'church_budget_system/snapshots', 'church_budget_system_mid/state', 'church_budget_system_mid/snapshots');
     return Promise.all(P.map(function (p) {
       return fetch(base + '/' + p + '.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); }).then(function (v) { out[p] = v; });
     })).then(function () {

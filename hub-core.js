@@ -39,7 +39,41 @@
     } catch (e) {}
   };
   C.getUser = function () { try { return JSON.parse(sessionStorage.getItem('church_user')); } catch (e) { return null; } };
-  C.FEATS = [['sunday', '주일 교회학교'], ['event', '행사관리'], ['student', '학생관리']];
+  C.FEATS = [['sunday', '주일 교회학교'], ['event', '행사관리'], ['student', '학생관리'], ['teacher', '교사 출석체크']];
+  // 교사 현황 기본 명단 (church_teachers 가 비어 있을 때 기본으로 보여주고, 저장하면 이 값부터 DB에 기록된다)
+  C.TEACHER_DEPTS = { kinder: '유치부', elem: '초등부' };
+  C.TEACHER_DEFAULTS = {
+    tk1: { dept: 'kinder', grade: '5세반', name: '정행아', phone: '', note: '' },
+    tk2: { dept: 'kinder', grade: '5세반 보조', name: '김로운', phone: '', note: '' },
+    tk3: { dept: 'kinder', grade: '6세반', name: '한우리', phone: '', note: '' },
+    tk4: { dept: 'kinder', grade: '7세반(정)', name: '손효서', phone: '', note: '' },
+    tk5: { dept: 'kinder', grade: '7세반(부)', name: '박예진', phone: '', note: '' },
+    te1: { dept: 'elem', grade: '1학년', name: '이세빈', phone: '', note: '' },
+    te2: { dept: 'elem', grade: '2학년', name: '선주향', phone: '', note: '' },
+    te3: { dept: 'elem', grade: '3학년', name: '위하영', phone: '', note: '' },
+    te4: { dept: 'elem', grade: '4학년', name: '정해광', phone: '', note: '' },
+    te5: { dept: 'elem', grade: '5학년(여)', name: '김소영', phone: '', note: '' },
+    te6: { dept: 'elem', grade: '6학년(여)', name: '손다민', phone: '', note: '' },
+    te7: { dept: 'elem', grade: '5,6학년(남)', name: '손탁안', phone: '', note: '' }
+  };
+  C.normTeachers = function (d) {
+    var out = {};
+    function add(k, t) {
+      if (!t || typeof t !== 'object' || !t.name) return;
+      var dk = t.dept === 'elem' || t.dept === '초등부' ? 'elem' : (t.dept === 'kinder' || t.dept === '유치부' ? 'kinder' : (/^te/i.test(k) ? 'elem' : 'kinder'));
+      out[k] = { dept: dk, grade: t.grade || '', name: String(t.name), phone: t.phone || '', note: t.note || '' };
+    }
+    if (d && typeof d === 'object') {
+      if (d._init) {
+        Object.keys(d).forEach(function (k) { if (k !== '_init') add(k, d[k]); });
+        return out;
+      }
+      Object.keys(d).forEach(function (k) { add(k, d[k]); });
+      if (Object.keys(out).length) return out;
+    }
+    Object.keys(C.TEACHER_DEFAULTS).forEach(function (k) { add(k, C.TEACHER_DEFAULTS[k]); });
+    return out;
+  };
   // 기능별 수정 권한. 개별 설정이 없는 기존 회원은 유초등부 수정 권한을 따른다.
   C.featEdit = function (u, f) {
     if (!u) return false;
@@ -88,7 +122,7 @@
   // 변경 이력: church_* 데이터에 쓰는 모든 요청을 church_log에 기록한다 (값 전체는 저장하지 않음)
   (function () {
     var _f = window.fetch.bind(window);
-    var LAB = [[/^church_week_|^church_elem_week/, '주일 교회학교'], [/^church_curriculum/, '공과·담당자표'], [/^church_events/, '행사관리'], [/^church_stu_/, '학생'], [/^church_att_/, '출석'], [/^church_absn_/, '불참 사유'], [/^church_off_/, '출석 제외일'], [/^church_evatt/, '행사 참가'], [/^church_talset_/, '달란트 설정'], [/^church_tal_/, '달란트'], [/^church_budget_system/, '회계'], [/^church_users/, '회원']];
+    var LAB = [[/^church_week_|^church_elem_week/, '주일 교회학교'], [/^church_curriculum/, '공과·담당자표'], [/^church_teachers/, '교사 현황'], [/^church_teacher_att/, '교사 출석'], [/^church_teacher_absn/, '교사 불참 사유'], [/^church_events/, '행사관리'], [/^church_stu_/, '학생'], [/^church_att_/, '출석'], [/^church_absn_/, '불참 사유'], [/^church_off_/, '출석 제외일'], [/^church_evatt/, '행사 참가'], [/^church_talset_/, '달란트 설정'], [/^church_tal_/, '달란트'], [/^church_budget_system/, '회계'], [/^church_users/, '회원']];
     C.logLabel = function (p) {
       var seg = p.split('/'), root = seg[0], lab = '기타';
       LAB.some(function (l) { if (l[0].test(root)) { lab = l[1]; return true; } });

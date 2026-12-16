@@ -143,7 +143,7 @@
               storeId(sid2, name);
               setSession(key, rec, kb2.checked);
               if (first) alert('첫 가입자이므로 관리자로 등록되었습니다.');
-              else alert('가입되었습니다. 회계시스템 이용·수정 권한은 관리자가 부여해야 합니다.');
+              else alert('가입되었습니다. 교회학교 회계 이용·수정 권한은 관리자가 부여해야 합니다.');
               location.reload();
             });
           });

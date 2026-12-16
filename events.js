@@ -112,17 +112,17 @@
         item.appendChild(cb);
       }
       var pc = Object.keys(evatt[id] || {}).length;
-      var pb = el('button', 'margin-top:8px;', '👥 참가자 체크' + (pc ? ' (' + pc + '명)' : ''), 'ch-btn sm'); pb.type = 'button';
-      pb.onclick = function () { partic(id, e); }; item.appendChild(pb);
+      var pb = el('button', '', '👥 참가자 체크' + (pc ? ' (' + pc + '명)' : ''), 'ch-btn sm'); pb.type = 'button';
+      pb.onclick = function () { partic(id, e); };
       if (canEdit) {
-        var act = el('div', '', undefined, 'ch-actions');
+        var act = el('div', '', undefined, 'ch-ev-acts');
         var eb = el('button', '', '수정', 'ch-btn sm'); eb.type = 'button'; eb.onclick = function () { form(id, e, false); };
         var cp = el('button', '', '복사', 'ch-btn sm'); cp.type = 'button'; cp.onclick = function () { form(null, e, true); };
         var db = el('button', '', '삭제', 'ch-btn sm danger'); db.type = 'button';
         db.onclick = function () { if (confirm('이 행사를 삭제할까요? (' + (both ? '유치부·초등부 양쪽에서 삭제됩니다' : '') + ')')) req(P + '/' + id, 'DELETE').then(function () { return req('church_evatt/' + id, 'DELETE'); }).then(load).catch(function (er) { alert('삭제 실패: ' + er.message); }); };
-        act.appendChild(eb); act.appendChild(cp); act.appendChild(db);
+        act.appendChild(pb); act.appendChild(eb); act.appendChild(cp); act.appendChild(db);
         item.appendChild(act);
-      }
+      } else { pb.style.marginTop = '8px'; item.appendChild(pb); }
       return item;
     }
 
@@ -153,11 +153,23 @@
       ov.onclick = function (ev) { if (ev.target === ov) { ov.remove(); render(); } };
       bx.textContent = '불러오는 중...';
       var ds = ['kinder', 'elem'].filter(function (d) { return e.divs && e.divs[d]; });
-      Promise.all(ds.map(function (d) { return req('church_stu_' + d, 'GET'); })).then(function (res) {
+      var jobs = ds.map(function (d) { return req('church_stu_' + d, 'GET'); });
+      jobs.push(req('church_teachers', 'GET'));
+      Promise.all(jobs).then(function (res) {
+        var tRes = res.pop();
+        var teachersAll = C.normTeachers ? C.normTeachers(tRes) : (tRes || {});
         var list = [];
         ds.forEach(function (d, i) {
           var m = res[i] || {};
           Object.keys(m).forEach(function (k) { var s = m[k]; if (s && s.name && !(s.lta && e.start && s.lta <= e.start)) list.push({ id: k, d: d, s: s }); });
+        });
+        /* 부서별 교사: 공통이면 전체(유치부+초등부), 유치부만이면 유치부 교사만, 초등부만이면 초등부 교사만 */
+        var tlist = [];
+        ds.forEach(function (d) {
+          Object.keys(teachersAll).forEach(function (k) {
+            var t = teachersAll[k];
+            if (t && t.name && t.dept === d) tlist.push({ key: 't:' + k, d: d, t: t });
+          });
         });
         evatt[eid] = evatt[eid] || {};
         var cur = evatt[eid];
@@ -168,17 +180,38 @@
         }
         function paint() {
           bx.textContent = '';
+          var total = list.length + tlist.length;
           var hd = el('div', 'display:flex;align-items:center;gap:8px;margin-bottom:6px;');
-          var n = list.filter(function (x) { return cur[x.id]; }).length;
-          hd.appendChild(el('b', 'flex:1;font-size:17px;', '👥 ' + (e.title || '행사') + ' 참가자 ' + n + ' / ' + list.length + '명'));
+          var n = list.filter(function (x) { return cur[x.id]; }).length + tlist.filter(function (x) { return cur[x.key]; }).length;
+          hd.appendChild(el('b', 'flex:1;font-size:17px;', '👥 ' + (e.title || '행사') + ' 참가자 ' + n + ' / ' + total + '명'));
           var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { ov.remove(); render(); }; hd.appendChild(cl); bx.appendChild(hd);
           if (canEdit) {
             var bt = el('div', 'display:flex;gap:6px;margin-bottom:8px;');
             var a = el('button', '', '전원 체크', 'ch-btn sm'), z = el('button', '', '전원 해제', 'ch-btn sm danger'); a.type = z.type = 'button';
-            a.onclick = function () { var b = {}; list.forEach(function (x) { cur[x.id] = true; b[x.id] = true; }); req('church_evatt/' + eid, 'PATCH', b).catch(function () {}); paint(); };
+            a.onclick = function () { var b = {}; list.forEach(function (x) { cur[x.id] = true; b[x.id] = true; }); tlist.forEach(function (x) { cur[x.key] = true; b[x.key] = true; }); req('church_evatt/' + eid, 'PATCH', b).catch(function () {}); paint(); };
             z.onclick = function () { if (!confirm('참가 체크를 모두 해제할까요?')) return; Object.keys(cur).forEach(function (k) { delete cur[k]; }); req('church_evatt/' + eid, 'DELETE').catch(function () {}); paint(); };
             bt.appendChild(a); bt.appendChild(z); bx.appendChild(bt);
           } else bx.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:6px;', '보기 전용입니다.'));
+          /* ---- 교사 섹션 ---- */
+          bx.appendChild(el('div', 'margin:8px 0 4px;padding:4px 10px;background:#fce7f3;color:#9d174d;font-weight:800;border-radius:8px;font-size:14px;', '👩‍🏫 교사 (' + tlist.length + '명)'));
+          if (!tlist.length) bx.appendChild(el('div', 'color:#94a3b8;padding:6px;font-size:13px;', '이 부서에 등록된 교사가 없습니다. 교사 출석체크 > 교사 현황에서 추가하세요.'));
+          ds.forEach(function (d) {
+            var sub = tlist.filter(function (x) { return x.d === d; });
+            if (!sub.length) return;
+            if (ds.length > 1) bx.appendChild(el('div', 'margin:6px 0 3px;font-size:13px;font-weight:700;color:#9d174d;', '· ' + NAMES[d] + ' 교사 (' + sub.length + '명)'));
+            var tg = el('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;');
+            sub.sort(function (a, b) { return String(a.t.grade || '').localeCompare(String(b.t.grade || ''), 'ko', { numeric: true }) || String(a.t.name).localeCompare(String(b.t.name), 'ko'); }).forEach(function (x) {
+              var on = !!cur[x.key];
+              var c = el('div', 'padding:7px 6px;border-radius:8px;border:2px solid ' + (on ? '#16a34a' : '#e2e8f0') + ';background:' + (on ? '#f0fdf4' : '#fff') + ';font-weight:700;font-size:14px;cursor:' + (canEdit ? 'pointer' : 'default') + ';');
+              c.appendChild(el('div', '', (on ? '✅ ' : '⬜ ') + x.t.name));
+              if (x.t.grade) c.appendChild(el('div', 'font-size:11.5px;color:#64748b;font-weight:500;', x.t.grade));
+              c.onclick = function () { save(x.key, !on); paint(); };
+              tg.appendChild(c);
+            });
+            bx.appendChild(tg);
+          });
+          /* ---- 학생 섹션 ---- */
+          bx.appendChild(el('div', 'margin:10px 0 4px;padding:4px 10px;background:#e0e7ff;color:#3730a3;font-weight:800;border-radius:8px;font-size:14px;', '🧑‍🎓 학생 (' + list.length + '명)'));
           if (!list.length) bx.appendChild(el('div', 'color:#94a3b8;padding:10px;', '등록된 학생이 없습니다. 학생관리에서 먼저 학생을 등록하세요.'));
           var groups = {};
           list.forEach(function (x) { var g = (ds.length > 1 ? NAMES[x.d] + ' ' : '') + (x.s.grade || '학년 미지정'); (groups[g] = groups[g] || []).push(x); });
@@ -205,13 +238,63 @@
       var box = el('div', '', undefined, 'ch-form');
       box.appendChild(el('div', 'font-weight:700;margin-bottom:6px;', isCopy ? '📄 행사 복사 (날짜 등을 고쳐서 저장하세요)' : id ? '행사 수정' : '행사 추가'));
       var f = {};
-      [['title', '행사명'], ['start', '시작 날짜', 'date'], ['end', '끝 날짜 (하루 행사면 비워두세요)', 'date'], ['place', '장소'], ['owner', '담당'], ['note', '내용/메모', 'ta']].forEach(function (c) {
-        box.appendChild(el('label', '', c[1], 'ch-flabel'));
-        var i = c[2] === 'ta' ? el('textarea', '', undefined, 'ch-input') : el('input', '', undefined, 'ch-input');
-        if (c[2] === 'ta') i.rows = 3; else i.type = c[2] || 'text';
-        i.value = (rec[c[0]] || '') + (isCopy && c[0] === 'title' ? ' (복사)' : '');
-        f[c[0]] = i; box.appendChild(i);
-      });
+      function addIn(k, label, ty) {
+        box.appendChild(el('label', '', label, 'ch-flabel'));
+        var i = ty === 'ta' ? el('textarea', '', undefined, 'ch-input') : el('input', '', undefined, 'ch-input');
+        if (ty === 'ta') i.rows = 3; else i.type = ty || 'text';
+        i.value = (rec[k] || '') + (isCopy && k === 'title' ? ' (복사)' : '');
+        f[k] = i; box.appendChild(i);
+      }
+      addIn('title', '행사명');
+      /* ---- 한 달력에서 첫 클릭(시작일) → 두 번째 클릭(종료일)로 기간 선택 ---- */
+      var selStart = rec.start || '', selEnd = rec.end || rec.start || '', picking = false, todayS = fmt(new Date());
+      var sd0 = parse(selStart || todayS), cm = new Date(sd0.getFullYear(), sd0.getMonth(), 1);
+      box.appendChild(el('label', '', '📅 행사 날짜 (달력에서 시작일 → 종료일 순서로 클릭 · 같은 날이면 한 번 더 클릭)', 'ch-flabel'));
+      var rgTxt = el('div', '', undefined, 'ch-ev-range');
+      var calBox = el('div', '', undefined, 'ch-ev-cal');
+      box.appendChild(rgTxt); box.appendChild(calBox);
+      function rangeInfo() {
+        if (!selStart) return '달력에서 날짜를 클릭하세요';
+        var st = nice(selStart), en = selEnd && selEnd !== selStart ? nice(selEnd) : '';
+        if (!en) return st + ' · 당일 (1일)';
+        var nights = Math.round((parse(selEnd) - parse(selStart)) / 86400000);
+        return st + ' ~ ' + en + ' · ' + nights + '박 ' + (nights + 1) + '일';
+      }
+      function pick(k) {
+        if (!selStart || !picking) { selStart = k; selEnd = k; picking = true; }
+        else if (k < selStart) { selEnd = selStart; selStart = k; picking = false; }
+        else { selEnd = k; picking = false; }
+        paintRange();
+      }
+      function paintRange() {
+        rgTxt.textContent = '📅 ' + rangeInfo();
+        calBox.textContent = '';
+        var hd = el('div', '', undefined, 'ch-ev-cal-hd');
+        var pv = el('button', '', '◀', 'ch-btn sm'), nx = el('button', '', '▶', 'ch-btn sm'); pv.type = nx.type = 'button';
+        pv.onclick = function () { cm.setMonth(cm.getMonth() - 1); paintRange(); };
+        nx.onclick = function () { cm.setMonth(cm.getMonth() + 1); paintRange(); };
+        hd.appendChild(pv); hd.appendChild(el('b', '', cm.getFullYear() + '년 ' + (cm.getMonth() + 1) + '월')); hd.appendChild(nx);
+        calBox.appendChild(hd);
+        var g = el('div', '', undefined, 'ch-ev-grid');
+        DOW.forEach(function (n, i) { var w = el('div', '', n, 'ch-ev-dow'); w.style.color = i === 0 ? '#dc2626' : i === 6 ? '#2563eb' : '#475569'; g.appendChild(w); });
+        var first = new Date(cm.getFullYear(), cm.getMonth(), 1), last = new Date(cm.getFullYear(), cm.getMonth() + 1, 0);
+        for (var i = 0; i < first.getDay(); i++) g.appendChild(el('div'));
+        for (var day = 1; day <= last.getDate(); day++) {
+          var k = fmt(new Date(cm.getFullYear(), cm.getMonth(), day));
+          var inR = !!(selStart && selEnd && selStart <= k && k <= selEnd);
+          var isEdge = k === selStart || !!(selEnd && selEnd !== selStart && k === selEnd);
+          var b = el('button', '', String(day), 'ch-ev-day' + (inR ? (isEdge ? ' edge' : ' in') : '') + (k === todayS ? ' today' : ''));
+          b.type = 'button'; b.dataset.date = k;
+          b.onclick = function () { pick(this.dataset.date); };
+          g.appendChild(b);
+        }
+        calBox.appendChild(g);
+        calBox.appendChild(el('div', 'font-size:12px;color:#64748b;margin-top:6px;', picking ? '시작일을 골랐어요. 종료일을 클릭하세요 (같은 날이면 그대로 저장해도 됩니다).' : '날짜를 클릭하면 기간을 새로 정할 수 있어요.'));
+      }
+      paintRange();
+      addIn('place', '장소');
+      addIn('owner', '담당');
+      addIn('note', '내용/메모', 'ta');
       box.appendChild(el('label', '', '보이는 곳 (둘 다 체크하면 공통)', 'ch-flabel'));
       var dv = el('div', 'display:flex;gap:14px;margin-bottom:6px;'), dc = {};
       ['kinder', 'elem'].forEach(function (d) {
@@ -237,11 +320,9 @@
       var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button';
       var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = function () { formBox.textContent = ''; };
       sv.onclick = function () {
-        var out = { title: f.title.value.trim(), start: f.start.value, end: f.end.value, place: f.place.value.trim(), owner: f.owner.value.trim(), note: f.note.value.trim(), updatedBy: user.name, updatedAt: Date.now() };
+        var out = { title: f.title.value.trim(), start: selStart, end: (selEnd && selEnd !== selStart) ? selEnd : '', place: f.place.value.trim(), owner: f.owner.value.trim(), note: f.note.value.trim(), updatedBy: user.name, updatedAt: Date.now() };
         if (!out.title) { alert('행사명을 입력하세요.'); return; }
-        if (!out.start) { alert('시작 날짜를 선택하세요.'); return; }
-        if (out.end && out.end < out.start) { alert('끝 날짜가 시작 날짜보다 빠릅니다.'); return; }
-        if (!out.end || out.end === out.start) out.end = '';
+        if (!out.start) { alert('달력에서 날짜를 선택하세요.'); return; }
         out.divs = {}; ['kinder', 'elem'].forEach(function (d) { if (dc[d].checked) out.divs[d] = 1; });
         if (!out.divs.kinder && !out.divs.elem) { alert('유치부 또는 초등부를 하나 이상 선택하세요.'); return; }
         out.checklist = rows.filter(function (o) { return o.i.value.trim(); }).map(function (o) { return { t: o.i.value.trim(), d: o.d }; });

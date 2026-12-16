@@ -169,31 +169,79 @@
 /* 박스 헤더 줄: 제목 + 배지 */
 .ch-wk-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 .ch-wk-h > .ch-wk-t { margin-bottom: 0; }
-/* ===== 유초등부 첫 화면: 메뉴 4개 1열 세로(1×4) ===== */
-.ch-menu { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(76px, 1fr); gap: 10px; margin-top: 2px; min-height: min(calc(100dvh - 150px), 620px); }
+/* ===== 유초등부 첫 화면: 메뉴 5개 1열 세로(1×5) · 글씨 큼직하게 ===== */
+.ch-menu { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(76px, 1fr); gap: 10px; margin-top: 2px; min-height: min(calc(100dvh - 130px), 660px); }
 .ch-menu-item { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; padding: 12px 16px; border-radius: 14px; border: 2px solid #93c5fd; background: linear-gradient(135deg, #f8fbff, #eaf2ff); color: #1e40af; text-align: left; cursor: pointer; font-family: inherit; box-shadow: 0 2px 8px rgba(37,99,235,.10); transition: transform .12s, box-shadow .12s; }
 .ch-menu-item:active { transform: scale(.99); }
-.ch-menu-item .ic { flex: 0 0 auto; font-size: 30px; line-height: 1; }
-.ch-menu-item .tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.ch-menu-item .nm { font-size: 19px; font-weight: 800; letter-spacing: -.2px; word-break: keep-all; }
-.ch-menu-item .sub { font-size: 12.5px; font-weight: 500; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ch-menu-item .go { flex: 0 0 auto; font-size: 26px; font-weight: 700; line-height: 1; opacity: .5; }
+.ch-menu-item .ic { flex: 0 0 auto; font-size: 36px; line-height: 1; }
+.ch-menu-item .tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ch-menu-item .nm { font-size: 22px; font-weight: 800; letter-spacing: -.2px; word-break: keep-all; line-height: 1.2; }
+.ch-menu-item .sub { font-size: 14px; font-weight: 500; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-menu-item .go { flex: 0 0 auto; font-size: 28px; font-weight: 700; line-height: 1; opacity: .5; }
 .ch-menu-item.event { border-color: #fcd34d; background: linear-gradient(135deg, #fffdf5, #fef9c3); color: #a16207; }
 .ch-menu-item.event .sub { color: #a16207; opacity: .85; }
 .ch-menu-item.student { border-color: #86efac; background: linear-gradient(135deg, #f7fffb, #dcfce7); color: #15803d; }
 .ch-menu-item.student .sub { color: #15803d; opacity: .85; }
+.ch-menu-item.teacher { border-color: #f9a8d4; background: linear-gradient(135deg, #fff8fc, #fce7f3); color: #9d174d; }
+.ch-menu-item.teacher .sub { color: #9d174d; opacity: .85; }
 .ch-menu-item.acct { border-color: #c4b5fd; background: linear-gradient(135deg, #fbf8ff, #ede9fe); color: #6d28d9; }
 .ch-menu-item.acct .sub { color: #6d28d9; opacity: .85; }
 .ch-menu-item.locked { opacity: .6; }
 @media (max-width: 600px) {
-  .ch-menu { gap: 8px; min-height: min(calc(100dvh - 128px), 600px); }
+  .ch-menu { gap: 8px; min-height: min(calc(100dvh - 108px), 720px); }
   .ch-menu-item { gap: 10px; padding: 10px 12px; }
-  .ch-menu-item .ic { font-size: 32px; }
-  .ch-menu-item .nm { font-size: 18px; }
-  .ch-menu-item .sub { font-size: 11.5px; }
-  .ch-menu-item .go { font-size: 22px; }
+  .ch-menu-item .ic { font-size: 36px; }
+  .ch-menu-item .nm { font-size: 21px; }
+  .ch-menu-item .sub { font-size: 13px; }
+  .ch-menu-item .go { font-size: 24px; }
 }
-@media (min-width: 601px) { .ch-menu { min-height: min(calc(100dvh - 170px), 560px); } }
+@media (min-width: 601px) { .ch-menu { min-height: min(calc(100dvh - 150px), 600px); } }
+
+/* ===== 행사관리: 참가자 체크·수정·복사·삭제 한 줄 + 기간 달력 선택기 ===== */
+.ch-wrap .ch-ev-acts { display: grid; grid-template-columns: 1.75fr 1fr 1fr 1fr; gap: 4px; margin-top: 8px; }
+.ch-wrap .ch-ev-acts .ch-btn { width: 100%; min-height: 36px; padding: 4px 2px; font-size: 13px; white-space: nowrap; overflow: hidden; }
+.ch-wrap .ch-ev-acts .ch-btn.only { grid-column: 1 / -1; }
+.ch-ev-cal { border: 1px solid #bfdbfe; border-radius: 10px; padding: 8px; background: #fff; margin-bottom: 8px; }
+.ch-ev-cal-hd { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+.ch-ev-cal-hd b { font-size: 15px; color: #1e3a8a; }
+.ch-ev-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.ch-ev-dow { text-align: center; font-size: 12px; font-weight: 700; padding: 2px 0; }
+.ch-ev-day { min-height: 38px; border: 1px solid #e2e8f0; border-radius: 7px; background: #fff; font-family: inherit; font-size: 14px; font-weight: 600; color: #334155; cursor: pointer; padding: 0; }
+.ch-ev-day.in { background: #dbeafe; border-color: #93c5fd; color: #1e3a8a; }
+.ch-ev-day.edge { background: #2563eb; border-color: #1d4ed8; color: #fff; }
+.ch-ev-day.today { box-shadow: inset 0 0 0 2px #f59e0b; }
+.ch-ev-day:disabled { opacity: .35; cursor: default; }
+.ch-ev-range { font-size: 14px; font-weight: 700; color: #1d4ed8; margin: 0 0 6px; }
+
+/* ===== 교사 출석체크 ===== */
+.ch-wrap .ch-tchr-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; }
+.ch-wrap .ch-tchr-tabs .ch-btn { min-height: 36px; padding: 4px 0; font-size: 13.5px; line-height: 1.2; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 3px; overflow: hidden; }
+.ch-wrap .ch-tchr-tabs .ch-btn .ic { font-size: 14px; line-height: 1; }
+.ch-tchr-day { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+.ch-tchr-dept { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+.ch-wrap .ch-tchr-day .ch-btn, .ch-wrap .ch-tchr-dept .ch-btn { min-height: 36px; padding: 4px 2px; font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+.ch-wrap .ch-tchr-day .ch-btn { font-size: 14px; }
+.ch-tchr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 8px; }
+.ch-tchr-card { border: 2px solid #e2e8f0; border-radius: 10px; padding: 8px; background: #fff; }
+.ch-tchr-card.p { border-color: #16a34a; background: #f0fdf4; }
+.ch-tchr-card.l { border-color: #f59e0b; background: #fffbeb; }
+.ch-tchr-card.a { border-color: #ef4444; background: #fef2f2; }
+.ch-tchr-card .nm { font-size: 16px; font-weight: 800; color: #1e293b; }
+.ch-tchr-card .gr { font-size: 13px; color: #64748b; font-weight: 600; }
+.ch-tchr-st { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 6px; }
+.ch-wrap .ch-tchr-st .ch-btn { min-height: 36px; padding: 4px 2px; font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+.ch-wrap .ch-tchr-st .ch-btn.on-p { background: #16a34a; border-color: #15803d; color: #fff; }
+.ch-wrap .ch-tchr-st .ch-btn.on-l { background: #f59e0b; border-color: #d97706; color: #fff; }
+.ch-wrap .ch-tchr-st .ch-btn.on-a { background: #dc2626; border-color: #b91c1c; color: #fff; }
+.ch-tchr-why { width: 100%; margin: 5px 0 0; box-sizing: border-box; height: 32px; min-height: 0; padding: 0 8px; font-size: 13px; border-radius: 7px; }
+.ch-tchr-badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 999px; margin-left: 4px; }
+.ch-tchr-tb { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ch-tchr-tb th { border: 1px solid #bfdbfe; background: #eaf2ff; color: #1e3a8a; padding: 5px 4px; white-space: nowrap; font-size: 12.5px; }
+.ch-tchr-tb td { border: 1px solid #e2e8f0; padding: 5px 4px; text-align: center; font-size: 13px; }
+.ch-tchr-tb td.nm { text-align: left; font-weight: 700; white-space: nowrap; }
+@media (max-width: 420px) {
+  .ch-wrap .ch-tchr-tabs .ch-btn .ic { display: none; }
+}
 
 /* 출석체크 상단 버튼 줄(전원 출석·초기화·제외일) 한 줄 유지 */
 .ch-att-acts { flex-wrap: wrap; }
