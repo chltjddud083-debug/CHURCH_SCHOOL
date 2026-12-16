@@ -720,6 +720,10 @@ img.photo-missing {
 .btn-report-action:active {
   opacity: 0.9;
 }
+/* 작은 화면 전용 「확대해서 보기」 토글 (데스크톱에서는 숨김) */
+.sheet-zoom-toggle {
+  display: none;
+}
 
 .report-sheet-wrapper {
   background-color: #fff;
@@ -1430,7 +1434,16 @@ body.viewer-mode .status-badge-btn { pointer-events: none; }
 .footer-logo-wrap{text-align:center;margin-top:30px}.footer-logo{height:60px;max-width:90%;width:auto;display:inline-block}
 @media screen and (max-width: 820px) {
   .container { padding: 8px !important; max-width: 100% !important; }
-  .sheet-scroll-container { overflow-x: hidden !important; }
+  /* zoom 미지원 브라우저에서도 잘리지 않도록 overflow-x 는 기본(auto)대로 두고, 확대 상태에서 가로 스크롤을 허용한다 */
+  .sheet-scroll-container.sheet-zoomed { overflow-x: auto; }
+  .sheet-zoom-toggle {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    width: 100%; min-height: 44px; padding: 0 12px;
+    border: 1px solid var(--accent-color); border-radius: 8px;
+    background: #FFFFFF; color: var(--accent-color);
+    font-size: 13px; font-weight: 700; text-align: center;
+  }
+  .sheet-zoom-toggle[aria-pressed="true"] { background: var(--accent-color); color: #FFFFFF; }
   .report-sheet-wrapper { width: 794px !important; min-width: 794px !important; max-width: none !important; transform-origin: top left; }
   .month-summary-grid { font-size: 12px; }
   .month-summary-grid span { white-space: normal; line-height: 1.35; word-break: keep-all; }

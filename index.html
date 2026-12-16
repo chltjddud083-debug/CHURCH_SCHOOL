@@ -178,6 +178,7 @@
         <button type="button" class="btn-report-action excel" onclick="downloadVoucherExcelXml()"> 지출결의서 엑셀 저장</button>
         <button type="button" class="btn-report-action print" onclick="printCurrentView('지출결의서')">️ 지출결의서 인쇄 / PDF 저장</button>
       </div>
+      <button type="button" class="sheet-zoom-toggle no-print" aria-pressed="false" onclick="toggleSheetZoom()">🔍 확대해서 보기</button>
     </div>
 
     <div class="voucher-setting-card no-print">
@@ -296,6 +297,7 @@
         <button type="button" class="btn-report-action excel" onclick="downloadExcelXml()"> 결산보고서 엑셀 저장</button>
         <button type="button" class="btn-report-action print" onclick="printCurrentView('결산보고서')">️ 결산보고서 인쇄 / PDF 저장</button>
       </div>
+      <button type="button" class="sheet-zoom-toggle no-print" aria-pressed="false" onclick="toggleSheetZoom()">🔍 확대해서 보기</button>
     </div>
 
     <div class="sheet-scroll-container">
@@ -382,6 +384,7 @@
         <button type="button" class="btn-report-action excel" onclick="downloadReceiptsExcelXml()"> 영수증 증빙 엑셀 저장 (.xls)</button>
         <button type="button" class="btn-report-action print" onclick="printCurrentView('영수증증빙')">️ 영수증 증빙 인쇄 / PDF 저장</button>
       </div>
+      <button type="button" class="sheet-zoom-toggle no-print" aria-pressed="false" onclick="toggleSheetZoom()">🔍 확대해서 보기</button>
     </div>
 
     <div class="sheet-scroll-container">
@@ -483,7 +486,7 @@ window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault()
 <script src="overview.js?v=1210-65"></script>
 <script src="hub.js?v=1210-65"></script>
 <script src="accounting.js?v=1210-65"></script>
-<script src="page-fit.js?v=1210-65"></script>
+<script src="page-fit.js?v=1210-66"></script>
 <script src="accounting-extras.js?v=1210-65"></script>
 <script src="portal-bar.js?v=1210-65"></script>
 </body>
