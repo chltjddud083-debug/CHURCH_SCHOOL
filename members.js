@@ -9,6 +9,7 @@
   function membersView(body, me) {
     body.appendChild(el('div', 'font-weight:700;color:#334155;margin-bottom:6px;', '회원 목록 및 권한 부여'));
     body.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:10px;', '수정 권한을 주일 교회학교 / 행사관리 / 학생관리 / 교사 출석체크 / 교회학교 회계(부서별) 5가지로 나눠 지정합니다. 기능 권한이 "보기만"이면 열람만 가능합니다. 회계는 "접근 불가"면 들어갈 수 없고, "보기"는 열람만, "수정 가능"은 수정까지 가능합니다. 변경은 즉시 저장됩니다.'));
+    body.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:10px;', '부서(유치부·초등부)를 바꾸면 그 회원의 다음 화면부터 바뀐 부서 기준으로 열리고, 부서별 공지는 바뀐 부서 것만 보입니다.'));
     var bk = el('div', 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;');
     var bb = el('button', '', '💾 전체 데이터 백업 다운로드', 'ch-btn primary'); bb.type = 'button';
     var bs = el('span', 'font-size:12.5px;color:#64748b;', '모든 데이터를 JSON 파일 하나로 저장합니다 (비밀번호 정보 제외, 회계 사진 제외).');
@@ -90,6 +91,29 @@
     }
     var list = el('div', '', '불러오는 중...');
     body.appendChild(list);
+    /* 회원 부서 변경 — 유치부 / 초등부 / 중고등부. 저장하면 그 회원의 다음 화면부터 바뀐 부서 기준으로 동작한다. */
+    var DEPT_OPTS = ['유치부', '초등부', '중고등부'];
+    function memberDeptSel(k, r, me) {
+      var s = el('select', 'padding:4px;');
+      var opts = DEPT_OPTS.slice();
+      if (r.dept && opts.indexOf(r.dept) < 0) opts.push(r.dept);
+      if (!r.dept) { var o0 = document.createElement('option'); o0.value = ''; o0.textContent = '미지정'; s.appendChild(o0); }
+      opts.forEach(function (d) { var o = document.createElement('option'); o.value = d; o.textContent = d; s.appendChild(o); });
+      s.value = r.dept || '';
+      s.onchange = function () {
+        var v = s.value;
+        if (!v || v === r.dept) return;
+        s.disabled = true;
+        api('/' + k, 'PATCH', { dept: v }).then(function () {
+          r.dept = v; s.disabled = false; s.style.background = '#dcfce7';
+          if (k === me.key) setSession(k, { name: r.name, role: r.role, perms: r.perms, dept: v });
+        }).catch(function (e) {
+          s.disabled = false; s.value = r.dept || '';
+          alert('부서 저장 실패: ' + e.message);
+        });
+      };
+      return s;
+    }
     api('', 'GET').then(function (all) {
       list.textContent = '';
       var keys = Object.keys(all || {}).sort(function (a, b) { return (all[a].createdAt || 0) - (all[b].createdAt || 0); });
@@ -98,14 +122,14 @@
       var t = document.createElement('table');
       t.style.cssText = 'width:100%;border-collapse:collapse;font-size:13px;';
       var hr = document.createElement('tr');
-      ['이름', '신청부서', '가입일', '주일 교회학교', '행사관리', '학생관리', '교사 출석체크', '회계 유초등부', '회계 중고등부', '구분', '관리'].forEach(function (h) { hr.appendChild(el('th', 'border-bottom:2px solid #e2e8f0;padding:6px;text-align:left;white-space:nowrap;', h)); });
+      ['이름', '부서', '가입일', '주일 교회학교', '행사관리', '학생관리', '교사 출석체크', '회계 유초등부', '회계 중고등부', '구분', '관리'].forEach(function (h) { hr.appendChild(el('th', 'border-bottom:2px solid #e2e8f0;padding:6px;text-align:left;white-space:nowrap;', h)); });
       t.appendChild(hr);
       keys.forEach(function (k) {
         var r = all[k]; if (!r) return;
         var self = k === me.key;
         var tr = document.createElement('tr');
         function td(node) { var c = el('td', 'border-bottom:1px solid #f1f5f9;padding:6px;white-space:nowrap;'); if (typeof node === 'string') c.textContent = node; else c.appendChild(node); tr.appendChild(c); return c; }
-        td(r.name || '-'); td(r.dept || '-');
+        td(r.name || '-'); td(memberDeptSel(k, r, me));
         td(r.createdAt ? new Date(r.createdAt).toLocaleDateString('ko-KR') : '-');
         function featSel(f) {
           var s = el('select', 'padding:4px;');

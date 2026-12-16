@@ -159,8 +159,8 @@
   if (!u0) return;
   C.api('/' + u0.key, 'GET').then(function (rec) {
     if (!rec) { window.logoutUser(); return; }
-    var before = JSON.stringify([u0.role, u0.perms]);
+    var before = JSON.stringify([u0.role, u0.perms, u0.dept]);
     C.setSession(u0.key, rec);
-    if (JSON.stringify([rec.role || 'user', rec.perms || {}]) !== before) hubView();
+    if (JSON.stringify([rec.role || 'user', rec.perms || {}, rec.dept || '']) !== before) hubView();
   }).catch(function () {});
 })();
