@@ -475,13 +475,13 @@ function pwDialog(title, labels) {
 }
 
 let canEdit = permOf(CUR_USER, DEPT) === 'edit';
-let isAdmin = canEdit && sessionStorage.getItem('church_admin_off') !== DEPT;
+// 보기 전용 전환 버튼 없이 권한으로 자동 결정한다: 관리자·수정 권한은 수정 모드, 보기 권한만 있으면 보기 전용
+let isAdmin = canEdit;
 let remoteLoaded = false;
-const MASTER_RESET_CODE = '0833';
 
 window.guardRestore = async function() {
   if (isAdmin) return true;
-  showToast('보기 전용 모드입니다. 관리자 모드로 로그인하세요.');
+  showToast('보기 전용 상태입니다. 수정 권한이 있는 계정만 변경할 수 있습니다.');
   return false;
 };
 
@@ -489,104 +489,22 @@ let importUnlocked = false;
 window.guardImportClick = function(ev) {
   if (isAdmin) return true;
   ev.preventDefault();
-  showToast('보기 전용 모드입니다. 관리자 모드로 로그인하세요.');
+  showToast('보기 전용 상태입니다. 수정 권한이 있는 계정만 변경할 수 있습니다.');
   return false;
 };
 
 function applyAdminMode() {
-  try { if (isAdmin || !canEdit) sessionStorage.removeItem('church_admin_off'); else sessionStorage.setItem('church_admin_off', DEPT); } catch (e) {}
   document.body.classList.toggle('viewer-mode', !isAdmin);
   ['vBankName', 'vAccountHolder', 'vAccountNum', 'vClaimantInput'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.disabled = !isAdmin;
   });
-  const btn = document.getElementById('adminModeBtn');
-  if (btn) {
-    const iconText = !canEdit ? '🔒' : (isAdmin ? '👁' : '✏️');
-    const labelText = !canEdit ? '수정 권한 없음' : (isAdmin ? '보기 전용' : '수정 모드 켜기');
-    const titleText = !canEdit ? '수정 권한 없음' : (isAdmin ? '보기 전용으로 전환' : '수정 모드 켜기');
-    btn.innerHTML = '';
-    const ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = iconText;
-    const lb = document.createElement('span'); lb.className = 'lbl'; lb.textContent = labelText;
-    btn.appendChild(ic);
-    btn.appendChild(lb);
-    btn.title = titleText;
-    btn.setAttribute('aria-label', titleText);
-  }
   const badge = document.getElementById('modeBadge');
-  if (badge) { badge.textContent = (isAdmin ? '[수정 모드]' : '[보기 전용]') + ' · ' + (CUR_USER ? CUR_USER.name : '비로그인'); var vs = document.createElement('span'); vs.className = 'mode-ver'; vs.textContent = ' · v1217-23'; badge.appendChild(vs); }
+  if (badge) { badge.textContent = (isAdmin ? '[수정 모드]' : '[보기 전용]') + ' · ' + (CUR_USER ? CUR_USER.name : '비로그인'); var vs = document.createElement('span'); vs.className = 'mode-ver'; vs.textContent = ' · v1217-25'; badge.appendChild(vs); }
 }
 
-window.toggleAdminMode = async function() {
-  if (isAdmin) {
-    isAdmin = false;
-    applyAdminMode();
-    showToast('보기 전용 모드로 전환되었습니다.');
-    return;
-  }
-  if (!canEdit) {
-    if (!CUR_USER) { if (confirm('수정하려면 로그인이 필요합니다. 로그인 화면으로 이동할까요?')) window.goLogin(); }
-    else showToast('수정 권한이 없습니다. 관리자에게 권한을 요청하세요.');
-    return;
-  }
-  const v = await pwDialog('수정 모드 - ' + CUR_USER.name + ' 님의 비밀번호를 입력하세요', ['비밀번호']);
-  if (!v) return;
-  try {
-    const r = await fetch(`${FIREBASE_DB_URL}/church_users/${CUR_USER.key}.json?_=${Date.now()}`, { cache: 'no-store' });
-    const rec = await r.json();
-    if (!rec || sha256(rec.salt + v[0]) !== rec.hash) { alert('비밀번호가 올바르지 않습니다.'); return; }
-  } catch (e) { alert('서버 확인에 실패했습니다. 잠시 후 다시 시도하세요.'); return; }
-  isAdmin = true;
-  applyAdminMode();
-  showToast('수정 모드로 전환되었습니다.');
-};
-
-const _oldToggleAdminMode = async function() {
-  if (isAdmin) {
-    isAdmin = false;
-    applyAdminMode();
-    showToast('보기 전용 모드로 전환되었습니다.');
-    return;
-  }
-  if (!restorePw) {
-    if (!remoteLoaded) { showToast('서버 연결 확인 중입니다. 잠시 후 다시 시도하세요.'); return; }
-    const v = await pwDialog('관리자 비밀번호를 처음 설정합니다', ['새 비밀번호', '새 비밀번호 확인']);
-    if (!v) return;
-    if (!v[0] || v[0] !== v[1]) { alert('비밀번호가 비어 있거나 확인이 일치하지 않습니다.'); return; }
-    const salt = Math.random().toString(36).slice(2) + Date.now().toString(36);
-    restorePw = { salt, hash: sha256(salt + v[0]) };
-    try { localStorage.setItem(PW_KEY, JSON.stringify(restorePw)); } catch (e) {}
-    isAdmin = true;
-    applyAdminMode();
-    markDirty();
-    saveToFirebase();
-    showToast('관리자 비밀번호가 설정되었습니다. 관리자 모드입니다.');
-    return;
-  }
-  const v = await pwDialog('관리자 비밀번호를 입력하세요 (분실 시 초기화 코드 입력)', ['비밀번호 또는 초기화 코드']);
-  if (!v) return;
-  if (v[0] === MASTER_RESET_CODE) {
-    const nv = await pwDialog('초기화 완료 - 새 관리자 비밀번호 설정', ['새 비밀번호', '새 비밀번호 확인']);
-    if (!nv) return;
-    if (!nv[0] || nv[0] !== nv[1]) { alert('비밀번호가 비어 있거나 확인이 일치하지 않습니다.'); return; }
-    const salt = Math.random().toString(36).slice(2) + Date.now().toString(36);
-    restorePw = { salt, hash: sha256(salt + nv[0]) };
-    try { localStorage.setItem(PW_KEY, JSON.stringify(restorePw)); } catch (e) {}
-    isAdmin = true;
-    applyAdminMode();
-    markDirty();
-    saveToFirebase();
-    showToast('비밀번호가 초기화되고 새로 설정되었습니다. 관리자 모드입니다.');
-    return;
-  }
-  if (sha256(restorePw.salt + v[0]) !== restorePw.hash) { alert('비밀번호가 올바르지 않습니다.'); return; }
-  isAdmin = true;
-  applyAdminMode();
-  showToast('관리자 모드로 전환되었습니다.');
-};
-
 window.setRestorePassword = async function() {
-  if (!isAdmin) { showToast('보기 전용 모드입니다. 관리자 모드로 로그인하세요.'); return; }
+  if (!isAdmin) { showToast('보기 전용 상태입니다. 수정 권한이 있는 계정만 변경할 수 있습니다.'); return; }
   const cur = await pwDialog('현재 관리자 비밀번호', ['비밀번호']);
   if (!cur) return;
   if (sha256(restorePw.salt + cur[0]) !== restorePw.hash) { alert('비밀번호가 올바르지 않습니다.'); return; }
@@ -2362,7 +2280,7 @@ window.toggleSubExpenseStatus = function(id) {
 // 목록 배지를 눌러 수정 화면에 들어가지 않고 바로 송금완료 ↔ 미송금을 바꿔 저장한다
 window.toggleExpenseStatus = function(expId, ev) {
   if (ev && ev.stopPropagation) ev.stopPropagation();
-  if (!isAdmin) { showToast('보기 전용 모드입니다. 관리자 모드로 로그인하세요.'); return; }
+  if (!isAdmin) { showToast('보기 전용 상태입니다. 수정 권한이 있는 계정만 변경할 수 있습니다.'); return; }
   const item = state.expenses.find(e => e.id === expId);
   if (!item) return;
   if (item.status === 'self') {
@@ -3765,7 +3683,7 @@ renderCategoryListView();
   if (typeof original !== 'function') return;
   window[name] = function(...args) {
     if (!isAdmin) {
-      showToast('보기 전용 모드입니다. 관리자 모드로 로그인하세요.');
+      showToast('보기 전용 상태입니다. 수정 권한이 있는 계정만 변경할 수 있습니다.');
       return;
     }
     return original.apply(this, args);
