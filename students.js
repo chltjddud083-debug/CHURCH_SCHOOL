@@ -84,7 +84,7 @@
     var stu = {}, att = {}, tal = {}, rsn = {}, off = {};
     /* 반 중심 구조: 교사(tid)·반(cid) 명단. 못 읽어도 화면은 기존처럼 동작한다 */
     var teachers = {}, classes = {}, myCids = [];
-    var wk = sundayOf(fmt(new Date())), tab = 'att', fGrade = '', fTeacher = '', cMode = 'y', cYear = new Date().getFullYear(), cQ = Math.floor(new Date().getMonth() / 3) + 1, cM = new Date().getMonth() + 1, showSet = false, selId = '', bulkOpen = false, statRsnAll = false;
+    var wk = sundayOf(fmt(new Date())), tab = 'att', fGrade = '', fPick = '', fTeacher = '', cMode = 'y', cYear = new Date().getFullYear(), cQ = Math.floor(new Date().getMonth() / 3) + 1, cM = new Date().getMonth() + 1, showSet = false, selId = '', bulkOpen = false, statRsnAll = false;
     /* 달란트 현황: 합산 기간(반기 단위 기본)과 정렬 기준. 반기 날짜는 기간 설정(church_talper_*)에서 온다 */
     var PP = 'church_talper_' + div;
     var rkSort = 'grade', rkFrom = '', rkTo = '', perCfg = null;
@@ -95,10 +95,9 @@
 
     body.appendChild(el('div', '', '학생관리 · ' + NAMES[div], 'ch-h2'));
     var tabs = el('div', '', undefined, 'ch-stu-tabs');
-    var brief = el('div', '', undefined, 'ch-stu-brief');
     var filt = el('div', 'display:flex;flex-direction:column;gap:6px;margin-bottom:8px;');
     var main = el('div', '', '불러오는 중...');
-    body.appendChild(tabs); body.appendChild(brief); body.appendChild(filt); body.appendChild(main);
+    body.appendChild(tabs); body.appendChild(filt); body.appendChild(main);
 
     /* 반기 기간 설정: 읽기 권한이 없어도 화면이 멈추지 않게 실패는 null(기본값)로 넘긴다 */
     function loadPer() { return req(PP, 'GET').catch(function () { return null; }); }
@@ -145,7 +144,7 @@
     }
     function visible() {
       return allIds().filter(function (id) {
-        return (!fGrade || stu[id].grade === fGrade) && (!fTeacher || stu[id].teacher === fTeacher);
+        return pickMatch(id) && (!fTeacher || stu[id].teacher === fTeacher);
       }).sort(function (a, b) {
         var ga = stu[a].grade || '', gb = stu[b].grade || '';
         if (ga !== gb) { if (!ga) return 1; if (!gb) return -1; return ga.localeCompare(gb, 'ko', { numeric: true }); }
@@ -210,86 +209,113 @@
         tabs.appendChild(b);
       });
     }
-    /* 이번 주 생일 · 3주 이상 결석 — 요약 바 (첫 화면에서 뜯어온 내용) */
+    /* 이번 주 생일: 예전 상단 요약 바 대신 이름 옆에 🎂 로 표시한다 */
+    var bdMap = {};
     function weekBirthdays() {
-      var d = new Date(), mk = fmt(new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7))), out = [];
+      var d = new Date(), mk = fmt(new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7))), out = {};
       allIds().forEach(function (id) {
         var s = stu[id].birth; if (!s) return;
         var p = String(s).split('-'); if (p.length < 3) return;
         for (var i = 0; i < 7; i++) {
           var k = addDays(mk, i), dd = parse(k);
-          if (dd.getMonth() + 1 === +p[1] && dd.getDate() === +p[2]) { out.push({ id: id, d: k, md: (+p[1]) + '/' + (+p[2]) }); break; }
+          if (dd.getMonth() + 1 === +p[1] && dd.getDate() === +p[2]) { out[id] = (+p[1]) + '/' + (+p[2]); break; }
         }
       });
-      return out.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+      return out;
     }
-    function absentNow() {
-      var s0 = sundayOf(fmt(new Date()));
-      return allIds().filter(function (id) { return !away(id, s0); })
-        .map(function (id) { return { id: id, n: absentWeeks(id, s0) }; })
-        .filter(function (x) { return x.n >= 3; }).sort(function (a, b) { return b.n - a.n; });
+    /* 이름이 들어가는 자리 뒤에 붙이는 🎂 (이번 주 생일이 아니면 null) */
+    function bdBadge(id) {
+      var md = bdMap[id]; if (!md) return null;
+      var b = el('span', 'margin-left:3px;font-size:12px;', '🎂', 'ch-bday');
+      b.title = '이번 주 생일 (' + md + ')';
+      return b;
     }
-    function briefChip(cls, label, items) {
-      var c = el('div', '', undefined, 'ch-brief ' + cls);
-      c.appendChild(el('span', '', label, 'lb'));
-      if (!items.length) c.appendChild(el('span', '', '없음', 'none'));
-      items.forEach(function (it) {
-        var b = el('button', '', it.text, 'who'); b.type = 'button'; b.title = '학생 정보 보기';
-        b.onclick = function () { showStu(it.id); };
-        c.appendChild(b);
+    /* ---- 반(학년) 고르기: 실제 반(cid)을 먼저, 반이 없는 예전 학생은 학년 글자 ---- */
+    function pickMatch(id) {
+      if (!fPick) return true;
+      var s = stu[id] || {}, cid = C.cls ? C.cls.ofStudent(classes, s, div) : '';
+      if (fPick.indexOf('c:') === 0) return cid === fPick.slice(2);
+      return !cid && (s.grade || '') === fPick.slice(2);
+    }
+    function fLabel() {
+      if (!fPick) return '';
+      if (fPick.indexOf('c:') === 0) return C.cls.nameOf(classes, fPick.slice(2)) || '';
+      return fPick.slice(2);
+    }
+    function clsOptions() {
+      var out = [];
+      (C.cls ? C.cls.list(classes, div) : []).forEach(function (c) {
+        var n = 0; allIds().forEach(function (id) { if (C.cls.ofStudent(classes, stu[id], div) === c.cid) n++; });
+        if (n) out.push({ v: 'c:' + c.cid, t: c.name });
       });
-      return c;
+      var gs = {};
+      allIds().forEach(function (id) {
+        var s = stu[id]; var cid = C.cls ? C.cls.ofStudent(classes, s, div) : '';
+        if (!cid && s.grade) gs[s.grade] = 1;
+      });
+      Object.keys(gs).sort(function (a, b) { return a.localeCompare(b, 'ko', { numeric: true }); }).forEach(function (g) { out.push({ v: 'g:' + g, t: g }); });
+      return out;
     }
-    function drawBrief() {
-      brief.textContent = '';
-      if (!allIds().length) return;
-      brief.appendChild(briefChip('bd', '🎂 이번 주 생일', weekBirthdays().map(function (x) { return { id: x.id, text: stu[x.id].name + ' ' + x.md }; })));
-      brief.appendChild(briefChip('ab', '❗ 3주 이상 결석', absentNow().map(function (x) { return { id: x.id, text: stu[x.id].name + ' ' + x.n + '주' }; })));
-    }
-    function sel(label, vals, cur, set) {
-      var s = el('select', 'flex:1 1 0;min-width:0;height:32px;margin:0;padding:0 6px;font-size:13px;', undefined, 'ch-input');
-      var o = el('option', '', label); o.value = ''; s.appendChild(o);
-      vals.forEach(function (v) { var x = el('option', '', v); x.value = v; s.appendChild(x); });
-      s.value = cur; s.onchange = function () { set(s.value); draw(); };
+    /* 반 고르는 셀렉트 — 기능 줄(서브탭 바로 밑)의 오른쪽 끝에 놓는다 */
+    function classSel() {
+      var opts = clsOptions();
+      if (fPick && !opts.some(function (o) { return o.v === fPick; })) fPick = '';
+      var s = el('select', 'height:32px;margin:0;padding:0 6px;font-size:12.5px;', undefined, 'ch-input ch-stu-pick');
+      var o0 = el('option', '', '전체 반'); o0.value = ''; s.appendChild(o0);
+      opts.forEach(function (o) { var x = el('option', '', o.t); x.value = o.v; s.appendChild(x); });
+      s.value = fPick; s.title = '반(학년) 골라 보기';
+      s.onchange = function () { fPick = s.value; draw(); };
       return s;
     }
     function drawFilter() {
       filt.textContent = '';
-      /* 담당 교사 검색은 없앴다 — 학년(반) 검색만. 달란트 지급 탭에서는 학년 검색을 표 머리("달란트 지급"과 "⚙ 항목 설정" 사이)로 옮긴다 */
-      var fa = el('div', 'display:flex;gap:6px;min-width:0;'); filt.appendChild(fa);
-      var fnav = el('div', '', undefined, 'ch-stu-nav'); fnav.style.display = ((tab === 'att' || tab === 'tal') ? 'flex' : 'none'); filt.appendChild(fnav);
-      if (tab !== 'tal') fa.appendChild(sel('전체 학년(반)', uniq('grade'), fGrade, function (v) { fGrade = v; }));
+      var cs = classSel();
+      /* 출석체크 · 달란트 지급: 왼쪽 버튼 / 가운데 주일 날짜(요일까지) / 오른쪽 반 고르기 */
       if (tab === 'att' || tab === 'tal') {
-        var p = el('button', '', '◀', 'ch-btn sm'); p.type = 'button'; p.title = '이전 주'; p.onclick = function () { wk = addDays(wk, -7); draw(); };
-        var d = el('input', 'height:32px;margin:0;padding:0 6px;font-size:13px;', undefined, 'ch-input'); d.type = 'date'; d.value = wk; d.style.minWidth = '0';
-        d.onchange = function () { if (d.value) { wk = sundayOf(d.value); draw(); } };
-        var n = el('button', '', '▶', 'ch-btn sm'); n.type = 'button'; n.title = '다음 주'; n.onclick = function () { wk = addDays(wk, 7); draw(); };
-        var t = el('button', '', '이번 주', 'ch-btn sm'); t.type = 'button'; t.onclick = function () { wk = sundayOf(fmt(new Date())); draw(); };
-        [p, d, n, t].forEach(function (x) { x.style.height = '32px'; x.style.margin = '0'; x.style.minHeight = '0'; x.style.flex = x === d ? '1 1 auto' : '0 0 auto'; x.style.minWidth = x === d ? '0' : ''; fnav.appendChild(x); });
+        var left = null;
+        if (tab === 'att') {
+          left = el('button', '', '이번 주로', 'ch-btn sm'); left.type = 'button';
+          left.onclick = function () { wk = sundayOf(fmt(new Date())); draw(); };
+        } else if (canEdit) {
+          left = el('button', '', '⚙ 항목 설정', 'ch-btn sm'); left.type = 'button'; left.title = '달란트 기준·항목 설정';
+          left.onclick = function () { showSet = !showSet; draw(); };
+        }
+        filt.appendChild(C.dateRow({
+          value: wk, left: left, right: cs,
+          prevTitle: '이전 주', nextTitle: '다음 주', pickTitle: '날짜를 골라 그 주일로 이동',
+          onPrev: function () { wk = addDays(wk, -7); draw(); },
+          onNext: function () { wk = addDays(wk, 7); draw(); },
+          onPick: function (v) { wk = sundayOf(v); draw(); }
+        }));
       }
-      /* 출석현황: 기간(연간·분기·월) + 기간 이동 */
+      /* 출석현황: 가운데 기간(연간·분기·월) + 좌우 이동 / 오른쪽 반 고르기. 기간 단위는 아래 줄 */
       if (tab === 'stat') {
-        var pr = el('div', 'display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;min-width:0;'); filt.appendChild(pr);
-        var segp = el('div', 'display:flex;gap:4px;flex:0 0 auto;');
+        filt.appendChild(C.dateRow({
+          label: statLabel(), right: cs,
+          prevTitle: '이전 기간', nextTitle: '다음 기간',
+          onPrev: function () { statShift(-1); }, onNext: function () { statShift(1); }
+        }));
+        var segp = el('div', 'display:flex;gap:4px;width:100%;');
         [['y', '연간'], ['q', '분기'], ['m', '월']].forEach(function (t) {
           var b = el('button', '', t[1], 'ch-btn sm' + (cMode === t[0] ? ' primary' : '')); b.type = 'button';
           b.title = t[0] === 'y' ? '올해 1~12월' : t[0] === 'q' ? '분기(3개월) 단위' : '한 달 단위';
+          b.style.flex = '1 1 0'; b.style.minWidth = '0';
           b.onclick = function () { cMode = t[0]; draw(); };
           segp.appendChild(b);
         });
-        pr.appendChild(segp);
-        var pnav = el('div', 'display:flex;gap:4px;align-items:center;flex:1 1 150px;min-width:0;justify-content:center;');
-        var sp = el('button', '', '◀', 'ch-btn sm'); sp.type = 'button'; sp.title = '이전 기간';
-        sp.onclick = function () { statShift(-1); };
-        var sn = el('button', '', '▶', 'ch-btn sm'); sn.type = 'button'; sn.title = '다음 기간';
-        sn.onclick = function () { statShift(1); };
-        pnav.appendChild(sp);
-        pnav.appendChild(el('b', 'flex:0 1 auto;min-width:96px;text-align:center;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;', statLabel()));
-        pnav.appendChild(sn);
-        pr.appendChild(pnav);
+        filt.appendChild(segp);
+      }
+      /* 달란트 현황: 오른쪽 반 고르기 (합산 기간은 바로 아래 「기간」 줄에 크게 나온다) */
+      if (tab === 'rank') {
+        ensureRange();
+        filt.appendChild(C.dateRow({ right: cs, noCenter: true }));
+      }
+      /* 학생 명단: 오른쪽 반 고르기만 */
+      if (tab === 'roster') {
+        filt.appendChild(C.dateRow({ right: cs, noCenter: true }));
       }
     }
-    function draw() { drawTabs(); drawBrief(); drawFilter(); main.textContent = ''; ({ att: drawAtt, stat: drawStat, tal: drawTal, rank: drawRank, roster: drawRoster })[tab](); }
+    function draw() { bdMap = allIds().length ? weekBirthdays() : {}; drawTabs(); drawFilter(); main.textContent = ''; ({ att: drawAtt, stat: drawStat, tal: drawTal, rank: drawRank, roster: drawRoster })[tab](); }
 
     function bars(items, max, color, onclick, h) {
       var wrap = el('div', 'display:flex;align-items:flex-end;gap:4px;height:' + (h || 110) + 'px;padding:6px 0;overflow-x:auto;');
@@ -542,7 +568,7 @@
       rows.forEach(function (x) { totT += x.r.t; totP += x.r.p; });
       var rate = totT ? Math.round(totP / totT * 100) : 0;
 
-      var sum = section('📊 ' + statLabel() + ' ' + NAMES[div] + ' 출석 현황' + (fGrade ? ' · ' + fGrade : ''));
+      var sum = section('📊 ' + statLabel() + ' ' + NAMES[div] + ' 출석 현황' + (fLabel() ? ' · ' + fLabel() : ''));
       sum.appendChild(el('div', 'font-size:26px;font-weight:800;color:var(--d-ink2,#1d4ed8);line-height:1.15;', '출석률 ' + rate + '%'));
       sum.appendChild(el('div', 'font-size:13px;color:#475569;margin-top:3px;', '체크한 주일 ' + wks.length + '회 · 출석 ' + totP + ' / 대상 ' + totT + ' · 학생 ' + rows.length + '명'));
       sum.appendChild(el('div', 'font-size:11.5px;color:#94a3b8;margin-top:2px;', '출석 제외일·장기 결석 기간은 대상에서 뺍니다.'));
@@ -603,6 +629,7 @@
           tr.onclick = function () { showStu(x.id); };
           var ntd = el('td', '', undefined, 'nm');
           ntd.appendChild(el('b', '', s.name));
+          var bdS = bdBadge(x.id); if (bdS) ntd.appendChild(bdS);
           ntd.appendChild(el('span', 'margin-left:4px;font-size:11px;opacity:.6;', '📅', 'cal-ic'));
           tr.appendChild(ntd);
           tr.appendChild(el('td', '', s.grade || ''));
@@ -760,7 +787,10 @@
         var row = el('div', 'display:flex;align-items:center;gap:6px;padding:6px 8px;margin-bottom:6px;border-radius:10px;border:2px solid ' + (on ? '#16a34a' : abw >= 3 ? '#f97316' : '#e2e8f0') + ';background:' + (on ? '#f0fdf4' : '#fff') + ';cursor:' + (canEdit ? 'pointer' : 'default') + ';');
         row.appendChild(el('div', 'font-size:18px;width:22px;text-align:center;', on ? '✅' : '⬜'));
         var info = el('div', 'flex:1;min-width:0;', undefined, 'ch-att-info');
-        info.appendChild(el('div', 'font-weight:700;font-size:15.5px;line-height:1.3;', (abw >= 3 ? '❗' : '') + (stk ? '🏅' : '') + s.name));
+        var nmRow = el('div', 'font-weight:700;font-size:15.5px;line-height:1.3;');
+        nmRow.appendChild(document.createTextNode((abw >= 3 ? '❗' : '') + (stk ? '🏅' : '') + s.name));
+        var bdB = bdBadge(id); if (bdB) nmRow.appendChild(bdB);
+        info.appendChild(nmRow);
         info.appendChild(el('div', 'font-size:13px;color:#64748b;', '누적 ' + cnt + '회' + (abw >= 3 ? ' · ' + abw + '주 결석' : '') + (stk ? ' · 개근중 ' + stk + '주' : '')));
         row.appendChild(info);
         var cbt = el('button', 'flex:0 0 auto;border:0;background:transparent;font-size:16px;padding:0 2px;cursor:pointer;', '📅'); cbt.type = 'button'; cbt.title = '개인 출석 달력';
@@ -848,18 +878,8 @@
     }
     function drawTal() {
       var ids = visible();
-      var st = null;
-      if (canEdit) {
-        st = el('button', '', '⚙ 항목 설정', 'ch-btn sm'); st.type = 'button'; st.title = '달란트 기준·항목 설정';
-        st.onclick = function () { showSet = !showSet; draw(); };
-      }
-      /* 표 머리: [학년(반) 검색] [⚙ 항목 설정] — 달란트 지급 제목 바로 오른쪽 */
-      var hdrR = el('div', '', undefined, 'ch-tal-hd');
-      var gw = el('div', 'width:104px;flex:0 0 auto;min-width:0;');
-      gw.appendChild(sel('전체 학년', uniq('grade'), fGrade, function (v) { fGrade = v; }));
-      hdrR.appendChild(gw);
-      if (canEdit) hdrR.appendChild(st);
-      var box = section('🪙 달란트 지급' + (canEdit ? '' : ' (보기 전용)'), hdrR);
+      /* 표 머리: 제목만 — 반 고르기와 ⚙ 항목 설정은 서브탭 바로 밑 기능 줄(전 탭 공통 자리)에 있다 */
+      var box = section('🪙 달란트 지급' + (canEdit ? '' : ' (보기 전용)'), null);
       if (jumpTo) {
         var jb = el('div', '', undefined, 'ch-tal-jump');
         jb.appendChild(el('span', 'flex:1;min-width:0;', '📅 ' + nice(jumpTo.s) + ' 내역을 수정합니다' +
@@ -895,6 +915,7 @@
             if (!ok) { r.className += ' tal-lock'; lockN++; }
             var nm = el('td', '', undefined, 'nm');
             nm.appendChild(document.createTextNode(stu[id].name));
+            var bdT = bdBadge(id); if (bdT) nm.appendChild(bdT);
             if (!ok) nm.appendChild(el('span', '', '🔒', 'tal-ico'));
             nm.title = stu[id].name + (ok ? '' : ' · 담당 교사나 달란트 학년 권한이 있어야 수정할 수 있습니다'); r.appendChild(nm);
             cats.forEach(function (c) {
@@ -1326,7 +1347,10 @@
         row.onclick = function () { showTalRow(r); };
         row.appendChild(el('span', '', r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank + '위', 'ch-rk-rank' + (r.rank <= 3 ? '' : ' low')));
         var nm = el('div', '', undefined, 'ch-rk-nm');
-        nm.appendChild(el('div', '', s.name || '', 'ch-rk-name'));
+        var nmLine = el('div', '', undefined, 'ch-rk-name');
+        nmLine.appendChild(document.createTextNode(s.name || ''));
+        var bdK = bdBadge(r.id); if (bdK) nmLine.appendChild(bdK);
+        nm.appendChild(nmLine);
         var sb = el('div', '', undefined, 'ch-rk-sub');
         sb.appendChild(document.createTextNode(stuCls(r.id) || '반 미지정'));
         stuTeachers(r.id).forEach(function (n, i) { sb.appendChild(document.createTextNode(i ? ', ' : ' · ')); sb.appendChild(C.nameEl(n)); });
@@ -1353,7 +1377,7 @@
       var ids = visible();
       if (canManage) {
         var ab = el('button', '', '+ 학생 추가', 'ch-btn primary'); ab.type = 'button'; ab.style.marginBottom = '10px';
-        ab.onclick = function () { form(null, { grade: fGrade, teacher: fTeacher }); };
+        ab.onclick = function () { form(null, { grade: fGrade || (/^g:/.test(fPick) ? fPick.slice(2) : ''), teacher: fTeacher, cid: /^c:/.test(fPick) ? fPick.slice(2) : '' }); };
         var tbar = el('div', '', undefined, 'ch-roster-bar');
         ab.style.marginBottom = '0'; ab.style.gridColumn = '1';
         tbar.appendChild(ab);
@@ -1505,7 +1529,9 @@
         var s = stu[id], item = el('div', '', undefined, 'ch-item ch-stu-card');
         /* 이름과 액션을 같은 줄에 (액션은 오른쪽 끝) */
         var head = el('div', 'display:flex;align-items:center;gap:8px;');
-        head.appendChild(el('div', 'flex:1;min-width:0;', s.name, 'ch-stu-nm'));
+        var nmEl = el('div', 'flex:1;min-width:0;', s.name, 'ch-stu-nm');
+        var bdR = bdBadge(id); if (bdR) nmEl.appendChild(bdR);
+        head.appendChild(nmEl);
         item.appendChild(head);
         if (s.birth) item.appendChild(el('div', '', '생일 ' + s.birth, 'ch-stu-meta'));
         if (s.phone || s.hasPhone) {

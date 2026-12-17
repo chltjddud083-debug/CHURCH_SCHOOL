@@ -649,7 +649,8 @@
 
     body.appendChild(el('div', '', D.name + ' 주일 교회학교', 'ch-h2'));
 
-    /* 주 이동: 좌우 버튼 + 화면 좌우 스와이프 */
+    /* 주 이동: 좌우 버튼 + 화면 좌우 스와이프. 아래 줄(이번 주로·날짜·수정하기)과 같은 3칸(1fr·auto·1fr) 격자라
+       좌우 버튼 폭과 날짜 위치가 두 줄에서 정확히 맞는다(가운데 정렬 대전) */
     var nav = el('div', '', undefined, 'ch-wknav');
     var prev = el('button', '', '◀ 이전 주', 'ch-btn sm'); prev.type = 'button';
     var next = el('button', '', '다음 주 ▶', 'ch-btn sm'); next.type = 'button';
@@ -661,21 +662,24 @@
     function move(n) { viewKey = addDays(viewKey, n); render(); }
 
     var bar = el('div', '', undefined, 'ch-toolbar ch-wkbar');
-    var wr1 = el('div', '', undefined, 'wr1'), wr2 = el('div', '', undefined, 'wr2');
-    bar.appendChild(wr1); bar.appendChild(wr2);
     var todayB = el('button', '', '이번 주로', 'ch-btn sm'); todayB.type = 'button';
     todayB.onclick = function () { viewKey = todayKey; render(); };
-    wr1.appendChild(todayB);
+    bar.appendChild(todayB);
+    /* 가운데: 날짜(요일까지) — 글자를 누르면 기기 날짜 선택기(같은 자리에 투명한 date input) */
+    var jumpBox = el('div', '', undefined, 'ch-drow-date ch-wkdate-in');
+    var jumpLab = el('span', '', undefined, 'ch-drow-lab');
+    jumpBox.appendChild(jumpLab);
     var jump = el('input', 'max-width:150px;', undefined, 'ch-input tb-date'); jump.type = 'date'; jump.title = '날짜를 선택해 해당 주로 이동';
+    jump.className += ' ch-drow-inp';
     jump.onchange = function () { if (jump.value) { viewKey = fmt(monday(parse(jump.value))); render(); } };
-    wr1.appendChild(jump);
-    wr1.appendChild(el('span', '', undefined, 'grow'));
+    jumpBox.appendChild(jump);
+    bar.appendChild(jumpBox);
     var ebSlot = null, ebBtn = null;
     if (canEdit) {
       var eb = el('button', '', '✏️ 수정하기', 'ch-btn primary'); eb.type = 'button';
       ebBtn = eb; eb.onclick = startEdit;
       ebSlot = el('span', '', undefined, 'eb-slot'); ebSlot.appendChild(eb);
-      wr2.appendChild(ebSlot);
+      bar.appendChild(ebSlot);
 
 
 
@@ -685,7 +689,7 @@
     } else {
       var lb = el('button', '', user ? '🔒 수정 권한 없음' : '✏️ 수정하려면 로그인', 'ch-btn sm'); lb.type = 'button';
       lb.onclick = function () { if (!user) C.authView('login'); else alert('수정 권한이 없습니다. 관리자에게 유초등부 수정 권한을 요청하세요.'); };
-      wr2.appendChild(lb);
+      bar.appendChild(lb);
     }
     body.appendChild(bar);
     var view = el('div', '', '불러오는 중...');
@@ -868,7 +872,8 @@
         else if (v === 'l') l.push(nm);
       });
       a.sort(); l.sort();
-      return a.concat(l.map(function (n) { return n + '(지각)'; }));
+      /* 지각(l)도 출석한 것으로 보고 이름만 적는다 (예전에는 '(지각)'을 붙였다) */
+      return a.concat(l);
     }
     /* 회의록 미리보기: 적은 그대로. 줄 앞의 불릿 점만 떼고 보여 준다 */
     function previewText(raw, rich) {
@@ -973,6 +978,7 @@
       var diff = Math.round((parse(viewKey) - parse(todayKey)) / 604800000);
       mid.textContent = '';
       jump.value = addDays(viewKey, 6);
+      jumpLab.textContent = '📅 ' + sun(viewKey);
       mid.appendChild(el('div', '', '📅 ' + sun(viewKey), 'ch-wkdate'));
       mid.appendChild(el('div', '', diff === 0 ? '이번 주' : diff > 0 ? diff + '주 후' : (-diff) + '주 전', 'ch-wksub'));
       view.textContent = '';

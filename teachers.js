@@ -191,18 +191,16 @@
     function drawFilter() {
       filt.textContent = '';
       if (tab === 'att') {
-        var nav = el('div', '', undefined, 'ch-stu-nav'); nav.style.marginBottom = '6px';
-        var p = el('button', '', '◀', 'ch-btn sm'); p.type = 'button'; p.title = '이전 주';
-        p.onclick = function () { wk = addDays(wk, -7); clearJump(); draw(); };
-        var d = el('input', '', undefined, 'ch-input'); d.type = 'date'; d.value = dateKey();
-        d.style.cssText = 'height:34px;margin:0;padding:0 6px;font-size:13.5px;min-width:0;';
-        d.onchange = function () { if (d.value) { wk = sundayOf(addDays(d.value, day === 'sun' ? 0 : 4)); clearJump(); draw(); } };
-        var n = el('button', '', '▶', 'ch-btn sm'); n.type = 'button'; n.title = '다음 주';
-        n.onclick = function () { wk = addDays(wk, 7); clearJump(); draw(); };
-        var t = el('button', '', '이번 주', 'ch-btn sm'); t.type = 'button';
-        t.onclick = function () { wk = sundayOf(fmt(new Date())); clearJump(); draw(); };
-        [p, d, n, t].forEach(function (x) { x.style.height = '34px'; x.style.margin = '0'; x.style.minHeight = '0'; x.style.flex = x === d ? '1 1 auto' : '0 0 auto'; x.style.minWidth = x === d ? '0' : ''; nav.appendChild(x); });
-        filt.appendChild(nav);
+        /* 날짜 줄: 전 탭 공통 모양 — 왼쪽 「이번 주」 / 가운데 ◀ 12월 16일(수) ▶ / 오른쪽 비어 있음(대전) */
+        var tb = el('button', '', '이번 주', 'ch-btn sm'); tb.type = 'button';
+        tb.onclick = function () { wk = sundayOf(fmt(new Date())); clearJump(); draw(); };
+        filt.appendChild(C.dateRow({
+          value: dateKey(), left: tb,
+          prevTitle: '이전 주', nextTitle: '다음 주', pickTitle: '날짜를 골라 그 주로 이동',
+          onPrev: function () { wk = addDays(wk, -7); clearJump(); draw(); },
+          onNext: function () { wk = addDays(wk, 7); clearJump(); draw(); },
+          onPick: function (v) { wk = sundayOf(addDays(v, day === 'sun' ? 0 : 4)); clearJump(); draw(); }
+        }));
         /* 수요일이 먼저, 주일이 다음 (주일 교회학교 화면의 교사모임 순서와 같게) */
         filt.appendChild(seg('ch-tchr-day', [['wed', '수요일(교사모임)'], ['sun', '주일(교사모임)']], day, function (v) { day = v; clearJump(); }));
       } else if (tab === 'stat') {

@@ -1,4 +1,7 @@
 (function(){
+  /* 허브(부서 선택) 화면: 회계 부가 기능은 켜지 않는다. 회계 스크립트가 부서 없이 멈춘 상태에서
+     이 파일이 돌면 'Cannot access ... before initialization' 콘솔 오류가 난다(session.js 가 __acctOn 을 정한다). */
+  if (!window.__acctOn) return;
   var yen = function(n){ return '₩ ' + Number(n || 0).toLocaleString('ko-KR'); };
   var esc = function(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
   var pad = function(n){ return String(n).padStart(2, '0'); };

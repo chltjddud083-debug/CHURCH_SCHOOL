@@ -1,3 +1,8 @@
+/* 허브(부서 선택) 화면에서도 index.html 은 이 스크립트를 불러온다. 그때는 아래 가드에서 곧바로 멈추지만,
+   accounting-extras.js 가 이 파일의 상태 변수를 그대로 읽으므로 값은 가드보다 먼저 초기화해 둔다.
+   (예전에는 부서가 없을 때 let 선언 전에 멈춰 'Cannot access saveFailed/remoteLoaded before initialization' 오류가 났다) */
+let state = null, backupSnapshots = [], changeLog = [], lastRemoteUpdatedAt = 0;
+let canEdit = false, isAdmin = false, remoteLoaded = false, saveFailed = false;
 if (DEPT !== '유초등부' && DEPT !== '중고등부') throw new Error('부서 선택 대기');
 const now = new Date();
 const initYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -20,8 +25,7 @@ const defaultState = {
   expenses: []
 };
 
-let state = JSON.parse(JSON.stringify(defaultState));
-let backupSnapshots = [];
+state = JSON.parse(JSON.stringify(defaultState));
 
 /* 회계 화면에 들어올 때는 언제나 '이번 달'의 '지출 관리'부터 보여준다.
    (지난번에 보던 달·화면이 서버·브라우저에 저장되어 있어도 무시한다. 월 이동 ‹ › 는 그대로 동작) */
@@ -95,8 +99,7 @@ function applyLoadedDataToUI() {
   if (state.activeView === 'receipts') renderReceiptsView();
 }
 
-let lastRemoteUpdatedAt = 0;
-let changeLog = [];
+
 const CHANGELOG_KEY = 'church_budget_changelog_v1' + DB_SUFFIX;
 try { const cl = JSON.parse(localStorage.getItem(CHANGELOG_KEY)); if (Array.isArray(cl)) changeLog = cl; } catch (e) {}
 
@@ -478,8 +481,8 @@ function pwDialog(title, labels) {
 // 회계 모드는 따로 켜고 끄지 않는다. 수정 권한(관리자 또는 부서 perms.elem/mid='edit')이 있으면
 // 들어올 때부터 항상 수정 모드, 보기(view) 권한만 있으면 보기 전용으로 자동 결정한다.
 function hasEditPerm(u) { return permOf(u, DEPT) === 'edit'; }
-let canEdit = hasEditPerm(CUR_USER);
-let isAdmin = canEdit;
+canEdit = hasEditPerm(CUR_USER);
+isAdmin = canEdit;
 // 예전 토글 시절의 남은 플래그가 있어도 무시한다(권한자 복귀 불가 버그 재발 방지).
 try { sessionStorage.removeItem('church_admin_off'); sessionStorage.removeItem('church_admin_on'); } catch (e) {}
 function setEditPermission(allow) {
@@ -487,7 +490,6 @@ function setEditPermission(allow) {
   isAdmin = canEdit;
   applyAdminMode();
 }
-let remoteLoaded = false;
 
 window.guardRestore = async function() {
   if (isAdmin) return true;
@@ -554,7 +556,6 @@ let lastOwnSaveTs = 0;
 let conflictChecking = false;
 let conflictRetry = false;
 let pendingConflict = null;
-let saveFailed = false;
 
 /* ================= 저장 실패·오프라인 안내 배너 ================= */
 const saveBanner = document.createElement('div');
