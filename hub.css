@@ -405,12 +405,40 @@
 .ch-h2 { margin-bottom: 8px; }
 .ch-div { margin-bottom: 6px; }
 .ch-wrap .ch-div .ch-btn { min-height: 32px; padding: 3px 8px; font-size: 13px; }
-/* 4개 탭은 모바일에서도 한 줄 유지 */
-.ch-stu-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; }
+/* 학생관리 탭: 5개(출석체크·출석현황·학생 명단·달란트 지급·달란트 현황). 넓은 화면은 한 줄, 좁은 화면은 3+2 두 줄 */
+.ch-stu-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; }
 .ch-wrap .ch-stu-tabs .ch-btn { min-height: 34px; padding: 4px 0; font-size: 12.5px; line-height: 1.2; white-space: nowrap; word-break: keep-all; display: inline-flex; align-items: center; justify-content: center; gap: 2px; overflow: hidden; }
 .ch-wrap .ch-stu-tabs .ch-btn .ic { font-size: 13px; line-height: 1; }
 @media (max-width: 420px) {
   .ch-wrap .ch-stu-tabs .ch-btn .ic { display: none; }
+}
+/* 480px 이하: 6칸 격자에 3개씩 → 마지막 두 탭은 절반씩 넓게 (가로 넘침 0) */
+@media (max-width: 480px) {
+  .ch-wrap .ch-stu-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .ch-wrap .ch-stu-tabs .ch-btn { grid-column: span 2; font-size: 12px; padding: 5px 1px; }
+  .ch-wrap .ch-stu-tabs .ch-btn:nth-child(4), .ch-wrap .ch-stu-tabs .ch-btn:nth-child(5) { grid-column: span 3; }
+  .ch-wrap .ch-stu-tabs .ch-btn .ic { display: none; }
+}
+/* 출석체크 학생 카드: 이름·누적 줄이 카드 폭을 넘으면 잘라서 한 줄 유지(📅 버튼과 겹치지 않게) */
+.ch-att-info > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 출석현황: 날짜를 눌러 넘어왔을 때 그 학생 카드를 잠깐 노랗게 */
+.ch-att-hit { animation: ch-att-flash 2.6s ease-out; }
+@keyframes ch-att-flash {
+  0%, 55% { background: #fef9c3; border-color: #facc15; box-shadow: 0 0 0 3px rgba(250, 204, 21, .55); }
+  100% { background: transparent; box-shadow: none; }
+}
+/* 출석현황 · 학생별 출석 표 */
+.ch-stu-stat { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ch-stu-stat th { border: 1px solid #bfdbfe; background: #eaf2ff; color: #1e3a8a; padding: 5px 4px; white-space: nowrap; font-size: 12.5px; }
+.ch-stu-stat td { border: 1px solid #e2e8f0; padding: 5px 4px; text-align: center; font-size: 13px; }
+.ch-stu-stat td.nm { text-align: left; font-weight: 700; white-space: nowrap; color: #1e293b; }
+.ch-stu-stat td.tch { color: #475569; font-size: 12.5px; max-width: 88px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-stu-stat tr.row-link { cursor: pointer; }
+.ch-stu-stat tr.row-link:hover td { background: #f1f7ff; }
+.ch-stu-stat td.nm .cal-ic { font-size: 11px; opacity: .6; }
+@media (max-width: 520px) {
+  .ch-stu-stat th, .ch-stu-stat td { padding: 4px 2px; font-size: 12px; }
+  .ch-stu-stat td.nm .cal-ic { display: none; }
 }
 /* 카드 안 버튼 줄: 글씨는 그대로, 패딩만 줄여 한 줄 유지 */
 .ch-wrap .ch-actions .ch-btn { padding: 5px 4px; font-size: 12.5px; white-space: nowrap; }
@@ -795,6 +823,8 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 /* ===== 달란트 지급: 상세 팝업에서 넘어왔을 때 안내 줄 ===== */
 .ch-tal-jump { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 6px 9px; border-radius: 9px; background: #ecfdf5; border: 1px solid #6ee7b7; color: #065f46; font-size: 12.5px; font-weight: 600; line-height: 1.35; }
 .ch-tal-jump .ch-btn { flex: 0 0 auto; }
+/* 출석현황/달력에서 넘어온 안내 줄은 파란 계열로 (달란트 안내와 구분) */
+.ch-tal-jump.ch-att-jump { background: #eff6ff; border-color: #93c5fd; color: #1e3a8a; }
 
 /* ===== 달란트 표: 담당 교사가 아닌 학생은 잠금 ===== */
 .ch-tal tr.tal-lock td { background: #f8fafc; }
