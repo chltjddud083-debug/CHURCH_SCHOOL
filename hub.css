@@ -210,6 +210,16 @@
 @media (max-width: 600px) { .ch-wrap.ch-portal > .ch-menu { max-height: 720px; } }
 @media (min-width: 601px) { .ch-wrap.ch-portal > .ch-menu { max-height: 600px; } }
 
+/* ===== 부서 선택(첫 화면): 부서 카드 아래 남는 세로 높이를 교육목표 포스터가 채운다 =====
+   #deptLauncher 를 home 일 때만 세로 flex 로 만들어(화면 높이가 정해져 있음) 남은 높이를 포스터가 나눠 갖는다.
+   이미지는 object-fit:contain 이라 비율이 유지되고(잘리지 않고) 세로 스크롤이 생기지 않는다. */
+#deptLauncher.is-home { display: flex !important; flex-direction: column; }
+#deptLauncher.is-home > .ch-wrap.ch-home { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; flex-direction: column; }
+.ch-wrap.ch-home > .ch-card { flex: 0 0 auto; }
+.ch-home .ch-poster { flex: 1 1 auto; min-height: 0; margin-top: 8px; display: flex; justify-content: center; align-items: stretch; }
+.ch-home .ch-poster img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center top; -webkit-user-select: none; user-select: none; }
+@media (max-width: 600px) { .ch-home .ch-poster { margin-top: 6px; } }
+
 /* ===== 행사관리: 참가자 체크·수정·복사·삭제 한 줄 + 기간 달력 선택기 ===== */
 .ch-wrap .ch-ev-acts { display: grid; grid-template-columns: 1.75fr 1fr 1fr 1fr; gap: 4px; margin-top: 8px; }
 .ch-wrap .ch-ev-acts .ch-btn { width: 100%; min-height: 36px; padding: 4px 2px; font-size: 13px; white-space: nowrap; overflow: hidden; }
