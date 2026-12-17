@@ -76,6 +76,10 @@
     var tab = 'att', day = defaultDay(), fDept = (initDiv === 'kinder' || initDiv === 'elem') ? initDiv : '', wk = sundayOf(fmt(new Date()));
     /* 출석현황 보기: '' 전체(수요+주일) · 'wed' 수요일만 · 'sun' 주일만 */
     var mf = '';
+    /* 출석현황 사유 목록·개인 달력에서 날짜를 누르면 그 날 출석체크로 넘어온다
+       jump = { s: 'YYYY-MM-DD', id: 교사id } 안내 줄 · hitTid = 그 교사 카드를 잠깐 노랗게 강조 */
+    var jump = null, hitTid = '';
+    function clearJump() { jump = null; hitTid = ''; }
     var nowD = new Date(), cMode = 'q', cYear = nowD.getFullYear(), cQ = Math.floor(nowD.getMonth() / 3) + 1;
 
     body.appendChild(el('div', '', '교사 출석체크', 'ch-h2'));
@@ -111,6 +115,21 @@
     function typeOf(d) { var w = meetDow(d); return w === 0 ? 'sun' : w === 3 ? 'wed' : ''; }
     /* 보고 있는 보기(전체/수요만/주일만)에 그 날이 들어가는지 */
     function inView(d, v) { return !v || typeOf(d) === v; }
+    /* 그 날짜의 출석체크로 이동: 탭·주·요일을 그 날짜에 맞추고 그 교사 카드를 잠깐 강조한다
+       (달란트 상세 「수정」과 같은 방식 — 창을 닫고 MH 히스토리를 정리한 뒤 이동) */
+    function jumpDay(s, tid) {
+      if (!canEdit) return;                    /* 보기 전용은 이동하지 않는다 */
+      var ty = typeOf(s);
+      if (!ty) return;                         /* 수요일·주일 모임 날짜만 출석체크 대상 */
+      day = ty;
+      wk = sundayOf(s);
+      tab = 'att';
+      if (fDept && teachers[tid] && teachers[tid].dept !== fDept) fDept = '';   /* 그 교사 카드가 보이도록 부서 필터를 푼다 */
+      jump = { s: s, id: tid || '' };
+      hitTid = tid || '';
+      draw();
+    }
+    function cellJump(s, tid) { return function () { jumpDay(s, tid); }; }
     function recDates() {
       var m = {};
       Object.keys(att).forEach(function (d) { if (att[d] && Object.keys(att[d]).length) m[d] = 1; });
@@ -139,7 +158,7 @@
       [['att', '✅', '출석체크'], ['stat', '📊', '출석현황'], ['roster', '👩‍🏫', '교사 현황']].forEach(function (t) {
         var b = el('button', '', undefined, 'ch-btn' + (tab === t[0] ? ' primary' : '')); b.type = 'button';
         b.appendChild(el('span', '', t[1], 'ic')); b.appendChild(el('span', '', t[2], 'tx'));
-        b.onclick = function () { tab = t[0]; draw(); };
+        b.onclick = function () { tab = t[0]; clearJump(); draw(); };
         tabs.appendChild(b);
       });
     }
@@ -157,25 +176,25 @@
       if (tab === 'att') {
         var nav = el('div', '', undefined, 'ch-stu-nav'); nav.style.marginBottom = '6px';
         var p = el('button', '', '◀', 'ch-btn sm'); p.type = 'button'; p.title = '이전 주';
-        p.onclick = function () { wk = addDays(wk, -7); draw(); };
+        p.onclick = function () { wk = addDays(wk, -7); clearJump(); draw(); };
         var d = el('input', '', undefined, 'ch-input'); d.type = 'date'; d.value = dateKey();
         d.style.cssText = 'height:34px;margin:0;padding:0 6px;font-size:13.5px;min-width:0;';
-        d.onchange = function () { if (d.value) { wk = sundayOf(addDays(d.value, day === 'sun' ? 0 : 4)); draw(); } };
+        d.onchange = function () { if (d.value) { wk = sundayOf(addDays(d.value, day === 'sun' ? 0 : 4)); clearJump(); draw(); } };
         var n = el('button', '', '▶', 'ch-btn sm'); n.type = 'button'; n.title = '다음 주';
-        n.onclick = function () { wk = addDays(wk, 7); draw(); };
+        n.onclick = function () { wk = addDays(wk, 7); clearJump(); draw(); };
         var t = el('button', '', '이번 주', 'ch-btn sm'); t.type = 'button';
-        t.onclick = function () { wk = sundayOf(fmt(new Date())); draw(); };
+        t.onclick = function () { wk = sundayOf(fmt(new Date())); clearJump(); draw(); };
         [p, d, n, t].forEach(function (x) { x.style.height = '34px'; x.style.margin = '0'; x.style.minHeight = '0'; x.style.flex = x === d ? '1 1 auto' : '0 0 auto'; x.style.minWidth = x === d ? '0' : ''; nav.appendChild(x); });
         filt.appendChild(nav);
         /* 수요일이 먼저, 주일이 다음 (주일 교회학교 화면의 교사모임 순서와 같게) */
-        filt.appendChild(seg('ch-tchr-day', [['wed', '수요일(교사모임)'], ['sun', '주일(교사모임)']], day, function (v) { day = v; }));
+        filt.appendChild(seg('ch-tchr-day', [['wed', '수요일(교사모임)'], ['sun', '주일(교사모임)']], day, function (v) { day = v; clearJump(); }));
       } else if (tab === 'stat') {
         /* 출석현황: 전체(수요+주일) / 수요일만 / 주일만 — 고르면 아래 수치·출석률·표가 바로 다시 계산된다 */
         filt.appendChild(seg('ch-tchr-mf', [['', '전체 (수요+주일)'], ['wed', '수요일만'], ['sun', '주일만']], mf, function (v) {
           mf = v; if (v === 'wed' || v === 'sun') day = v;   /* 그래프도 같은 날로 맞춘다 */
         }));
       }
-      filt.appendChild(seg('ch-tchr-dept', [['', '전체'], ['kinder', '🐣 유치부', 'kinder'], ['elem', '🎒 초등부', 'elem']], fDept, function (v) { fDept = v; }));
+      filt.appendChild(seg('ch-tchr-dept', [['', '전체'], ['kinder', '🐣 유치부', 'kinder'], ['elem', '🎒 초등부', 'elem']], fDept, function (v) { fDept = v; clearJump(); }));
     }
 
     function setStat(tid, st) {
@@ -217,6 +236,17 @@
 
     function drawAtt() {
       var d = dateKey(), ids = sortedIds(), cur = statAt, skip = isOff(d);
+      /* 출석현황 사유 목록·개인 달력에서 날짜를 눌러 넘어온 경우: 무엇을 고치는지 맨 위에 알린다 */
+      if (jump) {
+        var jb = el('div', '', undefined, 'ch-tchr-jump');
+        jb.appendChild(el('span', 'flex:1;min-width:0;', '📅 ' + nice(jump.s) + ' 교사 출석체크를 수정합니다' +
+          (jump.id && teachers[jump.id] ? ' · ' + teachers[jump.id].name : '') +
+          (isOff(jump.s) ? ' — 교사모임 미진행으로 표시된 날' : '')));
+        var jx = el('button', '', '✕', 'ch-btn sm'); jx.type = 'button'; jx.title = '안내 닫기';
+        jx.onclick = function () { clearJump(); draw(); };
+        jb.appendChild(jx);
+        main.appendChild(jb);
+      }
       var p = 0, l = 0, a = 0;
       ids.forEach(function (id) { var s = cur(d, id); if (s === 'p') p++; else if (s === 'l') l++; else if (s === 'a') a++; });
       var none = ids.length - p - l - a, rec = p + l + a, rate = rec ? Math.round((p + l) / rec * 100) : 0;
@@ -287,6 +317,7 @@
         gids.forEach(function (id) {
           var t = teachers[id], st = statAt(d, id);
           var card = el('div', '', undefined, 'ch-tchr-card' + (st ? ' ' + st : '') + (skip ? ' off' : ''));
+          card.setAttribute('data-tid', id);
           var top = el('div', 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;');
           top.appendChild(C.nameEl(t.name, 'nm'));
           top.appendChild(el('span', '', NAMES[t.dept] || '미지정', 'ch-dep-badge ' + (t.dept === 'elem' ? 'elem' : 'kinder')));
@@ -317,6 +348,17 @@
         });
         main.appendChild(grid);
       });
+      /* 넘어온 교사 카드까지 스크롤하고 잠깐 노랗게 강조 */
+      if (hitTid) {
+        var hcard = null;
+        [].forEach.call(main.querySelectorAll('.ch-tchr-card[data-tid]'), function (x) { if (x.getAttribute('data-tid') === hitTid) hcard = x; });
+        if (hcard) {
+          hcard.classList.add('hit');
+          try { hcard.scrollIntoView({ block: 'center' }); } catch (e) {}
+          (function (c) { setTimeout(function () { if (c.parentNode) c.classList.remove('hit'); }, 2600); })(hcard);
+        }
+        hitTid = '';
+      }
       if (!ids.length) main.appendChild(el('div', 'color:#94a3b8;padding:10px;', '표시할 교사가 없습니다. "교사 현황" 탭에서 교사를 추가하세요.'));
     }
 
@@ -434,10 +476,18 @@
         ids.forEach(function (id) { var s0 = statAt(d, id); if (s0 === 'a' || s0 === 'l') absRows.push({ d: d, id: id, s: s0, r: reasonAt(d, id) }); });
       });
       if (!absRows.length) asec.appendChild(el('div', 'color:#94a3b8;padding:6px;font-size:13px;', '기록된 지각·결석이 없습니다.'));
+      else if (canEdit) asec.appendChild(el('div', 'font-size:11.5px;color:#64748b;font-weight:600;margin:-2px 0 3px;', '📅 날짜를 누르면 그 날 교사 출석체크로 바로 가서 고칠 수 있습니다'));
       absRows.forEach(function (x) {
         var late = x.s === 'l';
         var row = el('div', 'display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;padding:5px 0;border-bottom:1px solid #e2e8f0;font-size:13.5px;');
-        row.appendChild(el('span', 'flex:0 0 auto;color:#64748b;font-size:12.5px;white-space:nowrap;', short(x.d) + '(' + DOW[parse(x.d).getDay()] + ')'));
+        var canJ = canEdit && !!typeOf(x.d);
+        var dsp = el('span', 'flex:0 0 auto;font-size:12.5px;white-space:nowrap;', short(x.d) + '(' + DOW[parse(x.d).getDay()] + ')');
+        if (canJ) {
+          dsp.className = 'ch-tchr-dlink';
+          dsp.title = '누르면 ' + nice(x.d) + ' 교사 출석체크로 이동';
+          dsp.onclick = cellJump(x.d, x.id);
+        } else dsp.style.color = '#64748b';
+        row.appendChild(dsp);
         row.appendChild(el('span', 'flex:0 0 auto;font-size:12px;font-weight:700;white-space:nowrap;color:' + (late ? '#b45309' : '#b91c1c') + ';', late ? '⏰ 지각' : '❌ 결석'));
         row.appendChild(C.nameEl(teachers[x.id].name, '', 'flex:0 0 auto;', 'b'));
         row.appendChild(el('span', 'flex:1 1 120px;min-width:0;color:' + (late ? '#92400e' : '#b91c1c') + ';', x.r || '(사유 미입력)'));
@@ -462,6 +512,8 @@
       if (!t) return;
       var o = overlay(600), bx = o.bx, cy = new Date().getFullYear(), pview = '';
       function inPv(d, v) { return !v || typeOf(d) === v; }
+      /* 날짜를 누르면 이 창을 닫고(뒤로가기 히스토리 정리) 그 날 출석체크로 */
+      function pjump(s) { return function () { o.close(); jumpDay(s, id); }; }
       function paint() {
         bx.textContent = '';
         /* 머리: 이름 · 부서 · 담당 · 연락처 */
@@ -532,8 +584,12 @@
             else if (st2 === 'a') { cls += ' a'; mark = '❌'; tip += ' 결석' + (reasonAt(k, id) ? ' · ' + reasonAt(k, id) : ''); }
             else { tip += ' 미체크'; }
             if (isToday) cls += ' today';
+            /* 수정 권한이 있으면 날짜 칸을 누름→그 날 출석체크 (hover·title 로 알린다) */
+            var canJ = canEdit && !!typeOf(k);
+            if (canJ) { cls += ' jump'; tip += ' — 누르면 이 날 교사 출석체크로 이동'; }
             var cell = el('div', '', undefined, cls);
             cell.title = tip;
+            if (canJ) cell.onclick = pjump(k);
             var dd = el('div', '', undefined, 'dc-date');
             dd.appendChild(document.createTextNode(String(d)));
             if (!pview) dd.appendChild(el('span', '', DOW[dow], 'dc-dow ' + (dow === 0 ? 'sun' : 'wed')));
@@ -545,12 +601,20 @@
           yg.appendChild(mc);
         }
         bx.appendChild(yg);
-        bx.appendChild(el('div', 'font-size:11px;color:#94a3b8;margin-top:6px;line-height:1.5;', '✅ 참석 · ⏰ 지각 · ❌ 결석 · 🚫 미진행(집계 제외) · 빈칸 미체크 · 파란 테두리 오늘' + (pview === 'wed' ? ' — 수요일 날짜만' : pview === 'sun' ? ' — 주일 날짜만' : ' — 수요일·주일만')));
+        bx.appendChild(el('div', 'font-size:11px;color:#94a3b8;margin-top:6px;line-height:1.5;', '✅ 참석 · ⏰ 지각 · ❌ 결석 · 🚫 미진행(집계 제외) · 빈칸 미체크 · 파란 테두리 오늘' + (pview === 'wed' ? ' — 수요일 날짜만' : pview === 'sun' ? ' — 주일 날짜만' : ' — 수요일·주일만') + (canEdit ? ' · 날짜를 누르면 그 날 출석체크로 이동' : '')));
         if (notes.length) {
           notes.sort(function (x, y) { return x.d < y.d ? 1 : -1; });
           var nb = el('div', 'margin-top:8px;font-size:12.5px;line-height:1.6;color:#334155;');
           nb.appendChild(el('div', 'font-weight:700;color:#475569;font-size:12px;margin-bottom:2px;', '지각 · 결석 · 미진행 (' + cy + '년)'));
-          nb.appendChild(el('div', 'white-space:pre-wrap;', notes.map(function (n) { return short(n.d) + '(' + DOW[parse(n.d).getDay()] + ') ' + n.t; }).join('\n')));
+          notes.forEach(function (n) {
+            var canJ2 = canEdit && !!typeOf(n.d);
+            var line = el('div', 'display:flex;flex-wrap:wrap;gap:2px 6px;align-items:baseline;');
+            var nd = el('span', 'flex:0 0 auto;font-weight:700;', short(n.d) + '(' + DOW[parse(n.d).getDay()] + ')');
+            if (canJ2) { nd.className = 'ch-tchr-dlink'; nd.title = '누르면 ' + nice(n.d) + ' 교사 출석체크로 이동'; nd.onclick = pjump(n.d); }
+            line.appendChild(nd);
+            line.appendChild(el('span', 'flex:1 1 auto;min-width:0;', n.t));
+            nb.appendChild(line);
+          });
           bx.appendChild(nb);
         } else {
           bx.appendChild(el('div', 'margin-top:8px;font-size:12.5px;color:#94a3b8;', '지각 · 결석 · 미진행 (' + cy + '년): 기록된 사유가 없습니다.'));

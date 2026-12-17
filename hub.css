@@ -366,6 +366,16 @@
 .ch-tchr-dcell.a { background: #fef2f2; border-color: #fca5a5; }
 .ch-tchr-dcell.off { background: #f1f5f9; border-color: #cbd5e1; }
 .ch-tchr-dcell.today { box-shadow: inset 0 0 0 2px #1d4ed8; }
+/* 교사 출석현황·개인 달력에서 날짜를 누르면 그 날 출석체크로 이동 (수정 권한이 있을 때만) */
+.ch-tchr-dcell.jump { cursor: pointer; }
+.ch-tchr-dcell.jump:hover { border-color: #f59e0b; box-shadow: 0 0 0 2px #fde68a; }
+.ch-tchr-dcell.jump:active { transform: scale(.93); }
+.ch-tchr-dlink { cursor: pointer; color: #1d4ed8; font-weight: 700; text-decoration: underline dotted; text-underline-offset: 2px; }
+.ch-tchr-dlink:hover { background: #eff6ff; border-radius: 4px; }
+.ch-tchr-jump { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 6px 9px; border-radius: 9px; background: #ecfdf5; border: 1px solid #6ee7b7; color: #065f46; font-size: 12.5px; font-weight: 600; line-height: 1.35; }
+.ch-tchr-jump .ch-btn { flex: 0 0 auto; min-height: 22px; padding: 0 6px; }
+.ch-tchr-card.hit { border-color: #f59e0b !important; background: #fff7cc !important; box-shadow: 0 0 0 3px #fde68a; transition: background .4s; }
+.ch-tchr-card.hit .nm { color: #7c2d12; }
 @media (max-width: 420px) {
   .ch-tchr-ycal { gap: 6px; }
   .ch-tchr-mo { padding: 4px 4px 5px; }
