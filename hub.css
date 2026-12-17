@@ -212,13 +212,25 @@
 
 /* ===== 부서 선택(첫 화면): 부서 카드 아래 남는 세로 높이를 교육목표 포스터가 채운다 =====
    #deptLauncher 를 home 일 때만 세로 flex 로 만들어(화면 높이가 정해져 있음) 남은 높이를 포스터가 나눠 갖는다.
-   이미지는 object-fit:contain 이라 비율이 유지되고(잘리지 않고) 세로 스크롤이 생기지 않는다. */
+   이미지(assets/edu-goal.jpg)는 위쪽 제목을 빼고 「4가지 핵심 + 아래 문구·로고」만 남긴 것(1400×2183).
+   상자 비율을 「4가지 핵심」 부분(1772×2231)으로 잡아서:
+   - 세로가 빠듯한 화면: 높이에 맞춰 폭이 줄어 4가지 핵심이 잘리지 않고 다 들어간다.
+   - 폭이 가득 차는 화면: 가로를 꽉 채우고 남는 높이만큼 아래 문구·로고가 자연스럽게 더 보인다.
+   - PC(넓은 화면): 원본 비율(4가지 핵심+아래 문구·로고 전체)로 높이에 맞춰 통째로 보인다. */
 #deptLauncher.is-home { display: flex !important; flex-direction: column; }
 #deptLauncher.is-home > .ch-wrap.ch-home { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; flex-direction: column; }
 .ch-wrap.ch-home > .ch-card { flex: 0 0 auto; }
 .ch-home .ch-poster { flex: 1 1 auto; min-height: 0; margin-top: 8px; display: flex; justify-content: center; align-items: stretch; }
-.ch-home .ch-poster img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center top; -webkit-user-select: none; user-select: none; }
-@media (max-width: 600px) { .ch-home .ch-poster { margin-top: 6px; } }
+.ch-home .ch-poster img { display: block; height: 100%; width: auto; max-width: 100%; aspect-ratio: 1772 / 2231; object-fit: cover; object-position: center top; -webkit-user-select: none; user-select: none; }
+@media (min-width: 601px) { .ch-home .ch-poster img { aspect-ratio: 1400 / 2183; } }
+@media (max-width: 600px) {
+  .ch-home .ch-poster { margin-top: 6px; }
+  /* 390×780 같은 화면에서도 4가지 핵심이 가로를 꽉 채우도록 — 부서 카드 여백만 살짝 조인다(합 24px) */
+  .ch-wrap.ch-home > .ch-card { padding-top: 8px; padding-bottom: 8px; }
+  .ch-wrap.ch-home .ch-h2 { margin-bottom: 6px; padding-top: 2px; padding-bottom: 2px; }
+  .ch-wrap.ch-home .ch-depts { gap: 8px; }
+  .ch-wrap.ch-home .ch-dept { padding-top: 16px; padding-bottom: 16px; }
+}
 
 /* ===== 행사관리: 참가자 체크·수정·복사·삭제 한 줄 + 기간 달력 선택기 ===== */
 .ch-wrap .ch-ev-acts { display: grid; grid-template-columns: 1.75fr 1fr 1fr 1fr; gap: 4px; margin-top: 8px; }
