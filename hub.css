@@ -665,14 +665,29 @@
 .ch-deptscope.dept-kinder .ch-tal .aw.on { border-color: #facc15; background: #fef3c7; color: #422006; }
 
 /* ===== 유초등부 전체공지: 관리자 버튼 · 공지 팝업 · 작성/수정 모달 ===== */
-/* 전체공지 버튼: 자리만 차지하던 꽉 찬 막대 → 오른쪽 정렬된 작은 칩(높이 ~30px) */
-.ch-notice-admbar { display: flex; justify-content: flex-end; margin: 0 0 6px; }
-/* 첫 화면(portal) 관리자: 부서줄 오른쪽 끝에 붙여 「로그아웃」 바로 아래에 여백 없이 배치
-   (머리줄 아래 여백 6px를 없애고, 부서줄이 칩 높이(30px)만큼 늘어 메뉴 시작 위치는 그대로) */
-.ch-wrap.ch-portal.has-admbar > .ch-top { margin-bottom: 0; }
-.ch-nav > .ch-notice-admbar { margin: 0 0 0 auto; flex: 0 0 auto; align-self: center; }
-.ch-notice-admbtn { min-height: 0; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 12px; border-radius: 999px; border: 1px solid #fdba74; background: #fff7ed; color: #9a3412; font-family: inherit; font-size: 13px; font-weight: 700; line-height: 1.4; cursor: pointer; }
+/* 전체공지 버튼: 「로그아웃」 바로 밑에 바짝 붙던 것을 부서줄과 메뉴 사이 자기 줄로 옮기고
+   위아래 여백(8/10px)과 높이(36px)를 주어 편하게 보이·누를 수 있게 한다.
+   첫 화면(portal)은 메뉴가 남는 높이를 채우므로(hub.css .ch-wrap.ch-portal) 이 줄이 늘어도 세로 스크롤은 생기지 않는다. */
+.ch-notice-admbar { display: flex; justify-content: flex-end; margin: 8px 0 10px; }
+.ch-wrap.ch-portal.has-admbar > .ch-notice-admbar { margin: 8px 0 10px; }
+.ch-notice-admbtn { min-height: 36px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 15px; border-radius: 12px; border: 1px solid #fdba74; background: #fff7ed; color: #9a3412; font-family: inherit; font-size: 13.5px; font-weight: 800; line-height: 1.4; letter-spacing: -.1px; cursor: pointer; box-shadow: 0 2px 6px rgba(154,52,18,.14); }
+.ch-notice-admbtn:hover, .ch-notice-admbtn:focus-visible { background: #ffedd5; }
 .ch-notice-admbtn:active { transform: scale(.99); }
+/* ===== 🔑 내 정보 변경 팝업 (현재 비밀번호 확인 → 소속·아이디·비밀번호) ===== */
+.ch-acct-card { width: min(100%, 430px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 18px 50px rgba(15,23,42,.35); border: 1px solid #bfdbfe; font-family: inherit; }
+.ch-acct-hd { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: linear-gradient(135deg,#1d4ed8,#3b82f6); color: #fff; padding: 13px 16px; font-size: 15px; font-weight: 800; letter-spacing: .1px; }
+.ch-acct-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 14px 16px 16px; -webkit-overflow-scrolling: touch; }
+.ch-acct-step { display: block; }
+.ch-acct-who { font-size: 13px; font-weight: 800; color: #1e3a8a; margin-bottom: 6px; }
+.ch-acct-lead { font-size: 12.5px; color: #475569; line-height: 1.5; margin-bottom: 10px; }
+.ch-acct-hint { font-size: 11.5px; color: #64748b; line-height: 1.45; margin: -3px 0 10px; }
+.ch-acct-msg { min-height: 18px; font-size: 12.5px; line-height: 1.45; margin: 2px 0 8px; }
+.ch-acct-select { font-family: inherit; }
+.ch-acct-card .ch-btn { min-height: 44px; font-size: 15px; font-weight: 800; }
+.ch-acct-card > .ch-acct-body > .ch-acct-step > .ch-btn { width: 100%; }
+.ch-acct-acts { display: flex; gap: 8px; margin-top: 6px; }
+.ch-acct-acts .ch-btn { flex: 1 1 0; min-height: 46px; }
+@media (max-width: 430px) { .ch-acct-body { padding: 12px 12px 14px; } .ch-acct-card .ch-btn { min-height: 42px; } }
 .ch-modal-ov { position: fixed; inset: 0; z-index: 100050; background: rgba(15,23,42,.55); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
 .ch-notice-card { width: min(100%, 430px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 18px 50px rgba(15,23,42,.35); border: 1px solid #bfdbfe; font-family: inherit; }
 .ch-notice-hd { flex: 0 0 auto; background: linear-gradient(135deg, #1d4ed8, #3b82f6); color: #fff; padding: 14px 18px 12px; }
@@ -833,3 +848,32 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 }
 .ch-tal td.nm .tal-ico { margin-left: 1px; font-size: 10px; opacity: .8; }
 @media (max-width: 480px) { .ch-tal td.nm .tal-ico { margin-left: 0; font-size: 8px; } }
+
+/* ===== 회원관리(관리자): 12열 표가 잘리지 않도록 화면 폭을 넓게 쓰고, 좁은 화면에서는 표만 옆으로 밀어 본다 ===== */
+.ch-wrap.ch-members { max-width: 1360px; }
+.ch-wrap.ch-members > .ch-card { padding: 16px 14px; }
+@media (min-width: 1000px) { .ch-wrap.ch-members > .ch-card { padding: 16px 12px; } }
+/* 표 칸 안 글자(부서·회계·달란트 학년·구분·관리)는 줄바꿈 없이 그대로 보이게 */
+.ch-wrap.ch-members table.ch-mtbl { border-collapse: collapse; }
+.ch-mtbl-hint { display: none; }
+@media (max-width: 700px) {
+  .ch-wrap.ch-members > .ch-card { padding: 10px 6px; }
+  .ch-wrap.ch-members table.ch-mtbl { font-size: 12px !important; }
+  .ch-wrap.ch-members table.ch-mtbl th, .ch-wrap.ch-members table.ch-mtbl td { padding: 4px 5px !important; }
+  .ch-wrap.ch-members table.ch-mtbl select { font-size: 12px !important; padding: 3px 2px !important; }
+  .ch-wrap.ch-members table.ch-mtbl button { font-size: 12px !important; padding: 3px 6px !important; }
+  .ch-mtbl-hint { display: block; font-size: 11.5px; color: #64748b; margin: 0 0 6px; }
+}
+/* 상단 이름 옆 「회원」·「🔑」·「로그아웃」 버튼이 너무 작지 않게 */
+.ch-top .ch-who .ch-btn.sm { min-height: 28px; padding: 3px 9px; font-size: 13px; }
+@media (max-width: 430px) {
+  .ch-top .ch-who .ch-btn.sm { min-height: 28px; padding: 3px 8px; font-size: 13px; }
+  .ch-top .ch-who .ch-btn.sm + .ch-btn.sm { margin-left: 1px; }
+}
+/* 아주 좁은 화면(320~340px): 제목이 잘리지 않게 머리줄 글씨·버튼 여백을 한 단계 줄인다 */
+@media (max-width: 340px) {
+  .ch-top h1 { font-size: 14px; }
+  .ch-top .ch-who .ch-btn.sm { min-height: 26px; padding: 2px 5px; font-size: 12.5px; }
+  .ch-top .ch-who { gap: 2px; }
+  .ch-top .ch-who > span { max-width: 4.8em; }
+}

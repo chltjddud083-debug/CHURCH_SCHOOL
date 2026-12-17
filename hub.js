@@ -30,14 +30,10 @@
         mb.onclick = function () { go('members'); };
         who.appendChild(mb);
       }
-      if (C.secure) {
-      var pb = el('button', '', '🔑', 'ch-btn sm'); pb.type = 'button'; pb.title = '비밀번호 변경';
-        pb.onclick = function () {
-          var np = prompt('새 비밀번호 (4자 이상)');
-          if (!np) return;
-          if (np.length < 4) { alert('4자 이상이어야 합니다.'); return; }
-          FBA.changePw(u.key, np).then(function () { alert('비밀번호가 변경되었습니다.'); }).catch(function (e) { alert('실패: ' + (e.code || e.message) + '\n(오래 로그인한 상태면 로그아웃 후 다시 로그인해서 시도하세요)'); });
-        };
+      if (C.accountView) {
+        var pb = el('button', '', '🔑', 'ch-btn sm'); pb.type = 'button'; pb.title = '내 정보 변경 (소속·아이디·비밀번호)';
+        pb.setAttribute('aria-label', '내 정보 변경');
+        pb.onclick = function () { C.accountView(getUser()); };
         who.appendChild(pb);
       }
       var lo = el('button', '', '로그아웃', 'ch-btn sm'); lo.type = 'button';
@@ -104,6 +100,7 @@
       poster.appendChild(pimg);
       wrap.appendChild(poster);
     } else if (tab === 'members') {
+      wrap.className += ' ch-members'; /* 회원관리: 넓은 표가 잘리지 않게 화면 폭을 더 쓴다(hub.css) */
       var back = el('button', '', '← 돌아가기', 'ch-btn sm'); back.type = 'button';
       back.onclick = goBack;
       wrap.appendChild(back);
