@@ -28,6 +28,30 @@
     if (text !== undefined) e.textContent = text;
     return e;
   };
+  /* 이름 뒤에 붙는 호칭. 이름 데이터에 이미 들어 있으면 그 호칭을 작게 쓰고, 없으면 '선생님'을 붙인다 */
+  C.HONOR_RE = /(선생님|선생|전도사님|전도사|목사님|목사|집사님|집사|권사님|권사|장로님|장로|수녀님|신부님|신부)$/;
+  C.blankName = function (n) {
+    n = String(n == null ? '' : n).trim();
+    return !n || /^[-–—·.]+$/.test(n) || /^(미정|없음|미지정|모름|비로그인|전체|전체 교사)$/.test(n);
+  };
+  /* 이름(name)과 작은 '선생님'을 함께 담은 요소. tag·cls·css는 바깥 요소에 그대로 적용된다 */
+  C.nameEl = function (name, cls, css, tag) {
+    var raw = String(name == null ? '' : name).trim();
+    var e = document.createElement(tag || 'span');
+    if (css) e.style.cssText = css;
+    if (cls) e.className = cls;
+    if (C.blankName(raw)) { e.textContent = raw; return e; }
+    var m = raw.match(C.HONOR_RE), base = m ? raw.slice(0, raw.length - m[0].length).trim() : raw, title = m ? m[0] : '선생님';
+    if (!base) base = raw;
+    e.appendChild(document.createTextNode(base));
+    if (base !== raw || !m) {
+      var h = document.createElement('span');
+      h.className = 'ch-honor';
+      h.textContent = title;
+      e.appendChild(h);
+    }
+    return e;
+  };
   C.setSession = function (key, rec, keep) {
     var obj = { key: key, name: rec.name, role: rec.role || 'user', perms: rec.perms || {}, dept: rec.dept || '' };
     sessionStorage.setItem('church_user', JSON.stringify(obj));

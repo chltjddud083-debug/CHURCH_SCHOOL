@@ -941,7 +941,8 @@
         shown.forEach(function (s) {
           var c = el('div', '', undefined, 'ch-wk-st');
           c.appendChild(el('span', '', s.role, 'r'));
-          c.appendChild(el('span', s.name ? '' : 'color:#94a3b8;font-weight:400;', s.name || '미정', 'n'));
+          if (s.name) c.appendChild(C.nameEl(s.name, 'n'));
+          else c.appendChild(el('span', 'color:#94a3b8;font-weight:400;', '미정', 'n'));
           sg.appendChild(c);
         });
         b4.appendChild(sg);
@@ -968,7 +969,8 @@
       view.appendChild(el('div', 'margin:18px 0 6px;', '👩‍🏫 교사모임', 'ch-h2'));
       var mg = el('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;');
       if (meetEd && meetEd.key !== viewKey) meetEd = null;
-      [['meetSun', 6, '일', '주일 교사모임'], ['meetWed', 9, '수', '수요 교사모임']].forEach(function (m) {
+      /* 교사모임: 수요 교사모임은 그 주일의 전주 수요일(일요일 4일 전), 주일 교사모임은 그 주일 — 수요가 위, 주일이 아래 */
+      [['meetWed', 2, '수', '수요 교사모임'], ['meetSun', 6, '일', '주일 교사모임']].forEach(function (m) {
         var md = parse(addDays(viewKey, m[1])), fld = m[0];
         var mbx = box(m[3] + ' · ' + (md.getMonth() + 1) + '/' + md.getDate() + '(' + m[2] + ')');
         var on = meetEd && meetEd.f === fld;
