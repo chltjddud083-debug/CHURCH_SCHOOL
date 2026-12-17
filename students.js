@@ -751,7 +751,7 @@
         }
         req(PP, 'PUT', v).then(function () {
           perCfg = v;
-          var h = curH || halfOfRange(rkFrom, rkTo) || 1, r = halfRange(y, h);
+          var h = curH || halfOfRange(rkFrom, rkTo) || halfOf(new Date()), r = halfRange(y, h);
           rkFrom = r[0]; rkTo = r[1];
           o.close(); draw();
         }).catch(function (e) {
