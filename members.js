@@ -140,12 +140,29 @@
   var TAB_LEVELS = [['none', '접근불가'], ['view', '보기'], ['edit', '수정']];
   function isAcctTab(k) { return k === 'elem' || k === 'mid'; }
   function hideVal(k) { return isAcctTab(k) ? 'none' : 'hide'; }
+  /* 달란트 학년 권한에서 고를 수 있는 학년 — 그 회원 부서의 반 이름(학년) + 이미 저장된 값.
+     부서가 유초등부(전체)면 유치부·초등부 학년을 모두 보여 준다 */
+  function gradeChoices(map, rec) {
+    var dept = CLS.deptOf(rec && rec.dept), seen = {}, out = [];
+    CLS.list(map, dept || '').forEach(function (c) {
+      var g = CLS.shortName(c);
+      if (!g || seen[g]) return;
+      seen[g] = 1; out.push(g);
+    });
+    ((rec && rec.talentGrades) || []).forEach(function (g) {
+      g = String(g == null ? '' : g).trim();
+      if (!g || g === '*' || seen[g]) return;
+      seen[g] = 1; out.push(g);
+    });
+    return out;
+  }
   /* 소속(dept): 회원가입·🔑 내 정보 수정과 같은 값. 이미 쓰던 다른 값이 있으면 목록에 남긴다 */
   var DEPTS = ['유치부', '초등부', '유초등부', '중고등부'];
   function permOf(rec, k) {
     if (k === 'elem' || k === 'mid') { var v = (rec.perms || {})[k]; return v === 'edit' ? 'edit' : v === 'view' ? 'view' : 'none'; }
     var p = (rec.perms || {})[k];
     if (p === 'edit' || p === 'view' || p === 'hide') return p;
+    if (CLS.canAdmin(rec)) return 'edit';   /* 관리자는 모든 탭이 기본 수정 */
     return (rec.perms || {}).elem === 'edit' ? 'edit' : 'none';
   }
   /* 3단 버튼이 보여 줄 단계: none · view · edit */
@@ -206,15 +223,19 @@
     }
 
     function save() {
-      var jobs = [], changedTids = [];
+      var jobs = [], changedTids = [], selfPatch = null;
       Object.keys(dirty).forEach(function (key) {
         var d = dirty[key];
         if (d.u && Object.keys(d.u).length) {
           var patch = d.u;
+          var rec = all[key] || {};
+          /* 관리자(오너·부관리자)의 탭 권한을 직접 정했으면 표시해 둔다(permAdmin) — 그때부터는 그 설정을 따른다.
+             정하기 전에는 관리자가 모든 탭을 수정할 수 있다 */
+          if (patch.perms !== undefined && CLS.canAdmin({ role: patch.role !== undefined ? patch.role : rec.role, name: rec.name })) patch.permAdmin = true;
+          if (key === me.key) selfPatch = Object.assign({}, patch);
           jobs.push(function () {
             return api('/' + key, 'PATCH', patch).then(function () {
               if (patch.role !== undefined) {
-                var rec = all[key] || {};
                 return (C.secure && rec.uid) ? okSet(rec.uid, CLS.canAdmin(Object.assign({}, rec, { role: patch.role, name: rec.name })) ? 'admin' : 'member') : null;
               }
               return null;
@@ -232,6 +253,12 @@
       jobs.reduce(function (p, f) { return p.then(f); }, Promise.resolve()).then(function () {
         return syncClasses(changedTids);
       }).then(function () {
+        /* 내 계정을 고쳤으면 세션도 바로 맞춘다 — 다른 탭으로 옮기면 새 권한이 바로 적용된다 */
+        if (selfPatch) {
+          var merged = Object.assign({}, all[me.key] || {}, selfPatch);
+          Object.keys(merged).forEach(function (f) { me[f] = merged[f]; });
+          if (C.setSession) C.setSession(me.key, merged);
+        }
         dirty = {}; toast('저장되었습니다.'); load();
       }).catch(function (e) {
         paintBar();
@@ -267,7 +294,11 @@
         var r = all[k] || {};
         var role = CLS.roleOf(Object.assign({}, r, { role: pend(k, 'role', r.role) }));
         var isOwnerRow = CLS.isOwnerRec(r);
-        var locked = isOwnerRow ? meRole !== 'owner' : !CLS.canManageUser(me, r);
+        var isSelf = k === me.key;
+        /* 권한·담당 반·달란트 학년 설정: 본인 줄은 스스로 정할 수 있다(오너·부관리자).
+           역할 변경·계정 관리(비번·삭제)는 예전 위계 그대로 — 오너 계정은 오너만, 부관리자는 일반 교사만, 본인 계정 삭제 불가 */
+        var locked = isOwnerRow ? meRole !== 'owner' : (!CLS.canManageUser(me, r) && !isSelf);
+        var mgLocked = isSelf || (isOwnerRow ? meRole !== 'owner' : !CLS.canManageUser(me, r));
         var card = el('div', '', undefined, 'ch-mcard');
         var top = el('div', 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;');
         top.appendChild(el('span', 'font-weight:800;', r.name || '-'));
@@ -291,12 +322,12 @@
         dRow.appendChild(dsel);
         card.appendChild(dRow);
 
-        /* 관리자(오너·부관리자)는 권한 요약 한 줄만 — 탭 권한은 일반 교사용 */
+        /* 관리자(오너·부관리자)는 권한 요약 한 줄 + 탭 권한 — 관리자도 스스로 탭 권한을 정할 수 있다 */
         var adminRow = role === 'owner' || role === 'subadmin';
         if (adminRow) {
           var sum = role === 'owner'
-            ? '👑 오너 · 모든 화면 편집 (계정 보호: 다른 사람은 수정 불가)'
-            : '🔧 부관리자 · 관리자 탭 + 공지 편집 (오너 계정은 수정 불가)' + (meRole === 'owner' ? ' · 아래에서 교사·보기로 되돌릴 수 있습니다' : '');
+            ? '👑 오너 · 모든 화면 수정 (계정 보호: 다른 사람은 수정 불가)'
+            : '🔧 부관리자 · 모든 화면 수정 + 공지 편집 (오너 계정은 수정 불가)' + (meRole === 'owner' ? ' · 아래에서 교사·보기로 되돌릴 수 있습니다' : '');
           card.appendChild(el('div', 'font-size:12.5px;color:#334155;margin-top:4px;', sum));
         }
         /* 역할 칩: 오너 줄은 표시만 — 부관리자 줄은 오너가 교사·보기 등으로 되돌릴 수 있다 */
@@ -308,6 +339,7 @@
           var allowed = !locked && CLS.canSetRole(Object.assign({}, me, { role: pend(me.key, 'role', me.role) }), r, x[0]);
           var why = '';
           if (x[0] === 'subadmin') why = meRole !== 'owner' ? '부관리자 임명은 오너만' : '';
+          else if (!allowed && isSelf) why = '본인 역할은 스스로 바꿀 수 없습니다';
           else if (!allowed && meRole === 'subadmin') why = '부관리자는 다른 부관리자를 바꿀 수 없습니다';
           rr.appendChild(chip(x[1], role === x[0], !allowed, function () { setPending(k, { role: x[0] }); }, why));
         });
@@ -328,8 +360,8 @@
           }));
         });
         if (!adminRow) card.appendChild(toggles);
+        /* 탭 권한 줄 — 관리자 줄도 열어 둔다(관리자도 스스로 탭 권한을 정할 수 있다) */
         var tb = el('div', '', undefined, 'ch-permrows');
-        if (adminRow) tb.style.display = 'none';
         TABS.forEach(function (t) {
           var cur = tabLevel(Object.assign({}, r, { perms: pend(k, 'perms', r.perms) }), t[0]);
           var row = el('div', '', undefined, 'ch-permrow');
@@ -353,6 +385,7 @@
           tb.appendChild(row);
         });
         card.appendChild(tb);
+        if (isSelf && adminRow) card.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin-top:2px;line-height:1.4;', '관리자는 모든 탭이 기본 「수정」입니다. 본인 탭을 「보기·접근불가」로 바꾸면 그 화면은 수정할 수 없지만, 여기서 언제든 되돌릴 수 있습니다.'));
 
         /* 담당 반 칩 (교사 연결이 있는 회원) */
         var tid = r.tid && teachers[r.tid] ? r.tid : '';
@@ -361,7 +394,7 @@
           var curCids = (dirty[tid] && dirty[tid].cids) ? dirty[tid].cids : CLS.teacherCids(classes, t);
           var lab2 = el('div', 'margin-top:6px;font-size:12.5px;color:#334155;display:flex;gap:4px;flex-wrap:wrap;align-items:center;');
           lab2.appendChild(el('span', 'font-weight:700;', '담당 반'));
-          var chipDept = CLS.deptOf(t.dept);
+          var chipDept = CLS.deptOf(r.dept) || CLS.deptOf(t.dept);   /* 유초등부 회원은 두 부서 반 모두 고를 수 있다 */
           CLS.list(classes, chipDept).forEach(function (c) {
             var on = curCids.indexOf(c.cid) >= 0;
             lab2.appendChild(chip(chipDept ? CLS.shortName(c) : c.name, on, locked, function () {
@@ -375,14 +408,55 @@
             }));
           });
           card.appendChild(lab2);
+        } else {
+          /* 교사 명단과 연결되지 않은 회원 — 교사를 골라 연결하면 담당 반·출석 범위·달란트 학년을 줄 수 있다 */
+          var tLink = pend(k, 'tid', '');
+          var linkRow = el('div', 'margin-top:6px;font-size:12.5px;color:#334155;display:flex;gap:6px;flex-wrap:wrap;align-items:center;');
+          linkRow.appendChild(el('span', 'font-weight:700;white-space:nowrap;', '교사 연결'));
+          var lsel = el('select', 'flex:1 1 auto;min-width:0;height:30px;margin:0;padding:0 6px;font-size:12.5px;', undefined, 'ch-input ch-mtid-sel');
+          var l0 = document.createElement('option'); l0.value = ''; l0.textContent = '연결 안 함'; lsel.appendChild(l0);
+          var ldept = CLS.deptOf(r.dept);
+          Object.keys(teachers || {}).sort(function (a, b) { return String(teachers[a].name).localeCompare(String(teachers[b].name), 'ko'); }).forEach(function (tt) {
+            var t2 = teachers[tt];
+            if (tt === '_init' || !t2 || !t2.name || !t2.dept) return;
+            if (ldept && t2.dept !== ldept) return;
+            var o2 = document.createElement('option'); o2.value = tt;
+            o2.textContent = t2.name + (t2.grade ? ' · ' + t2.grade : '');
+            lsel.appendChild(o2);
+          });
+          lsel.value = teachers[tLink] ? tLink : '';
+          lsel.disabled = locked;
+          lsel.onchange = function () { setPending(k, { tid: lsel.value }); };
+          linkRow.appendChild(lsel);
+          card.appendChild(linkRow);
+          card.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin-top:2px;', '교사를 연결하면 담당 반과 달란트 학년 권한을 줄 수 있습니다.'));
         }
 
+        /* 달란트 학년 권한: 달란트 지급·수정을 할 수 있는 학년. '전체'는 ['*'] 로 저장한다.
+           주지 않아도 담당 반 학생은 수정할 수 있고, 관리자는 학년과 상관없이 전체를 수정한다 */
+        var tgNow = pend(k, 'talentGrades', r.talentGrades || []);
+        var tRow = el('div', 'margin-top:6px;font-size:12.5px;color:#334155;display:flex;gap:4px;flex-wrap:wrap;align-items:center;');
+        tRow.appendChild(el('span', 'font-weight:700;white-space:nowrap;', '달란트 학년'));
+        tRow.appendChild(chip('전체', tgNow.indexOf('*') >= 0, locked, function () {
+          setPending(k, { talentGrades: tgNow.indexOf('*') >= 0 ? [] : ['*'] });
+        }, '모든 학년의 달란트를 지급·수정'));
+        gradeChoices(classes, r).forEach(function (g) {
+          var on = tgNow.indexOf(g) >= 0;
+          tRow.appendChild(chip(g, on, locked, function () {
+            var next = tgNow.slice(), i = next.indexOf(g);
+            if (i >= 0) next.splice(i, 1);
+            else { if (next.indexOf('*') >= 0) next = []; next.push(g); }
+            setPending(k, { talentGrades: next });
+          }, g + ' 달란트 지급·수정'));
+        });
+        card.appendChild(tRow);
         /* 관리 버튼 */
         var acts = el('div', 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;');
-        var rp = el('button', '', '비번 재설정', 'ch-btn sm'); rp.type = 'button'; rp.disabled = locked;
+        var rp = el('button', '', '비번 재설정', 'ch-btn sm'); rp.type = 'button'; rp.disabled = mgLocked;
         rp.onclick = function () { resetPw(k, r); };
-        var dl = el('button', '', '삭제', 'ch-btn sm danger'); dl.type = 'button'; dl.disabled = locked || isOwnerRow;
+        var dl = el('button', '', '삭제', 'ch-btn sm danger'); dl.type = 'button'; dl.disabled = mgLocked || isOwnerRow;
         if (isOwnerRow) dl.title = '오너 계정은 삭제할 수 없습니다';
+        else if (isSelf) dl.title = '본인 계정은 이 화면에서 삭제할 수 없습니다';
         dl.onclick = function () {
           if (!C.pwConfirm) { if (confirm((r.name || '') + ' 회원을 삭제할까요?')) doDel(); return; }
           C.pwConfirm(me, { title: '회원 삭제', text: (r.name || '') + ' 회원을 삭제합니다.\n출석·달란트 기록은 남지만 로그인과 표시가 사라집니다.\n계속하려면 본인 비밀번호를 입력하세요.', okLabel: '확인하고 삭제' })
