@@ -700,11 +700,24 @@
     body.appendChild(view);
 
     var sx = null, sy = null;
-    view.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    /* 좌우 스와이프로 주를 넘기지 않는 곳:
+       ① 수정 중(공과표·회의록)에는 넘기지 않는다 — 표를 옆으로 밀어 보려는 손짓에 수정 모드가 취소되던 문제
+       ② 가로로 스크롤하는 표·칸(input·textarea·select) 위에서 시작한 터치도 넘기지 않는다 (표를 미는 손짓은 표에 맡긴다) */
+    function noSwipe(t) {
+      if (editing || meetEd) return true;
+      var n = t && t.nodeType === 1 ? t : (t && t.parentNode);
+      if (!n || !n.closest) return false;
+      return !!n.closest('.ch-cur, .ch-curform, .ch-gridwrap, table, input, textarea, select, [contenteditable="true"]');
+    }
+    view.addEventListener('touchstart', function (e) {
+      if (noSwipe(e.target)) { sx = null; sy = null; return; }
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    }, { passive: true });
     view.addEventListener('touchend', function (e) {
       if (sx === null) return;
       var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
       sx = null;
+      if (noSwipe(e.target)) return;
       if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) move(dx < 0 ? 7 : -7);
     }, { passive: true });
 
