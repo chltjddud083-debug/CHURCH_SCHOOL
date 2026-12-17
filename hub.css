@@ -474,6 +474,41 @@
   .ch-tal th.svh { width: 18px; }
   .ch-tal th.nth { width: 40px; }
 }
+/* ===== 달란트 현황: 합산 기간 선택 · 정렬 · 학생별 총합 목록 ===== */
+.ch-rk-line { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; min-width: 0; margin-bottom: 5px; }
+.ch-rk-line:last-child { margin-bottom: 0; }
+.ch-rk-line > .ch-btn { flex: 0 0 auto; min-height: 34px; padding: 0 8px; white-space: nowrap; }
+.ch-rk-line > .ch-input { flex: 1 1 auto; width: auto; min-width: 0; height: 34px; margin: 0; padding: 0 6px; font-size: 13px; }
+.ch-rk-line.ch-rk-dates { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.ch-rk-dates > .ch-input { width: 100%; min-width: 0; margin: 0; }
+.ch-rk-sorts { display: flex; gap: 4px; margin: 2px 0 6px; }
+.ch-rk-sorts .ch-btn { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 0 4px; white-space: nowrap; font-size: 12.5px; }
+.ch-rk-row { display: flex; align-items: center; gap: 6px; padding: 8px 4px; border-bottom: 1px solid #e8eef7; cursor: pointer; border-radius: 8px; }
+.ch-rk-row:hover { background: #f1f6ff; }
+.ch-rk-rank { flex: 0 0 auto; width: 32px; text-align: center; font-weight: 800; font-size: 14px; color: #b45309; }
+.ch-rk-rank.low { color: #64748b; font-size: 12.5px; }
+.ch-rk-nm { flex: 1 1 auto; min-width: 0; }
+.ch-rk-name { font-weight: 700; font-size: 14px; color: #1e293b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-rk-sub { font-size: 11.5px; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-rk-tot { flex: 0 0 auto; font-weight: 800; font-size: 15px; color: #b45309; white-space: nowrap; }
+.ch-rk-go { flex: 0 0 auto; color: #94a3b8; font-size: 16px; line-height: 1; }
+@media (min-width: 601px) {
+  .ch-rk-line > .ch-input { flex: 0 1 190px; max-width: 220px; }
+  .ch-rk-line.ch-rk-dates { grid-template-columns: 190px auto 190px; justify-content: start; }
+  .ch-rk-sorts { max-width: 440px; }
+  .ch-rk-row { max-width: 640px; }
+}
+@media (max-width: 480px) {
+  .ch-rk-line > .ch-btn { min-height: 32px; padding: 0 6px; font-size: 12.5px; }
+  .ch-rk-line > .ch-input { height: 32px; padding: 0 4px; }
+  .ch-rk-row { padding: 7px 2px; gap: 4px; }
+  .ch-rk-rank { width: 26px; font-size: 12.5px; }
+  .ch-rk-rank.low { font-size: 11.5px; }
+  .ch-rk-name { font-size: 13.5px; }
+  .ch-rk-sub { font-size: 11px; }
+  .ch-rk-tot { font-size: 14px; }
+  .ch-rk-sorts .ch-btn { min-height: 32px; font-size: 12px; }
+}
 
 /* ===== 부서별 색 구별: 🐣 유치부 = 연노랑 · 🎒 초등부 = 파랑 =====
    .ch-deptscope 안의 색은 아래 변수만 바꾸면 화면 전체(제목 막대·카드 강조선·강조 숫자·
