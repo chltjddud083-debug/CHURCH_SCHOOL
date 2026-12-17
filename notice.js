@@ -94,8 +94,11 @@
 
   var ov = null, ovKey = '', queue = [], presented = {}, remoteSeen = {};
   function closeOv() {
-    if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+    var o = ov;
     ov = null; ovKey = '';
+    if (!o) return;
+    if (window.MH) window.MH.close(o);   /* 뒤로가기 몫으로 쌓아 둔 모달 히스토리를 정리 */
+    if (o.parentNode) o.parentNode.removeChild(o);
   }
   function showOverlay(key, role, card) {
     if (ov && ovKey === key) return ov;
@@ -108,6 +111,7 @@
     ov.setAttribute('aria-modal', 'true');
     ov.appendChild(card);
     document.body.appendChild(ov);
+    if (window.MH) window.MH.open(ov, closeOv);   /* 팝업이 떠 있을 때 뒤로가기 → 이 팝업만 닫힘 */
     return ov;
   }
   var toastTimer = null;

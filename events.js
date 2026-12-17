@@ -73,10 +73,13 @@
       var ov = el('div', '', undefined, 'ch-ev-sheet');
       var bx = el('div', '', undefined, 'ch-ev-sheet-bx');
       ov.appendChild(bx); document.body.appendChild(ov);
-      ov.onclick = function (ev) { if (ev.target === ov) ov.remove(); };
+      /* 닫는 길이 여러 개(배경·닫기·이동하기)라 한 곳으로 모으고, 뒤로가기도 이 팝업만 닫게 등록한다 */
+      function closeDaySheet() { if (window.MH) window.MH.close(ov); if (ov.parentNode) ov.remove(); }
+      ov.onclick = function (ev) { if (ev.target === ov) closeDaySheet(); };
+      if (window.MH) window.MH.open(ov, closeDaySheet);
       var hd = el('div', 'display:flex;align-items:center;gap:8px;margin-bottom:4px;');
       hd.appendChild(el('b', 'flex:1;font-size:16px;', '📅 ' + nice(k) + ' 행사' + (dayIds.length > 1 ? ' ' + dayIds.length + '건' : '')));
-      var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { ov.remove(); };
+      var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { closeDaySheet(); };
       hd.appendChild(cl); bx.appendChild(hd);
       dayIds.forEach(function (id) {
         var e = data[id], kd = evKind(e), kc = EVCLR[kd], en = endOf(e);
@@ -95,7 +98,7 @@
         if (e.note) box.appendChild(el('div', '', e.note, 'ch-ev-sheet-note'));
         var acts = el('div', '', undefined, 'ch-ev-sheet-acts');
         var go = el('button', '', '이동하기 ↓', 'ch-btn sm primary'); go.type = 'button';
-        go.onclick = function () { ov.remove(); goToCard(id); };
+        go.onclick = function () { closeDaySheet(); goToCard(id); };
         acts.appendChild(go); box.appendChild(acts);
         bx.appendChild(box);
       });
@@ -230,7 +233,9 @@
       var ov = el('div', 'position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:100001;display:flex;align-items:center;justify-content:center;padding:10px;');
       var bx = el('div', 'background:#fff;border-radius:14px;max-width:640px;width:100%;max-height:92vh;overflow:auto;padding:14px;box-sizing:border-box;');
       ov.appendChild(bx); document.body.appendChild(ov);
-      ov.onclick = function (ev) { if (ev.target === ov) { ov.remove(); render(); } };
+      function closePartic() { if (window.MH) window.MH.close(ov); if (ov.parentNode) ov.remove(); render(); }
+      ov.onclick = function (ev) { if (ev.target === ov) { closePartic(); } };
+      if (window.MH) window.MH.open(ov, closePartic);   /* 뒤로가기 → 참가자 창만 닫힘 */
       bx.textContent = '불러오는 중...';
       var ds = ['kinder', 'elem'].filter(function (d) { return e.divs && e.divs[d]; });
       var jobs = ds.map(function (d) { return req('church_stu_' + d, 'GET'); });
@@ -264,7 +269,7 @@
           var hd = el('div', 'display:flex;align-items:center;gap:8px;margin-bottom:6px;');
           var n = list.filter(function (x) { return cur[x.id]; }).length + tlist.filter(function (x) { return cur[x.key]; }).length;
           hd.appendChild(el('b', 'flex:1;font-size:17px;', '👥 ' + (e.title || '행사') + ' 참가자 ' + n + ' / ' + total + '명'));
-          var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { ov.remove(); render(); }; hd.appendChild(cl); bx.appendChild(hd);
+          var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { closePartic(); }; hd.appendChild(cl); bx.appendChild(hd);
           if (canEdit) {
             var bt = el('div', 'display:flex;gap:6px;margin-bottom:8px;');
             var a = el('button', '', '전원 체크', 'ch-btn sm'), z = el('button', '', '전원 해제', 'ch-btn sm danger'); a.type = z.type = 'button';

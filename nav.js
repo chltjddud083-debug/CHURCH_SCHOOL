@@ -20,6 +20,7 @@
       if (tabNow() !== 'home' && tabNow() !== 'portal') history.pushState({ ch: 1, tab: tabNow() }, '');
     }
     window.addEventListener('popstate', function (e) {
+      if (window.MH && window.MH.holding()) return; /* 팝업이 떠 있으면 뒤로가기는 팝업 닫기에 쓴다 */
       var s = e.state;
       if (s && s.ch === 'base') {
         if (confirm('앱을 종료하시겠습니까?')) { history.back(); return; }
@@ -44,6 +45,7 @@
       history.pushState({ ch: 'acct' }, '');
     }
     window.addEventListener('popstate', function (e) {
+      if (window.MH && window.MH.holding()) return; /* 팝업이 떠 있으면 뒤로가기는 팝업 닫기에 쓴다 */
       var s = e.state;
       if (s && s.ch === 'acct') return;
       var t = s && s.ch === 1 && s.tab ? s.tab : 'home';

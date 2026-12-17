@@ -384,7 +384,9 @@
   function onBandMenuKey(e) { if (e.key === 'Escape' || e.keyCode === 27) closeBandMenu(); }
   function closeBandMenu() {
     if (!bandMenuEl) return;
-    if (bandMenuEl.parentNode) bandMenuEl.parentNode.removeChild(bandMenuEl);
+    var gone = bandMenuEl;
+    if (window.MH) window.MH.close(gone);   /* 뒤로가기 몫으로 쌓아 둔 모달 히스토리를 정리 */
+    if (gone.parentNode) gone.parentNode.removeChild(gone);
     if (bandMenuBtn) bandMenuBtn.setAttribute('aria-expanded', 'false');
     document.removeEventListener('click', onBandMenuDocClick, true);
     document.removeEventListener('keydown', onBandMenuKey, false);
@@ -436,6 +438,7 @@
     m.style.left = '0px'; m.style.top = '0px';
     document.body.appendChild(m);
     bandMenuEl = m; bandMenuBtn = btn;
+    if (window.MH) window.MH.open(m, closeBandMenu);   /* 뒤로가기 → 이 메뉴만 닫힘 */
     btn.setAttribute('aria-expanded', 'true');
     placeBandMenu();
     document.addEventListener('click', onBandMenuDocClick, true);
