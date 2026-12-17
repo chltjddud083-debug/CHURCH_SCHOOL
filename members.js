@@ -205,7 +205,7 @@
     }
 
     function save() {
-      var jobs = [];
+      var jobs = [], changedTids = [];
       Object.keys(dirty).forEach(function (key) {
         var d = dirty[key];
         if (d.u && Object.keys(d.u).length) {
@@ -222,13 +222,14 @@
         }
         if (d.cids) {
           var cids = d.cids;
+          changedTids.push(key);
           jobs.push(function () { return req('church_teachers/' + key, 'PATCH', { cids: cids.length ? cids : null, cidsSet: true }); });
         }
       });
       if (!jobs.length) return;
       bar.textContent = '저장 중…';
       jobs.reduce(function (p, f) { return p.then(f); }, Promise.resolve()).then(function () {
-        return syncClasses();
+        return syncClasses(changedTids);
       }).then(function () {
         dirty = {}; toast('저장되었습니다.'); load();
       }).catch(function (e) {
@@ -236,9 +237,9 @@
         toast('저장 실패: ' + e.message, 1);
       });
     }
-    /* 교사의 cids 가 바뀌면 반의 teacherTids 도 맞춘다 (둘이 어긋나지 않게) — 공통 도우미가 서버 값을 다시 읽어 계산한다 */
-    function syncClasses() {
-      if (C.syncClassTeachers) return C.syncClassTeachers();
+    /* 교사의 cids 가 바뀌면 반의 teacherTids 도 맞춘다 (둘이 어긋나지 않게) — 바뀐 교사만 다시 맞춘다 */
+    function syncClasses(tids) {
+      if (C.syncClassTeachers) return C.syncClassTeachers(tids);
       return Promise.resolve([]);
     }
     function load() {
@@ -618,8 +619,11 @@
           jobs.push(req('church_teachers/' + x.tid, 'PATCH', { cids: next.length ? next : null, cidsSet: true }));
         });
         if (!jobs.length) { panel.textContent = ''; return; }
-        /* 반의 담당 교사 목록도 같이 맞춘다 — 체크를 뺀 교사가 이 반에 남지 않게 */
-        var tidsNow = checks.filter(function (x) { return x.cb.checked; }).map(function (x) { return x.tid; });
+        /* 반의 담당 교사 목록도 같이 맞춘다 — 체크를 뺀 교사가 이 반에 남지 않게 (목록에 없는 다른 부서 교사는 그대로 둔다) */
+        var listed = {};
+        checks.forEach(function (x) { listed[x.tid] = 1; });
+        var tidsNow = (c.teacherTids || []).filter(function (tid) { return !listed[tid]; })
+          .concat(checks.filter(function (x) { return x.cb.checked; }).map(function (x) { return x.tid; }));
         sv.disabled = true;
         Promise.all(jobs).then(function () {
           return req('church_classes/' + c.cid, 'PATCH', { teacherTids: tidsNow.length ? tidsNow : null });
