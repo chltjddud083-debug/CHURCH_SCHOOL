@@ -259,7 +259,7 @@ const MEASURE = `(() => {
       sessionStorage.setItem('church_user', JSON.stringify({ key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', tid: 'tmx1', scope: 'all', talentGrades: ['*'], myFirst: false, perms: { elem: 'edit', student: 'edit', sunday: 'edit', event: 'edit', teacher: 'edit' } }));
       sessionStorage.setItem('church_hub_tab', 'student');
       sessionStorage.setItem('church_div', 'elem');
-      sessionStorage.setItem('church_stu_tab_elem', ${JSON.stringify(tabName)});
+      sessionStorage.setItem('church_stu_tab', ${JSON.stringify(tabName)});
       sessionStorage.setItem('church_fb', JSON.stringify({ id: 't', rt: 'rt', uid: 'uid', exp: Date.now() + 86400000 }));
     })()`;
 

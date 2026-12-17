@@ -58,6 +58,11 @@ const USERS = {
   ok('역할: 오너만 부관리자 임명 가능', CHM.cls.canSetRole(owner, teacher, 'subadmin') === true, null);
   ok('역할: 오너 계정 강등 불가', CHM.cls.canSetRole(owner, ownerRec, 'teacher') === false && CHM.cls.canSetRole(owner, ownerRec, 'subadmin') === false, null);
   ok('역할: 부관리자는 일반 교사만 관리', CHM.cls.canManageUser(sub, teacher) === true && CHM.cls.canSetRole(sub, teacher, 'viewer') === true, null);
+  /* 부관리자 되돌리기: 오너는 부관리자를 교사·보기로 내릴 수 있고, 부관리자는 다른 부관리자를 못 내린다 */
+  const subRec = { key: 'u_sub2', name: '김지훈', role: 'subadmin' };
+  ok('역할: 오너는 부관리자를 교사·보기로 되돌릴 수 있음', CHM.cls.canSetRole(owner, subRec, 'teacher') === true && CHM.cls.canSetRole(owner, subRec, 'viewer') === true && CHM.cls.canManageUser(owner, subRec) === true, null);
+  ok('역할: 부관리자는 다른 부관리자를 되돌릴 수 없음', CHM.cls.canSetRole(sub, subRec, 'teacher') === false && CHM.cls.canManageUser(sub, subRec) === false, null);
+  ok('역할: 부관리자도 오너 계정은 건드릴 수 없음(되돌리기 예외 없음)', CHM.cls.canSetRole(sub, ownerRec, 'teacher') === false, null);
   ok('역할: 교사는 관리자 화면 불가', CHM.cls.canAdmin(teacher) === false && CHM.cls.canManageUser(teacher, teacher) === false, null);
 })();
 
@@ -676,10 +681,11 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const activeTab = () => txt(body.querySelector('.ch-stu-tabs .ch-btn.primary'));
     ok('부서전환: 처음엔 출석체크 탭', activeTab().indexOf('출석체크') >= 0, activeTab());
     btn(body, '달란트 현황').click(); await tick(200);
-    ok('부서전환: 세부탭 기억(sessionStorage)', w.sessionStorage.getItem('church_stu_tab_elem') === 'rank', w.sessionStorage.getItem('church_stu_tab_elem'));
-    const divBtns = Array.from(body.querySelectorAll('.ch-div button'));
-    divBtns.find((b) => txt(b).indexOf('유치부') >= 0).click(); await tick(220);
-    divBtns.find((b) => txt(b).indexOf('초등부') >= 0).click(); await tick(240);
+    ok('부서전환: 세부탭을 부서 공통 키로 기억(church_stu_tab)', w.sessionStorage.getItem('church_stu_tab') === 'rank' && !w.sessionStorage.getItem('church_stu_tab_elem'), w.sessionStorage.getItem('church_stu_tab'));
+    const divBtns = () => Array.from(body.querySelectorAll('.ch-div button'));
+    divBtns().find((b) => txt(b).indexOf('유치부') >= 0).click(); await tick(220);
+    ok('부서전환: 유치부로 바꿔도 보던 세부탭(달란트 현황) 그대로', activeTab().indexOf('달란트 현황') >= 0, activeTab());
+    divBtns().find((b) => txt(b).indexOf('초등부') >= 0).click(); await tick(240);
     ok('부서전환: 유치부↔초등부를 오가도 보던 세부탭 유지', activeTab().indexOf('달란트 현황') >= 0, activeTab());
 
     /* 교사 출석체크도 보던 세부탭을 기억한다 */
@@ -688,6 +694,50 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     w.CH.teachersView(body2, owner, ''); await tick(220);
     const tActive = txt(body2.querySelector('.ch-tchr-tabs .ch-btn.primary'));
     ok('부서전환: 교사관리도 보던 세부탭(교사 현황) 유지', tActive.indexOf('교사 현황') >= 0, tActive);
+  }
+
+  /* --- 9-3b) 오너는 부관리자를 교사·보기로 되돌릴 수 있다 (부관리자는 못 내린다) --- */
+  {
+    const db = baseDb();
+    db.church_users.u_km.role = 'subadmin';
+    db.church_users.u_km.scope = 'all';
+    db.church_ok.uid_km = 'admin';
+    const w = makeDom({ db });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const card = (name) => Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf(name) >= 0);
+    const roleChips = (c) => Array.from(c.querySelectorAll('.ch-pchip')).filter((b) => !b.classList.contains('ch-permbtn') && ['부관리자', '교사', '보기'].indexOf(txt(b)) >= 0);
+    w.CH.membersView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' });
+    await tick(120);
+    const km = card('김지훈');
+    const chips = roleChips(km);
+    ok('부관리자 되돌리기: 오너 화면에 부관리자 줄 역할 칩 3개가 보임', chips.length === 3 && chips.every((b) => b.parentNode.style.display !== 'none'), chips.map((b) => txt(b) + ':hidden=' + (b.parentNode.style.display === 'none')));
+    const tChip = chips.find((b) => txt(b) === '교사');
+    ok('부관리자 되돌리기: 교사 칩 활성(오너)', !!tChip && !tChip.disabled, tChip && tChip.disabled);
+    ok('부관리자 되돌리기: 오너 줄 역할 칩은 숨김', roleChips(card('최성영')).every((b) => b.parentNode.style.display === 'none'), null);
+    if (tChip) { tChip.click(); await tick(80); }
+    ok('부관리자 되돌리기: 저장 전 변경 사항 표시', txt(body.querySelector('.ch-savebar')).indexOf('변경 사항') >= 0 && w.__db.church_users.u_km.role === 'subadmin', txt(body.querySelector('.ch-savebar')));
+    btn(body, '저장').click(); await tick(260);
+    ok('부관리자 되돌리기: 저장 후 역할 teacher', w.__db.church_users.u_km.role === 'teacher', w.__db.church_users.u_km.role);
+    ok('부관리자 되돌리기: 교사 역할은 접근 허용 등급 member', w.CH.cls.okValue({ role: 'teacher' }) === 'member' && w.CH.cls.okValue({ role: 'subadmin' }) === 'admin', w.CH.cls.okValue({ role: 'teacher' }));
+    const km2 = card('김지훈');
+    ok('부관리자 되돌리기: 화면도 일반 교사로 바뀜(탭 권한 다시 보임)', txt(km2).indexOf('부관리자 · 관리자 탭') < 0 && km2.querySelector('.ch-permrows').style.display !== 'none', txt(km2).slice(0, 60));
+
+    /* 같은 자리에서 부관리자로 임명도 다시 된다(오너만) */
+    const subChip = roleChips(km2).find((b) => txt(b) === '부관리자');
+    ok('부관리자 되돌리기: 오너는 다시 부관리자로 임명 가능', !!subChip && !subChip.disabled, subChip && subChip.disabled);
+
+    /* 부관리자는 다른 부관리자를 되돌릴 수 없다 */
+    const db2 = baseDb();
+    db2.church_users.u_km.role = 'subadmin'; db2.church_ok.uid_km = 'admin';
+    db2.church_users.u_ly.role = 'subadmin'; db2.church_ok.uid_ly = 'admin';
+    const w2 = makeDom({ db: db2 });
+    const body2 = w2.document.createElement('div'); w2.document.body.appendChild(body2);
+    w2.CH.membersView(body2, { key: 'u_km', name: '김지훈', role: 'subadmin', dept: '초등부' });
+    await tick(120);
+    const ly = Array.from(body2.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('김로운') >= 0);
+    const lyChips = roleChips(ly);
+    ok('부관리자 되돌리기: 부관리자는 다른 부관리자 칩 비활성', lyChips.length === 3 && lyChips.every((b) => b.disabled), lyChips.map((b) => txt(b) + ':' + b.disabled));
+    ok('부관리자 되돌리기: 위계 보호 유지(부관리자→오너 삭제 불가)', Array.from(body2.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('최성영') >= 0).querySelector('button.danger').disabled, null);
   }
 
   /* --- 9-4) 전체 출석 버튼 + 미입력 반 표시 --- */
@@ -703,7 +753,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const missBtn = Array.from(body.querySelectorAll('button')).find((b) => txt(b).indexOf('초등부 3학년') >= 0 && txt(b).indexOf('명') >= 0);
     ok('미입력 반: 반 이름 버튼으로 바로 갈 수 있음', !!missBtn, null);
     if (missBtn) { missBtn.click(); await tick(220); }
-    ok('미입력 반: 누르면 그 반 출석체크로 이동', w.sessionStorage.getItem('church_stu_tab_elem') === 'att' && txt(body).indexOf('초등부 3학년') >= 0, null);
+    ok('미입력 반: 누르면 그 반 출석체크로 이동', w.sessionStorage.getItem('church_stu_tab') === 'att' && txt(body).indexOf('초등부 3학년') >= 0, null);
     /* 전체 반으로 되돌려 모든 학생 표시 */
     const selAll = body.querySelector('.ch-drow-r select');
     if (selAll) { selAll.value = ''; selAll.onchange(); await tick(220); }
