@@ -7,6 +7,7 @@
   function hubView() {
     var root = document.getElementById('deptLauncher');
     root.style.display = 'block';
+    root.className = '';
     var u = getUser();
     var isAdminUser = !!u && u.role === 'admin';
     var tab = sessionStorage.getItem(C.HUB_TAB_KEY) || 'home';
@@ -69,6 +70,9 @@
     }
 
     if (tab === 'home') {
+      /* 부서 선택 화면에서만: 화면 높이를 flex 로 나눠 카드 아래 남는 높이를 교육목표 포스터가 채운다(hub.css) */
+      wrap.className += ' ch-home';
+      root.className += ' is-home';
       var card = el('div', '', undefined, 'ch-card');
       card.appendChild(el('div', '', '부서를 선택하세요', 'ch-h2'));
       var row = el('div', '', undefined, 'ch-depts');
@@ -87,6 +91,15 @@
       });
       card.appendChild(row);
       wrap.appendChild(card);
+      /* 교육목표 포스터: 부서 선택 카드 아래 남은 세로 공간에 꽉 차게(스크롤 없이, 비율 유지) */
+      var poster = el('div', '', undefined, 'ch-poster');
+      var pimg = document.createElement('img');
+      pimg.src = 'assets/edu-goal.jpg?v=1217-37';
+      pimg.alt = '교회학교 교육목표 — 하나님을 경외하고 그 명령을 지킬지어다 (전도서 12:13) · 생명의 원천 · 진리를 깨달아 구원 · 온전하게 · 선한일에 봉사';
+      pimg.decoding = 'async';
+      pimg.draggable = false;
+      poster.appendChild(pimg);
+      wrap.appendChild(poster);
     } else if (tab === 'members') {
       var back = el('button', '', '← 돌아가기', 'ch-btn sm'); back.type = 'button';
       back.onclick = goBack;
