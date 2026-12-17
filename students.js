@@ -30,7 +30,7 @@
     var SP = 'church_stu_' + div, AP = 'church_att_' + div, RP = 'church_absn_' + div, OP = 'church_off_' + div, TP = 'church_tal_' + div;
     var TS = 'church_talset_' + div, cats = CATS[div].map(function (x) { return { k: x[0], n: x[1], v: 1 }; });
     var stu = {}, att = {}, tal = {}, rsn = {}, off = {};
-    var wk = sundayOf(fmt(new Date())), tab = 'att', fGrade = '', fTeacher = '', cMode = 'q', cYear = new Date().getFullYear(), cQ = Math.floor(new Date().getMonth() / 3) + 1, showSet = false, selId = '';
+    var wk = sundayOf(fmt(new Date())), tab = 'att', fGrade = '', fTeacher = '', cMode = 'q', cYear = new Date().getFullYear(), cQ = Math.floor(new Date().getMonth() / 3) + 1, showSet = false, selId = '', bulkOpen = false;
 
     body.appendChild(el('div', '', '학생관리 · ' + NAMES[div], 'ch-h2'));
     var tabs = el('div', '', undefined, 'ch-stu-tabs');
@@ -105,7 +105,7 @@
         var b = el('button', '', undefined, 'ch-btn' + (tab === t[0] ? ' primary' : '')); b.type = 'button'; b.title = t[2];
         b.appendChild(el('span', '', t[1], 'ic'));
         b.appendChild(el('span', '', t[2], 'tx'));
-        b.onclick = function () { tab = t[0]; draw(); };
+        b.onclick = function () { tab = t[0]; if (tab !== 'roster') bulkOpen = false; draw(); };
         tabs.appendChild(b);
       });
     }
@@ -656,39 +656,124 @@
         ab.style.marginBottom = '0'; ab.style.gridColumn = '1';
         tbar.appendChild(ab);
         var pr2 = csvBtn('🎓 학년 올리기', function () { promote(); }); pr2.style.gridColumn = '2'; tbar.appendChild(pr2);
-        var bk2 = csvBtn('📋 엑셀 일괄 등록', function () { bulk(); }); bk2.className += ' wide'; bk2.title = '엑셀에서 복사한 명단을 붙여넣어 한 번에 등록'; tbar.appendChild(bk2);
+        var bk2 = csvBtn('📋 엑셀 일괄 등록', function () { bulkOpen = true; draw(); }); bk2.className += ' wide'; bk2.title = '아래 학생 명단 전체가 표에 들어가고, 표에서 고친 내용이 명단과 바로 연동됩니다'; tbar.appendChild(bk2);
         main.appendChild(tbar);
       }
+      var formBox = el('div'); main.appendChild(formBox);
       var fb = el('div'); main.appendChild(fb);
+      if (canEdit && bulkOpen) bulk();
       function bulk() {
         fb.textContent = '';
         var box = el('div', '', undefined, 'ch-form');
-        box.appendChild(el('div', 'font-weight:700;margin-bottom:6px;', '📋 학생 한번에 등록 (표)'));
-                var cols = ['학년', '담당 교사'], i;
-        for (i = 1; i <= 10; i++) cols.push('학생 ' + i);
-        var g = C.makeGrid(cols, 8, [], { freeze: 2 });
-        g.el.firstChild.classList.add('stu'); box.appendChild(g.el);
+        var hd = el('div', 'display:flex;align-items:center;gap:8px;margin-bottom:4px;');
+        hd.appendChild(el('b', 'flex:1;min-width:0;', '📋 학생 명단 표 (일괄 등록 · 수정)'));
+        var xb = el('button', '', '닫기', 'ch-btn sm'); xb.type = 'button';
+        xb.onclick = function () { bulkOpen = false; fb.textContent = ''; };
+        hd.appendChild(xb); box.appendChild(hd);
+        box.appendChild(el('div', 'font-size:12px;color:#64748b;line-height:1.45;margin-bottom:6px;white-space:pre-line;',
+          '아래 명단의 학생이 모두 표에 들어 있습니다. 표에서 고치고 「저장」을 누르면 같은 학생이 그대로 수정되고 아래 명단에도 바로 반영됩니다.\n' +
+          '새 학생은 맨 아래 노란 빈 줄에 입력하거나, 엑셀에서 복사해 붙여넣으세요. 기존 학생의 이름을 지우고 저장하면 확인 후 삭제됩니다.'));
+        var cols = ['학년/반', '이름', '담당 교사', '생년월일', '본인 연락처', '보호자 연락처', '장기결석 시작일', '특이사항'];
+        var ids0 = visible();
+        var init = ids0.map(function (id) {
+          var s = stu[id];
+          return { id: id, values: [s.grade || '', s.name || '', s.teacher || '', s.birth || '', s.phone || '', s.gphone || '', s.lta || '', String(s.note || '').replace(/\r?\n/g, ' ')] };
+        });
+        var g = C.makeGrid(cols, init.length + 5, init, { freeze: 2 });
+        g.el.firstChild.classList.add('stu', 'stu-bulk');
+        var blanks = g.trs().filter(function (tr) { return !tr.getAttribute('data-sid'); });
+        if (blanks.length) {
+          var ph = ['예: 1학년', '예: 홍길동', '예: 담당 교사', '2018-05-03', '010-0000-0000', '010-0000-0000', 'YYYY-MM-DD', '특이사항'];
+          [].forEach.call(blanks[0].cells, function (td, i) { if (ph[i]) td.firstChild.placeholder = ph[i]; });
+        }
+        box.appendChild(g.el);
+        box.appendChild(el('div', 'font-size:12px;color:#64748b;margin-top:6px;',
+          '기존 학생 ' + init.length + '명 · 노란 줄은 새 학생 칸입니다. 엑셀에서 복사한 표는 칸을 고르고 붙여넣기(Ctrl+V)하면 여러 줄이 한 번에 들어갑니다.'));
         var act = el('div', 'margin-top:10px;', undefined, 'ch-actions');
-        var sv = el('button', '', '등록', 'ch-btn primary'), cn = el('button', '', '취소', 'ch-btn'); sv.type = cn.type = 'button';
-        cn.onclick = function () { fb.textContent = ''; };
+        var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button';
+        act.appendChild(g.add); act.appendChild(sv); box.appendChild(act);
+        fb.appendChild(box);
+        function normDate(v) {
+          v = String(v == null ? '' : v).trim();
+          if (!v) return '';
+          var m = /^(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})\.?$/.exec(v) || /^(\d{4})(\d{2})(\d{2})$/.exec(v);
+          if (!m) return v;
+          var y = +m[1], mo = +m[2], d = +m[3], dt = new Date(y, mo - 1, d);
+          if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return v;
+          return y + '-' + pad(mo) + '-' + pad(d);
+        }
+        function dateOk(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(parse(v).getTime()); }
         sv.onclick = function () {
-          var patch = {}, now = Date.now(), n = 0, dup = {};
+          var patch = {}, adds = [], mods = [], dels = [], skipped = 0, noname = 0, bad = [], now = Date.now(), nn = 0;
+          var dup = {};
           allIds().forEach(function (id) { dup[(stu[id].grade || '') + '|' + stu[id].name] = 1; });
-          g.rows().forEach(function (r) {
-            r.slice(2).join(',').split(/[,，、\/\n]+/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (nm) {
-              if (dup[r[0] + '|' + nm]) return;
-              dup[r[0] + '|' + nm] = 1;
-              var id = now.toString(36) + (n++).toString(36) + Math.random().toString(36).slice(2, 5);
-              patch[id] = { name: nm, grade: r[0], teacher: r[1], birth: '', phone: '', gphone: '', note: '', hasPhone: false, updatedBy: user.name, updatedAt: now };
-            });
+          g.trs().forEach(function (tr, ri) {
+            var v = [].map.call(tr.cells, function (td) { return td.firstChild.value.trim(); });
+            var id = tr.getAttribute('data-sid') || '';
+            if (id) {
+              var s = stu[id]; if (!s) return;
+              var oldKey = (s.grade || '') + '|' + s.name;
+              if (!v[1]) { if (dup[oldKey]) delete dup[oldKey]; dels.push({ id: id, name: s.name }); return; }
+              var nb = normDate(v[3]), nl = normDate(v[6]);
+              if (nb !== String(s.birth || '') && nb && !dateOk(nb)) bad.push((ri + 1) + '행 ' + v[1] + ' 생년월일');
+              if (nl !== String(s.lta || '') && nl && !dateOk(nl)) bad.push((ri + 1) + '행 ' + v[1] + ' 장기결석 시작일');
+              var nv = { grade: v[0], name: v[1], teacher: v[2], birth: nb, phone: v[4], gphone: v[5], lta: nl, note: v[7] };
+              var upd = {};
+              ['grade', 'name', 'teacher', 'birth', 'phone', 'gphone', 'lta', 'note'].forEach(function (k) {
+                var old = String(s[k] == null ? '' : s[k]).replace(/\r?\n/g, ' ');
+                if (nv[k] !== old) upd[k] = nv[k];
+              });
+              if (v[4] !== String(s.phone || '')) upd.hasPhone = !!v[4];
+              if (Object.keys(upd).length) {
+                Object.keys(upd).forEach(function (k) { patch[id + '/' + k] = upd[k] === '' ? null : upd[k]; });
+                patch[id + '/updatedBy'] = user.name; patch[id + '/updatedAt'] = now;
+                mods.push({ id: id, upd: upd });
+              }
+              if (dup[oldKey]) delete dup[oldKey];
+              dup[v[0] + '|' + v[1]] = 1;
+              return;
+            }
+            if (!v.some(Boolean)) return;
+            if (!v[1]) { noname++; return; }
+            var key = v[0] + '|' + v[1];
+            if (dup[key]) { skipped++; return; }
+            var nb2 = normDate(v[3]), nl2 = normDate(v[6]);
+            if (nb2 && !dateOk(nb2)) bad.push((ri + 1) + '행 ' + v[1] + ' 생년월일');
+            if (nl2 && !dateOk(nl2)) bad.push((ri + 1) + '행 ' + v[1] + ' 장기결석 시작일');
+            dup[key] = 1;
+            var nid = now.toString(36) + (nn++).toString(36) + Math.random().toString(36).slice(2, 6);
+            var rec = { name: v[1], grade: v[0], teacher: v[2], birth: nb2, phone: v[4], gphone: v[5], note: v[7], hasPhone: !!v[4], updatedBy: user.name, updatedAt: now };
+            if (nl2) rec.lta = nl2;
+            patch[nid] = rec; adds.push({ id: nid, rec: rec });
           });
-          if (!n) { alert('등록할 학생이 없습니다. (같은 학년에 같은 이름이 이미 있으면 건너뜁니다)'); return; }
+          if (bad.length) { alert('날짜 형식이 올바르지 않습니다 (YYYY-MM-DD로 적어 주세요).\n- ' + bad.join('\n- ')); return; }
+          if (!adds.length && !mods.length && !dels.length) {
+            alert('바꾼 내용이 없습니다.' + (skipped ? '\n(이미 같은 학년·이름이 있어 건너뛴 새 줄 ' + skipped + '개)' : '') + (noname ? '\n(이름이 비어 건너뛴 새 줄 ' + noname + '개)' : ''));
+            return;
+          }
+          if (dels.length && !confirm('이름을 비운 기존 학생 ' + dels.length + '명을 삭제할까요?\n- ' + dels.map(function (d) { return d.name; }).join('\n- ') + '\n\n취소하면 아무것도 저장하지 않습니다.')) return;
           sv.disabled = true;
-          req(SP, 'PATCH', patch).then(function () { Object.keys(patch).forEach(function (k) { stu[k] = patch[k]; }); draw(); alert(n + '명을 등록했습니다.'); })
-            .catch(function (e) { sv.disabled = false; alert('등록 실패: ' + e.message); });
+          var first = Object.keys(patch).length ? req(SP, 'PATCH', patch) : Promise.resolve();
+          first.then(function () {
+            return Promise.all(dels.map(function (d) { return req(SP + '/' + d.id, 'DELETE'); }));
+          }).then(function () {
+            adds.forEach(function (a) { stu[a.id] = a.rec; });
+            mods.forEach(function (m) {
+              var s = stu[m.id];
+              Object.keys(m.upd).forEach(function (k) {
+                var val = m.upd[k];
+                if (val === '' || val === null) delete s[k]; else s[k] = val;
+              });
+              s.updatedBy = user.name; s.updatedAt = now;
+            });
+            dels.forEach(function (d) { delete stu[d.id]; });
+            draw();
+            alert('저장했습니다.' + (mods.length ? ' 수정 ' + mods.length + '명' : '') + (adds.length ? ' · 새로 등록 ' + adds.length + '명' : '') + (dels.length ? ' · 삭제 ' + dels.length + '명' : '') +
+              (skipped ? '\n(이미 같은 학년·이름이 있어 건너뛴 새 줄 ' + skipped + '개)' : '') + (noname ? '\n(이름이 비어 건너뛴 새 줄 ' + noname + '개)' : ''));
+          }).catch(function (e) { sv.disabled = false; alert('저장 실패: ' + e.message); load(); });
         };
-        act.appendChild(g.add); act.appendChild(sv); act.appendChild(cn); box.appendChild(act); fb.appendChild(box);
-      }      function promote() {
+      }
+      function promote() {
         var patch = {}, up = 0, grad = 0;
         allIds().forEach(function (id) {
           var m = /^(\d+)학년$/.exec(stu[id].grade || '');
@@ -735,7 +820,7 @@
       }); });
 
       function form(id, rec) {
-        fb.textContent = '';
+        formBox.textContent = '';
         var box = el('div', '', undefined, 'ch-form'), f = {};
         box.appendChild(el('div', 'font-weight:700;margin-bottom:6px;', id ? '학생 수정' : '학생 추가'));
         [['name', '이름'], ['grade', '학년/반 (예: 1학년, 햇살반)'], ['teacher', '담당 교사'], ['birth', '생년월일 (만 나이 표시에 사용)', 'date'], ['phone', '본인 연락처 (있으면)'], ['gphone', '보호자 번호'], ['lta', '장기 결석 시작일 (비우면 정상 출석 대상)', 'date'], ['note', '특이사항', 'ta']].forEach(function (c) {
@@ -749,7 +834,7 @@
         f.phone.oninput = function () { if (f.phone.value.trim()) hc.checked = true; };
         var act = el('div', 'margin-top:10px;', undefined, 'ch-actions');
         var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button';
-        var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = function () { fb.textContent = ''; };
+        var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = function () { formBox.textContent = ''; };
         sv.onclick = function () {
           var out = { updatedBy: user.name, updatedAt: Date.now(), hasPhone: hc.checked || !!f.phone.value.trim() };
           ['name', 'grade', 'teacher', 'birth', 'phone', 'gphone', 'note', 'lta'].forEach(function (k) { out[k] = f[k].value.trim(); });
@@ -760,7 +845,7 @@
           req(SP + '/' + nid, 'PUT', out).then(function () { stu[nid] = out; draw(); })
             .catch(function (e) { sv.disabled = false; alert('저장 실패: ' + e.message); });
         };
-        act.appendChild(sv); act.appendChild(cn); box.appendChild(act); fb.appendChild(box);
+        act.appendChild(sv); act.appendChild(cn); box.appendChild(act); formBox.appendChild(box);
         box.scrollIntoView({ block: 'nearest' });
       }
     }

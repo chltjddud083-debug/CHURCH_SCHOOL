@@ -180,19 +180,25 @@
     var th = el('thead'); th.appendChild(hr); tb.appendChild(th);
     var tbody = el('tbody'); tb.appendChild(tbody); wrap.appendChild(tb);
     var enh;
-    function addRow(vals) {
+    function addRow(vals, sid) {
       var tr = el('tr');
+      if (sid) tr.setAttribute('data-sid', sid);
       cols.forEach(function (n, i) { var td = el('td'), x = el('input'); x.type = 'text'; x.value = (vals && vals[i]) || ''; td.appendChild(x); tr.appendChild(td); });
       tbody.appendChild(tr); if (enh) enh.refresh();
       return tr;
     }
-    (init || []).forEach(function (r) { addRow(r); });
+    // init 항목: 값 배열([..]) 이거나 {id, values:[..]} (id 는 tr 의 data-sid 로 붙는다)
+    (init || []).forEach(function (r) {
+      if (Array.isArray(r)) addRow(r);
+      else addRow(r && r.values, r && r.id ? String(r.id) : '');
+    });
     for (var i = (init || []).length; i < nrows; i++) addRow();
     enh = C.gridEnhance(wrap, { addRow: function () { return addRow(); }, freeze: opts.freeze || 0 });
     var add = el('button', '', '+ 줄 추가', 'ch-btn sm'); add.type = 'button';
     add.onclick = function () { addRow().firstChild.firstChild.focus(); };
     return {
-      el: wrap, add: add,
+      el: wrap, add: add, addRow: addRow,
+      trs: function () { return [].slice.call(tbody.children); },
       rows: function () {
         return [].map.call(tbody.children, function (tr) { return [].map.call(tr.children, function (td) { return td.firstChild.value.trim(); }); })
           .filter(function (r) { return r.some(Boolean); });

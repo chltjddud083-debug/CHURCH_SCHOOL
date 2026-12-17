@@ -137,6 +137,18 @@
 .ch-grid td.gsel input{background:transparent}
 .ch-grid.stu td input{min-width:90px;width:100%}
 .ch-grid.stu td:nth-child(1) input,.ch-grid.stu td:nth-child(2) input{min-width:110px}
+/* 학생 명단 표(일괄 등록·수정): 학년/반 · 이름 · 담당 교사 · 생년월일 · 본인 연락처 · 보호자 연락처 · 장기결석 · 특이사항 */
+.ch-grid.stu-bulk td input{min-width:90px;width:100%}
+.ch-grid.stu-bulk td:nth-child(1) input{min-width:92px}
+.ch-grid.stu-bulk td:nth-child(2) input{min-width:92px}
+.ch-grid.stu-bulk td:nth-child(3) input{min-width:76px}
+.ch-grid.stu-bulk td:nth-child(4) input{min-width:100px}
+.ch-grid.stu-bulk td:nth-child(5) input,.ch-grid.stu-bulk td:nth-child(6) input{min-width:108px}
+.ch-grid.stu-bulk td:nth-child(7) input{min-width:100px}
+.ch-grid.stu-bulk td:nth-child(8) input{min-width:120px}
+.ch-grid.stu-bulk tr:not([data-sid]) input{background:#fffbeb}
+.ch-grid.stu-bulk tr:not([data-sid]) input:focus{background:#eff6ff}
+.ch-grid.stu-bulk input::placeholder{color:#cbd5e1}
 
 @media (pointer:coarse){.ghandle{width:24px!important;height:24px!important;right:-8px!important;bottom:-8px!important;border-radius:50%}.ch-grid td.gsel{touch-action:none}}
 
