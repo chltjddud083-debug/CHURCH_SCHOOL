@@ -1293,6 +1293,79 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('권한1218: 저장 후에도 중고 회계 접근 유지', w.CH.perm(me, '중고등부') === 'edit', w.CH.perm(me, '중고등부'));
   }
 
+  /* --- 12-1) 교사 현황: 부서 배지가 이미 있으니 담당 반은 학년만 (칸 폭은 같게) --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    w.CH.teachersView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' }, 'elem');
+    await tick(240);
+    btn(body, '교사 현황').click(); await tick(200);
+    const pills = Array.from(body.querySelectorAll('.ch-tchr-item .ch-tchr-gr')).map(txt);
+    ok('교사현황: 담당 반에서 부서 이름을 뗀다', pills.length > 0 && !pills.some((t) => /유치부|초등부/.test(t)), pills);
+    ok('교사현황: 담당 반은 학년만 보인다', pills.indexOf('3학년') >= 0, pills);
+    const css = read('hub.css');
+    const gr = (css.match(/\.ch-tchr-gr \{[^}]*\}/) || [''])[0];
+    ok('교사현황: 반 배지 칸 폭을 같게 (min-width + 가운데)', /min-width: *5\.4em/.test(gr) && /justify-content: *center/.test(gr), gr.slice(0, 120));
+  }
+
+  /* --- 12-2) 학생 카드: PC 넓은 화면에서도 카드가 좁아지지 않게 --- */
+  {
+    const css = read('hub.css');
+    const grid = (css.match(/\.ch-stu-grid \{[^}]*\}/) || [''])[0];
+    ok('학생카드: 카드 최소 폭 300px (1280px PC에서 이름이 세로로 쪼개지지 않게)', /minmax\(min\(100%, *300px\)/.test(grid), grid.slice(0, 140));
+    const js = read('students.js');
+    ok('학생카드: 이름 줄은 최소 폭을 지키고 액션은 아랫줄로 내려간다', /flex-wrap:wrap/.test(js) && /min-width:6\.5em/.test(js), null);
+  }
+
+  /* --- 12-3) 찬양하세 악보: 목차 데이터 + 곡 찾기 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    w.eval(read('scores-data.js'));
+    w.eval(read('scores.js'));
+    const D = w.CH_SCORES, L = D.list, S = w.CH.scores;
+    ok('악보: 1~207장 207곡', L.length === 207 && L[0][0] === 1 && L[206][0] === 207, [L.length, L[0] && L[0][0], L[206] && L[206][0]]);
+    ok('악보: 시작 쪽이 곡 순서대로 늘어난다', L.every((e, i) => i === 0 || e[1] > L[i - 1][1]), null);
+    ok('악보: 쪽수는 1~2쪽이고 10~237쪽 안에 있다', L.every((e) => (e[2] === 1 || e[2] === 2) && e[1] >= 10 && e[1] + e[2] - 1 <= 237), L.filter((e) => !(e[2] === 1 || e[2] === 2)).slice(0, 3));
+    ok('악보: 두 쪽짜리 곡도 있다 (이전/다음 쪽 필요)', L.filter((e) => e[2] === 2).length >= 10, L.filter((e) => e[2] === 2).length);
+    ok('악보: 곡 번호·제목이 실제 악보와 맞는다 (67쪽=56장 문을 열어요, 163쪽=148장 시편 40편, 143쪽=130장)',
+      JSON.stringify(w.CH.scores.find('56장 문을 열어요')) === JSON.stringify([56, 67, 2, '문을 열어요']) &&
+      w.CH.scores.find('시편 40편')[0] === 148 && w.CH.scores.find('시편 40편')[1] === 163 &&
+      w.CH.scores.find('130장 아름다운 사랑을 나눠요')[1] === 143, [w.CH.scores.find('시편 40편'), w.CH.scores.find('130장 아름다운 사랑을 나눠요')]);
+    ok('악보: 장 번호로 찾기', S.find('134장 아름다운 사랑을 나눠요')[0] === 134 && S.find('찬양하세 61장 그 나라 갈 때에')[0] === 61, [S.find('134장 아름다운 사랑을 나눠요'), S.find('찬양하세 61장 그 나라 갈 때에')]);
+    ok('악보: 번호 없이 제목만으로 찾기', S.find('그 나라 갈 때에')[0] === 61 && S.find('주는 내 피난처')[0] === 205, [S.find('그 나라 갈 때에'), S.find('주는 내 피난처')]);
+    ok('악보: 띄어쓰기·문장부호를 무시하고 찾기', S.find('싱글벙글')[0] === 5 && S.find('오! 주님께서')[0] === 143, [S.find('싱글벙글'), S.find('오! 주님께서')]);
+    ok('악보: 빈 값은 못 찾음', S.find('') === null && S.find('   ') === null, null);
+    const css = read('hub.css');
+    ok('악보: 팝업은 폰에서 화면을 거의 다 쓰고 PC에서는 1000px까지 크게', /\.ch-score-ov \{[^}]*calc\(100% - 8px\)/.test(css) && /min\(92vw, *1000px\)/.test(css) && /92vh/.test(css), null);
+    ok('악보: 그림은 잘리지 않고 화면에 맞춰 크게 (contain) + 「크게」는 원본 크기로 스크롤', /object-fit: *contain/.test(css) && /\.ch-score-body\.zoom \.ch-score-img \{[^}]*max-width: *none/.test(css), null);
+    ok('악보: 악보 아이콘은 유튜브 아이콘과 같은 22px', /\.ch-score svg \{[^}]*width: *22px; *height: *22px/.test(css), null);
+    ok('악보: index.html 이 scores-data.js·scores.js 를 싣는다', /scores-data\.js\?v=/.test(read('index.html')) && /scores\.js\?v=/.test(read('index.html')), null);
+  }
+
+  /* --- 12-4) 주일 교회학교 「찬율」 옆 악보 아이콘 → 큰 팝업 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    w.eval(read('grid.js'));
+    w.eval(read('scores-data.js'));
+    w.eval(read('scores.js'));
+    w.eval(read('weekly.js'));
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', perms: { elem: 'edit' }, dept: '유초등부' };
+    w.CH.weeklyView(body, owner, 'elem');
+    await tick(260);
+    const hymnBox = Array.from(body.querySelectorAll('.ch-wk')).find((b) => (b.querySelector('.ch-wk-t') || {}).textContent === '🎵 찬율');
+    ok('찬율: 제목 옆에 악보 아이콘 버튼이 있다', !!hymnBox && !!hymnBox.querySelector('.ch-wk-h .ch-score'), hymnBox ? txt(hymnBox.querySelector('.ch-wk-h')) : null);
+    ok('찬율: 악보 아이콘은 배지 묶음 안에서 유튜브 아이콘과 나란히', !!(hymnBox && hymnBox.querySelector('.ch-wk-h .ch-wk-badges .ch-score')), null);
+    const sb = hymnBox && hymnBox.querySelector('.ch-score');
+    if (sb) sb.click();
+    await tick(120);
+    const ov = w.document.querySelector('.ch-score-ov');
+    const im = ov && ov.querySelector('.ch-score-img');
+    ok('찬율: 아이콘을 누르면 악보 팝업이 열린다', !!ov, null);
+    ok('찬율: 그 곡의 악보 쪽을 찾아 넣는다', !!im && /assets\/scores\/p\d{3}\.jpg$/.test(im.getAttribute('src') || ''), im ? im.getAttribute('src') : null);
+    ok('찬율: 팝업 안에 쪽 넘기기·크게 보기·곡 찾기가 있다', !!(ov && ov.querySelector('.ch-score-nav') && ov.querySelector('.ch-score-list input')), null);
+  }
+
   const pass = results.filter((r) => r.pass).length;
   results.forEach((r) => { if (!r.pass) console.log('FAIL ' + r.name, JSON.stringify(r.detail)); });
   console.log(`\n${pass}/${results.length} 통과`);

@@ -1777,9 +1777,10 @@
       if (!ids.length) main.appendChild(el('div', 'color:#94a3b8;padding:10px;', '등록된 학생이 없습니다.'));
       groups(ids).forEach(function (grp) { main.appendChild(gHead(grp.g, grp.ids.length, canEdit ? function () { form(null, { grade: grp.g === '학년 미지정' ? '' : grp.g }); } : null, grp.ids)); var rg = el('div', '', undefined, 'ch-stu-grid'); main.appendChild(rg); grp.ids.forEach(function (id) {
         var s = stu[id], item = el('div', '', undefined, 'ch-item ch-stu-card');
-        /* 이름과 액션을 같은 줄에 (액션은 오른쪽 끝) */
-        var head = el('div', 'display:flex;align-items:center;gap:8px;');
-        var nmEl = el('div', 'flex:1;min-width:0;', s.name, 'ch-stu-nm');
+        /* 이름과 액션을 같은 줄에 (액션은 오른쪽 끝). 카드가 좁으면 액션이 아랫줄로 내려가고
+           이름은 최소 폭을 지켜 세로로 쪼개지지 않는다 */
+        var head = el('div', 'display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;');
+        var nmEl = el('div', 'flex:1 1 auto;min-width:6.5em;', s.name, 'ch-stu-nm');
         var bdR = bdBadge(id); if (bdR) nmEl.appendChild(bdR);
         head.appendChild(nmEl);
         item.appendChild(head);
