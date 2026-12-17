@@ -703,14 +703,15 @@
 .ch-deptscope.dept-kinder .ch-tal .aw.on { border-color: #facc15; background: #fef3c7; color: #422006; }
 
 /* ===== 유초등부 전체공지: 관리자 버튼 · 공지 팝업 · 작성/수정 모달 ===== */
-/* 전체공지 버튼: 「로그아웃」 바로 밑에 바짝 붙던 것을 부서줄과 메뉴 사이 자기 줄로 옮기고
-   위아래 여백(8/10px)과 높이(36px)를 주어 편하게 보이·누를 수 있게 한다.
-   첫 화면(portal)은 메뉴가 남는 높이를 채우므로(hub.css .ch-wrap.ch-portal) 이 줄이 늘어도 세로 스크롤은 생기지 않는다. */
-.ch-notice-admbar { display: flex; justify-content: flex-end; margin: 8px 0 10px; }
-.ch-wrap.ch-portal.has-admbar > .ch-notice-admbar { margin: 8px 0 10px; }
-.ch-notice-admbtn { min-height: 36px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 15px; border-radius: 12px; border: 1px solid #fdba74; background: #fff7ed; color: #9a3412; font-family: inherit; font-size: 13.5px; font-weight: 800; line-height: 1.4; letter-spacing: -.1px; cursor: pointer; box-shadow: 0 2px 6px rgba(154,52,18,.14); }
+/* 전체공지 버튼: 부서줄(← 부서 선택 | 유초등부) 오른쪽 끝에 넣고, 높이를 부서줄과 똑같이(26/24px) 맞춘 작은 칩.
+   - 부서줄 높이가 늘지 않으므로 아래 메뉴·아이콘·교육목표 위치가 그대로이고 겹침도 없다.
+   - 위 「로그아웃」과는 머리줄 아래 여백(6px)만큼만 떨어져 바짝 붙어 보이지 않는다. */
+.ch-notice-admbar { display: flex; justify-content: flex-end; margin: 0 0 6px; }
+.ch-nav > .ch-notice-admbar { margin: 0 0 0 auto; flex: 0 0 auto; align-self: center; align-items: center; }
+.ch-notice-admbtn { height: 26px; min-height: 26px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0 10px; border-radius: 999px; border: 1px solid #fdba74; background: #fff7ed; color: #9a3412; font-family: inherit; font-size: 12.5px; font-weight: 800; line-height: 1; letter-spacing: -.1px; white-space: nowrap; cursor: pointer; box-shadow: 0 1px 3px rgba(154,52,18,.12); }
 .ch-notice-admbtn:hover, .ch-notice-admbtn:focus-visible { background: #ffedd5; }
 .ch-notice-admbtn:active { transform: scale(.99); }
+@media (max-width: 430px) { .ch-notice-admbtn { height: 24px; min-height: 24px; padding: 0 8px; font-size: 12px; } }
 /* ===== 🔑 내 정보 변경 팝업 (현재 비밀번호 확인 → 소속·아이디·비밀번호) ===== */
 .ch-acct-card { width: min(100%, 430px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 18px 50px rgba(15,23,42,.35); border: 1px solid #bfdbfe; font-family: inherit; }
 .ch-acct-hd { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: linear-gradient(135deg,#1d4ed8,#3b82f6); color: #fff; padding: 13px 16px; font-size: 15px; font-weight: 800; letter-spacing: .1px; }
