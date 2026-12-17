@@ -9,6 +9,7 @@
   C.PK = { '유초등부': 'elem', '중고등부': 'mid' };
   C.PLABEL = { none: '회계 접근 불가', view: '회계 보기', edit: '수정 가능' };
   C.HUB_TAB_KEY = 'church_hub_tab';
+  C.APP_URL = 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/';
   C.INPUT = 'width:100%;box-sizing:border-box;padding:11px;font-size:15px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:10px;';
   C.BTN = 'width:100%;padding:12px;font-size:16px;font-weight:700;border:0;border-radius:8px;background:#1d4ed8;color:#fff;cursor:pointer;';
 
@@ -110,6 +111,18 @@
   C.featView = function (u, f) {
     if (!u || u.role === 'admin') return true;
     return (u.perms || {})[f] !== 'hide';
+  };
+  /* 딥링크로 적용된 화면/부서/날짜 (적용 후 그 화면에 머무는 동안 유지) */
+  C.deeplinkApplied = function (tab) {
+    try {
+      var a = JSON.parse(sessionStorage.getItem('church_deeplink_applied'));
+      if (a && (!tab || a.tab === tab)) return a;
+    } catch (e) {}
+    return null;
+  };
+  C.clearDeeplinkApplied = function () { try { sessionStorage.removeItem('church_deeplink_applied'); } catch (e) {} };
+  C.weeklyUrl = function (div, date) {
+    return C.APP_URL + '?tab=weekly&div=' + (div === 'kinder' ? 'kinder' : 'elem') + (date ? '&date=' + date : '');
   };
   /* 가입(회원정보) 때 고른 부서 → 화면 부서 키(kinder/elem). 유치부·초등부로 특정되지 않으면 '' */
   C.divOf = function (u) {
