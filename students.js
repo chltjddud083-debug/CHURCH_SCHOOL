@@ -69,6 +69,7 @@
         user.dept = rec.dept || user.dept;
         tGrades = rec.talentGrades || [];
         user.talentGrades = tGrades;
+        myFirst = rec.myFirst === true;
         user.tid = rec.tid || user.tid || '';
         user.scope = rec.scope || user.scope || '';
         myKey = nmNorm(user.name);
@@ -81,10 +82,17 @@
     }
     var SP = 'church_stu_' + div, AP = 'church_att_' + div, RP = 'church_absn_' + div, OP = 'church_off_' + div, TP = 'church_tal_' + div;
     var TS = 'church_talset_' + div, cats = CATS[div].map(function (x) { return { k: x[0], n: x[1], v: 1 }; });
-    var stu = {}, att = {}, tal = {}, rsn = {}, off = {};
+    /* 달란트 시장 등에서 쓴(차감) 내역 — church_taluse_<div>/<학생id>/<기록id> = { d, n, v, by, at } */
+    var UP = 'church_taluse_' + div;
+    var stu = {}, att = {}, tal = {}, rsn = {}, off = {}, uses = {};
     /* 반 중심 구조: 교사(tid)·반(cid) 명단. 못 읽어도 화면은 기존처럼 동작한다 */
     var teachers = {}, classes = {}, myCids = [];
     var wk = sundayOf(fmt(new Date())), tab = 'att', fGrade = '', fPick = '', fTeacher = '', cMode = 'y', cYear = new Date().getFullYear(), cQ = Math.floor(new Date().getMonth() / 3) + 1, cM = new Date().getMonth() + 1, showSet = false, selId = '', bulkOpen = false, statRsnAll = false;
+    /* 부서(유치부↔초등부)를 전환해도 보던 세부탭을 그대로 연다 — 부서별로 기억 */
+    var TAB_KEY = 'church_stu_tab_' + div;
+    try { var st0 = sessionStorage.getItem(TAB_KEY); if (st0 && ['att', 'stat', 'roster', 'tal', 'rank'].indexOf(st0) >= 0) tab = st0; } catch (e) {}
+    /* 개인 설정 「내 반 먼저 보기」: 담당 반이 기본 필터로 골라진다 (「전체 반」으로 언제든 바꿈) */
+    var myFirst = !!(user && user.myFirst), fPickInit = false;
     /* 달란트 현황: 합산 기간(반기 단위 기본)과 정렬 기준. 반기 날짜는 기간 설정(church_talper_*)에서 온다 */
     var PP = 'church_talper_' + div;
     var rkSort = 'grade', rkFrom = '', rkTo = '', perCfg = null;
@@ -103,14 +111,24 @@
     function loadPer() { return req(PP, 'GET').catch(function () { return null; }); }
     function load() {
       Promise.all([req(SP, 'GET'), req(AP, 'GET'), req(TP, 'GET'), req(TS, 'GET'), req(RP, 'GET'), req(OP, 'GET'), loadPer(), loadMe(),
-        req('church_teachers', 'GET').catch(function () { return null; }), req('church_classes', 'GET').catch(function () { return null; })]).then(function (r) {
+        req('church_teachers', 'GET').catch(function () { return null; }), req('church_classes', 'GET').catch(function () { return null; }),
+        req(UP, 'GET').catch(function () { return null; })]).then(function (r) {
         stu = r[0] || {}; att = r[1] || {}; tal = r[2] || {}; rsn = r[4] || {}; off = r[5] || {}; snapSet = JSON.stringify([r[3] || null, r[4] || null, r[5] || null, r[6] || null]);
         teachers = C.normTeachers(r[8]); classes = C.cls ? C.cls.norm(r[9]) : {};
+        uses = r[10] || {};
         cats = parseCats(r[3]);
         perCfg = parsePer(r[6]);
         refreshScope();
+        applyMyFirst();
         draw();
       }).catch(function (e) { main.textContent = '불러오기 실패: ' + e.message; });
+    }
+    /* 내 반 먼저 보기: 켜져 있고 담당 반이 있으면 그 반을 기본 필터로 고른다 (한 번만) */
+    function applyMyFirst() {
+      if (fPickInit) return;
+      fPickInit = true;
+      if (!myFirst || !myCids.length || fPick) return;
+      fPick = 'c:' + myCids[0];
     }
     /* 담당 반 교사(scope='class' + tid)는 자기 반 학생만 본다. 반이 없으면(기존 데이터) 예전처럼 전체 */
     function refreshScope() {
@@ -205,7 +223,7 @@
         var b = el('button', '', undefined, 'ch-btn' + (tab === t[0] ? ' primary' : '')); b.type = 'button'; b.title = t[2];
         b.appendChild(el('span', '', t[1], 'ic'));
         b.appendChild(el('span', '', t[2], 'tx'));
-        b.onclick = function () { tab = t[0]; if (tab !== 'roster') bulkOpen = false; jumpTo = null; hitId = ''; draw(); };
+        b.onclick = function () { tab = t[0]; if (tab !== 'roster') bulkOpen = false; jumpTo = null; hitId = ''; try { sessionStorage.setItem(TAB_KEY, tab); } catch (e) {} draw(); };
         tabs.appendChild(b);
       });
     }
@@ -396,6 +414,18 @@
       for (var i = 0; i < ws.length; i++) if (!att[ws[i]][id]) return 0;
       return ws.length;
     }
+    /* 학생 한 명의 연도별(학년별) 누적 이력 — 그 해 출석률 · 달란트 적립/사용 (기록이 있는 해만, 최근 해부터) */
+    function historyYears(id) {
+      var ys = {};
+      recWeeks().forEach(function (k) { ys[k.slice(0, 4)] = 1; });
+      Object.keys(tal).forEach(function (k) { if (/^\d{4}-\d{2}-\d{2}$/.test(k)) ys[k.slice(0, 4)] = 1; });
+      useRecs(id).forEach(function (u2) { if (u2.d) ys[u2.d.slice(0, 4)] = 1; });
+      return Object.keys(ys).filter(function (y) { return /^\d{4}$/.test(y); }).sort().reverse().map(function (y) {
+        var wks = recWeeks().filter(function (k) { return k.slice(0, 4) === y && !away(id, k); });
+        var p = wks.filter(function (k) { return att[k][id]; }).length;
+        return { y: y, n: wks.length, att: p, rate: wks.length ? Math.round(p / wks.length * 100) : null, earn: earnSum(id, y + '-01-01', y + '-12-31'), use: useSum(id, y + '-01-01', y + '-12-31') };
+      });
+    }
     function showStu(id) {
       var s = stu[id], o = overlay(560), bx = o.bx, cm = new Date(); cm.setDate(1);
       function paint() {
@@ -421,6 +451,28 @@
         var ab = absentWeeks(id);
         bx.appendChild(el('div', 'font-size:13px;margin-bottom:6px;', yr + '년 출석 ' + pp + '/' + py.length + '회' + (py.length ? ' (' + Math.round(pp / py.length * 100) + '%)' : '') + (ab >= 3 ? '  ❗ ' + ab + '주 연속 결석' : '')));
         if (s.lta) bx.appendChild(el('div', 'font-size:12px;color:#b45309;', '💤 장기 결석 ' + s.lta + '부터'));
+        /* 연도별 누적 이력 (출석률 · 달란트 적립/사용) — 기록이 없으면 안내 */
+        var hy = historyYears(id);
+        var hb = el('div', 'margin:6px 0 8px;border:1px solid #e2e8f0;border-radius:10px;padding:6px 8px;background:#fff;');
+        hb.appendChild(el('div', 'font-size:12.5px;font-weight:700;color:#334155;margin-bottom:3px;', '📈 연도별 누적 이력'));
+        if (!hy.length) hb.appendChild(el('div', 'font-size:12px;color:#94a3b8;', '과거 기록이 없습니다. 출석·달란트가 쌓이면 해마다 여기에 보입니다.'));
+        else {
+          var ht = el('table', 'width:100%;border-collapse:collapse;font-size:12.5px;');
+          var hr2 = el('tr');
+          ['연도', '출석', '출석률', '달란트'].forEach(function (h) { hr2.appendChild(el('th', 'text-align:left;padding:3px 4px;color:#475569;font-size:11.5px;border-bottom:1px solid #e2e8f0;', h)); });
+          ht.appendChild(hr2);
+          hy.forEach(function (y) {
+            var tr = el('tr');
+            tr.appendChild(el('td', 'padding:3px 4px;font-weight:700;white-space:nowrap;', y.y + '년'));
+            tr.appendChild(el('td', 'padding:3px 4px;white-space:nowrap;', y.att + '/' + y.n + '회'));
+            tr.appendChild(el('td', 'padding:3px 4px;font-weight:700;white-space:nowrap;color:' + rateInk(y.rate) + ';', y.rate == null ? '–' : y.rate + '%'));
+            tr.appendChild(el('td', 'padding:3px 4px;', '적립 ' + y.earn + ' · 사용 ' + y.use + ' · 잔액 ' + (y.earn - y.use)));
+            ht.appendChild(tr);
+          });
+          hb.appendChild(ht);
+          hb.appendChild(el('div', 'font-size:11px;color:#94a3b8;margin-top:3px;', '출석률은 그 해 출석 대상 주일 기준입니다.'));
+        }
+        bx.appendChild(hb);
         var nv = el('div', 'display:flex;align-items:center;justify-content:space-between;margin:6px 0;');
         var pv = el('button', '', '◀', 'ch-btn sm'), nx = el('button', '', '▶', 'ch-btn sm'); pv.type = nx.type = 'button';
         pv.onclick = function () { cm.setFullYear(cm.getFullYear() - 1); paint(); }; nx.onclick = function () { cm.setFullYear(cm.getFullYear() + 1); paint(); };
@@ -554,6 +606,20 @@
       return { t: t.length, p: p, a: t.length - p, rate: t.length ? Math.round(p / t.length * 100) : null };
     }
     function rateInk(r) { return r == null ? '#94a3b8' : r >= 80 ? '#15803d' : r >= 50 ? '#b45309' : '#b91c1c'; }
+    /* 이번 주일(w) 기준 출석 입력이 아직 없는 반 목록 — 학생은 있는데 출석·사유·달란트 출석이 하나도 없는 반 */
+    function missingClasses(w) {
+      if (!C.cls) return [];
+      var out = [];
+      C.cls.list(classes, div).forEach(function (c) {
+        var ids = allIds().filter(function (id) { return C.cls.ofStudent(classes, stu[id], div) === c.cid; });
+        if (!ids.length) return;
+        var any = ids.some(function (id) {
+          return !!((att[w] || {})[id]) || !!((rsn[w] || {})[id]) || !!(((tal[w] || {})[id] || {}).att);
+        });
+        if (!any) out.push({ cid: c.cid, name: c.name, n: ids.length });
+      });
+      return out;
+    }
     /* 개인 달력·출석현황에서 날짜를 누르면 그 주일 출석체크로 이동 (달란트 「수정」과 같은 방식) */
     function jumpAtt(day) {
       wk = sundayOf(day);
@@ -593,6 +659,33 @@
       acts.appendChild(csvBtn('📊 ' + cYear + '년 리포트', function () { showReport(cYear); }));
       sum.appendChild(acts);
       main.appendChild(sum);
+
+      /* 이번 주일 출석 입력이 안 된 반을 상단에 바로 보여 준다 (반 이름을 누르면 그 반 출석체크로) */
+      if (C.cls) {
+        var miss = missingClasses(wk), allCls = C.cls.list(classes, div).filter(function (c) {
+          return allIds().some(function (id) { return C.cls.ofStudent(classes, stu[id], div) === c.cid; });
+        });
+        if (allCls.length) {
+          var mb = section('📌 출석 입력 · ' + short(wk) + ' 주일', el('span', 'font-size:11.5px;color:#64748b;font-weight:600;', miss.length ? '미입력 ' + miss.length + '반' : '모두 입력됨'));
+          if (!miss.length) {
+            mb.appendChild(el('div', 'font-size:12.5px;color:#15803d;font-weight:700;', '모든 반의 출석이 입력되었습니다 ✅'));
+          } else {
+            mb.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin:-2px 0 5px;', '출석체크가 아직 입력되지 않은 반입니다. 반 이름을 누르면 그 반 출석으로 바로 갑니다.'));
+            var chb = el('div', 'display:flex;flex-wrap:wrap;gap:6px;');
+            miss.forEach(function (m) {
+              var bb = el('button', '', '🏫 ' + m.name + ' (' + m.n + '명)', 'ch-btn sm'); bb.type = 'button';
+              bb.title = m.name + ' 출석체크로 이동';
+              bb.onclick = function () {
+                tab = 'att'; try { sessionStorage.setItem(TAB_KEY, 'att'); } catch (e) {}
+                fPick = 'c:' + m.cid; bulkOpen = false; jumpTo = null; hitId = ''; draw();
+              };
+              chb.appendChild(bb);
+            });
+            mb.appendChild(chb);
+          }
+          main.appendChild(mb);
+        }
+      }
 
       /* 추이: 연간이면 월별, 분기·월이면 주일별 */
       var g1 = section('📈 출석 추이 · ' + (cMode === 'y' ? '월별' : '주별'));
@@ -728,7 +821,8 @@
       sum.appendChild(el('div', 'font-size:22px;font-weight:800;color:var(--d-ink2,#1d4ed8);', pres + ' / ' + ids.length + '명 (' + (ids.length ? Math.round(pres / ids.length * 100) : 0) + '%)'));
       if (canEdit && ids.length) {
         var bt = el('div', 'margin-top:8px;display:flex;gap:6px;', undefined, 'ch-att-acts');
-        var all = el('button', '', '전원 출석', 'ch-btn sm'); all.type = 'button';
+        var all = el('button', '', '✅ 전체 출석', 'ch-btn sm primary'); all.type = 'button';
+        all.title = '아래 보이는 학생을 모두 출석으로 한 번에 체크합니다 (결석한 학생만 나중에 빼면 됩니다)';
         all.onclick = function () {
           var body2 = {}, tb2 = {}; (att[wk] = att[wk] || {}); (tal[wk] = tal[wk] || {});
           ids.forEach(function (id) {
@@ -1064,10 +1158,43 @@
           tot += d;
         });
         days.sort(function (a, b) { return a.s < b.s ? 1 : (a.s > b.s ? -1 : 0); });   /* 최신순 */
-        return { id: id, by: by, tot: tot, days: days };
+        return { id: id, by: by, tot: tot, days: days, use: useSum(id, rkFrom, rkTo), bank: talBank(id) };
       });
     }
     function byName(a, b) { return String(stu[a.id].name || '').localeCompare(String(stu[b.id].name || ''), 'ko'); }
+
+    /* ---------- 달란트 통장: 적립 · 사용(차감) · 잔액 ----------
+       사용 내역은 달란트 기록(church_tal_*)과 따로 둔다 — 주일 지급 표의 합계를 건드리지 않게.
+       church_taluse_<div>/<학생id>/<기록id> = { d: 'YYYY-MM-DD', n: '달란트 시장', v: 50, by, at } */
+    function useRecs(id) {
+      var o = (uses || {})[id];
+      if (!o || typeof o !== 'object') return [];
+      return Object.keys(o).map(function (k) {
+        var r = o[k] || {};
+        return { id: k, d: String(r.d || ''), n: String(r.n || ''), v: Number(r.v) || 0, by: String(r.by || ''), at: Number(r.at) || 0 };
+      }).sort(function (a, b) { return a.d === b.d ? (b.at - a.at) : (a.d < b.d ? 1 : -1); });
+    }
+    function useSum(id, from, to) {
+      return useRecs(id).filter(function (r) { return (!from || r.d >= from) && (!to || r.d <= to); })
+        .reduce(function (s, r) { return s + (Number(r.v) || 0); }, 0);
+    }
+    /* 기간 안에 받은 달란트 합계 — 지급 표의 모든 항목(설정에서 지운 예전 항목 포함), 비고는 뺀다 */
+    function earnSum(id, from, to) {
+      var t = 0;
+      Object.keys(tal).forEach(function (s) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return;
+        if (from && s < from) return;
+        if (to && s > to) return;
+        var r = (tal[s] || {})[id];
+        if (!r || typeof r !== 'object') return;
+        Object.keys(r).forEach(function (k) { if (k === 'note') return; t += Number(r[k]) || 0; });
+      });
+      return t;
+    }
+    function talBank(id) {
+      var earned = earnSum(id, '', ''), used = useSum(id, '', '');
+      return { earned: earned, used: used, bal: earned - used };
+    }
     function dataYears() {
       var o = {}, cy = +rkFrom.slice(0, 4), nowY = new Date().getFullYear();
       o[nowY] = 1; o[nowY + 1] = 1;
@@ -1147,6 +1274,76 @@
       pb.appendChild(el('div', 'font-size:22px;font-weight:800;color:#b45309;line-height:1.25;', '총 ' + r.tot + '개'));
       pb.appendChild(el('div', 'font-size:11.5px;color:#64748b;', rkFrom + ' ~ ' + rkTo + ' · 지급 ' + paid + '회 · ' + r.days.length + '주 기록'));
       bx.appendChild(pb);
+
+      /* 🪙 달란트 통장 — 전체 적립 / 사용 / 잔액 + 사용(차감) 내역 입력·삭제 */
+      var bankBox = el('div');
+      bx.appendChild(bankBox);
+      var useForm = el('div', 'display:none;border:1px dashed #cbd5e1;border-radius:9px;padding:6px;margin-top:6px;background:#fff;');
+      var uDate = el('input', '', undefined, 'ch-input'); uDate.type = 'date'; uDate.value = fmt(new Date()); uDate.title = '사용한 날짜';
+      var uVal = el('input', '', undefined, 'ch-input'); uVal.type = 'number'; uVal.step = '1'; uVal.inputMode = 'numeric'; uVal.placeholder = '개수'; uVal.title = '사용한 달란트 개수';
+      var uItem = el('input', '', undefined, 'ch-input'); uItem.placeholder = '사용처 (예: 달란트 시장)';
+      var uRow = el('div', 'display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:4px;');
+      uRow.appendChild(uDate); uRow.appendChild(uVal);
+      var uActs = el('div', 'display:flex;gap:4px;margin-top:4px;');
+      var uSave = el('button', '', '저장', 'ch-btn sm primary'); uSave.type = 'button';
+      var uCancel = el('button', '', '취소', 'ch-btn sm'); uCancel.type = 'button';
+      uActs.appendChild(uSave); uActs.appendChild(uCancel);
+      useForm.appendChild(uItem); useForm.appendChild(uRow); useForm.appendChild(uActs);
+
+      function paintBank() {
+        bankBox.textContent = '';
+        var b = talBank(r.id), can = talPerm(r.id);
+        var bb = section('🪙 달란트 통장');
+        var line = el('div', 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:2px 0 6px;');
+        [['총 적립', b.earned, '#b45309'], ['사용', b.used, '#b91c1c'], ['잔액', b.bal, '#0f766e']].forEach(function (x) {
+          var c = el('div', 'background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:6px 4px;text-align:center;');
+          c.appendChild(el('div', 'font-size:11.5px;color:#64748b;font-weight:700;', x[0]));
+          c.appendChild(el('div', 'font-size:18px;font-weight:800;line-height:1.2;color:' + x[2] + ';', String(x[1])));
+          line.appendChild(c);
+        });
+        bb.appendChild(line);
+        var recs = useRecs(r.id);
+        if (!recs.length) bb.appendChild(el('div', 'font-size:12.5px;color:#94a3b8;', '아직 사용 내역이 없습니다.' + (can ? ' 「＋ 사용 추가」로 달란트 시장에서 쓴 달란트를 적어 두세요.' : '')));
+        recs.forEach(function (u2) {
+          var row2 = el('div', 'display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid #e2e8f0;font-size:13px;');
+          row2.appendChild(el('span', 'flex:0 0 auto;color:#64748b;font-size:12px;white-space:nowrap;', u2.d ? mdy(u2.d) : '—'));
+          row2.appendChild(el('span', 'flex:1 1 auto;min-width:0;', u2.n || '사용'));
+          row2.appendChild(el('b', 'flex:0 0 auto;color:#b91c1c;white-space:nowrap;', '-' + u2.v + '개'));
+          if (can) {
+            var xb = el('button', '', '✕', 'ch-btn sm danger'); xb.type = 'button'; xb.title = '이 사용 내역 지우기';
+            xb.onclick = function () {
+              if (!confirm((u2.d ? mdy(u2.d) + ' ' : '') + (u2.n || '사용') + ' -' + u2.v + '개 내역을 지울까요?')) return;
+              req(UP + '/' + r.id + '/' + u2.id, 'DELETE').then(function () {
+                if (uses[r.id]) delete uses[r.id][u2.id];
+                paintBank(); draw();
+              }).catch(function (e) { alert('삭제 실패: ' + e.message); });
+            };
+            row2.appendChild(xb);
+          }
+          bb.appendChild(row2);
+        });
+        if (can) {
+          var add = el('button', '', '＋ 사용 추가', 'ch-btn sm primary'); add.type = 'button'; add.style.marginTop = '6px';
+          add.onclick = function () { useForm.style.display = ''; try { uItem.focus(); } catch (e) {} };
+          bb.appendChild(add);
+          bb.appendChild(useForm);
+          uSave.onclick = function () {
+            var v = Math.abs(Number(uVal.value) || 0), d = uDate.value || fmt(new Date()), n = uItem.value.trim() || '달란트 사용';
+            if (!v) { alert('사용한 달란트 개수를 입력하세요.'); try { uVal.focus(); } catch (e) {} return; }
+            var uid2 = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+            var rec2 = { d: d, n: n, v: v, by: (user && user.name) || '', at: Date.now() };
+            uSave.disabled = true;
+            req(UP + '/' + r.id + '/' + uid2, 'PUT', rec2).then(function () {
+              uses[r.id] = uses[r.id] || {}; uses[r.id][uid2] = rec2;
+              uSave.disabled = false; uVal.value = ''; uItem.value = ''; useForm.style.display = 'none';
+              paintBank(); draw();
+            }).catch(function (e) { uSave.disabled = false; alert('저장 실패: ' + e.message); });
+          };
+          uCancel.onclick = function () { useForm.style.display = 'none'; };
+        }
+        bankBox.appendChild(bb);
+      }
+      paintBank();
       var cts = cats.map(function (c) { return { l: c.n, v: r.by[c.k] || 0 }; }).filter(function (x) { return x.v; });
       if (cts.length) {
         var cmax = cts.reduce(function (m, x) { return Math.max(m, x.v); }, 0);
@@ -1319,15 +1516,18 @@
       /* 2) 요약 */
       var sum = section('🪙 ' + rkPeriodText() + ' 달란트 총합');
       sum.appendChild(el('div', 'font-size:22px;font-weight:800;color:#b45309;', '총 ' + total + '개'));
+      var totUse = rows.reduce(function (s2, r) { return s2 + r.use; }, 0), totBal = rows.reduce(function (s2, r) { return s2 + r.bank.bal; }, 0);
+      sum.appendChild(el('div', 'font-size:12.5px;color:#0f766e;font-weight:700;margin-top:2px;', '적립 ' + total + ' · 사용 ' + totUse + ' · 남은 잔액 ' + totBal + '개'));
       sum.appendChild(el('div', 'font-size:12.5px;color:#64748b;', '학생 ' + rows.length + '명 · 1인 평균 ' + (rows.length ? (total / rows.length).toFixed(1) : 0) + '개 · 받은 학생 ' + paid + '명'));
-      sum.appendChild(el('div', 'font-size:11.5px;color:#94a3b8;', rkFrom + ' ~ ' + rkTo));
+      sum.appendChild(el('div', 'font-size:11.5px;color:#94a3b8;', rkFrom + ' ~ ' + rkTo + ' · 잔액은 전체 적립에서 전체 사용을 뺀 값입니다.'));
       main.appendChild(sum);
 
       /* 3) 학생별 기간 총합 목록 (누르면 상세 팝업) */
       var csv = csvBtn('⬇ CSV', function () {
-        var head = ['이름', '학년/반', '담당 교사'].concat(cats.map(function (c) { return c.n; }), ['기간 합계', '지급 횟수', '순위']);
+        var head = ['이름', '학년/반', '담당 교사'].concat(cats.map(function (c) { return c.n; }), ['기간 적립', '기간 사용', '잔액', '전체 적립', '전체 사용', '지급 횟수', '순위']);
         var body = rows.map(function (r) {
-          return [stu[r.id].name, stu[r.id].grade || '', stu[r.id].teacher || ''].concat(cats.map(function (c) { return r.by[c.k] || 0; }), [r.tot, r.days.filter(function (d) { return d.v !== 0; }).length, r.rank]);
+          return [stu[r.id].name, stu[r.id].grade || '', stu[r.id].teacher || ''].concat(cats.map(function (c) { return r.by[c.k] || 0; }),
+            [r.tot, r.use, r.bank.bal, r.bank.earned, r.bank.used, r.days.filter(function (d) { return d.v !== 0; }).length, r.rank]);
         });
         dl(NAMES[div] + '_달란트_' + rkFrom + '~' + rkTo + '.csv', [['기간', rkFrom + ' ~ ' + rkTo]].concat([head], body));
       });
@@ -1356,6 +1556,12 @@
         stuTeachers(r.id).forEach(function (n, i) { sb.appendChild(document.createTextNode(i ? ', ' : ' · ')); sb.appendChild(C.nameEl(n)); });
         sb.appendChild(document.createTextNode(' · ' + r.days.filter(function (d) { return d.v !== 0; }).length + '회'));
         nm.appendChild(sb); row.appendChild(nm);
+        /* 달란트 통장: 이 기간 적립 · 사용 · 남은 잔액 (잔액 = 전체 적립 − 전체 사용) */
+        var bb = el('div', '', undefined, 'ch-rk-sub ch-rk-bank');
+        bb.style.color = '#0f766e'; bb.style.fontWeight = '700';
+        bb.textContent = '적립 ' + r.tot + ' · 사용 ' + r.use + ' · 잔액 ' + r.bank.bal + '개';
+        bb.title = '이 기간 적립 ' + r.tot + '개 · 이 기간 사용 ' + r.use + '개\n잔액 ' + r.bank.bal + '개 (전체 적립 ' + r.bank.earned + ' − 전체 사용 ' + r.bank.used + ')';
+        nm.appendChild(bb);
         row.appendChild(el('span', '', r.tot + '개', 'ch-rk-tot'));
         row.appendChild(el('span', '', '›', 'ch-rk-go'));
         lb.appendChild(row);
@@ -1387,7 +1593,7 @@
       }
       var formBox = el('div'); main.appendChild(formBox);
       var fb = el('div'); main.appendChild(fb);
-      if (canEdit && bulkOpen) bulk();
+      if (canManage && bulkOpen) bulk();
       function bulk() {
         fb.textContent = '';
         var box = el('div', '', undefined, 'ch-form');
@@ -1480,6 +1686,17 @@
             return;
           }
           if (dels.length && !confirm('이름을 비운 기존 학생 ' + dels.length + '명을 삭제할까요?\n- ' + dels.map(function (d) { return d.name; }).join('\n- ') + '\n\n취소하면 아무것도 저장하지 않습니다.')) return;
+          /* 삭제는 관리자만 + 본인 비밀번호 확인 (수정·추가만 할 때는 묻지 않는다) */
+          if (dels.length && C.pwConfirm) {
+            C.pwConfirm(user, {
+              title: '학생 삭제',
+              text: '이름을 비운 학생 ' + dels.length + '명을 명단에서 삭제합니다.\n- ' + dels.map(function (d) { return d.name; }).join('\n- ') + '\n\n계속하려면 지금 로그인한 본인 비밀번호를 입력하세요.',
+              okLabel: '확인하고 삭제'
+            }).then(function (ok2) { if (ok2) commit(); });
+            return;
+          }
+          commit();
+          function commit() {
           sv.disabled = true;
           var first = Object.keys(patch).length ? req(SP, 'PATCH', patch) : Promise.resolve();
           first.then(function () {
@@ -1499,7 +1716,23 @@
             alert('저장했습니다.' + (mods.length ? ' 수정 ' + mods.length + '명' : '') + (adds.length ? ' · 새로 등록 ' + adds.length + '명' : '') + (dels.length ? ' · 삭제 ' + dels.length + '명' : '') +
               (skipped ? '\n(이미 같은 학년·이름이 있어 건너뛴 새 줄 ' + skipped + '개)' : '') + (noname ? '\n(이름이 비어 건너뛴 새 줄 ' + noname + '개)' : ''));
           }).catch(function (e) { sv.disabled = false; alert('저장 실패: ' + e.message); load(); });
+          }
         };
+      }
+      /* 학생 삭제 — 관리자(오너·부관리자)만, 본인 비밀번호를 확인한 뒤에만 지운다 */
+      function deleteStudent(id, s) {
+        if (!canManage) { alert('학생 삭제는 관리자만 할 수 있습니다.'); return; }
+        function go() {
+          req(SP + '/' + id, 'DELETE').then(function () { delete stu[id]; draw(); })
+            .catch(function (er) { alert('삭제 실패: ' + er.message); });
+        }
+        var nm2 = (s && s.name) ? s.name + ' 학생을' : '이 학생을';
+        if (!C.pwConfirm) { if (confirm(nm2 + ' 삭제할까요? (출석·달란트 기록은 남지만 표시되지 않습니다)')) go(); return; }
+        C.pwConfirm(user, {
+          title: '학생 삭제',
+          text: nm2 + ' 명단에서 삭제합니다.\n출석·달란트 기록은 남지만 화면에 표시되지 않습니다.\n계속하려면 지금 로그인한 본인 비밀번호를 입력하세요.',
+          okLabel: '확인하고 삭제'
+        }).then(function (ok2) { if (ok2) go(); });
       }
       function promote() {
         var patch = {}, up = 0, grad = 0;
@@ -1549,7 +1782,7 @@
           var act = el('div', '', undefined, 'ch-actions ch-stu-acts'); actsBox = act;
           var e = el('button', '', '✏️', 'ch-btn sm icon'); e.type = 'button'; e.title = '수정'; e.setAttribute('aria-label', s.name + ' 수정'); e.onclick = function () { form(id, s); };
           var d = el('button', '', '🗑', 'ch-btn sm icon danger'); d.type = 'button'; d.title = '삭제'; d.setAttribute('aria-label', s.name + ' 삭제');
-          d.onclick = function () { if (confirm(s.name + ' 학생을 삭제할까요? (출석·달란트 기록은 남지만 표시되지 않습니다)')) req(SP + '/' + id, 'DELETE').then(function () { delete stu[id]; draw(); }).catch(function (er) { alert('삭제 실패: ' + er.message); }); };
+          d.onclick = function () { deleteStudent(id, s); };
           var lt = el('button', '', s.lta ? '장기결석 해제' : '장기결석', 'ch-btn sm'); lt.type = 'button'; lt.title = s.lta ? '장기결석 해제' : '장기결석 지정';
           lt.onclick = function () {
             var v = null;
@@ -1650,14 +1883,14 @@
       if (document.hidden || showSet || (tab === 'roster' && main.querySelector('input,textarea,select')) || document.querySelector('div[style*="100001"]')) return;
       var a = document.activeElement;
       if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && main.contains(a)) return;
-      Promise.all([req(SP, 'GET'), req(AP, 'GET'), req(TP, 'GET'), req(TS, 'GET'), req(RP, 'GET'), req(OP, 'GET'), loadPer(), loadMe()]).then(function (r) {
+      Promise.all([req(SP, 'GET'), req(AP, 'GET'), req(TP, 'GET'), req(TS, 'GET'), req(RP, 'GET'), req(OP, 'GET'), loadPer(), loadMe(), req(UP, 'GET').catch(function () { return null; })]).then(function (r) {
         var a2 = document.activeElement;
         var meChanged = r[7] === 'me';
         if (a2 && /^(INPUT|SELECT|TEXTAREA)$/.test(a2.tagName) && main.contains(a2)) return;
-        var ns = r[0] || {}, na = r[1] || {}, nt = r[2] || {};
-        if (!meChanged && JSON.stringify([ns, na, nt]) === JSON.stringify([stu, att, tal]) && JSON.stringify([r[3] || null, r[4] || null, r[5] || null, r[6] || null]) === snapSet) return;
+        var ns = r[0] || {}, na = r[1] || {}, nt = r[2] || {}, nu = r[8] || {};
+        if (!meChanged && JSON.stringify([ns, na, nt, nu]) === JSON.stringify([stu, att, tal, uses]) && JSON.stringify([r[3] || null, r[4] || null, r[5] || null, r[6] || null]) === snapSet) return;
         snapSet = JSON.stringify([r[3] || null, r[4] || null, r[5] || null, r[6] || null]);
-        stu = ns; att = na; tal = nt; rsn = r[4] || {}; off = r[5] || {};
+        stu = ns; att = na; tal = nt; rsn = r[4] || {}; off = r[5] || {}; uses = nu;
         cats = parseCats(r[3]);
         perCfg = parsePer(r[6]);
         draw();

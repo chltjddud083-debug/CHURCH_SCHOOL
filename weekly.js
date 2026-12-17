@@ -649,12 +649,21 @@
 
     body.appendChild(el('div', '', D.name + ' 주일 교회학교', 'ch-h2'));
 
-    /* 주 이동: 좌우 버튼 + 화면 좌우 스와이프. 아래 줄(이번 주로·날짜·수정하기)과 같은 3칸(1fr·auto·1fr) 격자라
-       좌우 버튼 폭과 날짜 위치가 두 줄에서 정확히 맞는다(가운데 정렬 대전) */
+    /* 주 이동: 좌우 버튼 + 화면 좌우 스와이프. 가운데 한 곳에 날짜(요일)를 두고, 그 글자를 누르면 날짜 선택기가 열린다.
+       아래 줄(이번 주로·주차·수정하기)과 같은 3칸(1fr·auto·1fr) 격자라 좌우 버튼 폭과 가운데 위치가 두 줄에서 맞는다.
+       날짜를 보여 주는 곳은 이 한 곳뿐이다(예전에는 위·아래 두 줄에 같은 날짜가 중복으로 나왔다) */
     var nav = el('div', '', undefined, 'ch-wknav');
     var prev = el('button', '', '◀ 이전 주', 'ch-btn sm'); prev.type = 'button';
     var next = el('button', '', '다음 주 ▶', 'ch-btn sm'); next.type = 'button';
     var mid = el('div', '', undefined, 'ch-wkmid');
+    var jumpBox = el('div', '', undefined, 'ch-drow-date ch-wkdate-in');
+    var jumpLab = el('span', '', undefined, 'ch-drow-lab ch-wkdate');
+    jumpBox.appendChild(jumpLab);
+    var jump = el('input', 'max-width:150px;', undefined, 'ch-input tb-date'); jump.type = 'date'; jump.title = '날짜를 선택해 해당 주로 이동';
+    jump.className += ' ch-drow-inp';
+    jump.onchange = function () { if (jump.value) { viewKey = fmt(monday(parse(jump.value))); render(); } };
+    jumpBox.appendChild(jump);
+    mid.appendChild(jumpBox);
     nav.appendChild(prev); nav.appendChild(mid); nav.appendChild(next);
     body.appendChild(nav);
     prev.onclick = function () { move(-7); };
@@ -665,15 +674,10 @@
     var todayB = el('button', '', '이번 주로', 'ch-btn sm'); todayB.type = 'button';
     todayB.onclick = function () { viewKey = todayKey; render(); };
     bar.appendChild(todayB);
-    /* 가운데: 날짜(요일까지) — 글자를 누르면 기기 날짜 선택기(같은 자리에 투명한 date input) */
-    var jumpBox = el('div', '', undefined, 'ch-drow-date ch-wkdate-in');
-    var jumpLab = el('span', '', undefined, 'ch-drow-lab');
-    jumpBox.appendChild(jumpLab);
-    var jump = el('input', 'max-width:150px;', undefined, 'ch-input tb-date'); jump.type = 'date'; jump.title = '날짜를 선택해 해당 주로 이동';
-    jump.className += ' ch-drow-inp';
-    jump.onchange = function () { if (jump.value) { viewKey = fmt(monday(parse(jump.value))); render(); } };
-    jumpBox.appendChild(jump);
-    bar.appendChild(jumpBox);
+    /* 가운데: 이번 주에서 몇 주 떨어졌는지 (날짜는 위 줄 한 곳에만) */
+    var wkSub = el('div', '', undefined, 'ch-wksub');
+    wkSub.style.textAlign = 'center';
+    bar.appendChild(wkSub);
     var ebSlot = null, ebBtn = null;
     if (canEdit) {
       var eb = el('button', '', '✏️ 수정하기', 'ch-btn primary'); eb.type = 'button';
@@ -979,8 +983,8 @@
       mid.textContent = '';
       jump.value = addDays(viewKey, 6);
       jumpLab.textContent = '📅 ' + sun(viewKey);
-      mid.appendChild(el('div', '', '📅 ' + sun(viewKey), 'ch-wkdate'));
-      mid.appendChild(el('div', '', diff === 0 ? '이번 주' : diff > 0 ? diff + '주 후' : (-diff) + '주 전', 'ch-wksub'));
+      mid.appendChild(jumpBox);
+      wkSub.textContent = diff === 0 ? '이번 주' : diff > 0 ? diff + '주 후' : (-diff) + '주 전';
       view.textContent = '';
       var w = data[viewKey] || {};
       var grid = el('div', '', undefined, 'ch-wk-grid');

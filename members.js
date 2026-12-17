@@ -94,11 +94,16 @@
           var job = Promise.resolve();
           if (rec) {
             tid = rec.tid;
-            if (cid) job = job.then(function () { return req('church_teachers/' + tid, 'PATCH', { cids: [cid] }); });
+            if (cid) job = job.then(function () {
+              /* 이미 담당하던 다른 반을 지우지 않고 고른 반을 더한다 */
+              var cur = CLS.teacherCids(classes, rec.t).slice();
+              if (cur.indexOf(cid) < 0) cur.push(cid);
+              return req('church_teachers/' + tid, 'PATCH', { cids: cur, cidsSet: true });
+            });
           } else {
             tid = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4);
             job = job.then(function () {
-              return req('church_teachers/' + tid, 'PUT', { tid: tid, dept: CLS.deptOf(r.dept) || 'kinder', name: r.name, grade: grade, phone: '', note: '', cids: cid ? [cid] : [] });
+              return req('church_teachers/' + tid, 'PUT', { tid: tid, dept: CLS.deptOf(r.dept) || 'kinder', name: r.name, grade: grade, phone: '', note: '', cids: cid ? [cid] : [], cidsSet: true });
             });
           }
           if (cid && classes[cid]) {
@@ -217,7 +222,7 @@
         }
         if (d.cids) {
           var cids = d.cids;
-          jobs.push(function () { return req('church_teachers/' + key, 'PATCH', { cids: cids.length ? cids : null }); });
+          jobs.push(function () { return req('church_teachers/' + key, 'PATCH', { cids: cids.length ? cids : null, cidsSet: true }); });
         }
       });
       if (!jobs.length) return;
@@ -231,26 +236,10 @@
         toast('저장 실패: ' + e.message, 1);
       });
     }
-    /* 교사의 cids 가 바뀌면 반의 teacherTids 도 맞춘다 (둘이 어긋나지 않게) — 저장 뒤 서버 값을 다시 읽어 계산한다 */
+    /* 교사의 cids 가 바뀌면 반의 teacherTids 도 맞춘다 (둘이 어긋나지 않게) — 공통 도우미가 서버 값을 다시 읽어 계산한다 */
     function syncClasses() {
-      return Promise.all([
-        fetch(FB + '/church_teachers.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }),
-        fetch(FB + '/church_classes.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
-      ]).then(function (rs) {
-        var ts = C.normTeachers(rs[0]), cs = CLS.norm(rs[1]), jobs = [];
-        Object.keys(cs).forEach(function (cid) {
-          var tids = [];
-          Object.keys(ts).forEach(function (tid) {
-            if (tid === '_init') return;
-            var t = ts[tid];
-            if (!t || !t.name) return;
-            if (CLS.teacherCids(cs, t).indexOf(cid) >= 0) tids.push(tid);
-          });
-          var cur = (cs[cid].teacherTids || []).slice().sort().join(',');
-          if (cur !== tids.slice().sort().join(',')) jobs.push(req('church_classes/' + cid, 'PATCH', { teacherTids: tids.length ? tids : null }));
-        });
-        return Promise.all(jobs);
-      });
+      if (C.syncClassTeachers) return C.syncClassTeachers();
+      return Promise.resolve([]);
     }
     function load() {
       Promise.all([api('', 'GET'), req('church_classes', 'GET').catch(function () { return null; }), req('church_teachers', 'GET').catch(function () { return null; })])
@@ -390,11 +379,15 @@
         var dl = el('button', '', '삭제', 'ch-btn sm danger'); dl.type = 'button'; dl.disabled = locked || isOwnerRow;
         if (isOwnerRow) dl.title = '오너 계정은 삭제할 수 없습니다';
         dl.onclick = function () {
-          if (!confirm((r.name || '') + ' 회원을 삭제할까요?')) return;
+          if (!C.pwConfirm) { if (confirm((r.name || '') + ' 회원을 삭제할까요?')) doDel(); return; }
+          C.pwConfirm(me, { title: '회원 삭제', text: (r.name || '') + ' 회원을 삭제합니다.\n출석·달란트 기록은 남지만 로그인과 표시가 사라집니다.\n계속하려면 본인 비밀번호를 입력하세요.', okLabel: '확인하고 삭제' })
+            .then(function (ok2) { if (ok2) doDel(); });
+        };
+        function doDel() {
           api('/' + k, 'DELETE').then(function () { return (C.secure && r.uid) ? okSet(r.uid, null).catch(function () {}) : null; })
             .then(function () { delete all[k]; dirty = {}; toast('삭제했습니다.'); load(); })
             .catch(function (e) { toast('실패: ' + e.message, 1); });
-        };
+        }
         acts.appendChild(rp); acts.appendChild(dl);
         card.appendChild(acts);
         listBox.appendChild(card);
@@ -602,30 +595,35 @@
       if (!tids.length) box.appendChild(el('div', 'color:#94a3b8;font-size:12.5px;', '이 부서에 등록된 교사가 없습니다.'));
       var checks = [];
       tids.forEach(function (tid) {
-        var t = teachers[tid], on = CLS.teacherCids(classes, t).indexOf(c.cid) >= 0;
+        var t = teachers[tid], cs = CLS.teacherCids(classes, t);
+        /* 반의 teacherTids 로만 묶인 옛 교사도 «체크된» 상태로 보여 주고, 체크를 빼면 그 반에서 빠진다 */
+        var inTids = (c.teacherTids || []).indexOf(tid) >= 0, inCids = cs.indexOf(c.cid) >= 0, on = inCids || inTids;
         var lab = el('label', 'display:flex;align-items:center;gap:6px;padding:3px 0;font-size:13px;');
         var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = on;
         cb.style.cssText = 'width:16px;height:16px;margin:0;';
         lab.appendChild(cb); lab.appendChild(el('span', 'flex:1;', t.name + (t.grade ? ' · ' + t.grade : '')));
         box.appendChild(lab);
-        checks.push({ tid: tid, cb: cb, on: on, cids: CLS.teacherCids(classes, t).slice() });
+        checks.push({ tid: tid, cb: cb, on: on, cids: (on && !inCids) ? cs.concat([c.cid]) : cs.slice() });
       });
       var acts = el('div', 'display:flex;gap:6px;margin-top:8px;');
       var sv = el('button', '', '저장', 'ch-btn sm primary'); sv.type = 'button';
       var cn = el('button', '', '닫기', 'ch-btn sm'); cn.type = 'button'; cn.onclick = function () { panel.textContent = ''; };
       sv.onclick = function () {
-        var tidsNow = (c.teacherTids || []).slice();
         var jobs = [];
         checks.forEach(function (x) {
           if (x.cb.checked === x.on) return;
           var next = x.cids.slice(), i = next.indexOf(c.cid);
           if (x.cb.checked && i < 0) next.push(c.cid);
           if (!x.cb.checked && i >= 0) next.splice(i, 1);
-          jobs.push(req('church_teachers/' + x.tid, 'PATCH', { cids: next.length ? next : null }));
+          jobs.push(req('church_teachers/' + x.tid, 'PATCH', { cids: next.length ? next : null, cidsSet: true }));
         });
         if (!jobs.length) { panel.textContent = ''; return; }
+        /* 반의 담당 교사 목록도 같이 맞춘다 — 체크를 뺀 교사가 이 반에 남지 않게 */
+        var tidsNow = checks.filter(function (x) { return x.cb.checked; }).map(function (x) { return x.tid; });
         sv.disabled = true;
-        Promise.all(jobs).then(function () { toast('저장했습니다.'); panel.textContent = ''; return load(); })
+        Promise.all(jobs).then(function () {
+          return req('church_classes/' + c.cid, 'PATCH', { teacherTids: tidsNow.length ? tidsNow : null });
+        }).then(function () { toast('저장했습니다.'); panel.textContent = ''; return load(); })
           .catch(function (e) { sv.disabled = false; toast('실패: ' + e.message, 1); });
       };
       acts.appendChild(sv); acts.appendChild(cn); box.appendChild(acts);
@@ -759,6 +757,38 @@
 
     var s1 = el('div', '', undefined, 'ch-acct-step');
     s1.appendChild(el('div', '', u.name + (u.dept ? ' · ' + u.dept : ''), 'ch-acct-who'));
+    /* 개인 설정: 내 반 먼저 보기 — 개인 화면 설정이라 비밀번호 없이 바로 저장한다 (church_users/<key>/myFirst) */
+    var pref = el('div', 'border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin:2px 0 10px;background:#f8fafc;');
+    var pl = el('label', 'display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#334155;cursor:pointer;');
+    var pcb = document.createElement('input');
+    pcb.type = 'checkbox'; pcb.id = 'chMyFirst';
+    pcb.style.cssText = 'width:18px;height:18px;margin:0;flex:none;';
+    pcb.checked = u.myFirst === true;
+    pl.appendChild(pcb);
+    pl.appendChild(el('span', 'flex:1;min-width:0;', '내 반 먼저 보기'));
+    pref.appendChild(pl);
+    var phint = el('div', 'font-size:11.5px;color:#64748b;margin-top:3px;line-height:1.4;',
+      '켜 두면 학생관리(출석·달란트·명단)에 들어올 때 내 담당 반이 먼저 골라져 있습니다. 「전체 반」으로 언제든 바꿀 수 있어요.');
+    pref.appendChild(phint);
+    s1.appendChild(pref);
+    pcb.onchange = function () {
+      var want = !!pcb.checked;
+      pcb.disabled = true;
+      C.api('/' + u.key, 'PATCH', { myFirst: want }).then(function () {
+        pcb.disabled = false;
+        u.myFirst = want;
+        try {
+          var cu = JSON.parse(sessionStorage.getItem('church_user') || '{}');
+          cu.myFirst = want; sessionStorage.setItem('church_user', JSON.stringify(cu));
+        } catch (e) {}
+        phint.style.color = '#15803d';
+        phint.textContent = want ? '켜짐 — 다음에 학생관리에 들어오면 내 반이 먼저 보입니다.' : '꺼짐 — 학생관리는 「전체 반」으로 열립니다.';
+      }).catch(function (e) {
+        pcb.disabled = false; pcb.checked = !want;
+        phint.style.color = '#b91c1c';
+        phint.textContent = '저장 실패: ' + (e && e.message ? e.message : '다시 시도해 주세요.');
+      });
+    };
     s1.appendChild(el('label', '', '현재 비밀번호', 'ch-notice-lb'));
     var pwIn = el('input', '', undefined, 'ch-input');
     pwIn.type = 'password'; pwIn.autocomplete = 'current-password'; pwIn.placeholder = '현재 비밀번호';
