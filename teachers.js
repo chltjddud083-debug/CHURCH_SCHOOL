@@ -771,7 +771,7 @@
           sv.disabled = true;
           persist(next, function () {
             /* 반의 담당 교사 목록(teacherTids)도 같이 맞춘다 — 체크를 뺀 교사가 반에 남지 않게 */
-            (C.syncClassTeachers ? C.syncClassTeachers() : Promise.resolve([])).then(function () { draw(); }, function () { draw(); });
+            (C.syncClassTeachers ? C.syncClassTeachers([nid]) : Promise.resolve([])).then(function () { draw(); }, function () { draw(); });
           }, function () { sv.disabled = false; });
         };
         act.appendChild(sv); act.appendChild(cn); box.appendChild(act); fb.appendChild(box);

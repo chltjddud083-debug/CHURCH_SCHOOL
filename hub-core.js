@@ -310,19 +310,28 @@
       setTimeout(function () { try { pw.focus(); } catch (e) {} }, 60);
     });
   };
-  /* 교사의 담당 반(cids)이 바뀐 뒤 반의 teacherTids 를 서버 값 기준으로 다시 맞춘다 (옛 교사가 반에 남지 않게) */
-  C.syncClassTeachers = function () {
+  /* 교사의 담당 반(cids)이 바뀐 뒤 반의 teacherTids 를 맞춘다 (옛 교사가 반에 남지 않게).
+     onlyTids 에 적은 교사만 손대고, 그 밖의 담당 교사(예전 연동)는 건드리지 않는다. */
+  C.syncClassTeachers = function (onlyTids) {
     if (!C.cls) return Promise.resolve([]);
+    var only = Array.isArray(onlyTids) ? onlyTids.filter(Boolean) : [];
+    if (!only.length) return Promise.resolve([]);
     function get(p) { return fetch(C.FB + '/' + p + '.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }); }
     return Promise.all([get('church_teachers'), get('church_classes')]).then(function (rs) {
       var ts = C.normTeachers(rs[0]), cs = C.cls.norm(rs[1]), jobs = [];
       Object.keys(cs).forEach(function (cid) {
-        var tids = C.cls.classTids(cs, ts, cid).sort();
-        var cur = (cs[cid].teacherTids || []).slice().sort();
-        if (cur.join(',') === tids.join(',')) return;
+        var next = (cs[cid].teacherTids || []).slice(), changed = false;
+        only.forEach(function (tid) {
+          var t = ts[tid];
+          if (!t || !t.name) return;
+          var has = C.cls.teacherCids(cs, t).indexOf(cid) >= 0, i = next.indexOf(tid);
+          if (has && i < 0) { next.push(tid); changed = true; }
+          if (!has && i >= 0) { next.splice(i, 1); changed = true; }
+        });
+        if (!changed) return;
         jobs.push(fetch(C.FB + '/church_classes/' + cid + '.json', {
           method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ teacherTids: tids.length ? tids : null })
+          body: JSON.stringify({ teacherTids: next.length ? next : null })
         }));
       });
       return Promise.all(jobs);

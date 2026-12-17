@@ -660,6 +660,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('교사현황: 반 teacherTids 에서 교사 제거', !(w.__db.church_classes.c1.teacherTids || []).includes('te3'), w.__db.church_classes.c1.teacherTids);
     const ts2 = w.CH.normTeachers(w.__db.church_teachers), cs2 = w.CH.cls.norm(w.__db.church_classes);
     ok('교사현황: 옛 grade(3학년)로도 되살아나지 않음', w.CH.cls.teacherCids(cs2, ts2.te3).length === 0, w.CH.cls.teacherCids(cs2, ts2.te3));
+    /* 담당을 바꾼 교사만 손대고, 다른 반의 예전 담당(tk2 — grade '보조교사'로는 반을 못 찾음)은 건드리지 않는다 */
+    ok('교사현황: 관계없는 반의 예전 담당 교사는 그대로', (w.__db.church_classes.c3.teacherTids || []).indexOf('tk2') >= 0, w.__db.church_classes.c3.teacherTids);
   }
 
   /* --- 9-3) 부서를 전환해도 보던 세부탭 유지 --- */
