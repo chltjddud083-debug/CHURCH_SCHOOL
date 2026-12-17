@@ -240,11 +240,11 @@
       var np = permOf({ role: rec.role || 'user', perms: rec.perms || {} }, DEPT);
       if (np === 'none') { window.changeProgramDept(); return; }
       var ne = np === 'edit';
-      if (ne !== canEdit) {
-        canEdit = ne;
-        isAdmin = ne;
-        applyAdminMode();
-        showToast(ne ? '수정 권한이 부여되어 수정 모드로 전환되었습니다.' : '수정 권한이 해제되어 보기 전용으로 전환되었습니다.');
+      if (ne !== canEdit || isAdmin !== ne) {
+        var was = isAdmin;
+        try { sessionStorage.removeItem('church_admin_off'); } catch (e) {}
+        setEditPermission(ne);
+        if (ne !== was) showToast(ne ? '수정 권한이 부여되어 수정 모드로 전환되었습니다.' : '수정 권한이 해제되어 보기 전용으로 전환되었습니다.');
       }
       CUR_USER.role = rec.role || 'user'; CUR_USER.perms = rec.perms || {};
       try { sessionStorage.setItem('church_user', JSON.stringify(CUR_USER)); } catch (e) {}

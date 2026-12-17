@@ -544,9 +544,21 @@
       else {
         var wrap = el('div', 'overflow-x:auto;');
         var t = el('table', '', undefined, 'ch-tal');
-        var hr = el('tr'); hr.appendChild(el('th', '', '이름'));
-        cats.forEach(function (c) { hr.appendChild(el('th', '', c.k === 'etc' || c.v == null ? c.n + (c.k === 'etc' ? '' : ' (±)') : c.n + ' (' + c.v + ')')); });
-        hr.appendChild(el('th', '', '합계')); hr.appendChild(el('th', '', '비고'));
+        /* 모바일(≤480px)에서는 머리글을 짧은 이름으로 줄여 390px 폭에 표 전체가 한눈에 들어오게 한다 */
+        var SHORTN = { att: '출석', stone: '머릿돌', verse: '암송', offer: '헌금', morning: '아침', song: '노래', etc: '기타' };
+        function catHead(c) {
+          var full = c.k === 'etc' || c.v == null ? c.n + (c.k === 'etc' ? '' : ' (±)') : c.n + ' (' + c.v + ')';
+          var sh = SHORTN[c.k] || String(c.n).slice(0, 4);
+          if (c.k !== 'etc' && c.v == null) sh += '±';
+          var th = el('th', '', undefined, 'cath');
+          th.title = full;
+          th.appendChild(el('span', '', full, 'h-full'));
+          th.appendChild(el('span', '', sh, 'h-short'));
+          return th;
+        }
+        var hr = el('tr'); hr.appendChild(el('th', '', '이름', 'nmh'));
+        cats.forEach(function (c) { hr.appendChild(catHead(c)); });
+        hr.appendChild(el('th', '', '합계', 'svh')); hr.appendChild(el('th', '', '비고', 'nth'));
         t.appendChild(hr);
         var colSum = {}, grand = 0, ncol = cats.length + 3;
         groups(ids).forEach(function (grp) {
@@ -791,23 +803,25 @@
       }
       main.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:6px;', '총 ' + ids.length + '명'));
       if (!ids.length) main.appendChild(el('div', 'color:#94a3b8;padding:10px;', '등록된 학생이 없습니다.'));
-      groups(ids).forEach(function (grp) { main.appendChild(gHead(grp.g, grp.ids.length, canEdit ? function () { form(null, { grade: grp.g === '학년 미지정' ? '' : grp.g }); } : null, grp.ids)); var rg = el('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:6px;align-items:start;'); main.appendChild(rg); grp.ids.forEach(function (id) {
-        var s = stu[id], item = el('div', '', undefined, 'ch-item');
-        item.appendChild(el('div', 'font-weight:700;font-size:16px;', s.name + (ageOf(s.birth) !== '' ? ' (만 ' + ageOf(s.birth) + '세)' : '')));
-        item.appendChild(el('div', 'color:#475569;', s.birth ? '생일 ' + s.birth : ''));
-        var pl = el('div', 'color:#475569;', '📞 본인 연락처: ' + (s.hasPhone ? '있음' : '없음'));
-        if (s.phone) pl.appendChild(telLinks(s.phone));
-        item.appendChild(pl);
-        if (s.gphone) { var gl = el('div', 'color:#475569;', '👪 보호자 '); gl.appendChild(telLinks(s.gphone)); item.appendChild(gl); }
-        if (s.note) item.appendChild(el('div', 'white-space:pre-wrap;color:#64748b;', s.note));
-        if (s.lta) item.appendChild(el('div', 'color:#b45309;font-weight:700;', '💤 장기 결석 (' + s.lta + '부터 출석·인원 제외)'));
+      groups(ids).forEach(function (grp) { main.appendChild(gHead(grp.g, grp.ids.length, canEdit ? function () { form(null, { grade: grp.g === '학년 미지정' ? '' : grp.g }); } : null, grp.ids)); var rg = el('div', '', undefined, 'ch-stu-grid'); main.appendChild(rg); grp.ids.forEach(function (id) {
+        var s = stu[id], item = el('div', '', undefined, 'ch-item ch-stu-card');
+        item.appendChild(el('div', '', s.name + (ageOf(s.birth) !== '' ? ' (만 ' + ageOf(s.birth) + '세)' : ''), 'ch-stu-nm'));
+        if (s.birth) item.appendChild(el('div', '', '생일 ' + s.birth, 'ch-stu-meta'));
+        if (s.phone || s.hasPhone) {
+          var pl = el('div', '', '📞 ', 'ch-stu-meta');
+          if (s.phone) pl.appendChild(telLinks(s.phone)); else pl.appendChild(document.createTextNode('본인 연락처 있음'));
+          item.appendChild(pl);
+        }
+        if (s.gphone) { var gl = el('div', '', '👪 보호자 ', 'ch-stu-meta'); gl.appendChild(telLinks(s.gphone)); item.appendChild(gl); }
+        if (s.note) item.appendChild(el('div', '', s.note, 'ch-stu-note'));
+        if (s.lta) item.appendChild(el('div', '', '💤 장기 결석 (' + s.lta + '부터 출석·인원 제외)', 'ch-stu-lta'));
         var actsBox = null;
         if (canEdit) {
           var act = el('div', '', undefined, 'ch-actions ch-stu-acts'); actsBox = act;
           var e = el('button', '', '수정', 'ch-btn sm'); e.type = 'button'; e.onclick = function () { form(id, s); };
           var d = el('button', '', '삭제', 'ch-btn sm danger'); d.type = 'button';
           d.onclick = function () { if (confirm(s.name + ' 학생을 삭제할까요? (출석·달란트 기록은 남지만 표시되지 않습니다)')) req(SP + '/' + id, 'DELETE').then(function () { delete stu[id]; draw(); }).catch(function (er) { alert('삭제 실패: ' + er.message); }); };
-          var lt = el('button', '', s.lta ? '장기결석 해제' : '장기결석 지정', 'ch-btn sm'); lt.type = 'button';
+          var lt = el('button', '', s.lta ? '장기결석 해제' : '장기결석', 'ch-btn sm'); lt.type = 'button'; lt.title = s.lta ? '장기결석 해제' : '장기결석 지정';
           lt.onclick = function () {
             var v = null;
             if (!s.lta) { v = prompt('장기 결석 시작일 (YYYY-MM-DD)', fmt(new Date())); if (!v) return; if (!/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) { alert('날짜 형식이 올바르지 않습니다.'); return; } v = v.trim(); }
@@ -815,7 +829,7 @@
           };
           act.appendChild(e); act.appendChild(d); act.appendChild(lt); item.appendChild(act);
         }
-        { var cv = el('button', '', '📅 출석 달력', 'ch-btn sm'); cv.type = 'button'; cv.onclick = function () { showStu(id); };
+        { var cv = el('button', '', '📅 달력', 'ch-btn sm'); cv.type = 'button'; cv.title = '출석 달력'; cv.onclick = function () { showStu(id); };
           if (actsBox) actsBox.appendChild(cv); else { cv.style.marginTop = '6px'; item.appendChild(cv); }
         }
         rg.appendChild(item);
