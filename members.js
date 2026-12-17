@@ -320,7 +320,7 @@
   C.collectBackup = function () {
     var P = [], out = {}, base = C.FB;
     ['kinder', 'elem'].forEach(function (d) { ['church_stu_', 'church_att_', 'church_absn_', 'church_off_', 'church_tal_', 'church_talset_', 'church_week_'].forEach(function (p) { P.push(p + d); }); });
-    P.push('church_users', 'church_events', 'church_evatt', 'church_teachers', 'church_teacher_att', 'church_teacher_absn', 'church_curriculum', 'church_elem_week', 'church_notice', 'church_budget_system/state', 'church_budget_system/snapshots', 'church_budget_system_mid/state', 'church_budget_system_mid/snapshots');
+    P.push('church_users', 'church_events', 'church_evatt', 'church_teachers', 'church_teacher_att', 'church_teacher_absn', 'church_teacher_off', 'church_curriculum', 'church_elem_week', 'church_notice', 'church_budget_system/state', 'church_budget_system/snapshots', 'church_budget_system_mid/state', 'church_budget_system_mid/snapshots');
     return Promise.all(P.map(function (p) {
       return fetch(base + '/' + p + '.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); }).then(function (v) { out[p] = v; });
     })).then(function () {
