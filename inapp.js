@@ -10,7 +10,6 @@
   var TRY_KEY = 'church_inapp_try';
   var TRY_GAP = 5 * 60 * 1000; /* 5분 안에 이미 자동 이동을 시도했으면 다시 하지 않는다(뒤로가기 무한 루프 방지) */
   var BAR_ID = 'churchInappBar';
-  var CHROME_PKG = 'com.android.chrome';
 
   function ua() { return String((typeof navigator !== 'undefined' && navigator.userAgent) || ''); }
 
@@ -44,7 +43,11 @@
     try { return new URL(location.href).href; } catch (e) { return String(location.href); }
   }
 
-  /* https://host/path?query -> intent://host/path?query#Intent;scheme=https;package=com.android.chrome;...;end
+  /* https://host/path?query -> intent://host/path?query#Intent;scheme=https;action=android.intent.action.VIEW;
+       category=android.intent.category.BROWSABLE;S.browser_fallback_url=...;end
+     package 를 지정하지 않는다. package=com.android.chrome 을 넣으면 안드로이드가 "크롬 브라우저"를 바로 열어 버려서,
+     홈 화면에 추가해 둔 앱(WebAPK)이 주소를 가로채지 못한다. package 를 빼면 설치된 앱이 먼저 매칭되고,
+     받아 줄 앱이 없으면 S.browser_fallback_url 로 열린다.
      해시(#...)는 intent 규격에서 '#Intent' 자리에 쓰이므로 경로에서 뺀다(이 앱은 해시 라우팅을 쓰지 않는다). */
   function buildIntent(href) {
     var u;
@@ -52,7 +55,8 @@
     var scheme = String(u.protocol || 'https:').replace(':', '') || 'https';
     return 'intent://' + u.host + u.pathname + u.search +
       '#Intent;scheme=' + scheme +
-      ';package=' + CHROME_PKG +
+      ';action=android.intent.action.VIEW' +
+      ';category=android.intent.category.BROWSABLE' +
       ';S.browser_fallback_url=' + encodeURIComponent(u.href) +
       ';end';
   }
@@ -113,7 +117,7 @@
   }
 
   function barText(info) {
-    if (info.android) return '크롬·설치된 앱으로 열려요';
+    if (info.android) return '설치된 앱·브라우저로 열려요';
     if (info.ios) return '오른쪽 위 ⋯ → 기본 브라우저로 열기';
     return '바깥 브라우저로 열어 주세요';
   }
