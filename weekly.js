@@ -3,6 +3,8 @@
   if (!window.__gateMode) return;
   var C = window.CH, el = C.el;
   var PATH = 'church_elem_week';
+  /* 상단바의 🔗 공유 버튼이 부르는 함수 (주일 화면이 그려질 때 실제 동작을 연결한다) */
+  C.weeklyShare = function () { return C._weeklyShare ? C._weeklyShare() : null; };
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function fmt(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -596,6 +598,12 @@
     var data = {}, curr = {};
     var todayKey = fmt(monday(new Date()));
     var viewKey = todayKey;
+    /* 딥링크로 들어온 주일이면 그 주(일요일 날짜 기준)를 바로 연다 */
+    var dlap = C.deeplinkApplied ? C.deeplinkApplied('sunday') : null;
+    if (dlap && dlap.date) {
+      var dld = parse(dlap.date);
+      if (!isNaN(dld.getTime())) viewKey = fmt(monday(dld));
+    }
     function req(id, method, b) {
       var u = C.FB + '/' + PATH + (id ? '/' + id : '') + '.json' + (method === 'GET' ? '?_=' + Date.now() : '');
       return fetch(u, {
@@ -1006,6 +1014,153 @@
       });
       view.appendChild(mg);
     }
+    /* ---------- 공유: 현재 부서·날짜 기준 링크와 요약 문구 ---------- */
+    function shareDateLabel(sk) {
+      var d = parse(sk);
+      var dow = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()];
+      var y = d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + '년 ';
+      return y + (d.getMonth() + 1) + '월 ' + d.getDate() + '일(' + dow + ')';
+    }
+    function buildShareInfo() {
+      var w = data[viewKey] || {};
+      var sk = addDays(viewKey, 6);
+      var cr = curr[sk] || {}, ls = lessonFor(sk) || {}, isElem = div === 'elem';
+      var noNow = cr.no || ls.no || lessonNoFor(sk);
+      var topic = withLessonNo(w.topic || keepDef(cr[div], ls[div]), noNow);
+      var hymn = keepDef(w.hymn, isElem ? ls.hymn : '');
+      var song = keepDef(w.song, isElem ? ls.song : '');
+      var verse = verseOf(w) || (isElem ? ((lessonFor(sk) || {}).verse || '') : '');
+      var dateText = shareDateLabel(sk);
+      var lines = ['[광양교회 ' + D.name + '] ' + dateText + ' 이번 주 교회학교 기능 확인 바랍니다.'];
+      if (topic) lines.push('📖 공과: ' + topic);
+      if (hymn) lines.push('🎵 찬율: ' + hymn);
+      if (song) lines.push('🎶 ' + D.song + ': ' + song);
+      if (verse) lines.push('📜 암송: ' + verse);
+      if (!D.noMonth) {
+        var mv = monthVerseOf(viewKey);
+        if (mv) lines.push('🗓 ' + (parse(sk).getMonth() + 1) + '월 월암송: ' + mv);
+      }
+      var staff = (w.staff || []).filter(function (s) { return s && String(s.role || '').trim() && String(s.name || '').trim(); });
+      if (staff.length) lines.push('👥 기능 담당: ' + staff.map(function (s) { return s.role + ' ' + s.name; }).join(' · '));
+      var url = C.weeklyUrl ? C.weeklyUrl(div, sk) : (C.APP_URL || 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/') + '?tab=weekly&div=' + div + '&date=' + sk;
+      lines.push('👇 바로 확인하기');
+      lines.push(url);
+      return { div: div, divName: D.name, date: sk, dateText: dateText, url: url, title: '광양교회 ' + D.name + ' ' + dateText + ' 주일 안내', text: lines.join('\n') };
+    }
+    function showShareToast(msg) {
+      var t = document.getElementById('chShareToast');
+      if (!t) { t = el('div', '', undefined, 'ch-share-toast'); t.id = 'chShareToast'; document.body.appendChild(t); }
+      t.textContent = msg;
+      clearTimeout(showShareToast._t);
+      showShareToast._t = setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 2600);
+    }
+    function legacyCopy(text) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+        document.body.appendChild(ta); ta.select();
+        if (ta.setSelectionRange) ta.setSelectionRange(0, text.length);
+        var ok = !!(document.execCommand && document.execCommand('copy'));
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) { return false; }
+    }
+    var shareOv = null;
+    function shareKeyHandler(e) { if (e.key === 'Escape' || e.keyCode === 27) closeShareModal(); }
+    function closeShareModal() {
+      var o = shareOv; shareOv = null;
+      if (!o) return;
+      if (window.MH) window.MH.close(o);
+      if (o.parentNode) o.parentNode.removeChild(o);
+      document.removeEventListener('keydown', shareKeyHandler);
+    }
+    function openShareModal(info) {
+      closeShareModal();
+      var ov = el('div', '', undefined, 'ch-share-ov');
+      ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '공유 문구');
+      var card = el('div', '', undefined, 'ch-share-card');
+      var hd = el('div', '', undefined, 'ch-share-hd');
+      hd.appendChild(el('strong', '', '🔗 공유 미리보기'));
+      var xb = el('button', '', '✕', 'ch-share-x'); xb.type = 'button'; xb.setAttribute('aria-label', '닫기');
+      xb.onclick = function () { closeShareModal(); };
+      hd.appendChild(xb); card.appendChild(hd);
+      var bd = el('div', '', undefined, 'ch-share-bd');
+      /* 카톡에 링크를 붙였을 때 보이는 미리보기 카드 */
+      var prev = el('div', '', undefined, 'ch-share-prev');
+      var im = document.createElement('img'); im.className = 'ch-share-thumb'; im.src = 'icon-512.png'; im.alt = ''; prev.appendChild(im);
+      var ptx = el('div', '', undefined, 'ch-share-ptx');
+      ptx.appendChild(el('div', '', '광양교회 교회학교', 'ch-share-ptitle'));
+      ptx.appendChild(el('div', '', '이번 주 주일 교회학교 공과·찬율·담당자 및 일정 확인', 'ch-share-pdesc'));
+      prev.appendChild(ptx); bd.appendChild(prev);
+      var ta = document.createElement('textarea');
+      ta.className = 'ch-share-text'; ta.readOnly = true; ta.rows = 10; ta.value = info.text;
+      ta.setAttribute('aria-label', '공유할 문구');
+      bd.appendChild(ta); card.appendChild(bd);
+      var acts = el('div', '', undefined, 'ch-share-acts');
+      var cp = el('button', '', '📋 복사', 'ch-btn primary'); cp.type = 'button';
+      cp.onclick = function () {
+        var ok = function () { showShareToast('복사했습니다. 카톡에 붙여넣어 주세요.'); };
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(info.text).then(ok, function () { legacyCopy(info.text); ok(); });
+          else { legacyCopy(info.text); ok(); }
+        } catch (e) { legacyCopy(info.text); ok(); }
+      };
+      acts.appendChild(cp);
+      if (typeof navigator.share === 'function') {
+        var sb = el('button', '', '📤 공유', 'ch-btn'); sb.type = 'button';
+        sb.onclick = function () {
+          try {
+            var pr = navigator.share({ title: info.title, text: info.text });
+            if (pr && pr.catch) pr.catch(function (e) { if (!e || e.name !== 'AbortError') showShareToast('공유를 열 수 없습니다. 문구를 복사해 붙여넣어 주세요.'); });
+          } catch (e) { showShareToast('공유를 열 수 없습니다. 문구를 복사해 붙여넣어 주세요.'); }
+        };
+        acts.appendChild(sb);
+      }
+      var cl = el('button', '', '닫기', 'ch-btn'); cl.type = 'button'; cl.onclick = function () { closeShareModal(); };
+      acts.appendChild(cl); card.appendChild(acts);
+      ov.appendChild(card);
+      ov.onclick = function (e) { if (e.target === ov) closeShareModal(); };
+      document.body.appendChild(ov);
+      shareOv = ov;
+      document.addEventListener('keydown', shareKeyHandler);
+      if (window.MH) window.MH.open(ov, closeShareModal);
+    }
+    function copyShare(info) {
+      function done(ok) {
+        if (ok) showShareToast('공유 문구와 링크를 복사했습니다. 카톡에 붙여넣어 주세요.');
+        else openShareModal(info);
+      }
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(info.text).then(function () { done(true); }, function () { done(legacyCopy(info.text)); });
+          return;
+        }
+      } catch (e) {}
+      done(legacyCopy(info.text));
+    }
+    function doShare() {
+      var info = buildShareInfo();
+      C.lastShareInfo = info;
+      var ua = (navigator && navigator.userAgent) || '';
+      var mobile = /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(ua);
+      if (typeof navigator.share === 'function' && mobile) {
+        try {
+          var pr = navigator.share({ title: info.title, text: info.text });
+          if (pr && pr.catch) pr.catch(function (e) {
+            if (e && e.name === 'AbortError') return;
+            copyShare(info);
+          });
+          return info;
+        } catch (e) {
+          if (e && e.name === 'AbortError') return info;
+        }
+      }
+      copyShare(info);
+      return info;
+    }
+    C._weeklyShare = doShare;
+    C.weeklyShareInfo = buildShareInfo;
     load();
     C.watch(view, [PATH, 'church_curriculum'], load, function () { return !!(formBox.firstChild || editing || meetEd); });
   };

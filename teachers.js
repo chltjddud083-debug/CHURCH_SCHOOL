@@ -57,7 +57,7 @@
     return wrap;
   }
 
-  C.teachersView = function (body, user) {
+  C.teachersView = function (body, user, initDiv) {
     var canEdit = C.featEdit(user, 'teacher');
     if (C.featView && !C.featView(user, 'teacher')) {
       body.appendChild(el('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 이 메뉴는 접근 권한이 없습니다. 관리자에게 요청하세요.'));
@@ -71,7 +71,7 @@
       var s = t || fmt(new Date());
       return s <= addDays(sundayOf(s), -4) ? 'wed' : 'sun';
     }
-    var tab = 'att', day = defaultDay(), fDept = '', wk = sundayOf(fmt(new Date()));
+    var tab = 'att', day = defaultDay(), fDept = (initDiv === 'kinder' || initDiv === 'elem') ? initDiv : '', wk = sundayOf(fmt(new Date()));
     var nowD = new Date(), cMode = 'q', cYear = nowD.getFullYear(), cQ = Math.floor(nowD.getMonth() / 3) + 1;
 
     body.appendChild(el('div', '', '교사 출석체크', 'ch-h2'));

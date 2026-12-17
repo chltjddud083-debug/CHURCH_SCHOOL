@@ -12,7 +12,10 @@
     var isAdminUser = !!u && u.role === 'admin';
     var tab = sessionStorage.getItem(C.HUB_TAB_KEY) || 'home';
     if (tab === 'members' && !isAdminUser) tab = 'home';
-    if (tab === 'acct' && u && C.perm(u, '유초등부') !== 'none') { window.chooseProgramDept('유초등부'); return; }
+    /* 딥링크로 들어온 화면을 벗어나면(다른 탭·메뉴로 이동) 부서 고정을 풀어 준다 */
+    var dap = C.deeplinkApplied ? C.deeplinkApplied() : null;
+    if (dap && dap.tab !== tab && C.clearDeeplinkApplied) C.clearDeeplinkApplied();
+    if (tab === 'acct' && u && C.perm(u, '유초등부') !== 'none') { if (C.clearDeeplinkApplied) C.clearDeeplinkApplied(); window.chooseProgramDept('유초등부'); return; }
     root.innerHTML = '';
     var wrap = el('div', '', undefined, 'ch-wrap');
 
@@ -115,6 +118,12 @@
       bk.onclick = goBack;
       nav.appendChild(bk);
       nav.appendChild(el('strong', '', cur ? cur[1] + ' ' + cur[2] : '유초등부'));
+      if (tab === 'sunday') {
+        var sh = el('button', '', '🔗 공유', 'ch-btn sm ch-share-btn');
+        sh.type = 'button'; sh.title = '이번 주 주일 교회학교 안내 공유'; sh.setAttribute('aria-label', '주일 교회학교 공유');
+        sh.onclick = function () { if (C.weeklyShare) C.weeklyShare(); };
+        nav.appendChild(sh);
+      }
       wrap.appendChild(nav);
     }
     if (tab === 'portal') {
@@ -150,7 +159,8 @@
           body.appendChild(lb);
         }
       } else if (tab === 'teacher' && C.teachersView) {
-        C.teachersView(body, u);
+        var tdl = C.deeplinkApplied ? C.deeplinkApplied('teacher') : null;
+        C.teachersView(body, u, tdl && tdl.div ? tdl.div : '');
       } else {
         C.moduleView(body, tab, u);
       }
