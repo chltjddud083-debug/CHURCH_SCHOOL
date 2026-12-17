@@ -209,9 +209,12 @@
     b.appendChild(el('span', '', '📢 전체공지'));
     b.onclick = function () { openAdmin(u); };
     bar.appendChild(b);
-    /* 부서줄과 메뉴 사이에 자기 줄로 놓아, 머리줄(로그아웃)에 바짝 붙지 않게 위아래 여백을 준다(hub.css) */
-    wrap.appendChild(bar);
-    wrap.className += ' has-admbar';
+    /* 부서줄(← 부서 선택 | 유초등부) 오른쪽 끝에 넣는다.
+       버튼 높이를 부서줄 높이(26/24px)에 딱 맞춰(hub.css) 부서줄이 늘지 않게 하므로,
+       아래 메뉴·아이콘 위치는 그대로이고 위 「로그아웃」과는 머리줄 여백만큼만 떨어진다. */
+    var nav = wrap.querySelector('.ch-nav');
+    if (nav) { nav.appendChild(bar); wrap.className += ' has-admbar'; }
+    else wrap.appendChild(bar);
   };
 
   function openAdmin(u) {
