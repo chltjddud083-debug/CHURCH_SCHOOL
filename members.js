@@ -135,7 +135,7 @@
   }
 
   /* ================= 관리자: 회원 · 권한 ================= */
-  var TABS = [['sunday', '주일'], ['event', '행사'], ['student', '학생'], ['teacher', '교사출석'], ['elem', '회계(유초)'], ['mid', '회계(중고)']];
+  var TABS = [['sunday', '주일'], ['event', '행사'], ['student', '학생'], ['teacher', '교사출석'], ['manual', '교사 매뉴얼'], ['elem', '회계(유초)'], ['mid', '회계(중고)']];
   /* 탭마다 3단: 접근불가 · 보기 · 수정 (저장 값은 예전 그대로 — 회계는 none/view/edit, 나머지는 hide/view/edit) */
   var TAB_LEVELS = [['none', '접근불가'], ['view', '보기'], ['edit', '수정']];
   function isAcctTab(k) { return k === 'elem' || k === 'mid'; }
@@ -161,6 +161,13 @@
   function permOf(rec, k) {
     if (k === 'elem' || k === 'mid') { var v = (rec.perms || {})[k]; return v === 'edit' ? 'edit' : v === 'view' ? 'view' : 'none'; }
     var p = (rec.perms || {})[k];
+    if (k === 'manual') {
+      /* 교사 매뉴얼: 값이 비어 있는 기존 회원은 열람(view) 기본, 관리자는 수정(edit) 기본.
+         관리자가 「없음」으로 정하면(hide 또는 none) 막는다 */
+      if (p === 'edit' || p === 'view') return p;
+      if (p === 'hide' || p === 'none') return 'none';
+      return CLS.canAdmin(rec) ? 'edit' : 'view';
+    }
     if (p === 'edit' || p === 'view' || p === 'hide') return p;
     if (CLS.canAdmin(rec)) return 'edit';   /* 관리자는 모든 탭이 기본 수정 */
     return (rec.perms || {}).elem === 'edit' ? 'edit' : 'none';

@@ -1119,6 +1119,15 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   .ch-wrap .ch-wkbar .eb-slot { gap: 3px; }
 }
 
+/* 주일 상단 수정 중: 오른쪽 칸에 되돌리기 아이콘 + 수정완료·취소가 함께 들어가므로 오른쪽 칸을 넓힌다 */
+.ch-wrap .ch-wkbar.editing { grid-template-columns: minmax(64px, 0.85fr) minmax(100px, 1.15fr) minmax(118px, 1.6fr); }
+@media (max-width: 640px) {
+  .ch-wrap .ch-wkbar.editing { grid-template-columns: minmax(60px, 0.85fr) minmax(96px, 1.15fr) minmax(112px, 1.6fr); }
+  .ch-wrap .ch-wkbar.editing .eb-slot { gap: 3px; }
+  .ch-wrap .ch-wkbar.editing .eb-slot .ch-btn { padding: 0 4px !important; font-size: 11.5px !important; }
+  .ch-wrap .ch-wkbar.editing .ch-reset-all { width: 30px; height: 30px; }
+}
+
 /* ===== 담당자표(공과표): 기본 화면에는 없고, 편집할 때만 펼친다 ===== */
 .ch-cur .ch-curform { margin: 0; padding: 0; border: 0; background: transparent; }
 .ch-cur .ch-curform > .ch-flabel { margin-top: 0; }
@@ -1221,4 +1230,56 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   .ch-mitem-hd { padding: 9px 10px; font-size: 14.5px; gap: 6px; }
   .ch-mitem-cat { font-size: 11px; padding: 2px 6px; }
   .ch-mitem-text { font-size: 13.5px; }
+}
+
+/* ===== 주일 수정: 되돌리기 아이콘 버튼 (글자 없이 모양만) ===== */
+.ch-reset-row { display: flex; align-items: center; gap: 6px; }
+.ch-reset-row > .ch-input { flex: 1 1 auto; min-width: 0; }
+.ch-reset-btn { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #1d4ed8; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ch-reset-btn svg { display: block; width: 18px; height: 18px; pointer-events: none; }
+.ch-reset-btn:hover:not(:disabled) { background: #eff6ff; border-color: #93c5fd; }
+.ch-reset-btn:disabled, .ch-reset-btn.off { color: #cbd5e1; border-color: #e2e8f0; background: #f8fafc; cursor: default; opacity: .75; }
+.ch-reset-all { width: 34px; height: 34px; }
+
+/* ===== 관리자 > 기본 목록(마스터) 관리 ===== */
+.ch-mst-intro { font-size: 13px; color: #475569; line-height: 1.5; margin-bottom: 8px; }
+.ch-mst-bar { display: flex; gap: 6px; }
+.ch-mst-search { margin: 0; }
+.ch-mst-tabs, .ch-mst-subs { display: flex; gap: 4px; flex-wrap: wrap; margin: 8px 0; }
+.ch-mst-tabs .ch-btn.sm, .ch-mst-subs .ch-btn.sm { width: auto; padding: 5px 9px; font-size: 12.5px; }
+.ch-mst-subs { margin-top: -2px; }
+.ch-mst-addbox { margin-bottom: 6px; }
+.ch-mst-addbox .ch-btn.sm { width: auto; padding: 5px 10px; font-size: 12.5px; }
+.ch-mst-addform { display: grid; grid-template-columns: 1fr; gap: 4px; margin-top: 6px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 8px; }
+.ch-mst-addform .ch-input { margin: 0; }
+.ch-mst-addform .ch-btn.sm { width: auto; justify-self: start; padding: 5px 12px; font-size: 12.5px; }
+.ch-mst-msg { min-height: 16px; font-size: 12.5px; font-weight: 700; color: #0f766e; margin: 4px 0; }
+.ch-mst-list { display: flex; flex-direction: column; gap: 6px; }
+.ch-mst-item { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px 10px; }
+.ch-mst-item.mod { border-color: #93c5fd; box-shadow: 0 2px 8px rgba(37,99,235,.08); }
+.ch-mst-item.added { border-color: #86efac; }
+.ch-mst-hd { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 5px; }
+.ch-mst-no { font-weight: 800; font-size: 14px; color: #1e293b; }
+.ch-mst-course { font-size: 11.5px; font-weight: 700; color: #475569; background: #f1f5f9; padding: 1px 7px; border-radius: 999px; }
+.ch-mst-flag { font-size: 11px; font-weight: 700; color: #94a3b8; margin-left: auto; }
+.ch-mst-flag.on { color: #1d4ed8; background: #dbeafe; padding: 1px 7px; border-radius: 999px; }
+.ch-mst-item .ch-input { font-size: 13.5px; padding: 8px 9px; }
+.ch-mst-lab { display: block; font-size: 11.5px; font-weight: 700; color: #475569; margin: 5px 0 2px; }
+.ch-mst-acts { display: flex; gap: 6px; margin-top: 6px; }
+.ch-mst-acts .ch-btn.sm { width: auto; padding: 4px 10px; font-size: 12.5px; }
+.ch-mst-acts .ch-btn.sm:disabled { opacity: .4; }
+
+/* ===== 교사 매뉴얼: 분류 관리 ===== */
+.ch-manual-catswrap { display: flex; align-items: flex-start; gap: 6px; flex-wrap: wrap; }
+.ch-manual-catswrap .ch-manual-cats { flex: 1 1 auto; min-width: 0; margin: 8px 0; }
+.ch-manual-catadmin-btn { flex: 0 0 auto; width: auto; margin-top: 8px; padding: 5px 9px; font-size: 12.5px; }
+.ch-manual-catadmin { background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
+.ch-catadmin-t { font-size: 12px; font-weight: 700; color: #475569; margin-bottom: 6px; line-height: 1.4; }
+.ch-cat-row, .ch-cat-addrow { display: flex; align-items: center; gap: 5px; margin-bottom: 5px; }
+.ch-cat-row .ch-input, .ch-cat-addrow .ch-input { height: 32px; padding: 4px 8px; font-size: 13px; }
+.ch-cat-row .ch-btn.sm, .ch-cat-addrow .ch-btn.sm { flex: 0 0 auto; width: auto; padding: 4px 8px; font-size: 12px; white-space: nowrap; }
+.ch-manual-lock { padding: 16px; color: #b91c1c; font-weight: 700; }
+@media (max-width: 420px) {
+  .ch-reset-btn { width: 34px; height: 34px; }
+  .ch-reset-all { width: 32px; height: 32px; }
 }

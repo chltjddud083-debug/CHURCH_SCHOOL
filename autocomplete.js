@@ -236,15 +236,29 @@
 
   C.ac = { norm: norm, choseong: choseong, isChoseong: isChoseong, rank: rank, attach: attach, close: closeList, splitQuery: splitQuery };
 
-  /* ================= 찬율·성경노래 마스터 목록과 링크 ================= */
+  /* ================= 찬율·성경노래 마스터 목록과 링크 =================
+     마스터 목록은 C.masters(관리자 기본 목록, church_masters 수정분 병합)가 있으면 그것을 읽고,
+     수정분이 바뀌면(version) 항목 캐시를 다시 만든다. */
   var MD = window.CH_MASTER_DATA || { hymns: [], evangelism: [], songs: [] };
-  var HYMNS = MD.hymns || [], EV = MD.evangelism || [], SONGS = MD.songs || [];
-  var hymnUrlByNo = {};
-  HYMNS.forEach(function (h) { hymnUrlByNo[h[0]] = h[2] || ''; });
-
+  function masterVer() { return (C.masters && C.masters.version) ? C.masters.version() : 0; }
+  function curLists() {
+    if (C.masters) return { hymns: C.masters.hymns(), evangelism: C.masters.evangelism(), songs: C.masters.songs() };
+    return { hymns: MD.hymns || [], evangelism: MD.evangelism || [], songs: MD.songs || [] };
+  }
+  var hymnUrlByNo = {}, builtVer = -1;
   var hymnItems = null, evItems = null, songItems = null;
+  function ensureBuilt() {
+    var v = masterVer();
+    if (v === builtVer) return;
+    builtVer = v;
+    hymnItems = null; evItems = null; songItems = null;
+    hymnUrlByNo = {};
+    curLists().hymns.forEach(function (h) { hymnUrlByNo[h[0]] = h[2] || ''; });
+  }
   function getHymnItems() {
+    ensureBuilt();
     if (hymnItems) return hymnItems;
+    var L = curLists(), HYMNS = L.hymns, EV = L.evangelism;
     hymnItems = HYMNS.map(function (h) {
       var val = h[0] + '장 ' + h[1];
       return { value: val, label: val, sub: h[2] ? '찬양하세' : '찬양하세 · 영상 없음', kind: 'hymn', no: String(h[0]), title: h[1], url: h[2] || '', num: String(h[0]) };
@@ -256,7 +270,9 @@
     return hymnItems;
   }
   function getEvItems() {
+    ensureBuilt();
     if (evItems) return evItems;
+    var EV = curLists().evangelism;
     evItems = EV.map(function (e) {
       var val = String(e[1]);
       return { value: val, label: val, sub: '전도집회찬율', kind: 'evangelism', no: String(e[0]), title: val, url: e[2] || '', num: '' };
@@ -264,7 +280,9 @@
     return evItems;
   }
   function getSongItems() {
+    ensureBuilt();
     if (songItems) return songItems;
+    var SONGS = curLists().songs;
     songItems = SONGS.map(function (s) {
       var val = s[0] + ' ' + s[1];
       /* 뒤에 ' 1'·' 2'·' 발표'를 붙여 저장한 제목도 검색되게 검색 글자에 세 꼴을 함께 넣는다 */
@@ -279,8 +297,8 @@
     var items = getSongItems();
     var m = /(\d)\s*[-–]\s*(\d{1,2})/.exec(s);
     if (m) {
-      var code = m[1] + '-' + (+m[2]);
-      for (var i = 0; i < SONGS.length; i++) if (SONGS[i][0] === code) return items[i];
+      var code = m[1] + '-' + (+m[2]), sl = curLists().songs;
+      for (var i = 0; i < sl.length; i++) if (sl[i][0] === code) return items[i];
     }
     var t = norm(stripSongSuffix(s));
     if (!t) return null;
@@ -296,6 +314,7 @@
   /* 노래로 외우는 성경: 제목·번호('2-11 내가 증거하노니 1' 등) → 유튜브 링크 */
   function songUrlFor(txt) { var e = songEntry(txt); return e ? (e.url || '') : ''; }
   function hymnEntry(txt) {
+    ensureBuilt();
     var s = String(txt == null ? '' : txt).trim();
     if (!s) return null;
     /* 전도집회찬율: '전도집회찬율1일차'·'전도 1일차'·'전도1' */
@@ -339,8 +358,8 @@
     var r = rank(getSongItems(), txt, 1);
     return r.length ? (r[0].url || '') : '';
   }
-  C.hymnMaster = { items: getHymnItems, evangelism: getEvItems, link: hymnUrlFor, entry: hymnEntry, count: HYMNS.length + EV.length };
-  C.songMaster = { items: getSongItems, link: songUrlForQuery, entry: songEntry, count: SONGS.length };
+  C.hymnMaster = { items: getHymnItems, evangelism: getEvItems, link: hymnUrlFor, entry: hymnEntry, get count() { var L = curLists(); return L.hymns.length + L.evangelism.length; } };
+  C.songMaster = { items: getSongItems, link: songUrlForQuery, entry: songEntry, get count() { return curLists().songs.length; } };
   /* 점 없이 쓰는 별칭 (다른 화면에서도 부를 수 있게) */
   C.hymnUrlFor = hymnUrlFor;
   C.songUrlFor = songUrlForQuery;

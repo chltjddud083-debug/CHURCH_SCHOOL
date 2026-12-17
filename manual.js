@@ -1,14 +1,17 @@
 /* 교사 매뉴얼(운영 기준) 탭
    - Firebase Realtime Database 경로: church_manual/<id> = { id, title, body, cat, order, updatedAt, updatedBy }
-   - 열람: 로그인 여부와 상관없이 누구나 (공개 읽기)
-   - 추가·수정·삭제: 관리자·부관리자(C.cls.canAdmin)만. 일반 교사는 읽기 전용
-   - DB가 비어 있으면 실용적인 기본 예시 6개를 보여 주고, 관리자는 「기본 예시 채우기」로 저장하거나 바로 수정해 다듬는다
+   - 분류 목록: church_manual_cats/<id> = { id, name, order, updatedAt } (없으면 기본 분류 6개)
+   - 열람: 탭 권한(featView 'manual')이 '없음'이 아니면 누구나 (권한 미설정 기존 회원은 열람 기본, 비로그인도 열람)
+   - 추가·수정·삭제(분류 추가·이름 변경·삭제 포함): C.canEditManual(관리자·부관리자 또는 '수정' 권한을 받은 회원)
+   - DB가 비어 있으면 실용적인 기본 예시 6개를 보여 주고, 수정 권한이 있으면 「기본 예시 채우기」로 저장하거나 바로 수정해 다듬는다
    - 검색: 초성·띄어쓰기·문장부호 무시(autocomplete.js 의 C.ac.rank)로 제목·본문을 바로 거른다 */
 (function () {
   if (!window.__gateMode) return;
   var C = window.CH, el = C.el;
   var PATH = C.MANUAL_PATH || 'church_manual';
+  var CATS_PATH = 'church_manual_cats';
 
+  /* 기본 분류 (저장된 분류가 없을 때 쓰는 기본값) */
   var CATS = [
     ['all', '전체'],
     ['worship', '예배·출석'],
@@ -17,8 +20,7 @@
     ['role', '교사 역할'],
     ['safety', '안전·행사']
   ];
-  var CATLABEL = {};
-  CATS.forEach(function (c) { CATLABEL[c[0]] = c[1]; });
+  var DEFAULT_CATS = CATS.filter(function (c) { return c[0] !== 'all'; }).map(function (c, i) { return { id: c[0], name: c[1], order: i + 1 }; });
 
   var TEMPLATES = [
     {
@@ -48,10 +50,9 @@
   ];
 
   function isAdmin(u) { return !!(u && C.cls && C.cls.canAdmin && C.cls.canAdmin(u)); }
-  function adminOnly(u) { return isAdmin(u); }
-
-  function req(id, method, body) {
-    var url = C.FB + '/' + PATH + (id ? '/' + id : '') + '.json' + (method === 'GET' ? '?_=' + Date.now() : '');
+  function canEditUser(u) { return !!(C.canEditManual ? C.canEditManual(u) : isAdmin(u)); }
+  function fb(path, method, body) {
+    var url = C.FB + '/' + path + '.json' + (method === 'GET' ? '?_=' + Date.now() : '');
     return fetch(url, {
       method: method, cache: 'no-store',
       headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
@@ -66,16 +67,31 @@
       return r.json().catch(function () { return null; });
     });
   }
-  /* church_manual 값을 목록으로. 항목마다 id·title·body 를 갖춘다 */
-  function normalize(data) {
+  function normCats(data) {
     var out = [];
+    if (data && typeof data === 'object') {
+      Object.keys(data).forEach(function (k) {
+        var r = data[k]; if (!r) return;
+        if (typeof r === 'string') { if (r.trim()) out.push({ id: k, name: r.trim(), order: 0 }); return; }
+        if (typeof r === 'object' && r.name) out.push({ id: r.id || k, name: String(r.name).trim(), order: Number(r.order) || 0, updatedAt: Number(r.updatedAt) || 0 });
+      });
+    }
+    out.sort(function (a, b) { return (a.order || 0) - (b.order || 0) || a.id.localeCompare(b.id); });
+    if (!out.length) return DEFAULT_CATS.map(function (c) { return { id: c.id, name: c.name, order: c.order }; });
+    return out;
+  }
+  /* church_manual 값을 목록으로. 항목마다 id·title·body 를 갖춘다 */
+  function normalize(data, cats) {
+    var out = [], ids = {}, list = [], i;
+    for (i = 0; i < (cats || []).length; i++) { ids[cats[i].id] = 1; }
+    var fallback = ids['etc'] ? 'etc' : ((cats && cats[0]) ? cats[0].id : 'worship');
     if (!data || typeof data !== 'object') return out;
     Object.keys(data).forEach(function (k) {
       var r = data[k];
       if (!r || typeof r !== 'object' || !r.title) return;
       out.push({
         id: r.id || k, title: String(r.title || ''), body: String(r.body || ''),
-        cat: CATLABEL[r.cat] && r.cat !== 'all' ? r.cat : 'worship',
+        cat: ids[r.cat] ? r.cat : fallback, rawCat: r.cat || '',
         order: Number(r.order) || 0, updatedAt: Number(r.updatedAt) || 0, updatedBy: r.updatedBy || ''
       });
     });
@@ -93,15 +109,26 @@
   C.manualTemplates = TEMPLATES;
 
   C.manualView = function (body, user) {
-    var admin = adminOnly(user);
-    var items = [], loaded = false, loadErr = '', usingSamples = false;
-    var cat = 'all', query = '', openIds = {}, editingId = null, editDraft = null, msg = '';
-
+    var canEdit = canEditUser(user);
+    var canView = !user || !C.featView || C.featView(user, 'manual');
     var root = el('div', '', undefined, 'ch-manual');
     body.appendChild(root);
+    if (!canView) {
+      root.appendChild(el('div', '', '🔒 교사 매뉴얼 열람 권한이 없습니다. 관리자에게 요청하세요.', 'ch-manual-lock'));
+      return root;
+    }
+    var admin = canEdit;
+    var items = [], cats = normCats(null), loaded = false, loadErr = '', usingSamples = false;
+    var cat = 'all', query = '', openIds = {}, editingId = null, editDraft = null, msg = '', catAdmin = false;
+
+    function catName(id) {
+      for (var i = 0; i < cats.length; i++) if (cats[i].id === id) return cats[i].name;
+      return '기타';
+    }
+    function hasCat(id) { for (var i = 0; i < cats.length; i++) if (cats[i].id === id) return true; return false; }
 
     /* 머리말 */
-    root.appendChild(el('div', '', '유초등부 운영 기준을 한곳에 모아 둡니다. 교사라면 누구나 읽을 수 있고, 수정은 관리자·부관리자만 할 수 있어요.', 'ch-manual-intro'));
+    root.appendChild(el('div', '', '유초등부 운영 기준을 한곳에 모아 둡니다. 교사라면 누구나 읽을 수 있고, 수정은 관리자·부관리자(또는 수정 권한을 받은 교사)만 할 수 있어요.', 'ch-manual-intro'));
 
     /* 검색 + 카테고리 */
     var bar = el('div', '', undefined, 'ch-manual-bar');
@@ -121,16 +148,31 @@
     }
     root.appendChild(bar);
 
-    var cats = el('div', '', undefined, 'ch-manual-cats');
-    CATS.forEach(function (c) {
-      var b = el('button', '', c[1], 'ch-btn sm ch-manual-cat' + (c[0] === cat ? ' primary' : ''));
-      b.type = 'button'; b.setAttribute('data-cat', c[0]);
-      b.onclick = function () { cat = c[0]; paintCats(); paintList(); };
-      cats.appendChild(b);
-    });
-    root.appendChild(cats);
+    var catsWrap = el('div', '', undefined, 'ch-manual-catswrap');
+    var catsEl = el('div', '', undefined, 'ch-manual-cats');
+    catsWrap.appendChild(catsEl);
+    if (admin) {
+      var cmB = el('button', '', '⚙ 분류 관리', 'ch-btn sm ch-manual-catadmin-btn');
+      cmB.type = 'button'; cmB.id = 'chManualCatAdmin';
+      cmB.onclick = function () { catAdmin = !catAdmin; paintCatAdmin(); };
+      catsWrap.appendChild(cmB);
+    }
+    root.appendChild(catsWrap);
+    var catAdminBox = el('div', '', undefined, 'ch-manual-catadmin');
+    root.appendChild(catAdminBox);
+
     function paintCats() {
-      [].forEach.call(cats.children, function (b) { b.className = 'ch-btn sm ch-manual-cat' + (b.getAttribute('data-cat') === cat ? ' primary' : ''); });
+      catsEl.textContent = '';
+      var allB = el('button', '', '전체', 'ch-btn sm ch-manual-cat' + (cat === 'all' ? ' primary' : ''));
+      allB.type = 'button'; allB.setAttribute('data-cat', 'all');
+      allB.onclick = function () { cat = 'all'; paintCats(); paintList(); };
+      catsEl.appendChild(allB);
+      cats.forEach(function (c) {
+        var b = el('button', '', c.name, 'ch-btn sm ch-manual-cat' + (c.id === cat ? ' primary' : ''));
+        b.type = 'button'; b.setAttribute('data-cat', c.id);
+        b.onclick = function () { cat = c.id; paintCats(); paintList(); };
+        catsEl.appendChild(b);
+      });
     }
 
     var noteBox = el('div', '', undefined, 'ch-manual-note');
@@ -145,11 +187,11 @@
 
     function setMsg(t, err) { msg = t || ''; msgBox.textContent = msg; msgBox.style.color = err ? '#b91c1c' : '#0f766e'; }
     function visibleItems() {
-      var src = items.length ? items : TEMPLATES.map(function (t) { return Object.assign({ sample: true }, t); });
+      var src = items.length ? items : TEMPLATES.map(function (t) { return Object.assign({ sample: true, cat: hasCat(t.cat) ? t.cat : (hasCat('etc') ? 'etc' : (cats[0] ? cats[0].id : 'worship')) }, t); });
       var filtered = src.filter(function (it) { return cat === 'all' || it.cat === cat; });
       if (!String(query || '').trim()) return filtered;
       var entries = filtered.map(function (it) {
-        return { value: it.title, label: it.title, sub: CATLABEL[it.cat] || '', text: it.title + ' ' + (it.body || ''), item: it };
+        return { value: it.title, label: it.title, sub: catName(it.cat), text: it.title + ' ' + (it.body || ''), item: it };
       });
       if (C.ac && C.ac.rank) return C.ac.rank(entries, query, 200).map(function (e) { return e.item; });
       var q = normq(query);
@@ -161,7 +203,7 @@
       var shown = visibleItems();
       if (loaded && !items.length) {
         noteBox.style.display = '';
-        noteBox.textContent = '아직 등록된 운영 기준이 없어 기본 예시를 보여 주고 있어요. ' + (admin ? '관리자·부관리자는 「기본 예시 채우기」로 저장하거나, 각 항목을 바로 수정해 다듬을 수 있습니다.' : '관리자가 기준을 등록하면 여기에 표시됩니다.');
+        noteBox.textContent = '아직 등록된 운영 기준이 없어 기본 예시를 보여 주고 있어요. ' + (admin ? '관리자·부관리자·수정 권한이 있는 교사는 「기본 예시 채우기」로 저장하거나, 각 항목을 바로 수정해 다듬을 수 있습니다.' : '관리자가 기준을 등록하면 여기에 표시됩니다.');
       } else {
         noteBox.style.display = loadErr ? '' : 'none';
         noteBox.textContent = loadErr ? ('기준을 불러오지 못했습니다: ' + loadErr + (admin ? '' : ' (기본 예시를 보여 줍니다)')) : '';
@@ -194,7 +236,7 @@
         var hd = el('button', '', undefined, 'ch-mitem-hd');
         hd.type = 'button';
         hd.setAttribute('aria-expanded', openIds[it.id] ? 'true' : 'false');
-        hd.appendChild(el('span', '', CATLABEL[it.cat] || '기타', 'ch-mitem-cat'));
+        hd.appendChild(el('span', '', catName(it.cat), 'ch-mitem-cat'));
         hd.appendChild(el('span', '', it.title, 'ch-mitem-t'));
         if (it.sample) hd.appendChild(el('span', '', '예시', 'ch-mitem-sample'));
         hd.appendChild(el('span', '', openIds[it.id] ? '▴' : '▾', 'ch-mitem-xi'));
@@ -224,9 +266,11 @@
     function startEdit(id, rec) {
       if (!admin) return;
       editingId = id;
-      var src = rec || (id === 'new' ? { title: '', body: '', cat: cat === 'all' ? 'worship' : cat } : null);
+      var src = rec || (id === 'new' ? { title: '', body: '', cat: cat === 'all' ? (cats[0] ? cats[0].id : 'worship') : cat } : null);
       if (!src && id !== 'new') src = items.filter(function (it) { return it.id === id; })[0];
-      editDraft = { id: id, title: src ? src.title : '', body: src ? src.body : '', cat: src ? src.cat : 'worship' };
+      var initCat = src ? src.cat : 'worship';
+      if (!hasCat(initCat)) initCat = cats[0] ? cats[0].id : '';
+      editDraft = { id: id, title: src ? src.title : '', body: src ? src.body : '', cat: initCat };
       if (id !== 'new') openIds[id] = true;
       formBox.textContent = '';
       if (id === 'new') {
@@ -251,11 +295,11 @@
       ti.placeholder = '예: 주일 예배와 출석체크'; box.appendChild(ti);
       box.appendChild(el('label', '', '분류', 'ch-flabel'));
       var sel = el('select', '', undefined, 'ch-input ch-manual-catsel');
-      CATS.forEach(function (c) {
-        if (c[0] === 'all') return;
-        var o = document.createElement('option'); o.value = c[0]; o.textContent = c[1]; sel.appendChild(o);
+      cats.forEach(function (c) {
+        var o = document.createElement('option'); o.value = c.id; o.textContent = c.name; sel.appendChild(o);
       });
-      sel.value = draft.cat || 'worship'; box.appendChild(sel);
+      sel.value = hasCat(draft.cat) ? draft.cat : (cats[0] ? cats[0].id : '');
+      box.appendChild(sel);
       box.appendChild(el('label', '', '내용', 'ch-flabel'));
       var bo = el('textarea', '', undefined, 'ch-input ch-manual-body'); bo.rows = 8; bo.value = draft.body || '';
       bo.placeholder = '교사들이 따를 기준을 적어 주세요. 줄바꿈으로 항목을 나누면 보기 좋습니다.'; box.appendChild(bo);
@@ -278,7 +322,7 @@
         };
         sv.disabled = true; cn.disabled = true;
         err.style.color = '#64748b'; err.textContent = '저장 중...';
-        req('/' + id, 'PUT', rec).then(function () {
+        fb(PATH + '/' + id, 'PUT', rec).then(function () {
           editingId = null; editDraft = null; formBox.textContent = '';
           setMsg(isNew ? '기준을 추가했습니다.' : '기준을 수정했습니다.');
           load();
@@ -295,7 +339,7 @@
     function removeItem(it) {
       if (!admin) return;
       if (!confirm('「' + it.title + '」 기준을 삭제할까요?')) return;
-      req('/' + it.id, 'DELETE').then(function () {
+      fb(PATH + '/' + it.id, 'DELETE').then(function () {
         setMsg('기준을 삭제했습니다.');
         load();
       }).catch(function (e) { setMsg('삭제 실패: ' + e.message, true); });
@@ -305,25 +349,134 @@
       var payload = {};
       var now = Date.now();
       TEMPLATES.forEach(function (t, i) {
-        payload[t.id] = { id: t.id, title: t.title, body: t.body, cat: t.cat, order: t.order || (i + 1), updatedAt: now, updatedBy: user && user.name ? user.name : '' };
+        var c = hasCat(t.cat) ? t.cat : (hasCat('etc') ? 'etc' : (cats[0] ? cats[0].id : t.cat));
+        payload[t.id] = { id: t.id, title: t.title, body: t.body, cat: c, order: t.order || (i + 1), updatedAt: now, updatedBy: user && user.name ? user.name : '' };
       });
       setMsg('기본 예시를 저장하는 중...');
-      req('', 'PATCH', payload).then(function () {
+      fb(PATH, 'PATCH', payload).then(function () {
         setMsg('기본 예시 6개를 저장했습니다. 이제 자유롭게 고치거나 지워 주세요.');
         load();
       }).catch(function (e) { setMsg('기본 예시 저장 실패: ' + e.message, true); });
     }
 
+    /* ---------- 분류 관리 (추가·이름 변경·삭제) ---------- */
+    function paintCatAdmin() {
+      catAdminBox.textContent = '';
+      if (!admin) { catAdminBox.style.display = 'none'; return; }
+      catAdminBox.style.display = catAdmin ? '' : 'none';
+      if (!catAdmin) return;
+      catAdminBox.appendChild(el('div', '', '분류 관리 — 분류 추가·이름 변경·삭제 (매뉴얼 항목의 분류 칸과 위 필터에 바로 반영됩니다)', 'ch-catadmin-t'));
+      cats.forEach(function (c) {
+        var row = el('div', '', undefined, 'ch-cat-row');
+        row.setAttribute('data-cat-id', c.id);
+        var inp = el('input', 'margin:0;flex:1 1 auto;min-width:0;', undefined, 'ch-input ch-cat-name');
+        inp.type = 'text'; inp.value = c.name; inp.maxLength = 30;
+        inp.setAttribute('aria-label', c.name + ' 분류 이름');
+        var rn = el('button', '', '이름 변경', 'ch-btn sm ch-cat-rename'); rn.type = 'button';
+        rn.onclick = function () { renameCat(c.id, inp.value); };
+        var dl = el('button', '', '삭제', 'ch-btn sm danger ch-cat-del'); dl.type = 'button';
+        dl.onclick = function () { deleteCat(c.id); };
+        row.appendChild(inp); row.appendChild(rn); row.appendChild(dl);
+        catAdminBox.appendChild(row);
+      });
+      var addRow = el('div', '', undefined, 'ch-cat-addrow');
+      var ni = el('input', 'margin:0;flex:1 1 auto;min-width:0;', undefined, 'ch-input ch-cat-new');
+      ni.type = 'text'; ni.placeholder = '새 분류 이름 (예: 찬양팀)'; ni.maxLength = 30;
+      ni.setAttribute('aria-label', '새 분류 이름');
+      var ab = el('button', '', '+ 분류 추가', 'ch-btn sm primary ch-cat-add'); ab.type = 'button';
+      ab.onclick = function () { addCat(ni.value); };
+      addRow.appendChild(ni); addRow.appendChild(ab);
+      catAdminBox.appendChild(addRow);
+    }
+    /* 분류 목록 전체를 church_manual_cats 에 저장한다 (처음 분류를 고칠 때 기본 분류까지 함께 저장되어 다음 로드에도 유지).
+       removedIds 는 null 로 지운다 */
+    function persistCats(nextList, removedIds) {
+      var payload = {}, now = Date.now();
+      nextList.forEach(function (c, i) { payload[c.id] = { id: c.id, name: c.name, order: c.order || (i + 1), updatedAt: now }; });
+      (removedIds || []).forEach(function (id) { payload[id] = null; });
+      nextList.sort(function (a, b) { return (a.order || 0) - (b.order || 0) || a.id.localeCompare(b.id); });
+      return fb(CATS_PATH, 'PATCH', payload);
+    }
+    function addCat(name) {
+      name = String(name || '').trim();
+      if (!name) { setMsg('새 분류 이름을 입력하세요.', true); return; }
+      if (cats.some(function (c) { return c.name === name; })) { setMsg('같은 이름의 분류가 이미 있습니다.', true); return; }
+      var id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4);
+      var maxOrder = 0; cats.forEach(function (c) { if ((c.order || 0) > maxOrder) maxOrder = c.order || 0; });
+      var next = cats.map(function (c) { return { id: c.id, name: c.name, order: c.order }; });
+      next.push({ id: id, name: name, order: maxOrder + 1 });
+      setMsg('분류를 추가하는 중...');
+      persistCats(next).then(function () {
+        cats = next.sort(function (a, b) { return (a.order || 0) - (b.order || 0) || a.id.localeCompare(b.id); });
+        setMsg('분류 「' + name + '」를 추가했습니다.');
+        paintCats(); paintCatAdmin(); paintList();
+      }).catch(function (e) { setMsg('분류 추가 실패: ' + e.message, true); });
+    }
+    function renameCat(id, name) {
+      name = String(name || '').trim();
+      var c = cats.filter(function (x) { return x.id === id; })[0];
+      if (!c) return;
+      if (!name) { setMsg('분류 이름을 입력하세요.', true); return; }
+      if (cats.some(function (x) { return x.id !== id && x.name === name; })) { setMsg('같은 이름의 분류가 이미 있습니다.', true); return; }
+      if (name === c.name) { setMsg('분류 이름이 그대로입니다.'); return; }
+      var next = cats.map(function (x) { return { id: x.id, name: x.id === id ? name : x.name, order: x.order }; });
+      setMsg('분류 이름을 바꾸는 중...');
+      persistCats(next).then(function () {
+        cats = next;
+        setMsg('분류 이름을 「' + name + '」(으)로 바꿨습니다.');
+        paintCats(); paintCatAdmin(); paintList();
+      }).catch(function (e) { setMsg('분류 이름 변경 실패: ' + e.message, true); });
+    }
+    function deleteCat(id) {
+      var c = cats.filter(function (x) { return x.id === id; })[0];
+      if (!c) return;
+      if (cats.length <= 1) { setMsg('분류가 하나뿐이라 지울 수 없습니다.', true); return; }
+      var used = items.filter(function (it) { return it.cat === id; });
+      var next = cats.filter(function (x) { return x.id !== id; }).map(function (x) { return { id: x.id, name: x.name, order: x.order }; });
+      var target = null;
+      if (used.length) {
+        target = next.filter(function (x) { return x.id === 'etc'; })[0];
+        if (!target) {
+          var maxOrder = 0; cats.forEach(function (x) { if ((x.order || 0) > maxOrder) maxOrder = x.order || 0; });
+          target = { id: 'etc', name: '기타', order: maxOrder + 1 };
+          next.push(target);
+        }
+      }
+      var q = used.length
+        ? ('「' + c.name + '」 분류에 기준 ' + used.length + '개가 있습니다. 「' + target.name + '」 분류로 옮기고 삭제할까요?')
+        : ('「' + c.name + '」 분류를 삭제할까요?');
+      if (!confirm(q)) return;
+      setMsg('분류를 삭제하는 중...');
+      var chain = Promise.resolve();
+      used.forEach(function (it) {
+        chain = chain.then(function () {
+          return fb(PATH + '/' + it.id, 'PATCH', { cat: target.id }).then(function () { it.cat = target.id; });
+        });
+      });
+      chain.then(function () { return persistCats(next, [id]); }).then(function () {
+        cats = next.sort(function (a, b) { return (a.order || 0) - (b.order || 0) || a.id.localeCompare(b.id); });
+        if (cat === id) cat = 'all';
+        if (editingId && editDraft && editDraft.cat === id) editDraft.cat = cats[0] ? cats[0].id : '';
+        setMsg('분류 「' + c.name + '」를 삭제했습니다.' + (used.length ? ' (' + used.length + '개를 「' + target.name + '」로 옮김)' : ''));
+        paintCats(); paintCatAdmin(); paintList();
+      }).catch(function (e) { setMsg('분류 삭제 실패: ' + e.message, true); });
+    }
+
     function load() {
-      req('', 'GET').then(function (d) {
-        items = normalize(d);
+      Promise.all([
+        fb(PATH, 'GET'),
+        fb(CATS_PATH, 'GET').catch(function () { return null; })
+      ]).then(function (rs) {
+        cats = normCats(rs[1]);
+        items = normalize(rs[0], cats);
         loaded = true; loadErr = '';
-        paintList();
+        paintCats(); paintCatAdmin(); paintList();
       }).catch(function (e) {
         loaded = true; loadErr = e.message; items = [];
-        paintList();
+        paintCats(); paintCatAdmin(); paintList();
       });
     }
+    paintCats();
     paintList();
     load();
     return root;

@@ -404,28 +404,41 @@
      - LESSONS: 2027년 1과정(초등부)과 유치부 52과, LESSONS_6TH: 2026·2028년 2과정(초등부) 52과
      - 교사공과 유튜브(TEACH_VID_*)·분반계획안 밴드 글(BAND_*)을 과 이름·번호로 미리 붙여 둔다 */
   var MASTER_LESSONS = null, LESSON_SEARCH = {};
+  /* church_masters(관리자 기본 목록) 수정분이 바뀌면 공과 마스터 캐시를 다시 만든다 */
+  function resetLessonMaster() { MASTER_LESSONS = null; LESSON_SEARCH = {}; }
+  C.resetLessonMaster = resetLessonMaster;
+  if (C.masters && C.masters.onChange) C.masters.onChange(resetLessonMaster);
   function lessonMaster() {
     if (MASTER_LESSONS) return MASTER_LESSONS;
     var out = [], seen = {};
     function add(div, rawTitle, courseYear, verse) {
-      var title = String(rawTitle || '').trim().replace(/\s+/g, ' ');
-      if (!title) return;
-      var m = /^(\d+)\s*과\s*/.exec(title);
+      var baseTitle = String(rawTitle || '').trim().replace(/\s+/g, ' ');
+      if (!baseTitle) return;
+      var m = /^(\d+)\s*과\s*/.exec(baseTitle);
       var no = m ? m[1] : '';
-      var bare = m ? title.slice(m[0].length).trim() : title;
-      var val = no ? (no + '과 ' + bare) : title;
-      var key = div + '|' + courseYear + '|' + no + '|' + teachKey(title);
+      var bare = m ? baseTitle.slice(m[0].length).trim() : baseTitle;
+      var val = no ? (no + '과 ' + bare) : baseTitle;
+      var key = div + '|' + courseYear + '|' + no + '|' + teachKey(baseTitle);
       if (seen[key]) return;
       seen[key] = 1;
-      var bands = bandLinksFor(courseYear, div, [title, bare, val], no);
+      /* 분반계획안·교사공과 기본 링크는 코드 기본 제목으로 찾고, 화면에 보여 줄 제목·암송·링크는 church_masters 수정분을 덮어쓴다 */
+      var bands = bandLinksFor(courseYear, div, [baseTitle, bare, val], no);
+      var baseTeach = teachUrlFor(courseYear, div, [baseTitle, bare, val], no);
+      var teach = baseTeach;
+      var ov = (C.masters && C.masters.lessonOverride) ? C.masters.lessonOverride(div, courseYear, no) : null;
+      var showBare = (ov && ov.title) ? String(ov.title).trim() : bare;
+      var showVal = no ? (no + '과 ' + showBare) : showBare;
+      var showVerse = (ov && typeof ov.verse === 'string' && ov.verse) ? String(ov.verse).trim() : String(verse || '');
+      if (ov && Object.prototype.hasOwnProperty.call(ov, 'teach')) teach = String(ov.teach == null ? '' : ov.teach).trim();
       out.push({
         div: div, no: no, year: courseYear, course: div === 'kinder' ? '유치부' : (courseYear === 2027 ? '초등 1과정' : '초등 2과정'),
-        title: title, bare: bare, value: val, verse: div === 'elem' ? String(verse || '') : '',
-        teach: teachUrlFor(courseYear, div, [title, bare, val], no), bands: bands
+        title: (no ? showVal : baseTitle), bare: showBare, value: showVal, verse: showVerse,
+        baseTitle: baseTitle, baseBare: bare, baseVerse: String(verse || ''), baseTeach: baseTeach,
+        teach: teach, bands: bands, modified: !!ov
       });
     }
     LESSONS.forEach(function (l, i) {
-      if (l.kinder) add('kinder', l.kinder, 2027, '');
+      if (l.kinder) add('kinder', l.kinder, 2027, VERSES_KINDER[i]);
       if (l.elem) add('elem', l.elem, 2027, VERSES_5TH[i]);
     });
     LESSONS_6TH.forEach(function (t, i) { add('elem', t, 2028, VERSES_6TH[i]); });
@@ -465,9 +478,9 @@
     if (e) return e.teach || '';
     return teachUrlFor(year || 2027, div, [title], no || '');
   }
-  /* 공과 제목·번호에 미리 붙여 둔 주암송 말씀 (초등부 1·2과정 각각 그 해 과정 기준) */
+  /* 공과 제목·번호에 미리 붙여 둔 주암송 말씀 (초등부 1·2과정 각각 그 해 과정 기준, 유치부는 1년 주기)
+     church_masters 에서 제목·암송을 고쳤으면 그 수정분을 돌려준다 */
   function verseForTopic(div, title, year) {
-    if (div !== 'elem') return '';
     var e = lessonEntryFor(div, title, '', year);
     return e ? (e.verse || '') : '';
   }
@@ -590,6 +603,11 @@
   /* 주암송 (엑셀 '주암송' 시트): 2023년 열(1~4권 = 5학년 과정) → 2027년, 2024년 열(5~8권 = 6학년 과정) → 2026·2028년. 초등부 전용 */
   var VERSES_5TH = '오직 심령으로 새롭게 되어 하나님을 따라 의와 진리의 거룩함으로 지으심을 받은 새 사람을 입으라 (엡 4:23~24)|성경은 능히 너로 하여금 그리스도 예수 안에 있는 믿음으로 말미암아 구원에 이르는 지혜가 있게 하느니라 (딤후 3:15)|태초에 하나님이 천지를 창조하시니라 (창 1:1)|하나님이 자기 형상 곧 하나님의 형상대로 사람을 창조하시되 남자와 여자를 창조하시고 (창 1:27)|한 사람의 순종치 아니함으로 많은 사람이 죄인된것 같이 한 사람의 순종하심으로 많은 사람이 의인이 되리라 (롬 5:19)|내 영혼이 나의 하나님으로 인하여 즐거워하리니 이는 그가 구원의 옷으로 내게 입히시며 (사 61:10)|우리가 그리스도 안에서 그의 은혜의 풍성함을 따라 그의 피로 말미암아 구속 곧 죄사함을 받았으니 (엡 1:7)|이로 말미암아 그 때 세상은 물의 넘침으로 멸망하였으되 (벧후 3:6)|나의 인자는 네게서 떠나지 아니하며 화평케 하는 나의 언약은 옮기지 아니하리라 (사 54:10)|교만은 패망의 선봉이요 거만한 마음은 넘어짐의 앞잡이니라 (잠 16:18)|너희가 욥의 인내를 들었고 주께서 주신 결말을 보았거니와 주는 가장 자비하시고 긍휼히 여기는 자시니라 (약 5:11)|믿음으로 아브라함은 부르심을 받았을 때에 순종하여 장래 기업으로 받을 땅에 나갈쌔 갈 바를 알지 못하고 나갔으며 (히 11:8)|지혜로운 자와 동행하면 지혜를 얻고 미련한 자와 사귀면 해를 받느니라 (잠 13:20)|영혼 없는 몸이 죽은것 같이 행함이 없는 믿음은 죽은 것이니라 (약 2:26)|할 수 있거든 너희로서는 모든 사람으로 더불어 평화하라 (롬 12:18)|한 그릇 식물을 위하여 장자의 명분을 판 에서와 같이 망령된 자가 있을까 두려워하라 (히 12:16)|기도를 항상 힘쓰고 기도에 감사함으로 깨어 있으라 (골 4:2)|애매히 고난을 받아도 하나님을 생각함으로 슬픔을 참으면 이는 아름다우나 (벧전 2:19)|서로 용납하여 피차 용서하되 주께서 너희를 용서하신 것과 같이 너희도 그리하고 (골 3:13)|네가 어디로 가든지 네 하나님 여호와가 너와 함께 하느니라 하시니라 (수 1:9)|주의 손에 권세와 능력이 있사오니 능히 막을 사람이 없나이다 (대하 20:6)|내가 피를 볼 때에 너희를 넘어가리니 재앙이 너희에게 내려 멸하지 아니하리라 (출 12:13)|너희는 두려워 말고 가만히 서서 여호와께서 오늘날 너희를 위하여 행하시는 구원을 보라 (출 14:13)|사람이 떡으로만 살 것이 아니요 하나님의 입으로 나오는 모든 말씀으로 살 것이라 하였느니라 하시니 (마 4:4)|그러므로 율법의 행위로 그의 앞에 의롭다 하심을 얻을 육체가 없나니 율법으로는 죄를 깨달음이니라 (롬 3:20)|이는 저희가 하나님의 진리를 거짓 것으로 바꾸어 피조물을 조물주보다 더 경배하고 섬김이라 (롬 1:25)|하나님은 즐겨 내는 자를 사랑하시느니라 (고후 9:7)|오직 그리스도는 죄를 위하여 한 영원한 제사를 드리시고 하나님 우편에 앉으사 (히 10:12)|오직 나의 의인은 믿음으로 말미암아 살리라 또한 뒤로 물러가면 내 마음이 저를 기뻐하지 아니하리라 하셨느니라 (히 10:38)|모세가 광야에서 뱀을 든 것같이 인자도 들려야 하리니 이는 저를 믿는 자마다 영생을 얻게 하려 하심이니라 (요 3:14~15)|내가 네게 명한 것이 아니냐 마음을 강하게 하고 담대히 하라 두려워 말며 놀라지 말라 (수 1:9)|네가 보거니와 믿음이 그의 행함과 함께 일하고 행함으로 믿음이 온전케 되었느니라 (약 2:22)|믿음으로 칠 일 동안 여리고를 두루 다니매 성이 무너졌으며 (히 11:30)|자기의 죄를 숨기는 자는 형통치 못하나 죄를 자복하고 버리는 자는 불쌍히 여김을 받으리라 (잠 28:13)|그러나 이 모든 일에 우리를 사랑하시는 이로 말미암아 우리가 넉넉히 이기느니라 (롬 8:37)|내가 곧 길이요 진리요 생명이니 나로 말미암지 않고는 아버지께로 올 자가 없느니라 (요 14:6)|너희 섬길 자를 오늘날 택하라 오직 나와 내 집은 여호와를 섬기겠노라 (수 24:15)|여호와께서 사사를 세우사 노략하는 자의 손에서 그들을 건져내게 하셨으나 (삿 2:16)|너희도 그들 중에 있어 예수 그리스도의 것으로 부르심을 입은 자니라 (롬 1:6)|오직 여호와를 앙망하는 자는 새 힘을 얻으리니 독수리의 날개치며 올라감 같을 것이요 달음박질하여도 곤비치 아니하겠고 걸어가도 피곤치 아니하리로다 (사 40:31)|어머니의 백성이 나의 백성이 되고 어머니의 하나님이 나의 하나님이 되시리니 (룻 1:16)|사무엘이 가로되 말씀하옵소서 주의 종이 듣겠나이다 (삼상 3:10)|순종이 제사보다 낫고 듣는것이 수양의 기름보다 나으니 (삼상 15:22)|우리의 도움은 천지를 지으신 여호와의 이름에 있도다 (시 124:8)|요나단은 다윗을 자기 생명같이 사랑하여 (삼상 18:3)|아무에게도 악으로 악을 갚지 말고 모든 사람 앞에서 선한 일을 도모하라 (롬 12:17)|내가 이새의 아들 다윗을 만나니 내 마음에 합한 사람이라 내 뜻을 다 이루게 하리라 하시더니 (행 13:22)|보라 아버지께서 어떠한 사랑을 우리에게 주사 하나님의 자녀라 일컬음을 얻게 하셨는고 (요일 3:1)|여호와를 경외하는 것이 지혜의 근본이요 거룩하신 자를 아는 것이 명철이니라 (잠 9:10)|너희도 성령 안에서 하나님의 거하실 처소가 되기 위하여 예수 안에서 함께 지어져 가느니라 (엡 2:22)|왕이 만일 오늘날 이 백성의 종이 되어 저희를 섬기고 좋은 말로 대답하여 이르시면 저희가 영영히 왕의 종이 되리이다 (왕상 12:7)|새 계명을 너희에게 주노니 서로 사랑하라 내가 너희를 사랑한 것 같이 너희도 서로 사랑하라 (요 13:34)'.split('|');
   var VERSES_6TH = '오직 심령으로 새롭게 되어 하나님을 따라 의와 진리의 거룩함으로 지으심을 받은 새 사람을 입으라 (엡 4:23~24)|내가 과연 너희를 버리지 아니하고 과연 너희를 떠나지 아니하리라 하셨느니라 (히 13:5)|오직 여호와는 참 하나님이시요 사시는 하나님이시요 영원한 왕이시라 (렘 10:10)|여호와와 그 능력을 구할지어다 그 얼굴을 항상 구할지어다 (시 105:4)|선지자의 이름으로 선지자를 영접하는 자는 선지자의 상을 받을 것이요 (마 10:41)|성경에 이르되 누구든지 저를 믿는 자는 부끄러움을 당하지 아니하리라 하니 (롬 10:11)|삼가 모든 탐심을 물리치라 사람의 생명이 그 소유의 넉넉한 데 있지 아니하니라 (눅 12:15)|하나님께로서 나신 자가 저를 지키시매 악한 자가 저를 만지지도 못하느니라 (요일 5:18)|아름답도다 좋은 소식을 전하는 자들의 발이여 (롬 10:15)|너는 말씀을 전파하라 때를 얻든지 못 얻든지 항상 힘쓰라 (딤후 4:2)|만일 우리가 우리 죄를 자백하면 저는 미쁘시고 의로우사 우리 죄를 사하시며 (요일 1:9)|히스기야가 그 조상 다윗의 모든 행위와 같이 여호와 보시기에 정직히 행하여 (왕하 18:3)|이 성경이 곧 내게 대하여 증거하는 것이로다 (요 5:39)|내가 주께 범죄치 아니하려 하여 주의 말씀을 내 마음에 두었나이다 (시 119:11)|내가 너를 누구에게 보내든지 너는 가며 내가 네게 무엇을 명하든지 너는 말할지니라 (렘 1:7)|오직 너희를 대하여 오래 참으사 아무도 멸망치 않고 다 회개하기에 이르기를 원하시느니라 (벧후 3:9)|하나님이여 내 마음이 확정되었고 내 마음이 확정 되었사오니 (시 57:7)|그리 아니하실지라도 왕이여 우리가 왕의 신들을 섬기지도 아니하고 왕의 세우신 금 신상에게 절하지도 아니할 줄을 아옵소서 (단 3:18)|여호와는 지식의 하나님이시라 행동을 달아보시느니라 (삼상 2:3)|주는 미쁘사 너희를 굳게 하시고 악한 자에게서 지키시리라 (살후 3:3)|여호와께서 우리를 위하여 대사를 행하셨으니 우리는 기쁘도다 (시 126:3)|금 곧 많은 정금보다 더 사모할 것이며 꿀과 송이 꿀보다 더 달도다 (시 19:10)|마음을 같이하여 같은 사랑을 가지고 뜻을 합하며 한 마음을 품어 (빌 2:2)|그러므로 너희 담대함을 버리지 말라 이것이 큰 상을 얻느니라 (히 10:35)|아들을 낳으리니 이름을 예수라 하라 이는 그가 자기 백성을 저희 죄에서 구원할 자이심이라 하니라 (마 1:21)|예수는 그 지혜와 그 키가 자라가며 하나님과 사람에게 더 사랑스러워 가시더라 (눅 2:52)|이같이 너희 빛을 사람 앞에 비취게 하여 저희로 너희 착한 행실을 보고 하늘에 계신 너희 아버지께 영광을 돌리게 하라 (마 5:16)|이튿날 요한이 예수께서 자기에게 나아오심을 보고 가로되 보라 세상 죄를 지고 가는 하나님의 어린 양이로다 (요 1:29)|구원의 투구와 성령의 검 곧 하나님의 말씀을 가지라 (엡 6:17)|새벽 오히려 미명에 예수께서 일어나 나가 한적한 곳으로 가사 거기서 기도하시더니 (막 1:35)|사람이 나를 섬기려면 나를 따르라 나 있는 곳에 나를 섬기는 자도 거기 있으리니 사람이 나를 섬기면 내 아버지께서 저를 귀히 여기시리라 (요 12:26)|예수께서 이르시되 나의 양식은 나를 보내신 이의 뜻을 행하며 그의 일을 온전히 이루는 이것이니라 (요 4:34)|예수께서 가라사대 내 말이 네가 믿으면 하나님의 영광을 보리라 하지 아니하였느냐 하신대 (요 11:40)|예수께서 가라사대 내가 곧 생명의 떡이니 내게 오는 자는 결코 주리지 아니할 터이요 (요 6:35)|나의 구하는 것은 너희 재물이 아니요 오직 너희니라 (고후 12:14)|무엇보다도 열심으로 서로 사랑할찌니 사랑은 허다한 죄를 덮느니라 (벧전 4:8)|모든 눈물을 그 눈에서 씻기시매 다시 사망이 없고 애통하는 것이나 곡하는 것이나 아픈 것이 다시 있지 아니하리니 (계 21:4)|온 율범은 네 이웃 사랑하기를 네 몸 같이 하라하신 한 말씀에 이루었나니 (갈 5:14)|이 잔을 내게서 옮기시옵소서 그러나 나의 원대로 마옵시고 아버지의 원대로 하옵소서 하시고 (막 14:36)|다 이루었다 하시고 머리를 숙이시고 영혼이 돌아가시니라 (요 19:30)|하나님이 주를 다시 살리셨고 또한 그의 권능으로 우리를 다시 살리시리라 (고전 6:14)|그 때에 사람들이 인자가 구름을 타고 능력과 큰 영광으로 오는 것을 보리라 (눅 21:27)|나는 포도나무요 너희는 가지니 저가 내 안에, 내가 저 안에 있으면 이 사람은 과실을 많이 맺나니 나를 떠나서는 너희가 아무것도 할 수 없음이라 (요 15:5)|하나님이 전도할 문을 우리에게 열어 주사 그리스도의 비밀을 말하게 하시기를 구하라 (골 4:3)|너희 마음에 그리스도를 주로 삼아 거룩하게 하고 너희 속에 있는 소망에 관한 이유를 묻는 자에게는 대답할 것을 항상 예비하되 온유와 두려움으로 하고 (벧전 3:15)|나의 나 된 것은 하나님의 은혜로 된 것이니 (고전 15:10)|저는 자기를 경외하는 자의 소원을 이루시며 또 저희 부르짖음을 들으사 구원하시리로다 (시 145:19)|생명의 말씀을 밝혀 나의 달음질도 헛되지 아니하고 수고도 헛되지 아니함으로 그리스도의 날에 나로 자랑할 것이 있게 하려 함이라 (빌 2:16)|또 네가 어려서부터 성경을 알았나니 성경은 능히 너로 하여금 그리스도 예수 안에 있는 믿음으로 말미암아 구원에 이르는 지혜가 있게 하느니라 (딤후 3:15)|만일 우리가 성령으로 살면 또한 성령으로 행할지니 (갈 5:25)|다시 밤이 없겠고 등불과 햇빛이 쓸데 없으니 이는 주 하나님이 저희에게 비취심이라 저희가 세세토록 왕 노릇하리로다 (계 22:5)|새 계명을 너희에게 주노니 서로 사랑하라 내가 너희를 사랑한 것 같이 너희도 서로 사랑하라 (요 13:34)'.split('|');
+  /* 유치부 주암송 52과 (2026ver. 유치부 암송카드 001~052과, 2024~2027 공통 1년 주기)
+     카드의 "말씀 (책 장 절)"을 초등부 VERSES_5TH와 같은 축약형 "(잠 17:17)" 표기로 옮겼다.
+     카드 055.jpg=52과 까지 004.jpg(1과)~055.jpg(52과)를 모두 확인해 옮김 */
+  var VERSES_KINDER = '친구는 사랑이 끊이지 아니하고 (잠 17:17)|나는 주의 말씀을 지키리라 (시 119:57)|아무 사람도 보지 못하였고 또 볼 수 없는 자시니 (딤전 6:16)|우리가 사랑함은 그가 먼저 우리를 사랑하셨음이라 (요일 4:19)|평생에 자기 옆에 두고 읽어서 (신 17:19)|빛이 있으라 하시매 빛이 있었고 (창 1:3)|여호와의 말씀으로 하늘이 지음이 되었으며 (시 33:6)|하나님이 모든 것을 지으시되 때를 따라 아름답게 하셨고 (전 3:11)|하늘의 궁창에 광명이 있어 주야를 나뉘게 하라 (창 1:14)|땅 위 하늘의 궁창에는 새가 날으라 (창 1:20)|바다와 그 가운데 모든 것을 지으시고 (느 9:6)|하나님이 가라사대 땅은 생물을 그 종류대로 내되 (창 1:24)|여호와 하나님이 흙으로 사람을 지으시고 (창 2:7)|여호와 하나님이 동방의 에덴에 동산을 창설하시고 (창 2:8)|너와 네 온 집은 방주로 들어가라 (창 7:1)|마음의 생각이 교만한 자들을 흩으셨고 (눅 1:51)|아브람이 여호와의 말씀을 좇아 갔고 (창 12:4)|아브라함은 시험을 받을 때에 믿음으로 이삭을 드렸으니 (히 11:17)|네가 어디로 가든지 너를 지키며 (창 28:15)|애굽 왕 바로 앞에서 은총과 지혜를 주시매 (행 7:10)|그 이름을 모세라 하여 가로되 이는 내가 그를 물에서 건져 내었음이라 (출 2:10)|내 손을 애굽에 더하여 여러 큰 재앙을 내리고 (출 7:4)|바다 가운데 육지로 행하고 물은 그들의 좌우에 벽이 되니 (출 14:22)|너와 함께 하였으므로 네게 부족함이 없었느니라 (신 2:7)|오직 나와 내 집은 여호와를 섬기겠노라 (수 24:15)|믿음으로 칠 일 동안 여리고를 두루 다니매 성이 무너졌으며 (히 11:30)|큰 용사여 여호와께서 너와 함께 계시도다 (삿 6:12)|하나님이여 구하옵나니 이번만 나로 강하게 하사 (삿 16:28)|순종이 제사보다 낫고 (삼상 15:22)|여호와의 구원하심이 칼과 창에 있지 아니함을 이 무리로 알게 하리라 (삼상 17:47)|요나단이 그를 자기 생명같이 사랑하니라 (삼상 18:1)|솔로몬이 이것을 구하매 그 말씀이 주의 마음에 맞은지라 (왕상 3:10)|나는 여호와의 이름을 부르리니 (왕상 18:24)|하루에 세 번씩 무릎을 꿇고 기도하며 (단 6:10)|환난 날에 나를 부르라 내가 너를 건지리니 (시 50:15)|아들을 낳으리니 이름을 예수라 하라 (마 1:21)|예수는 그 지혜와 그 키가 자라가며 하나님과 사람에게 더 사랑스러워 가시더라 (눅 2:52)|이는 내 사랑하는 아들이요 내 기뻐하는 자라 (마 3:17)|어린 아이들을 안고 저희 위에 안수하시고 축복하시니라 (막 10:16)|그 영광을 나타내시매 제자들이 그를 믿으니라 (요 2:11)|백성 중에 모든 병과 모든 약한 것을 고치시니 (마 4:23)|이에 거두니 보리떡 다섯 개로 먹고 남은 조각이 열 두 바구니에 찼더라 (요 6:13)|저가 뉘기에 바람과 바다라도 순종하는고 (막 4:41)|큰 소리로 나사로야 나오라 부르시니 (요 11:43)|내가 잃었다가 다시 얻었노라 하니 저희가 즐거워하더라 (눅 15:24)|급히 내려와 즐거워하며 영접하거늘 (눅 19:6)|내가 너희를 사랑한것 같이 너희도 서로 사랑하라 (요 13:34)|많은 고난을 받고 멸시를 당하리라 (막 9:12)|너희에게 평강이 있을지어다 (요 20:19)|내가 진실로 속히 오리라 (계 22:20)|다시 밤이 없겠고 등불과 햇빛이 쓸데없으니 (계 22:5)|너희는 감사하는 자가 되라 (골 3:15)'.split('|');
+  C.VERSES_KINDER = VERSES_KINDER;
   /* 월암송 (엑셀 '월암송' 시트): 1월~12월. 2023년 열 → 2027년, 2024년 열 → 2026·2028년. 초등부 전용 */
   var MONTH_5TH = '태초에 말씀이 계시니라 이 말씀이 하나님과 함께 계셨으니 이 말씀은 곧 하나님이시니라 그가 태초에 하나님과 함께 계셨고 만물이 그로 말미암아 지은 바 되었으니 지은 것이 하나도 그가 없이는 된 것이 없느니라 그 안에 생명이 있었으니 이 생명은 사람들의 빛이라 (요 1:1-4)|내가 이르기를 내 허물을 여호와께 자복하리라 하고 주께 내 죄를 아뢰고 내 죄악을 숨기지 아니하였더니 곧 주께서 내 죄의 악을 사하셨나이다(셀라) 이로 인하여 무릇 경건한 자는 주를 만날 기회를 타서 주께 기도할지라 진실로 홍수가 범람할지라도 저에게 미치지 못하리이다 주는 나의 은신처이오니 환난에서 나를 보호하시고 구원의 노래로 나를 에우시리이다(셀라) (시 32:5-7)|복 있는 사람은 악인의 꾀를 좇지 아니하며 죄인의 길에 서지 아니하며 오만한 자의 자리에 앉지 아니하고 오직 여호와의 율법을 즐거워하여 그 율법을 주야로 묵상하는 자로다 저는 시냇가에 심은 나무가 시절을 좇아 과실을 맺으며 그 잎사귀가 마르지 아니함 같으니 그 행사가 다 형통하리로다 (시 1:1-3)|내 형제들아 너희가 여러 가지 시험을 만나거든 온전히 기쁘게 여기라 이는 너희 믿음의 시련이 인내를 만들어 내는 줄 너희가 앎이라 인내를 온전히 이루라 이는 너희로 온전하고 구비하여 조금도 부족함이 없게 하려 함이라 너희 중에 누구든지 지혜가 부족하거든 모든 사람에게 후히 주시고 꾸짖지 아니하시는 하나님께 구하라 그리하면 주시리라 (약 1:2-5)|여호와 앞에 잠잠하고 참아 기다리라 자기 길이 형통하며 악한 꾀를 이루는 자를 인하여 불평하여 말지어다 분을 그치고 노를 버리라 불평하여 말라 행악에 치우칠 뿐이라 대저 행악하는 자는 끊어질 것이나 여호와를 기대하는 자는 땅을 차지하리로다 (시 37:7-9)|애매히 고난을 받아도 하나님을 생각함으로 슬픔을 참으면 이는 아름다우나 죄가 있어 매를 맞고 참으면 무슨 칭찬이 있으리요 오직 선을 행함으로 고난을 받고 참으면 이는 하나님 앞에 아름다우니라 이를 위하여 너희가 부르심을 입었으니 그리스도도 너희를 위하여 고난을 받으사 너희에게 본을 끼쳐 그 자취를 따라오게 하려 하셨느니라 (벧전 2:19-21)|너희는 다 빛의 아들이요 낮의 아들이라 우리가 밤이나 어두움에 속하지 아니하나니 그러므로 우리는 다른 이들과 같이 자지 말고 오직 깨어 근신할지라 자는 자들은 밤에 자고 취하는 자들은 밤에 취하되 우리는 낮에 속하였으니 근신하여 믿음과 사랑의 흉배를 붙이고 구원의 소망의 투구를 쓰자 (살전 5:5-8)|인자와 진리로 네게서 떠나지 않게 하고 그것을 네 목에 매며 네 마음판에 새기라 그리하면 네가 하나님과 사람 앞에서 은총과 귀중히 여김을 받으리라 너는 마음을 다하여 여호와를 의뢰하고 네 명철을 의지하지 말라 너는 범사에 그를 인정하라 그리하면 네 길을 지도하시리라 (잠 3:3-6)|하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니 이는 저를 믿는 자마다 멸망치 않고 영생을 얻게 하려 하심이니라 하나님이 그 아들을 세상에 보내신 것은 세상을 심판하려 하심이 아니요 저로 말미암아 세상이 구원을 받게 하려 하심이라 저를 믿는 자는 심판을 받지 아니하는 것이요 믿지 아니하는 자는 하나님의 독생자의 이름을 믿지 아니하므로 벌써 심판을 받은 것이니라 (요 3:16-18)|주 안에서 항상 기뻐하라 내가 다시 말하노니 기뻐하라 너희 관용을 모든 사람에게 알게 하라 주께서 가까우시니라 아무 것도 염려하지 말고 오직 모든 일에 기도와 간구로, 너희구할 것을 감사함으로 하나님께 아뢰라 그리하면 모든 지각에 뛰어난 하나님의 평강이 그리스도 예수 안에서 너희 마음과 생각을 지키시리라 (빌 4:4-7)|다윗이 블레셋 사람에게 이르되 너는 칼과 창과 단창으로 내게 오거니와 나는 만군의 여호와의 이름 곧 네가 모욕하는 이스라엘 군대의 하나님의 이름으로 네게 가노라 또 여호와의 구원하심이 칼과 창에 있지 아니함을 이 무리로 알게 하리라 전쟁은 여호와께 속한 것인즉 그가 너희를 우리 손에 붙이시리라 (삼상 17:45,47)|오직 저만 나의 반석이시요 나의 구원이시요 나의 산성이시니 내가 요동치 아니하리로다 나의 구원과 영광이 하나님께 있음이여 내 힘의 반석과 피난처도 하나님께 있도다 백성들아 시시로 저를 의지하고 그 앞에 마음을 토하라 하나님은 우리의 피난처시로다(셀라) (시 62:6-8)'.split('|');
   var MONTH_6TH = '또 네가 어려서부터 성경을 알았나니 성경은 능히 너로 하여금 그리스도 예수 안에 있는 믿음으로 말미암아 구원에 이르는 지혜가 있게 하느니라 모든 성경은 하나님의 감동으로 된 것으로 교훈과 책망과 바르게 함과 의로 교육하기에 유익하니 이는 하나님의 사람으로 온전케 하며 모든 선한 일을 행하기에 온전케 하려 함이니라 (딤후 3:15-17)|그는 보이지 아니하시는 하나님의 형상이요 모든 창조물보다 먼저 나신 자니 만물이 그에게 창조되되 하늘과 땅에서 보이는 것들과 보이지 않는 것들과 혹은 보좌들이나 주관들이나 정사들이나 권세들이나 만물이 다 그로 말미암고 그를 위하여 창조되었고 또한 그가 만물보다 먼저 계시고 만물이 그 안에 함께 섰느니라 (골 1:15-17)|이와 같이 성령도 우리 연약함을 도우시나니 우리가 마땅히 빌 바를 알지 못하나 오직 성령이 말할 수 없는 탄식으로 우리를 위하여 친히 간구하시느니라 마음을 감찰하시는 이가 성령의 생각을 아시나니 이는 성령이 하나님의 뜻대로 성도를 위하여 간구하심이니라 우리가 알거니와 하나님을 사랑하는 자 곧 그 뜻대로 부르심을 입은 자들에게는 모든 것이 합력하여 선을 이루느니라 (롬 8:26-28)|우리로 하여금 빛 가운데서 성도의 기업의 부분을 얻기에 합당하게 하신 아버지께 감사하게 하시기를 원하노라 그가 우리를 흑암의 권세에서 건져내사 그의 사랑의 아들의 나라로 옮기셨으니 그 아들 안에서 우리가 구속 곧 죄 사함을 얻었도다 (골 1:12-14)|하나님이 그들로 하여금 이 비밀의 영광이 이방인 가운데 어떻게 풍성한 것을 알게 하려 하심이라 이 비밀은 너희 안에 계신 그리스도시니 곧 영광의 소망이니라 우리가 그를 전파하여 각 사람을 권하고 모든 지혜로 각 사람을 가르침은 각 사람을 그리스도 안에서 완전한 자로 세우려 함이니 (골 1:27-28)|아내들아 남편에게 복종하라 이는 주 안에서 마땅하니라 남편들아 아내를 사랑하며 괴롭게 하지 말라 자녀들아 모든 일에 부모에게 순종하라 이는 주 안에서 기쁘게 하는 것이니라 아비들아 너희 자녀를 격노케 말찌니 낙심할까 함이라 (골 3:18-21)|주 안에서 항상 기뻐하라 내가 다시 말하노니 기뻐하라 너희 관용을 모든 사람에게 알게 하라 주께서 가까우시니라 아무 것도 염려하지 말고 오직 모든 일에 기도와 간구로, 너희 구할 것을 감사함으로 하나님께 아뢰라 그리하면 모든 지각에 뛰어난 하나님의 평강이 그리스도 예수 안에서 너희 마음과 생각을 지키시리라 (빌 4:4-7)|우리 중에 누구든지 자기를 위하여 사는 자가 없고 자기를 위하여 죽는 자도 없도다 우리가 살아도 주를 위하여 살고 죽어도 주를 위하여 죽나니 그러므로 사나 죽으나 우리가 주의 것이로라 이를 위하여 그리스도께서 죽었다가 다시 살으셨으니 곧 죽은 자와 산 자의 주가 되려 하심이니라 (롬 14:7-9)|만물의 마지막이 가까웠으니 그러므로 너희는 정신을 차리고 근신하여 기도하라 무엇보다도 열심으로 서로 사랑할지니 사랑은 허다한 죄를 덮느니라 서로 대접하기를 원망 없이 하고 각각 은사를 받은 대로 하나님의 각양 은혜를 맡은 선한 청지기 같이 서로 봉사하라 (베드로전서 4:7-10)|오직 성령의 열매는 사랑과 희락과 화평과 오래 참음과 자비와 양선과 충성과 온유와 절제니 이같은 것을 금지할 법이 없느니라 그리스도 예수의 사람들은 육체와 함께 그 정과 욕심을 십자가에 못 박았느니라 만일 우리가 성령으로 살면 또한 성령으로 행할지니 헛된 영광을 구하여 서로 격동하고 서로 투기하지 말지니라 (갈 5:22-26)|하나님의 날이 임하기를 바라보고 간절히 사모하라 그 날에 하늘이 불에 타서 풀어지고 체질이 뜨거운 불에 녹아지려니와 우리는 그의 약속대로 의의 거하는 바 새 하늘과 새 땅을 바라보도다 그러므로 사랑하는 자들아 너희가 이것을 바라보나니 주 앞에서 점도 없고 흠도 없이 평강 가운데서 나타나기를 힘쓰라 (베드로후서 3:12-14)|그리스도의 평강이 너희 마음을 주장하게 하라 평강을 위하여 너희가 한 몸으로 부르심을 받았나니 또한 너희는 감사하는 자가 되라 그리스도의 말씀이 너희 속에 풍성히 거하여 모든 지혜로 피차 가르치며 권면하고 시와 찬미와 신령한 노래를 부르며 마음에 감사함으로 하나님을 찬양하고 또 무엇을 하든지 말에나 일에나 다 주 예수의 이름으로 하고 그를 힘입어 하나님 아버지께 감사하라 (골 3:15-17)'.split('|');
@@ -619,7 +637,24 @@
     var s = SONGS_2027[Math.floor(i / 3)];
     if (!s) return null;
     var k = i % 3;
-    return { title: s[0] + (k === 0 ? ' 1' : k === 1 ? ' 2' : ' 발표'), url: s[1] };
+    return { code: String(s[0]).split(' ')[0], base: s[0], title: s[0] + (k === 0 ? ' 1' : k === 1 ? ' 2' : ' 발표'), url: s[1], k: k };
+  }
+  /* church_masters 에서 관리자가 고친 찬율·성경노래 제목이 있으면 그 제목으로 바꿔 준다 (없으면 코드 기본값 그대로) */
+  function masterHymnTitle(s) {
+    var str = String(s || ''), m = /^(\d+)장\s+(.+)$/.exec(str);
+    if (!m || !C.masters || !C.masters.hymnOverrideTitle) return str;
+    var t = C.masters.hymnOverrideTitle(+m[1]);
+    return t == null ? str : (m[1] + '장 ' + t);
+  }
+  function masterSongTitle(sg) {
+    if (!sg) return '';
+    var base = sg.base || '';
+    if (C.masters && C.masters.songOverrideTitle) {
+      var t = C.masters.songOverrideTitle(sg.code);
+      if (t != null) base = sg.code + ' ' + t;
+    }
+    var k = sg.k == null ? 0 : sg.k;
+    return base + (k === 0 ? ' 1' : k === 1 ? ' 2' : ' 발표');
   }
   /* 그 주일이 속한 달(1월~12월)의 월암송. 과가 없는 53번째 주일에도 달 기준으로 나옴 (초등부 전용)
      초등부는 2년 주기: 홀수 해 = 1과정(5학년) 월암송, 짝수 해 = 2과정(6학년) 월암송 */
@@ -632,23 +667,44 @@
   C.monthVerseFor = monthVerseFor;
   /* 그 해 첫 일요일이 1과, 이후 매 주일이 2~52과 (53번째 주일은 해당 과 없음)
      유치부는 1년 주기(매년 같은 52과), 초등부는 2년 주기(홀수 해=1과정, 짝수 해=2과정)로 모든 해에 순환 적용.
-     찬율·암송·월암송·노래로 외우는 성경은 초등부에만 기본 입력 */
-  function lessonFor(sundayKey) {
+     divv='kinder' 이면 유치부 기본값(1년 주기 주암송 VERSES_KINDER)을 verse 로 돌려준다 (생략·기본은 초등부).
+     관리자 기본 목록(church_masters)의 공과·암송·찬율 제목 수정분(C.masters)은 코드 기본값 위에 덮어쓴다. */
+  function lessonFor(sundayKey, divv) {
     var y = +sundayKey.slice(0, 4), f = new Date(y, 0, 1);
     if (!(y > 0)) return null;
     f.setDate(1 + (7 - f.getDay()) % 7);
     var i = Math.round((parse(sundayKey) - f) / 604800000);
     if (i < 0 || i >= LESSONS.length) return null;
-    var odd = y % 2 === 1, sg = songFor(i);
+    var odd = y % 2 === 1, sg = songFor(i), isKinder = divv === 'kinder';
+    var no = String(i + 1), courseYear = odd ? 2027 : 2028;
+    var humn = (odd ? HYMNS_5TH[i] : HYMNS_6TH[i]) || '';
+    var verse = isKinder ? (VERSES_KINDER[i] || '') : ((odd ? VERSES_5TH[i] : VERSES_6TH[i]) || '');
+    var elemVerse = (odd ? VERSES_5TH[i] : VERSES_6TH[i]) || '';
+    var kinder = LESSONS[i].kinder || '', elem = odd ? LESSONS[i].elem : LESSONS_6TH[i];
+    if (C.masters && C.masters.lessonOverride) {
+      var kov = C.masters.lessonOverride('kinder', 2027, no);
+      if (kov) {
+        if (kov.title) kinder = no + '과 ' + String(kov.title).trim();
+        if (isKinder && kov.verse) verse = String(kov.verse).trim();
+      }
+      var eov = C.masters.lessonOverride('elem', courseYear, no);
+      if (eov) {
+        if (eov.title) elem = no + '과 ' + String(eov.title).trim();
+        if (!isKinder && eov.verse) verse = String(eov.verse).trim();
+        if (eov.verse) elemVerse = String(eov.verse).trim();
+      }
+    }
     return {
-      no: String(i + 1),
-      kinder: LESSONS[i].kinder || '',
-      elem: odd ? LESSONS[i].elem : LESSONS_6TH[i],
-      hymn: (odd ? HYMNS_5TH[i] : HYMNS_6TH[i]) || '',
+      no: no,
+      kinder: kinder,
+      elem: elem,
+      hymn: masterHymnTitle(humn),
       hymnUrl: (odd ? HYMN_URLS_5TH[i] : HYMN_URLS_6TH[i]) || '',
-      verse: (odd ? VERSES_5TH[i] : VERSES_6TH[i]) || '',
+      verse: verse,
+      elemVerse: elemVerse,
+      kinderVerse: VERSES_KINDER[i] || '',
       monthVerse: monthVerseFor(sundayKey),
-      song: odd && sg ? sg.title : '',
+      song: odd && sg ? masterSongTitle(sg) : '',
       songUrl: odd && sg ? sg.url : ''
     };
   }
@@ -826,7 +882,7 @@
       var iHymn = 3 + nr, iSong = 4 + nr, iVerse = 5 + nr, iMonth = 6 + nr;
       var isElem = div === 'elem';
       var init = sundaysOf(year).map(function (sd) {
-        var mk = fmt(monday(parse(sd))), w = data[mk] || {}, c = curr[sd] || {}, ls = lessonFor(sd) || {}, st = w.staff || [];
+        var mk = fmt(monday(parse(sd))), w = data[mk] || {}, c = curr[sd] || {}, ls = lessonFor(sd, div) || {}, st = w.staff || [];
         var vs = w.verse ? (w.verseText ? w.verse + ' ' + w.verseText : w.verse) : (w.verseText || defaultVerseOf(mk));
         var hy = keepDef(w.hymn, isElem ? ls.hymn : '');
         var so = keepDef(w.song, isElem ? ls.song : '');
@@ -847,7 +903,12 @@
             var entries = a[0] === 'lesson' ? C.lessonSearchItems(div) : (a[0] === 'hymn' ? C.hymnMaster.items() : C.songMaster.items());
             C.ac.attach(td.firstChild, entries, null, 10);
           });
-          if (isElem && tr.children[2] && tr.children[2].firstChild && tr.children[iVerse] && tr.children[iVerse].firstChild) {
+          /* 담당 교사 열: 그 부서 교사 명단을 초성·이름으로 자동완성 */
+          D.roles.forEach(function (role, ri) {
+            var tdN = tr.children[3 + ri]; if (!tdN || !tdN.firstChild) return;
+            C.ac.attach(tdN.firstChild, teacherItems, null, 10);
+          });
+          if (tr.children[2] && tr.children[2].firstChild && tr.children[iVerse] && tr.children[iVerse].firstChild) {
             var tInp = tr.children[2].firstChild, vInp = tr.children[iVerse].firstChild, st = { prog: false, touched: false };
             var sd0 = normDate(tr.children[0].firstChild.value, String(year));
             var dv0 = sd0 ? defaultVerseOf(fmt(monday(parse(sd0)))) : '';
@@ -856,7 +917,7 @@
             tInp.addEventListener('input', function () {
               if (st.touched) return;
               var sd = normDate(tr.children[0].firstChild.value, String(year)); if (!sd) return;
-              var v = verseForTopic('elem', tInp.value, +sd.slice(0, 4));
+              var v = verseForTopic(div, tInp.value, +sd.slice(0, 4));
               if (!v || vInp.value === v) return;
               st.prog = true; vInp.value = v; vInp.dispatchEvent(new Event('input', { bubbles: true })); st.prog = false;
             });
@@ -880,7 +941,7 @@
         function put(map, path, v, had) { if (v) map[path] = v; else if (had) map[path] = null; }
         g.rows().forEach(function (r) {
           var sd = normDate(r[0], String(year)); if (!sd) return;
-          var mk = fmt(monday(parse(sd))), sk = addDays(mk, 6), w = data[mk] || {}, c = curr[sk] || {}, ls = lessonFor(sk) || {};
+          var mk = fmt(monday(parse(sd))), sk = addDays(mk, 6), w = data[mk] || {}, c = curr[sk] || {}, ls = lessonFor(sk, div) || {};
           var noBase = c.no || ls.no || lessonNoFor(sk);
           put(cp, sk + '/no', r[1], c.no);
           /* 화면에 보이는 기본 제목(과 번호 포함)과 같으면 DB에 남기지 않음 (예전에 복사 저장된 기본값도 이때 지워짐) */
@@ -896,7 +957,7 @@
           var dSo = isElem ? (ls.song || '') : '';
           put(wp, mk + '/hymn', r[iHymn] === dHy ? '' : r[iHymn], w.hymn);
           put(wp, mk + '/song', r[iSong] === dSo ? '' : r[iSong], w.song);
-          var v = splitVerse(r[iVerse]), dvs = isElem ? (ls.verse || '') : '', dms = isElem ? monthVerseFor(sk) : '';
+          var v = splitVerse(r[iVerse]), dvs = ls.verse || '', dms = isElem ? monthVerseFor(sk) : '';
           put(wp, mk + '/verse', v.verse === dvs && !w.verse ? '' : v.verse, w.verse);
           put(wp, mk + '/verseText', v.verseText, w.verseText);
           if (!D.noMonth) put(wp, mk + '/monthVerse', r[iMonth] === dms && !w.monthVerse ? '' : r[iMonth], w.monthVerse);
@@ -959,8 +1020,44 @@
     var editing = null, meetEd = null;
     /* 공과표 편집기는 편집 중에만 화면에 붙는다 — 다른 칸을 고쳐 다시 그려도 적어 둔 표가 날아가지 않게 노드를 그대로 들고 있는다 */
     var curForm = null, curFormYear = 0, curGrid = null, curCollect = null, curYear = 0, curTouched = false;
+    /* 주일 수정 화면의 되돌리기(초기값 복귀) 아이콘 버튼: 그리는 render 가 연결하는 전체 되돌리기 함수 */
+    var resetAllFn = null;
+    /* 아이콘 모양만 있는 되돌리기(↺) 버튼 — 글자 없이 title·aria-label 로만 설명한다 */
+    var RESET_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-4.9 6H5.1A7 7 0 1 0 12 5z" fill="currentColor"/></svg>';
+    function resetBtn(extraCls) {
+      var b = el('button', '', undefined, 'ch-reset-btn' + (extraCls ? ' ' + extraCls : ''));
+      b.type = 'button';
+      b.title = '기본값으로 되돌리기';
+      b.setAttribute('aria-label', '기본값으로 되돌리기');
+      b.innerHTML = RESET_SVG;
+      return b;
+    }
     /* ---------- 교사모임 참석자: 그 날 교사 출석체크(church_teacher_att)에서 읽는다 ---------- */
     var tAtt = {}, tNames = {};
+    /* 담당자 이름 자동완성 후보: 지금 보는 부서(div)의 교사만 (초성·띄어쓰기 무시)
+       교사 부서는 C.normTeachers 규약(dept 'kinder'|'elem' — 값이 없으면 기존 규약대로 이름 키로 판단)을 따른다.
+       부서가 없는 레코드는 어느 부서에서나 보이도록 남긴다 */
+    function teacherItems() {
+      var map = C.normTeachers ? C.normTeachers(tNames) : tNames;
+      var out = [], seen = {};
+      if (map && typeof map === 'object') {
+        Object.keys(map).forEach(function (k) {
+          if (k === '_init') return;
+          var t = map[k]; if (!t || !t.name) return;
+          var td = (t.dept === 'elem' || t.dept === '초등부') ? 'elem' : ((t.dept === 'kinder' || t.dept === '유치부') ? 'kinder' : '');
+          if (td && td !== div) return;
+          var nm = String(t.name).trim();
+          if (!nm || seen[nm]) return;
+          seen[nm] = 1;
+          out.push({
+            value: nm, label: nm,
+            sub: (div === 'kinder' ? '유치부' : '초등부') + (t.grade ? ' · ' + t.grade : ''),
+            kind: 'teacher', text: nm + ' ' + (t.grade || '')
+          });
+        });
+      }
+      return out;
+    }
     function attendees(d) {
       var row = tAtt[d] || {}, a = [], l = [];
       Object.keys(row || {}).forEach(function (tid) {
@@ -989,14 +1086,13 @@
     function verseOf(r) { r = r || {}; return r.verse ? (r.verseText ? r.verse + ' ' + r.verseText : r.verse) : (r.verseText || ''); }
     /* 그 주에 화면에 보여 줄 공과 제목(기본값·저장값 반영)과, 그 공과에 붙은 주암송 말씀 */
     function defaultTopicOf(k) {
-      var sk = addDays(k, 6), lsn = lessonFor(sk) || {}, c = (curr[sk] || {})[div];
+      var sk = addDays(k, 6), lsn = lessonFor(sk, div) || {}, c = (curr[sk] || {})[div];
       var no = (curr[sk] || {}).no || lsn.no || lessonNoFor(sk);
       return withLessonNo((data[k] && data[k].topic) || keepDef(c, lsn[div]), no);
     }
     function defaultVerseOf(k) {
-      if (div !== 'elem') return '';
-      var sk = addDays(k, 6), lsn = lessonFor(sk) || {};
-      var v = verseForTopic('elem', defaultTopicOf(k), +sk.slice(0, 4));
+      var sk = addDays(k, 6), lsn = lessonFor(sk, div) || {};
+      var v = verseForTopic(div, defaultTopicOf(k), +sk.slice(0, 4));
       return v || lsn.verse || '';
     }
     function monthVerseOf(k) {
@@ -1037,7 +1133,7 @@
       return list;
     }
     function startEdit() {
-      var w = data[viewKey] || {}, sk = addDays(viewKey, 6), cr = curr[sk] || {}, ls = lessonFor(sk) || {};
+      var w = data[viewKey] || {}, sk = addDays(viewKey, 6), cr = curr[sk] || {}, ls = lessonFor(sk, div) || {};
       var saved = (w.staff || []).filter(function (s) { return s && (s.role || s.name); });
       var staff = D.roles.map(function (r) {
         var m = saved.filter(function (s) { return s.role === r; })[0];
@@ -1072,18 +1168,21 @@
     }
     function setEditBar(on) {
       if (!ebSlot || !ebBtn) return;
+      if (bar) bar.classList.toggle('editing', !!on);
       ebSlot.textContent = '';
       if (!on) { curForm = null; curGrid = null; curYear = 0; curTouched = false; ebSlot.appendChild(ebBtn); return; }
       var ok = el('button', '', '수정완료', 'ch-btn primary'); ok.type = 'button';
       var no = el('button', '', '취소', 'ch-btn'); no.type = 'button';
-      no.onclick = function () { editing = null; setEditBar(false); render(); };
+      no.onclick = function () { editing = null; resetAllFn = null; setEditBar(false); render(); };
       ok.onclick = function () { saveEdit(ok); };
-      ebSlot.appendChild(ok); ebSlot.appendChild(no);
+      var all = resetBtn('ch-reset-all');
+      all.onclick = function (ev) { ev.preventDefault(); if (resetAllFn) resetAllFn(); };
+      ebSlot.appendChild(all); ebSlot.appendChild(ok); ebSlot.appendChild(no);
     }
     function saveEdit(ok, forceAll) {
       var e = editing; if (!e) return;
       var k = e.key, w = data[k] || {}, sk = addDays(k, 6), nowT = Date.now(), body = {};
-      var cr = curr[sk] || {}, ls = lessonFor(sk) || {}, def = withLessonNo(keepDef(cr[div], ls[div]), cr.no || ls.no || lessonNoFor(sk));
+      var cr = curr[sk] || {}, ls = lessonFor(sk, div) || {}, def = withLessonNo(keepDef(cr[div], ls[div]), cr.no || ls.no || lessonNoFor(sk));
       var og = e.orig || {};
       function put(path, v, had) { if (v) body[path] = v; else if (had) body[path] = null; }
       var defHymn = div === 'elem' ? (ls.hymn || '') : '';
@@ -1096,7 +1195,7 @@
       if (e.songUrl !== og.songUrl) put(k + '/songUrl', e.songUrl.trim(), w.songUrl);
       if (e.teachUrl !== og.teachUrl) put(k + '/teachUrl', e.teachUrl.trim(), w.teachUrl);
       if (e.bandUrl !== og.bandUrl) put(k + '/bandUrl', e.bandUrl.trim(), w.bandUrl);
-      if (!D.noMonth && e.monthVerse !== og.monthVerse) put(k + '/monthVerse', e.monthVerse.trim() === monthVerseOf(k).trim() ? '' : e.monthVerse.trim(), w.monthVerse);
+      if (!D.noMonth && e.monthVerse !== og.monthVerse) put(k + '/monthVerse', e.monthVerse.trim() === String(monthVerseFor(sk) || '').trim() ? '' : e.monthVerse.trim(), w.monthVerse);
       var staff = e.staff.filter(function (r) { return r.role.trim() && r.name.trim(); }).map(function (r) { return { role: r.role.trim(), name: r.name.trim() }; });
       if (JSON.stringify(staff) !== JSON.stringify(og.staff || [])) put(k + '/staff', staff.length ? staff : null, w.staff && w.staff.length);
       body[k + '/sunday'] = sk; body[k + '/updatedAt'] = nowT; body[k + '/updatedBy'] = user.name;
@@ -1104,12 +1203,16 @@
         var wk = addDays(k, d), t = e.verses[d].trim();
         if (t === e.origVerses[d].trim()) return;
         var o = data[wk] || {};
-        var dv = '';
-        if (div === 'elem') {
-          /* 이번 주 공과를 바꿨으면 그 새 공과의 주암송을 기본값으로 본다 */
-          dv = (d === 0 && e.topic !== og.topic ? (verseForTopic(div, e.topic, +addDays(wk, 6).slice(0, 4)) || defaultVerseOf(wk)) : defaultVerseOf(wk));
+        var v = '';
+        var dv = (d === 0 && e.topic !== og.topic ? (verseForTopic(div, e.topic, +addDays(wk, 6).slice(0, 4)) || defaultVerseOf(wk)) : defaultVerseOf(wk));
+        if (t === String(dv == null ? '' : dv).trim()) {
+          /* 기본값과 같은 내용은 DB에 쓰지 않고, 예전에 남은 저장값도 지운다 */
+          if (o.verse || o.verseText) {
+            body[wk + '/verse'] = null; body[wk + '/verseText'] = null;
+            body[wk + '/sunday'] = addDays(wk, 6); body[wk + '/updatedAt'] = nowT; body[wk + '/updatedBy'] = user.name;
+          }
+          return;
         }
-        if (t === dv && !o.verse && !o.verseText) return;   /* 기본값과 같은 내용은 DB에 쓰지 않음 */
         body[wk + '/verse'] = null; body[wk + '/verseText'] = t || null;
         body[wk + '/sunday'] = addDays(wk, 6); body[wk + '/updatedAt'] = nowT; body[wk + '/updatedBy'] = user.name;
       });
@@ -1154,7 +1257,7 @@
       var w = data[viewKey] || {};
       var grid = el('div', '', undefined, 'ch-wk-grid');
       var skNow = addDays(viewKey, 6);
-      var cr = curr[skNow] || {}, ls = lessonFor(skNow) || {}, ct = keepDef(cr[div], ls[div]);
+      var cr = curr[skNow] || {}, ls = lessonFor(skNow, div) || {}, ct = keepDef(cr[div], ls[div]);
       var noNow = cr.no || ls.no || lessonNoFor(skNow);
       var topicNow = withLessonNo(w.topic || ct, noNow);
       var isElem = div === 'elem';
@@ -1181,18 +1284,70 @@
       var b3Badge = makeBadge();
       var b3 = box('🎶 ' + D.song, '', b3Badge);
       var refreshEd = null, directInputs = [], syncVerseFromTopic = null;
-      var topicInp = null, hymnInp = null, songInp = null, verseNowInp = null;
+      var topicInp = null, hymnInp = null, songInp = null, verseNowInp = null, monthNowInp = null;
+      /* 되돌리기(초기값 복귀) 아이콘 버튼: 글자 없이 모양만, 현재 입력값이 기본값과 다를 때만 활성화.
+         누르면 그 주 날짜의 순환 기본값(공과·찬율·성경노래·암송·월암송)으로 즉시 돌아가고 링크·아이콘도 다시 그린다 */
+      var resetBtns = [];
+      function updateResets() {
+        resetBtns.forEach(function (b) {
+          var dis = !b.__changed();
+          b.disabled = dis;
+          if (dis) b.classList.add('off'); else b.classList.remove('off');
+        });
+      }
+      function addReset(btn, changed, apply) {
+        btn.__changed = changed; btn.__apply = apply;
+        btn.disabled = !changed();
+        btn.onclick = function (ev) { ev.preventDefault(); if (btn.disabled) return; btn.__apply(); };
+        resetBtns.push(btn);
+        return btn;
+      }
+      var defTopicNow = withLessonNo(ct, noNow);
+      var defHymnNow = isElem ? (ls.hymn || '') : '';
+      var defSongNow = isElem ? (ls.song || '') : '';
+      var defMonthNow = D.noMonth ? '' : monthVerseFor(skNow);
+      function verseDefFor(d) {
+        var k = addDays(viewKey, d), sk2 = addDays(k, 6);
+        var topicFor = (d === 0) ? String(ed && ed.topic || '').trim() : defaultTopicOf(k);
+        var v = verseForTopic(div, topicFor, +sk2.slice(0, 4));
+        return v || defaultVerseOf(k);
+      }
+      function directSet(i, v) {
+        if (!directInputs[i]) return;
+        directInputs[i].el.value = v;
+        directInputs[i].def.set(v);
+      }
       if (ed) {
-        /* 수정할 때만: 초성·번호·띄어쓰기 무시 자동완성 드롭다운 */
+        /* 수정할 때만: 초성·번호·띄어쓰기 무시 자동완성 드롭다운 + 칸 옆 되돌리기 아이콘 버튼 */
         var lessonItems = C.lessonSearchItems ? C.lessonSearchItems(div) : [];
         var hymnItems = C.hymnMaster ? C.hymnMaster.items() : [];
         var songItems = C.songMaster ? C.songMaster.items() : [];
         topicInp = acInp(ed.topic, function (v) { ed.topic = v; }, lessonItems, '공과 제목·번호 (예: 9과, 무지개, ㅁㅈㄱ)');
         hymnInp = acInp(ed.hymn, function (v) { ed.hymn = v; }, hymnItems, '찬율 번호·제목 (예: 130, ㅇㄹㄷ)');
         songInp = acInp(ed.song, function (v) { ed.song = v; }, songItems, '성경노래 번호·제목 (예: 2-11, ㄴㄱㅈㄱ)');
-        b1.appendChild(topicInp);
-        b2.appendChild(hymnInp);
-        b3.appendChild(songInp);
+        var rowT = el('div', '', undefined, 'ch-reset-row'); rowT.appendChild(topicInp);
+        var rowH = el('div', '', undefined, 'ch-reset-row'); rowH.appendChild(hymnInp);
+        var rowS = el('div', '', undefined, 'ch-reset-row'); rowS.appendChild(songInp);
+        var rTopic = addReset(resetBtn('ch-reset-topic'),
+          function () { return String(ed.topic || '').trim() !== defTopicNow; },
+          function () {
+            ed.topic = defTopicNow; topicInp.value = defTopicNow; ed.verseTouched0 = false;
+            var tv = verseForTopic(div, defTopicNow, yearNow) || defaultVerseOf(viewKey);
+            ed.verses[0] = tv; if (verseNowInp) verseNowInp.value = tv;
+            if (refreshEd) refreshEd(); updateResets();
+          });
+        rowT.appendChild(rTopic);
+        var rHymn = addReset(resetBtn('ch-reset-hymn'),
+          function () { return String(ed.hymn || '').trim() !== defHymnNow || !!String(ed.hymnUrl || '').trim(); },
+          function () { ed.hymn = defHymnNow; hymnInp.value = defHymnNow; ed.hymnUrl = ''; directSet(0, ''); if (refreshEd) refreshEd(); updateResets(); });
+        rowH.appendChild(rHymn);
+        var rSong = addReset(resetBtn('ch-reset-song'),
+          function () { return String(ed.song || '').trim() !== defSongNow || !!String(ed.songUrl || '').trim(); },
+          function () { ed.song = defSongNow; songInp.value = defSongNow; ed.songUrl = ''; directSet(1, ''); if (refreshEd) refreshEd(); updateResets(); });
+        rowS.appendChild(rSong);
+        b1.appendChild(rowT);
+        b2.appendChild(rowH);
+        b3.appendChild(rowS);
       } else {
         fillBadges(b1Badge, [ytLink(teachUrl, '교사공과 영상 열기 (새 탭)'), bandLink(bandList, '분반계획안 밴드 글 선택 (' + bandList.length + '개)')]);
         fillBadges(b2Badge, [ytLink(hymnUrl), C.scoreBtn ? C.scoreBtn(function () { return hymnTitleNow; }) : null]);
@@ -1211,6 +1366,7 @@
           var r = el('div', 'margin-bottom:6px;', undefined, 'ch-actions');
           var a = inp(s.role, function (v) { s.role = v; }); a.placeholder = '역할'; a.style.flex = '1';
           var n = inp(s.name, function (v) { s.name = v; }); n.placeholder = '담당자 이름'; n.style.flex = '1';
+          if (C.ac) C.ac.attach(n, teacherItems, null, 10);
           var x = el('button', '', '✕', 'ch-btn sm danger'); x.type = 'button';
           x.onclick = function () { ed.staff.splice(idx, 1); render(); };
           r.appendChild(a); r.appendChild(n); r.appendChild(x); b4.appendChild(r);
@@ -1253,7 +1409,7 @@
           wb.appendChild(el('label', 'display:block;font-size:12.5px;font-weight:700;color:#334155;margin-bottom:3px;', dd.label));
           var di = el('input', 'width:100%;', undefined, 'ch-input');
           di.type = 'url'; di.value = dd.get() || '';
-          di.oninput = function () { dd.set(di.value); if (refreshEd) refreshEd(); };
+          di.oninput = function () { dd.set(di.value); if (refreshEd) refreshEd(); updateResets(); };
           wb.appendChild(di); dlBox.appendChild(wb);
           directInputs.push({ el: di, def: dd });
         });
@@ -1276,14 +1432,14 @@
         /* 공과 주제를 바꾸면(자동완성 선택·직접 수정) 그 과의 이번 주 암송 말씀도 따라 바뀐다.
            암송 칸을 직접 고친 경우(verseTouched0)에는 그 값을 덮어쓰지 않는다. */
         syncVerseFromTopic = function () {
-          if (!ed || div !== 'elem' || ed.verseTouched0) return;
-          var tv = verseForTopic('elem', ed.topic, yearNow);
+          if (!ed || ed.verseTouched0) return;
+          var tv = verseForTopic(div, ed.topic, yearNow);
           if (!tv || String(ed.verses[0] || '') === tv) return;
           ed.verses[0] = tv;
           if (verseNowInp) verseNowInp.value = tv;
         };
-        if (topicInp) topicInp.addEventListener('input', function () { if (refreshEd) refreshEd(); if (syncVerseFromTopic) syncVerseFromTopic(); });
-        [hymnInp, songInp].forEach(function (ii) { if (ii) ii.addEventListener('input', function () { if (refreshEd) refreshEd(); }); });
+        if (topicInp) topicInp.addEventListener('input', function () { if (refreshEd) refreshEd(); if (syncVerseFromTopic) syncVerseFromTopic(); updateResets(); });
+        [hymnInp, songInp].forEach(function (ii) { if (ii) ii.addEventListener('input', function () { if (refreshEd) refreshEd(); updateResets(); }); });
       }
       view.appendChild(grid);
 
@@ -1295,7 +1451,13 @@
         if (ed) {
           var vi = inp(ed.verses[p[1]], function (v) { ed.verses[p[1]] = v; if (p[1] === 0) ed.verseTouched0 = true; }, 4);
           if (p[1] === 0) verseNowInp = vi;
-          vb.appendChild(vi);
+          var vrow = el('div', '', undefined, 'ch-reset-row'); vrow.appendChild(vi);
+          var rv = addReset(resetBtn(p[1] === 0 ? 'ch-reset-verse ch-reset-verse-now' : 'ch-reset-verse'),
+            (function (d) { return function () { return String(ed.verses[d] || '').trim() !== String(verseDefFor(d) || '').trim(); }; })(p[1]),
+            (function (d, inpEl) { return function () { var dv = verseDefFor(d); ed.verses[d] = dv; if (inpEl) inpEl.value = dv; if (d === 0) ed.verseTouched0 = false; updateResets(); }; })(p[1], vi));
+          vrow.appendChild(rv);
+          vi.addEventListener('input', updateResets);
+          vb.appendChild(vrow);
         } else { var vt = verseOf(data[k]) || defaultVerseOf(k); vb.appendChild(el('div', 'white-space:pre-wrap;', vt || '미정', 'ch-wk-v' + (vt ? '' : ' empty'))); }
         vg.appendChild(vb);
       });
@@ -1304,8 +1466,35 @@
       var sd = parse(addDays(viewKey, 6));
       if (!D.noMonth) { var mb = box('🗓 ' + (sd.getMonth() + 1) + '월 월암송', 'wide'); mb.style.marginTop = '14px';
       if (parse(addDays(viewKey, 13)).getMonth() !== sd.getMonth()) { var bd = el('span', 'margin-left:8px;padding:2px 10px;border-radius:999px;background:#f59e0b;color:#fff;font-size:12px;font-weight:700;', '🎤 월암송 발표날'); mb.firstChild.appendChild(bd); }
-      if (ed) mb.appendChild(inp(ed.monthVerse, function (v) { ed.monthVerse = v; }, 4)); else val(mb, monthVerseOf(viewKey));
+      if (ed) {
+        var mi = inp(ed.monthVerse, function (v) { ed.monthVerse = v; }, 4);
+        monthNowInp = mi;
+        var mrow = el('div', '', undefined, 'ch-reset-row'); mrow.appendChild(mi);
+        var rm = addReset(resetBtn('ch-reset-month'),
+          function () { return String(ed.monthVerse || '').trim() !== String(defMonthNow || '').trim(); },
+          function () { ed.monthVerse = defMonthNow; mi.value = defMonthNow; updateResets(); });
+        mrow.appendChild(rm);
+        mi.addEventListener('input', updateResets);
+        mb.appendChild(mrow);
+      } else val(mb, monthVerseOf(viewKey));
       view.appendChild(mb); }
+      if (ed) {
+        /* 전체 되돌리기 아이콘(수정완료 옆): 이번 주 기본 항목을 한 번에 순환 기본값으로 */
+        resetAllFn = function () {
+          if (!ed) return;
+          ed.topic = defTopicNow; if (topicInp) topicInp.value = defTopicNow;
+          ed.hymn = defHymnNow; if (hymnInp) hymnInp.value = defHymnNow;
+          ed.song = defSongNow; if (songInp) songInp.value = defSongNow;
+          ed.hymnUrl = ''; ed.songUrl = ''; directSet(0, ''); directSet(1, '');
+          ed.verseTouched0 = false;
+          ed.verses[0] = verseForTopic(div, defTopicNow, yearNow) || defaultVerseOf(viewKey);
+          if (verseNowInp) verseNowInp.value = ed.verses[0];
+          ed.monthVerse = defMonthNow;
+          if (monthNowInp) monthNowInp.value = defMonthNow;
+          if (refreshEd) refreshEd(); updateResets();
+        };
+        updateResets();
+      } else resetAllFn = null;
       /* 📋 공과·담당자표 — 기본 화면에는 두지 않는다. 「수정하기」를 눌러 편집할 때만 표가 펼쳐지고, 저장·취소하면 다시 사라진다 */
       if (ed) view.appendChild(curricEditBlock());
       view.appendChild(el('div', 'margin:12px 0 4px;', '👩‍🏫 교사모임', 'ch-h2'));
@@ -1392,7 +1581,7 @@
     function meetEditor(fld, w, raw, rich) {
       var boxEl = el('div');
       /* ① 그 주 교재 참조 (접었다 펼 수 있게) */
-      var sd = addDays(viewKey, 6), c = curr[sd] || {}, ls = lessonFor(sd) || {}, mk = addDays(sd, -6), ww = data[mk] || {};
+      var sd = addDays(viewKey, 6), c = curr[sd] || {}, ls = lessonFor(sd, div) || {}, mk = addDays(sd, -6), ww = data[mk] || {};
       var no = c.no || ls.no || lessonNoFor(sd);
       var ref = el('details', 'margin-bottom:6px;font-size:12.5px;');
       var rs = el('summary', 'cursor:pointer;color:#1d4ed8;font-weight:700;', '📖 이번 주 공과 보기');
@@ -1533,7 +1722,7 @@
     function buildShareInfo() {
       var w = data[viewKey] || {};
       var sk = addDays(viewKey, 6);
-      var cr = curr[sk] || {}, ls = lessonFor(sk) || {}, isElem = div === 'elem';
+      var cr = curr[sk] || {}, ls = lessonFor(sk, div) || {}, isElem = div === 'elem';
       var noNow = cr.no || ls.no || lessonNoFor(sk);
       var topic = withLessonNo(shareClean(w.topic || keepDef(cr[div], ls[div])), noNow);
       var hymn = shareClean(keepDef(w.hymn, isElem ? ls.hymn : ''));

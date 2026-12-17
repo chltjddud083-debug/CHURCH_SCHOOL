@@ -337,11 +337,13 @@
       return Promise.all(jobs);
     });
   };
-  C.FEATS = [['sunday', '주일 교회학교'], ['event', '행사관리'], ['student', '학생관리'], ['teacher', '교사 출석체크']];
+  C.FEATS = [['sunday', '주일 교회학교'], ['event', '행사관리'], ['student', '학생관리'], ['teacher', '교사 출석체크'], ['manual', '교사 매뉴얼']];
   C.TAB_LABELS = { sunday: '주일', event: '행사', student: '학생', teacher: '교사출석', manual: '교사 매뉴얼', elem: '회계(유초)', mid: '회계(중고)' };
-  /* 교사 매뉴얼: church_manual — 누구나 읽고, 추가·수정·삭제는 관리자·부관리자만 (탭별 권한 C.FEATS 와 별개로 항상 열람) */
+  /* 교사 매뉴얼: church_manual — 탭 권한(featView·featEdit 'manual')을 따른다.
+     권한을 따로 정하지 않은 기존 회원은 열람(view)이 기본이고, 관리자·부관리자는 수정(edit)이 기본이다.
+     관리자가 '없음'으로 정하면 탭 진입·열람을 막고, '수정'으로 정하면 일반 교사도 추가·수정·삭제할 수 있다. */
   C.MANUAL_PATH = 'church_manual';
-  C.canEditManual = function (u) { return !!(u && C.cls && C.cls.canAdmin && C.cls.canAdmin(u)); };
+  C.canEditManual = function (u) { return C.featEdit(u, 'manual'); };
   // 교사 현황 기본 명단 (church_teachers 가 비어 있을 때 기본으로 보여주고, 저장하면 이 값부터 DB에 기록된다)
   C.TEACHER_DEPTS = { kinder: '유치부', elem: '초등부' };
   C.TEACHER_DEFAULTS = {
@@ -394,12 +396,15 @@
     var v = (u.perms || {})[f];
     if (v === 'edit') return true;
     if (v === 'view' || v === 'none' || v === 'hide') return false;
+    if (f === 'manual') return admin;   /* 교사 매뉴얼은 권한을 따로 정하지 않으면 열람만 (관리자는 수정) */
     return admin ? true : C.perm(u, '유초등부') === 'edit';
   };
   C.featView = function (u, f) {
     if (!u) return true;
     if (C.cls && C.cls.canAdmin(u) && !adminPermSet(u)) return true;
-    return (u.perms || {})[f] !== 'hide';
+    var v = (u.perms || {})[f];
+    if (f === 'manual') return v !== 'hide' && v !== 'none';   /* 없음으로 정하면 막고, 비어 있으면 열람 기본 */
+    return v !== 'hide';
   };
   /* 딥링크로 적용된 화면/부서/날짜 (적용 후 그 화면에 머무는 동안 유지) */
   C.deeplinkApplied = function (tab) {
@@ -457,7 +462,7 @@
   // 변경 이력: church_* 데이터에 쓰는 모든 요청을 church_log에 기록한다 (값 전체는 저장하지 않음)
   (function () {
     var _f = window.fetch.bind(window);
-    var LAB = [[/^church_week_|^church_elem_week/, '주일 교회학교'], [/^church_curriculum/, '공과·담당자표'], [/^church_classes/, '반'], [/^church_teachers/, '교사 현황'], [/^church_teacher_off/, '교사모임 미진행'], [/^church_teacher_att/, '교사 출석'], [/^church_teacher_absn/, '교사 불참 사유'], [/^church_manual/, '교사 매뉴얼'], [/^church_events/, '행사관리'], [/^church_stu_/, '학생'], [/^church_att_/, '출석'], [/^church_absn_/, '불참 사유'], [/^church_off_/, '출석 제외일'], [/^church_evatt/, '행사 참가'], [/^church_taluse_/, '달란트 사용'], [/^church_talset_/, '달란트 설정'], [/^church_tal_/, '달란트'], [/^church_budget_system/, '회계'], [/^church_notice/, '공지'], [/^church_users/, '회원']];
+    var LAB = [[/^church_week_|^church_elem_week/, '주일 교회학교'], [/^church_curriculum/, '공과·담당자표'], [/^church_classes/, '반'], [/^church_teachers/, '교사 현황'], [/^church_teacher_off/, '교사모임 미진행'], [/^church_teacher_att/, '교사 출석'], [/^church_teacher_absn/, '교사 불참 사유'], [/^church_manual/, '교사 매뉴얼'], [/^church_masters/, '기본 목록'], [/^church_events/, '행사관리'], [/^church_stu_/, '학생'], [/^church_att_/, '출석'], [/^church_absn_/, '불참 사유'], [/^church_off_/, '출석 제외일'], [/^church_evatt/, '행사 참가'], [/^church_taluse_/, '달란트 사용'], [/^church_talset_/, '달란트 설정'], [/^church_tal_/, '달란트'], [/^church_budget_system/, '회계'], [/^church_notice/, '공지'], [/^church_users/, '회원']];
     C.logLabel = function (p) {
       var seg = p.split('/'), root = seg[0], lab = '기타';
       LAB.some(function (l) { if (l[0].test(root)) { lab = l[1]; return true; } });
