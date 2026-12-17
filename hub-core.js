@@ -135,7 +135,7 @@
     var newKey = C.ukey(name), renamed = newKey !== oldKey, rePw = !!newPw;
     var pwUse = rePw ? newPw : (o.curPw || '');
     var keep = o.keep === true ? true : (o.keep === false ? false : undefined);
-    var out = Object.assign({}, rec), tok = null, verifyTok = o.token || null;
+    var out = Object.assign({}, rec), tok = null, verifyTok = o.token || null, wroteNew = false;
     var job = Promise.resolve();
     if (renamed) {
       job = job.then(function () { return C.api('/' + newKey, 'GET'); }).then(function (ex) {
@@ -161,7 +161,7 @@
           if (r && !r.ok) throw new Error('승인 정보를 저장하지 못했습니다 (' + r.status + ')');
           out.name = name; out.dept = dept; out.uid = tok.uid; out.ver = 0;
           delete out.salt; delete out.hash;
-          return C.api('/' + newKey, 'PUT', out);
+          return C.api('/' + newKey, 'PUT', out).then(function (v) { wroteNew = true; return v; });
         }).then(function () {
           return C.api('/' + oldKey, 'DELETE');
         }).then(function () {
@@ -170,6 +170,10 @@
         }).then(function () {
           if (!verifyTok) return null;
           return FBA.remove(verifyTok).catch(function () {}); /* 예전 아이디 계정은 지운다(실패해도 진행) */
+        }).catch(function (e) {
+          /* 새 기록을 쓰기 전에 실패했다면 세션 토큰을 예전 계정으로 되돌린다(로그인이 엉키지 않게) */
+          if (!wroteNew && verifyTok) { try { FBA.save(verifyTok, keep); } catch (err) {} }
+          throw e;
         });
       } else {
         job = job.then(function () {
