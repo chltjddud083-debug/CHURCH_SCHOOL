@@ -559,6 +559,7 @@
       });
       var g = C.makeGrid(cols, 10, init, { freeze: 3 });
       f.appendChild(g.el);
+      var tblEl = g.el.querySelector('table'); if (tblEl) tblEl.className += ' ch-grid-band';
       /* 분반계획안 칸에 주소가 있으면 칸 안에 📝 배지를 붙여 눌러서 바로 열 수 있게 */
       [].forEach.call(g.el.querySelectorAll('tbody tr'), function (tr) {
         var td = tr.children[biCol]; if (!td || !td.firstChild) return;
