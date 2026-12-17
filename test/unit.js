@@ -388,33 +388,99 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('회의록: 저장 버튼(명시적)', !!Array.from(body.querySelectorAll('button')).find((b) => txt(b) === '저장'), null);
   }
 
-  /* --- 2-6) 주일: 공과표 읽기 + 회의록 접힌 카드 --- */
+  /* --- 2-6) 주일: 공과표 기본 숨김 · 상단 한 줄 · 회의록 카드 --- */
   {
-    const w = makeDom({ db: baseDb() });
+    const db = baseDb();
+    /* 그 날(수요 12/16) 교사 출석체크: 출석 1 · 지각 1 → 회의록 참석자에 자동 반영 */
+    db.church_teacher_att = { '2026-12-16': { te3: 'p', te7: 'l', tmx1: 'a' } };
+    const w = makeDom({ db });
     w.eval(read('grid.js'));
     w.eval(read('weekly.js'));
     const body = w.document.createElement('div'); w.document.body.appendChild(body);
     const owner = { key: 'u_owner', name: '최성영', role: 'owner', dept: '초등부', tid: 'tmx1' };
     w.CH.weeklyView(body, owner, 'elem');
-    await tick(200);
-    ok('주일: 공과표 읽기 표 있음', !!body.querySelector('.ch-curtbl'), null);
-    ok('주일: 공과표 수정하기 버튼', !!btn(body, '수정하기'), null);
-    ok('주일: 공과표는 처음엔 편집칸 없음', body.querySelectorAll('.ch-cur input').length === 0, body.querySelectorAll('.ch-cur input').length);
-    const cur = body.querySelector('.ch-cur');
-    const curBtn = Array.from(cur.querySelectorAll('button')).find((b) => txt(b) === '수정하기');
-    curBtn.click(); await tick(120);
-    ok('주일: 수정하기 누르면 편집 표가 열린다', body.querySelectorAll('.ch-form input').length > 3, body.querySelectorAll('.ch-form input').length);
+    await tick(220);
+    /* ① 기기본 화면에는 담당자표가 아예 없다 */
+    ok('주일: 기본 화면에 공과표/담당자표 없음', !body.querySelector('.ch-cur') && !body.querySelector('.ch-curtbl'), body.querySelector('.ch-cur') ? 'ch-cur 있음' : 'ok');
+    /* ② 상단 「수정하기」는 이번 주로·날짜 줄 맨 오른쪽(같은 줄) */
+    const bar = body.querySelector('.ch-wkbar');
+    const barBtn = bar ? Array.from(bar.querySelectorAll('button')).find((b) => txt(b).indexOf('수정하기') >= 0) : null;
+    ok('주일: 상단 줄에 수정하기 버튼', !!barBtn, bar ? txt(bar) : null);
+    const barKids = bar ? Array.from(bar.querySelectorAll('button, input')).map((e) => e.tagName + ':' + (e.value || txt(e))) : [];
+    ok('주일: 상단 순서(이번 주로→날짜→수정하기)', barKids.length === 3 && barKids[0].indexOf('이번 주로') >= 0 && barKids[1].indexOf('INPUT') === 0 && barKids[2].indexOf('수정하기') >= 0, barKids);
+    if (barBtn) { barBtn.click(); await tick(150); }
+    ok('주일: 수정하기 누르면 공과표 편집 표가 펼쳐진다', !!body.querySelector('.ch-cur .ch-form') && body.querySelectorAll('.ch-cur .ch-form input').length > 3, body.querySelectorAll('.ch-cur .ch-form input').length);
+    const cancelBtn = Array.from(body.querySelectorAll('.ch-wkbar button')).find((b) => txt(b) === '취소');
+    ok('주일: 편집 중에는 수정완료·취소', !!cancelBtn, Array.from(body.querySelectorAll('.ch-wkbar button')).map(txt));
+    if (cancelBtn) { cancelBtn.click(); await tick(120); }
+    ok('주일: 취소하면 공과표가 다시 숨는다', !body.querySelector('.ch-cur'), body.querySelector('.ch-cur') ? 'ch-cur 남음' : 'ok');
 
-    /* 회의록: 접힌 카드 → 누르면 펼침 */
+    /* ③④ 회의록: 불릿·서기 이름 없이 적은 내용 그대로, 누르면 펼침 */
     const meetTxt = () => Array.from(body.querySelectorAll('.ch-wk')).map(txt).join(' | ');
-    ok('주일: 회의록은 접힌 카드(첫 줄 요약)', meetTxt().indexOf('이번 주 교사모임') >= 0 && meetTxt().indexOf('위하영') >= 0, meetTxt().slice(0, 200));
     const meetBox = Array.from(body.querySelectorAll('.ch-wk')).find((b) => txt(b).indexOf('수요 교사모임') >= 0);
-    ok('주일: 회의록 카드 있음', !!meetBox, meetBox ? meetBox.innerHTML.slice(0, 600) : txt(body).slice(-120));
+    ok('주일: 회의록 카드 있음', !!meetBox, meetBox ? meetBox.innerHTML.slice(0, 400) : txt(body).slice(-120));
+    const head = meetBox ? meetBox.querySelector('.ch-wk-t') : null;
+    ok('주일: 회의록 카드 제목에 점(·) 없음', !!head && txt(head).indexOf('·') < 0, head ? txt(head) : null);
+    const headRow0 = meetBox ? meetBox.querySelector('.ch-meet-hd') : null;
+    ok('주일: 회의록 카드(머리·미리보기)에 서기 이름 없음', !!headRow0 && txt(headRow0).indexOf('위하영') < 0, headRow0 ? txt(headRow0).slice(0, 120) : null);
+    ok('주일: 회의록 카드에 불릿 점 없음', !!meetBox && txt(meetBox).indexOf('•') < 0, meetBox ? txt(meetBox).slice(0, 120) : null);
+    const pv = meetBox ? meetBox.querySelector('.ch-meet-pv') : null;
+    ok('주일: 회의록은 적은 내용 그대로 보임', !!pv && txt(pv).indexOf('이번 주 교사모임') >= 0, pv ? txt(pv) : null);
+    /* ⑤ 참석자: 그 날 교사 출석체크(출석·지각)에서 자동 */
+    const who = meetBox ? meetBox.querySelector('.ch-meet-who') : null;
+    ok('주일: 회의록 참석자가 출석체크에서 자동 반영', !!who && txt(who).indexOf('2명') >= 0 && txt(who).indexOf('위하영') >= 0 && txt(who).indexOf('손탁안(지각)') >= 0, who ? txt(who) : null);
+    ok('주일: 결석 표시된 교사는 참석자에 없음', !!who && txt(who).indexOf('최성영') < 0, who ? txt(who) : null);
     const headRow = meetBox ? meetBox.querySelector('.ch-meet-hd') : null;
     const bodyEl = meetBox ? meetBox.querySelector('.ch-meet-body') : null;
     ok('주일: 회의록 본문은 처음엔 숨김', !!bodyEl && /display:\s*none/.test(bodyEl.getAttribute('style') || ''), bodyEl && bodyEl.getAttribute('style'));
-    if (headRow) { headRow.click(); await tick(40); }
+    if (headRow) { headRow.click(); await tick(60); }
     ok('주일: 누르면 본문이 펼쳐진다', !!bodyEl && !/display:\s*none/.test(bodyEl.getAttribute('style') || ''), bodyEl && bodyEl.getAttribute('style'));
+    ok('주일: 펼치면 미리보기는 접힌다', !!pv && /display:\s*none/.test(pv.getAttribute('style') || ''), pv && pv.getAttribute('style'));
+  }
+
+  /* --- 2-6b) 공과표 편집: 표 저장·취소 버튼 + 취소하면 아무것도 쓰지 않는다 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    w.eval(read('grid.js')); w.eval(read('weekly.js'));
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', dept: '초등부', tid: 'tmx1' };
+    w.CH.weeklyView(body, owner, 'elem');
+    await tick(220);
+    const eb = Array.from(body.querySelectorAll('.ch-wkbar button')).find((b) => txt(b).indexOf('수정하기') >= 0);
+    eb.click(); await tick(200);
+    const curBtns = Array.from(body.querySelectorAll('.ch-cur .ch-form button')).map(txt);
+    ok('공과표: 편집 표에 저장·취소 버튼', curBtns.indexOf('저장') >= 0 && curBtns.indexOf('취소') >= 0, curBtns);
+    ok('공과표: 편집 표는 연도·행 추가 포함', curBtns.some((t) => t.indexOf('줄 추가') >= 0) && !!body.querySelector('.ch-cur .ch-form input[type=number]'), curBtns);
+    const writes0 = w.__calls.filter((c) => c.m !== 'GET').length;
+    const cn = Array.from(body.querySelectorAll('.ch-cur .ch-form button')).find((b) => txt(b) === '취소');
+    cn.click(); await tick(200);
+    ok('공과표: 취소하면 DB에 쓰지 않고 닫힌다', w.__calls.filter((c) => c.m !== 'GET').length === writes0 && !body.querySelector('.ch-cur'), body ? 'ok' : null);
+    ok('공과표: 편집을 닫으면 상단에 다시 수정하기', !!Array.from(body.querySelectorAll('.ch-wkbar button')).find((b) => txt(b).indexOf('수정하기') >= 0), Array.from(body.querySelectorAll('.ch-wkbar button')).map(txt));
+  }
+
+  /* --- 2-7) 고유번호(tid·cid)는 화면에 보이지 않는다 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    w.eval(read('grid.js'));
+    w.eval(read('weekly.js'));
+    const t3 = { key: 'u_t3', name: '위하영', role: 'teacher', scope: 'class', tid: 'te3', dept: '초등부', perms: { elem: 'edit', teacher: 'edit' } };
+    const b1 = w.document.createElement('div'); w.document.body.appendChild(b1);
+    w.CH.teachersView(b1, t3, 'elem');
+    await tick(200);
+    btn(b1, '교사 현황').click(); await tick(120);
+    const tTxt = txt(b1);
+    ok('고유번호: 교사 카드에 tid(te3·tk2) 없음', tTxt.indexOf('te3') < 0 && tTxt.indexOf('tk2') < 0 && tTxt.indexOf('tmx1') < 0, tTxt.slice(0, 200));
+    ok('고유번호: 교사 이름은 그대로 보임', tTxt.indexOf('위하영') >= 0, tTxt.slice(0, 120));
+    const b2 = w.document.createElement('div'); w.document.body.appendChild(b2);
+    w.CH.membersView(b2, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' });
+    await tick(200);
+    const mTxt = txt(b2);
+    ok('고유번호: 관리자 화면에 tid 없음', mTxt.indexOf('te3') < 0 && mTxt.indexOf('tk2') < 0, mTxt.slice(0, 200));
+    const b3 = w.document.createElement('div'); w.document.body.appendChild(b3);
+    w.CH.classesView(b3, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' });
+    await tick(200);
+    const cTxt = txt(b3);
+    ok('고유번호: 반 관리에 cid·tid 없음', cTxt.indexOf('c1') < 0 && cTxt.indexOf('te3') < 0, cTxt.slice(0, 160));
   }
 
   const pass = results.filter((r) => r.pass).length;

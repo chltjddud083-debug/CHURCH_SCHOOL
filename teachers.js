@@ -669,7 +669,7 @@
           var clsNames = C.cls ? C.cls.teacherCids(classes, t).map(function (cid) { return C.cls.nameOf(classes, cid); }).filter(Boolean) : [];
           if (clsNames.length) clsNames.forEach(function (n) { meta.appendChild(el('span', '', n, 'ch-tchr-gr')); });
           else if (t.grade) meta.appendChild(el('span', '', t.grade, 'ch-tchr-gr'));
-          meta.appendChild(el('span', '', id, 'ch-tchr-tid'));
+          /* 고유번호(tk1·te3)는 화면에 쓰지 않는다 — 내부 데이터 키·연결 관리용 */
           head.appendChild(meta);
           if (canManage) {
             var act = el('div', '', undefined, 'ch-tchr-acts');

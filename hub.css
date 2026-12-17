@@ -1032,3 +1032,30 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   .ch-wkbar .tb-date { flex: 1 1 96px; max-width: none !important; min-width: 0; }
 }
 /* (주일 상단 줄은 '이번 주로·날짜'와 '수정하기' 두 줄 — 날짜 입력과 편집 버튼을 한 줄에 밀어 넣으면 터치가 어려워 그대로 둔다) */
+
+/* ===== 주일 상단: 「이번 주로 · 날짜」 한 줄 맨 오른쪽 끝에 「수정하기」 (390 포함 한 줄) ===== */
+.ch-wrap .ch-wkbar { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.ch-wrap .ch-wkbar .wr1, .ch-wrap .ch-wkbar .wr2 { display: contents; }
+.ch-wrap .ch-wkbar .grow { display: none; }
+.ch-wrap .ch-wkbar .tb-date { flex: 1 1 0%; width: auto; min-width: 0; max-width: 170px; height: 33px; padding: 0 6px; margin: 0; font-size: 13px; }
+.ch-wrap .ch-wkbar .eb-slot { display: inline-flex; flex: 0 0 auto; gap: 4px; margin-left: auto; align-items: center; }
+.ch-wrap .ch-wkbar .eb-slot .ch-btn { width: auto !important; flex: 0 0 auto; }
+.ch-wrap .ch-wkbar .wr2 > .ch-btn { flex: 0 0 auto; width: auto; margin-left: auto; }
+.ch-wrap .ch-wkbar .ch-btn { height: 33px; min-height: 33px; white-space: nowrap; }
+@media (max-width: 640px) {
+  .ch-wrap .ch-wkbar { gap: 4px; }
+  .ch-wrap .ch-wkbar .tb-date { max-width: none; flex: 1 1 0%; height: 32px; font-size: 12.5px; }
+  .ch-wrap .ch-wkbar .ch-btn { height: 32px; min-height: 32px; padding: 0 7px !important; font-size: 12px !important; }
+  .ch-wrap .ch-wkbar .eb-slot { gap: 3px; }
+}
+
+/* ===== 담당자표(공과표): 기본 화면에는 없고, 편집할 때만 펼친다 ===== */
+.ch-cur .ch-curform { margin: 0; padding: 0; border: 0; background: transparent; }
+.ch-cur .ch-curform > .ch-flabel { margin-top: 0; }
+
+/* ===== 교사모임 회의록 카드: 점·서기 이름 없이 적은 내용 그대로, 길면 접고 누르면 펼침 ===== */
+.ch-meet-who { font-size: 12px; font-weight: 700; color: #1d4ed8; margin-top: 2px; }
+.ch-meet-hd { display: flex; align-items: flex-start; gap: 6px; cursor: pointer; padding: 2px 0; }
+.ch-meet-pv { flex: 1; min-width: 0; white-space: pre-wrap; font-size: 13px; line-height: 1.5; color: #1e293b; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ch-meet-xi { flex: 0 0 auto; margin-left: auto; font-size: 12px; color: #1d4ed8; line-height: 1.5; }
+.ch-meet-body { display: none; margin-top: 6px; font-size: 13.5px; line-height: 1.55; color: #1e293b; white-space: pre-wrap; }

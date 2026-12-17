@@ -671,7 +671,6 @@
     wr1.appendChild(jump);
     wr1.appendChild(el('span', '', undefined, 'grow'));
     var ebSlot = null, ebBtn = null;
-    function closeForm() { formBox.textContent = ''; }
     if (canEdit) {
       var eb = el('button', '', '✏️ 수정하기', 'ch-btn primary'); eb.type = 'button';
       ebBtn = eb; eb.onclick = startEdit;
@@ -689,9 +688,7 @@
       wr2.appendChild(lb);
     }
     body.appendChild(bar);
-    var formBox = el('div');
     var view = el('div', '', '불러오는 중...');
-    body.appendChild(formBox);
     body.appendChild(view);
 
     var sx = null, sy = null;
@@ -710,8 +707,7 @@
     }
     /* 공과표 + 기능 담당자표 + 암송을 한 표로: 엑셀에서 복사해 붙여넣거나 칸을 직접 고침 */
     function tableForm(year) {
-      closeForm();
-      var f = el('div', '', undefined, 'ch-form');
+      var f = el('div', '', undefined, 'ch-form ch-curform');
       f.appendChild(el('label', '', '📋 ' + D.name + ' 공과·담당자표', 'ch-flabel'));
       var cols = ['날짜', '과', '공과 주제'].concat(D.roles.map(function (r) { return r + ' 담당'; }), ['찬율 제목', '찬율 링크', D.songCol, D.songUrlCol, '암송 말씀'], D.noMonth ? [] : ['월암송']);
       /* 표 맨 끝에 교사공과 영상 링크 칸.
@@ -762,15 +758,17 @@
         inp.addEventListener('input', sync); sync();
       });
       var yr = el('input', 'max-width:110px;', undefined, 'ch-input'); yr.type = 'number'; yr.value = year;
-      yr.onchange = function () { var y = parseInt(yr.value, 10); if (y > 2000 && y < 2200 && confirm('연도를 바꾸면 입력 중인 표가 ' + y + '년 표로 바뀝니다. 계속할까요?')) tableForm(y); else yr.value = year; };
+      yr.onchange = function () { var y = parseInt(yr.value, 10); if (y > 2000 && y < 2200 && confirm('연도를 바꾸면 입력 중인 표가 ' + y + '년 표로 바뀝니다. 계속할까요?')) { curForm = null; curGrid = null; curYear = y; render(); } else yr.value = year; };
       var act = el('div', 'margin-top:8px;', undefined, 'ch-actions');
       act.appendChild(g.add);
       act.appendChild(el('span', 'align-self:center;font-size:13px;', '연도'));
       act.appendChild(yr);
       var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button';
-      var cn = el('button', '', '닫기', 'ch-btn'); cn.type = 'button';
-      cn.onclick = closeForm;
-      sv.onclick = function () {
+      var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button';
+      cn.onclick = function () { editing = null; setEditBar(false); render(); };
+      sv.onclick = function () { saveEdit(sv, true); };
+      /* 표에서 읽은 값을 모아 두었다가 saveEdit 이 본문 수정분과 함께 한 번에 저장한다 */
+      function collectTable() {
         var cp = {}, wp = {}, n = 0, nr = D.roles.length, nowT = Date.now();
         function put(map, path, v, had) { if (v) map[path] = v; else if (had) map[path] = null; }
         g.rows().forEach(function (r) {
@@ -803,26 +801,30 @@
           if (r.slice(3).some(Boolean) || w.updatedAt) { wp[mk + '/sunday'] = sk; wp[mk + '/updatedAt'] = nowT; wp[mk + '/updatedBy'] = user.name; }
           n++;
         });
-        if (!n) { alert('인식된 줄이 없습니다. 날짜 칸에 1/5 또는 2027-01-03 형식으로 입력해 주세요.'); return; }
-        if (!confirm(n + '주 분량을 저장할까요?')) return;
-        sv.disabled = true;
-        function patch(url, body) {
-          return Object.keys(body).length ? fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-            .then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); }) : Promise.resolve();
-        }
-        Promise.all([patch(C.FB + '/church_curriculum.json', cp), patch(C.FB + '/' + PATH + '.json', wp)])
-          .then(function () { closeForm(); load(); alert(n + '주 저장 완료'); })
-          .catch(function (e) { alert('저장 실패: ' + e.message); sv.disabled = false; });
-      };
+        return { cp: cp, wp: wp, n: n };
+      }
       act.appendChild(sv); act.appendChild(cn);
       f.appendChild(act);
-      formBox.appendChild(f);
+      /* 표를 실제로 고쳤을 때만 저장에 싣는다 (본문만 고쳐도 해마다 표를 통째로 다시 쓰지 않게) */
+      f.addEventListener('input', function () { curTouched = true; });
+      f.addEventListener('change', function () { curTouched = true; });
+      curForm = f; curFormYear = year; curGrid = g; curCollect = collectTable;
+      return f;
     }
     function load() {
       fetch(C.FB + '/church_curriculum.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) { curr = d || {}; render(); }).catch(function () {});
       fetch(C.FB + '/' + SHARE_FMT_PATH + '.json?_=' + Date.now(), { cache: 'no-store' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) { shareFmt = (d && typeof d === 'object') ? d : {}; })
+        .catch(function () {});
+      /* 교사모임 참석자: 그 날 출석체크와 교사 이름 — 읽기 규칙이 막혀도 화면은 그대로 뜬다 */
+      fetch(C.FB + '/church_teacher_att.json?_=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) { tAtt = (d && typeof d === 'object') ? d : {}; render(); })
+        .catch(function () {});
+      fetch(C.FB + '/church_teachers.json?_=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) { tNames = (d && typeof d === 'object') ? d : {}; render(); })
         .catch(function () {});
       req('', 'GET').then(function (d) { data = d || {}; render(); })
         .catch(function (e) { view.textContent = '불러오기 실패: ' + e.message; });
@@ -853,6 +855,34 @@
     }
 
     var editing = null, meetEd = null;
+    /* 공과표 편집기는 편집 중에만 화면에 붙는다 — 다른 칸을 고쳐 다시 그려도 적어 둔 표가 날아가지 않게 노드를 그대로 들고 있는다 */
+    var curForm = null, curFormYear = 0, curGrid = null, curCollect = null, curYear = 0, curTouched = false;
+    /* ---------- 교사모임 참석자: 그 날 교사 출석체크(church_teacher_att)에서 읽는다 ---------- */
+    var tAtt = {}, tNames = {};
+    function attendees(d) {
+      var row = tAtt[d] || {}, a = [], l = [];
+      Object.keys(row || {}).forEach(function (tid) {
+        var v = row[tid], nm = (tNames[tid] && tNames[tid].name) ? String(tNames[tid].name) : '';
+        if (!nm) return;
+        if (v === 'p' || v === true) a.push(nm);
+        else if (v === 'l') l.push(nm);
+      });
+      a.sort(); l.sort();
+      return a.concat(l.map(function (n) { return n + '(지각)'; }));
+    }
+    /* 회의록 미리보기: 적은 그대로. 줄 앞의 불릿 점만 떼고 보여 준다 */
+    function previewText(raw, rich) {
+      var t = plain(raw);
+      if (!String(t).trim() && rich) { var tmp = document.createElement('div'); tmp.innerHTML = sanitize(rich); t = tmp.textContent || ''; }
+      return String(t).replace(/^[\s•·▪◦*\-–—]+/gm, '').trim();
+    }
+    function toggleMeet(hd, pv, body, xi) {
+      var open = body.style.display !== 'none';
+      body.style.display = open ? 'none' : 'block';
+      pv.style.display = open ? '' : 'none';
+      xi.textContent = open ? '▾' : '▴';
+      hd.setAttribute('aria-expanded', open ? 'false' : 'true');
+    }
     function verseOf(r) { r = r || {}; return r.verse ? (r.verseText ? r.verse + ' ' + r.verseText : r.verse) : (r.verseText || ''); }
     function monthVerseOf(k) {
       var sd = parse(addDays(k, 6));
@@ -876,33 +906,37 @@
       });
       var isElem = div === 'elem';
       editing = { key: viewKey, topic: withLessonNo(w.topic || keepDef(cr[div], ls[div]), cr.no || ls.no || lessonNoFor(sk)), hymn: keepDef(w.hymn, isElem ? ls.hymn : ''), hymnUrl: keepDef(w.hymnUrl, isElem ? ls.hymnUrl : ''), song: keepDef(w.song, isElem ? ls.song : ''), songUrl: keepDef(w.songUrl, isElem ? ls.songUrl : ''), monthVerse: monthVerseOf(viewKey), staff: staff, verses: vs, origVerses: JSON.parse(JSON.stringify(vs)) };
+      /* 고치지 않은 칸은 저장하지 않는다(공과표에서 받은 값을 덮지 않게) — 처음 값을 따로 들고 있는다 */
+      editing.orig = { topic: editing.topic, hymn: editing.hymn, hymnUrl: editing.hymnUrl, song: editing.song, songUrl: editing.songUrl, monthVerse: editing.monthVerse, staff: JSON.parse(JSON.stringify(staff)) };
       setEditBar(true); render();
     }
     function setEditBar(on) {
       if (!ebSlot || !ebBtn) return;
       ebSlot.textContent = '';
-      if (!on) { ebSlot.appendChild(ebBtn); return; }
+      if (!on) { curForm = null; curGrid = null; curYear = 0; curTouched = false; ebSlot.appendChild(ebBtn); return; }
       var ok = el('button', '', '수정완료', 'ch-btn primary'); ok.type = 'button';
       var no = el('button', '', '취소', 'ch-btn'); no.type = 'button';
       no.onclick = function () { editing = null; setEditBar(false); render(); };
       ok.onclick = function () { saveEdit(ok); };
       ebSlot.appendChild(ok); ebSlot.appendChild(no);
     }
-    function saveEdit(ok) {
-      var e = editing, k = e.key, w = data[k] || {}, sk = addDays(k, 6), nowT = Date.now(), body = {};
+    function saveEdit(ok, forceAll) {
+      var e = editing; if (!e) return;
+      var k = e.key, w = data[k] || {}, sk = addDays(k, 6), nowT = Date.now(), body = {};
       var cr = curr[sk] || {}, ls = lessonFor(sk) || {}, def = withLessonNo(keepDef(cr[div], ls[div]), cr.no || ls.no || lessonNoFor(sk));
+      var og = e.orig || {};
       function put(path, v, had) { if (v) body[path] = v; else if (had) body[path] = null; }
       var defHymn = div === 'elem' ? (ls.hymn || '') : '', defHymnUrl = div === 'elem' ? (ls.hymnUrl || '') : '';
       var defSong = div === 'elem' ? (ls.song || '') : '', defSongUrl = div === 'elem' ? (ls.songUrl || '') : '';
-      /* 기본값과 같으면 저장하지 않고, 예전에 남은 값은 지움 */
-      put(k + '/topic', e.topic.trim() === def ? '' : e.topic.trim(), w.topic);
-      put(k + '/hymn', e.hymn.trim() === defHymn ? '' : e.hymn.trim(), w.hymn);
-      put(k + '/hymnUrl', e.hymnUrl.trim() === defHymnUrl ? '' : e.hymnUrl.trim(), w.hymnUrl);
-      put(k + '/song', e.song.trim() === defSong ? '' : e.song.trim(), w.song);
-      put(k + '/songUrl', e.songUrl.trim() === defSongUrl ? '' : e.songUrl.trim(), w.songUrl);
-      if (!D.noMonth) put(k + '/monthVerse', e.monthVerse.trim() === monthVerseOf(k).trim() ? '' : e.monthVerse.trim(), w.monthVerse);
+      /* 기본값과 같으면 저장하지 않고, 예전에 남은 값은 지움 (고치지 않은 칸은 공과표 값을 덮지 않도록 건드리지 않는다) */
+      if (e.topic !== og.topic) put(k + '/topic', e.topic.trim() === def ? '' : e.topic.trim(), w.topic);
+      if (e.hymn !== og.hymn) put(k + '/hymn', e.hymn.trim() === defHymn ? '' : e.hymn.trim(), w.hymn);
+      if (e.hymnUrl !== og.hymnUrl) put(k + '/hymnUrl', e.hymnUrl.trim() === defHymnUrl ? '' : e.hymnUrl.trim(), w.hymnUrl);
+      if (e.song !== og.song) put(k + '/song', e.song.trim() === defSong ? '' : e.song.trim(), w.song);
+      if (e.songUrl !== og.songUrl) put(k + '/songUrl', e.songUrl.trim() === defSongUrl ? '' : e.songUrl.trim(), w.songUrl);
+      if (!D.noMonth && e.monthVerse !== og.monthVerse) put(k + '/monthVerse', e.monthVerse.trim() === monthVerseOf(k).trim() ? '' : e.monthVerse.trim(), w.monthVerse);
       var staff = e.staff.filter(function (r) { return r.role.trim() && r.name.trim(); }).map(function (r) { return { role: r.role.trim(), name: r.name.trim() }; });
-      put(k + '/staff', staff.length ? staff : null, w.staff && w.staff.length);
+      if (JSON.stringify(staff) !== JSON.stringify(og.staff || [])) put(k + '/staff', staff.length ? staff : null, w.staff && w.staff.length);
       body[k + '/sunday'] = sk; body[k + '/updatedAt'] = nowT; body[k + '/updatedBy'] = user.name;
       [-7, 0, 7].forEach(function (d) {
         var wk = addDays(k, d), t = e.verses[d].trim();
@@ -912,9 +946,18 @@
         body[wk + '/verse'] = null; body[wk + '/verseText'] = t || null;
         body[wk + '/sunday'] = addDays(wk, 6); body[wk + '/updatedAt'] = nowT; body[wk + '/updatedBy'] = user.name;
       });
+      /* 편집 중에 펼쳐 둔 공과표도 같이 저장한다 (표를 고치고 위에「수정완료」를 눌러도 빠지지 않게) */
+      var tb = (forceAll || curTouched) && curCollect ? curCollect() : null;
+      if (tb && !tb.n) { alert('인식된 줄이 없습니다. 날짜 칸에 1/5 또는 2027-01-03 형식으로 입력해 주세요.'); return; }
+      if (tb && !confirm(tb.n + '주 분량의 공과표를 함께 저장할까요?')) return;
+      var bodyAll = Object.assign({}, tb ? tb.wp : {}, body);
+      function patch(url, b) {
+        return Object.keys(b).length ? fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
+          .then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); }) : Promise.resolve();
+      }
       ok.disabled = true;
-      fetch(C.FB + '/' + PATH + '.json', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-        .then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); editing = null; setEditBar(false); load(); })
+      Promise.all([patch(C.FB + '/' + PATH + '.json', bodyAll), patch(C.FB + '/church_curriculum.json', tb ? tb.cp : {})])
+        .then(function () { editing = null; curCollect = null; setEditBar(false); load(); if (tb) alert(tb.n + '주 저장 완료'); })
         .catch(function (er) { ok.disabled = false; alert('저장 실패: ' + er.message); });
     }
     function inp(v, set, multi, big) {
@@ -1009,30 +1052,33 @@
       if (parse(addDays(viewKey, 13)).getMonth() !== sd.getMonth()) { var bd = el('span', 'margin-left:8px;padding:2px 10px;border-radius:999px;background:#f59e0b;color:#fff;font-size:12px;font-weight:700;', '🎤 월암송 발표날'); mb.firstChild.appendChild(bd); }
       if (ed) mb.appendChild(inp(ed.monthVerse, function (v) { ed.monthVerse = v; }, 4)); else val(mb, monthVerseOf(viewKey));
       view.appendChild(mb); }
-      /* 📋 공과·담당자표 — 평소에는 읽기만. 「수정하기」를 누르면 그 자리에 편집 표가 펼쳐진다 */
-      view.appendChild(curricBlock());
+      /* 📋 공과·담당자표 — 기본 화면에는 두지 않는다. 「수정하기」를 눌러 편집할 때만 표가 펼쳐지고, 저장·취소하면 다시 사라진다 */
+      if (ed) view.appendChild(curricEditBlock());
       view.appendChild(el('div', 'margin:12px 0 4px;', '👩‍🏫 교사모임', 'ch-h2'));
       var mg = el('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:10px;');
       if (meetEd && meetEd.key !== viewKey) meetEd = null;
       /* 교사모임: 수요 교사모임은 그 주일의 전주 수요일(일요일 4일 전), 주일 교사모임은 그 주일 — 수요가 위, 주일이 아래
          서기가 쓴 회의록은 접힌 카드로 보이고, 누르면 펼쳐 읽는다. 수정은 서기·관리자만 */
       [['meetWed', 2, '수', '수요 교사모임'], ['meetSun', 6, '일', '주일 교사모임']].forEach(function (m) {
-        var md = parse(addDays(viewKey, m[1])), fld = m[0];
-        var mbx = box(m[3] + ' · ' + (md.getMonth() + 1) + '/' + md.getDate() + '(' + m[2] + ')');
+        var md = parse(addDays(viewKey, m[1])), fld = m[0], dk = fmt(md);
+        var mbx = box(m[3] + ' ' + (md.getMonth() + 1) + '/' + md.getDate() + '(' + m[2] + ')');
         var raw = String(w[fld] || ''), rich = String(w[fld + 'Html'] || ''), clerk = String(w[fld + 'By'] || '');
         var on = meetEd && meetEd.f === fld;
+        /* 그 날 교사 출석체크(church_teacher_att)에서 실제로 참석한 교사를 읽어 표시만 한다 — 회의록 본문은 건드리지 않는다 */
+        var who = attendees(dk);
+        if (who.length) mbx.appendChild(el('div', '', '👥 참석 ' + who.length + '명: ' + who.join(', '), 'ch-meet-who'));
         if (on) {
           mbx.appendChild(meetEditor(fld, w, raw, rich));
         } else if (raw || rich) {
-          var sum = String(raw || '').replace(/\n+/g, ' ').trim().slice(0, 48);
-          var hd = el('div', 'display:flex;gap:6px;align-items:baseline;cursor:pointer;padding:2px 0;', undefined, 'ch-meet-hd');
-          hd.appendChild(el('b', 'flex:0 0 auto;font-size:13px;', (md.getMonth() + 1) + '/' + md.getDate()));
-          if (clerk) hd.appendChild(el('span', 'flex:0 0 auto;font-size:11.5px;color:#64748b;', clerk));
-          hd.appendChild(el('span', 'flex:1;min-width:0;font-size:12px;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', sum || '내용 보기'));
-          hd.appendChild(el('span', 'flex:0 0 auto;font-size:12px;color:#1d4ed8;', '▾'));
+          /* 적은 내용 그대로 보여 주되 길면 접어 두고, 누르면 전체가 펼쳐진다 (날짜·서기 이름은 쓰지 않는다) */
+          var hd = el('div', '', undefined, 'ch-meet-hd');
+          var pv = el('div', '', undefined, 'ch-meet-pv');
+          pv.textContent = previewText(raw, rich);
           var body = el('div', 'display:none;margin-top:6px;font-size:13.5px;line-height:1.55;color:#1e293b;', undefined, 'ch-meet-body');
           richBody(body, rich, raw);
-          hd.onclick = function () { body.style.display = body.style.display === 'none' ? 'block' : 'none'; };
+          var xi = el('span', '', '▾', 'ch-meet-xi');
+          hd.appendChild(pv); hd.appendChild(xi);
+          hd.onclick = function () { toggleMeet(hd, pv, body, xi); };
           mbx.appendChild(hd); mbx.appendChild(body);
         } else {
           mbx.appendChild(el('div', 'font-size:12.5px;color:#94a3b8;', '아직 없음'));
@@ -1047,8 +1093,6 @@
             var eb = el('button', '', '수정하기', 'ch-btn sm'); eb.type = 'button';
             eb.onclick = function () { meetEd = { key: viewKey, f: fld, t: raw }; render(); };
             ar.appendChild(eb);
-          } else {
-            ar.appendChild(el('span', 'font-size:12px;color:#94a3b8;', '✍️ ' + clerk));
           }
         }
         mbx.appendChild(ar); mg.appendChild(mbx);
@@ -1056,40 +1100,12 @@
       view.appendChild(mg);
     }
     /* ---------- 공과표(읽기) ---------- */
-    function curricBlock() {
-      var y = parse(addDays(viewKey, 6)).getFullYear();
+    /* ---------- 공과표 수정: 편집 중에만 펼친다 (기본 화면에는 표가 없다) ---------- */
+    function curricEditBlock() {
+      var y = curYear || parse(addDays(viewKey, 6)).getFullYear();
       var bx = el('div', '', undefined, 'ch-wk ch-cur');
-      var h = el('div', 'display:flex;align-items:center;gap:6px;margin-bottom:2px;');
-      h.appendChild(el('div', 'flex:1;min-width:0;font-weight:700;font-size:13.5px;', '📋 ' + D.name + ' 공과·담당자표'));
-      if (canEdit) {
-        var eb = el('button', '', '수정하기', 'ch-btn sm'); eb.type = 'button';
-        eb.onclick = function () { tableForm(y); };
-        h.appendChild(eb);
-      }
-      bx.appendChild(h);
-      var wrap = el('div', 'overflow-x:auto;-webkit-overflow-scrolling:touch;');
-      var t = document.createElement('table');
-      t.className = 'ch-curtbl';
-      var hr = document.createElement('tr');
-      ['주일', '과·주제', '담당', '암송'].forEach(function (x) { hr.appendChild(el('th', '', x)); });
-      t.appendChild(hr);
-      var base = addDays(viewKey, 6);
-      [0, 1, 2].forEach(function (i) {
-        var sd = addDays(base, 7 * i), mk = addDays(sd, -6), ww = data[mk] || {}, c = curr[sd] || {}, ls = lessonFor(sd) || {};
-        var no = c.no || ls.no || lessonNoFor(sd);
-        var title = withLessonNo(keepDef(c[div], ls[div]), no);
-        var st = (ww.staff || []).filter(function (x) { return x && x.name; }).map(function (x) { return x.role + ' ' + x.name; }).join(' · ');
-        var vs = ww.verse || (ls.verse || '');
-        var d = parse(sd), tr = document.createElement('tr');
-        if (i === 0) tr.className = 'now';
-        tr.appendChild(el('td', 'white-space:nowrap;font-weight:700;', (d.getMonth() + 1) + '/' + d.getDate()));
-        tr.appendChild(el('td', 'white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis;', title || '–'));
-        tr.appendChild(el('td', 'white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis;', st || '–'));
-        tr.appendChild(el('td', 'white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis;', vs || '–'));
-        t.appendChild(tr);
-      });
-      wrap.appendChild(t);
-      bx.appendChild(wrap);
+      if (!curForm || curFormYear !== y) { curForm = null; curCollect = null; tableForm(y); }
+      bx.appendChild(curForm);
       return bx;
     }
     /* ---------- 교사모임 서기: 자유 서술 그대로 + 항목 추가 · 교재 참조 · 지난주 불러오기 · 자동 임시 저장 ---------- */
@@ -1596,6 +1612,6 @@
     C._weeklyShare = doShare;
     C.weeklyShareInfo = buildShareInfo;
     load();
-    C.watch(view, [PATH, 'church_curriculum', SHARE_FMT_PATH], load, function () { return !!(formBox.firstChild || editing || meetEd || shareOv); });
+    C.watch(view, [PATH, 'church_curriculum', SHARE_FMT_PATH, 'church_teacher_att', 'church_teachers'], load, function () { return !!(editing || meetEd || shareOv); });
   };
 })();
