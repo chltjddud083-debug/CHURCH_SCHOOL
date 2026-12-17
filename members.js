@@ -10,6 +10,7 @@
     body.appendChild(el('div', 'font-weight:700;color:#334155;margin-bottom:6px;', '회원 목록 및 권한 부여'));
     body.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:10px;', '수정 권한을 주일 교회학교 / 행사관리 / 학생관리 / 교사 출석체크 / 교회학교 회계(부서별) 5가지로 나눠 지정합니다. 기능 권한이 "보기만"이면 열람만 가능합니다. 회계는 "접근 불가"면 들어갈 수 없고, "보기"는 열람만, "수정 가능"은 수정까지 가능합니다. 변경은 즉시 저장됩니다.'));
     body.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:10px;', '부서(유치부·초등부)를 바꾸면 그 회원의 다음 화면부터 바뀐 부서 기준으로 열리고, 부서별 공지는 바뀐 부서 것만 보입니다.'));
+    body.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:10px;', '달란트 학년: 학생관리 「달란트 지급」을 그 학년 학생까지 수정할 수 있게 합니다. (담당 교사로 이름이 적힌 학생은 학년과 상관없이 수정 가능 · 비우면 권한 없음)'));
     var bk = el('div', 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;');
     var bb = el('button', '', '💾 전체 데이터 백업 다운로드', 'ch-btn primary'); bb.type = 'button';
     var bs = el('span', 'font-size:12.5px;color:#64748b;', '모든 데이터를 JSON 파일 하나로 저장합니다 (비밀번호 정보 제외, 회계 사진 제외).');
@@ -89,6 +90,83 @@
         });
       }).catch(function () {});
     }
+    /* ---------- 달란트 관리 학년 (관리자가 교사별로 허용 학년을 지정) ---------- */
+    var GRADES_CACHE = null;
+    function loadGrades() {
+      if (GRADES_CACHE) return Promise.resolve(GRADES_CACHE);
+      return Promise.all(['church_stu_elem', 'church_stu_kinder'].map(function (p) {
+        return fetch(C.FB + '/' + p + '.json?_=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+      })).then(function (rs) {
+        var o = {};
+        rs.forEach(function (d) { Object.keys(d || {}).forEach(function (k) { var g = String((d[k] || {}).grade || '').trim(); if (g) o[g] = 1; }); });
+        var out = Object.keys(o).sort(function (a, b) { return a.localeCompare(b, 'ko', { numeric: true }); });
+        if (!out.length) out = ['1학년', '2학년', '3학년', '4학년', '5학년', '6학년'];
+        GRADES_CACHE = out; return out;
+      });
+    }
+    /* 체크 상자 팝업 — 전체 학년 / 학년별 다중 선택 */
+    function openTalentPicker(name, grades, cur, done) {
+      var ov = el('div', 'position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:100050;display:flex;align-items:center;justify-content:center;padding:12px;');
+      var bx = el('div', 'background:#fff;border-radius:14px;max-width:430px;width:100%;max-height:88vh;overflow:auto;padding:14px;box-sizing:border-box;');
+      ov.appendChild(bx);
+      bx.appendChild(el('div', 'font-weight:800;font-size:16px;color:#1e293b;margin-bottom:2px;', name + ' · 달란트 관리 학년'));
+      bx.appendChild(el('div', 'font-size:12px;color:#64748b;line-height:1.45;margin-bottom:8px;white-space:pre-line;',
+        '체크한 학년 학생은 이 교사가 달란트를 지급·수정할 수 있습니다.\n담당 교사로 이름이 적힌 학생은 학년과 상관없이 항상 수정할 수 있습니다.'));
+      var boxes = [], one = [];
+      function row(label, key) {
+        var lab = el('label', 'display:flex;align-items:center;gap:8px;padding:7px 8px;border:1px solid #e2e8f0;border-radius:9px;margin-bottom:5px;cursor:pointer;font-size:14px;color:#1e293b;');
+        var cb = document.createElement('input'); cb.type = 'checkbox'; cb.style.cssText = 'width:18px;height:18px;margin:0;flex:0 0 auto;';
+        cb.checked = cur.indexOf(key) >= 0;
+        cb.onchange = function () { sync(); };
+        lab.appendChild(cb); lab.appendChild(el('span', 'flex:1;', label));
+        bx.appendChild(lab); cb._k = key; return cb;
+      }
+      var allCb = row('전체 학년 (모든 학년)', '*');
+      grades.forEach(function (g) { one.push({ cb: row(g, g), g: g }); });
+      boxes = one;
+      function sync() {
+        if (allCb.checked) { one.forEach(function (x) { x.cb.checked = true; x.cb.disabled = true; }); }
+        else { one.forEach(function (x) { x.cb.disabled = false; }); }
+      }
+      sync();
+      var act = el('div', 'display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;');
+      var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button'; sv.style.flex = '1 1 auto';
+      sv.onclick = function () {
+        var next = allCb.checked ? ['*'] : one.filter(function (x) { return x.cb.checked; }).map(function (x) { return x.g; });
+        ov.remove(); done(next);
+      };
+      var no = el('button', '', '권한 없음', 'ch-btn'); no.type = 'button';
+      no.onclick = function () { ov.remove(); done([]); };
+      var cl = el('button', '', '취소', 'ch-btn'); cl.type = 'button'; cl.onclick = function () { ov.remove(); };
+      act.appendChild(sv); act.appendChild(no); act.appendChild(cl); bx.appendChild(act);
+      ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+      document.body.appendChild(ov);
+    }
+    /* 표의 「달란트 학년」 칸 */
+    function talentCell(k, r) {
+      var arr = (r.talentGrades || []).slice();
+      var b = el('button', '', undefined, 'ch-btn sm'); b.type = 'button'; b.style.whiteSpace = 'nowrap';
+      function label() {
+        if (!arr.length) return '권한 없음';
+        if (arr.indexOf('*') >= 0) return '전체 학년';
+        return arr.join(', ');
+      }
+      function paint() { b.textContent = label() + ' ▾'; b.style.background = arr.length ? '#dcfce7' : '#fff'; }
+      paint();
+      b.title = '이 교사가 달란트를 지급·수정할 수 있는 학년';
+      b.onclick = function () {
+        loadGrades().then(function (gs) {
+          openTalentPicker(r.name || k, gs, arr, function (next) {
+            api('/' + k + '/talentGrades', 'PUT', next.length ? next : null).then(function () {
+              arr = next; r.talentGrades = next; paint();
+              if (k === me.key) setSession(k, { name: r.name, role: r.role, perms: r.perms, dept: r.dept, talentGrades: next });
+            }).catch(function (e) { alert('저장 실패: ' + e.message); });
+          });
+        });
+      };
+      return b;
+    }
     var list = el('div', '', '불러오는 중...');
     body.appendChild(list);
     /* 회원 부서 변경 — 유치부 / 초등부 / 중고등부. 저장하면 그 회원의 다음 화면부터 바뀐 부서 기준으로 동작한다. */
@@ -122,7 +200,7 @@
       var t = document.createElement('table');
       t.style.cssText = 'width:100%;border-collapse:collapse;font-size:13px;';
       var hr = document.createElement('tr');
-      ['이름', '부서', '가입일', '주일 교회학교', '행사관리', '학생관리', '교사 출석체크', '회계 유초등부', '회계 중고등부', '구분', '관리'].forEach(function (h) { hr.appendChild(el('th', 'border-bottom:2px solid #e2e8f0;padding:6px;text-align:left;white-space:nowrap;', h)); });
+      ['이름', '부서', '가입일', '주일 교회학교', '행사관리', '학생관리', '교사 출석체크', '회계 유초등부', '회계 중고등부', '달란트 학년', '구분', '관리'].forEach(function (h) { hr.appendChild(el('th', 'border-bottom:2px solid #e2e8f0;padding:6px;text-align:left;white-space:nowrap;', h)); });
       t.appendChild(hr);
       keys.forEach(function (k) {
         var r = all[k]; if (!r) return;
@@ -160,6 +238,7 @@
         }
         C.FEATS.forEach(function (ft) { td(featSel(ft[0])); });
         td(permSel('유초등부')); td(permSel('중고등부'));
+        td(talentCell(k, r));
         var rs = el('select', 'padding:4px;');
         [['user', '일반'], ['admin', '관리자']].forEach(function (v) { var o = document.createElement('option'); o.value = v[0]; o.textContent = v[1]; rs.appendChild(o); });
         rs.value = r.role === 'admin' ? 'admin' : 'user';

@@ -695,3 +695,76 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-share-acts { display: flex; gap: 8px; padding: 10px 14px 14px; }
 .ch-share-acts .ch-btn { flex: 1 1 0; min-width: 0; white-space: nowrap; }
 @media (max-width: 430px) { .ch-share-acts .ch-btn { padding: 6px 4px; font-size: 13px; } }
+/* ===== 달란트 현황: 합산 기간 접기/펼치기 ===== */
+.ch-rk-perbar { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ch-rk-perbar.open { margin-bottom: 6px; padding-bottom: 5px; border-bottom: 1px dashed #dbeafe; }
+.ch-rk-percur { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 700; color: #1e3a8a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-rk-perbar .ch-btn { flex: 0 0 auto; min-height: 30px; padding: 0 9px; font-size: 12.5px; white-space: nowrap; }
+.ch-rk-perbox.mini { padding: 7px 9px; }
+.ch-rk-perbox.mini .ch-rk-percur { font-size: 12.5px; }
+
+/* ===== 달란트 지급: 상세 팝업에서 넘어왔을 때 안내 줄 ===== */
+.ch-tal-jump { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 6px 9px; border-radius: 9px; background: #ecfdf5; border: 1px solid #6ee7b7; color: #065f46; font-size: 12.5px; font-weight: 600; line-height: 1.35; }
+.ch-tal-jump .ch-btn { flex: 0 0 auto; }
+
+/* ===== 달란트 표: 담당 교사가 아닌 학생은 잠금 ===== */
+.ch-tal tr.tal-lock td { background: #f8fafc; }
+.ch-tal tr.tal-lock td.nm { color: #94a3b8; }
+.ch-tal tr.tal-lock .aw, .ch-tal tr.tal-lock input { opacity: .5; }
+.ch-tal tr.hit td { background: #fff7cc !important; transition: background .4s; }
+.ch-tal tr.hit td.nm { background: #fde68a !important; color: #7c2d12; box-shadow: inset 3px 0 0 #f59e0b; }
+
+/* ===== 달란트 현황 상세 팝업: 날짜별 칸칸이 표 (달란트 지급과 같은 항목 열) ===== */
+.ch-tald-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid #e2e8f0; border-radius: 8px; }
+.ch-tal.ch-tal-d { table-layout: fixed; width: 100%; }
+.ch-tal-d th { background: #eaf2ff; white-space: normal; word-break: break-all; line-height: 1.15; font-size: 11.5px; overflow: hidden; }
+.ch-tal-d th.dth, .ch-tal-d td.ddt { width: 64px; text-align: left; padding-left: 4px; white-space: nowrap; }
+.ch-tal-d td.ddt b { font-weight: 700; color: #1e293b; font-size: 12px; }
+.ch-tal-d td.ddt .ddow { font-size: 10.5px; color: #64748b; margin-left: 1px; }
+.ch-tal-d td.ddt .dyr { font-style: normal; font-size: 10px; color: #94a3b8; }
+.ch-tal-d th.dnth, .ch-tal-d td.dnt { width: 92px; text-align: left; padding-left: 4px; }
+.ch-tal-d td.dnt { font-size: 11.5px; color: #475569; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-tal-d td.dnt .dnem { display: none; }
+.ch-tal-d th.dsvh, .ch-tal-d td.dsv { width: 40px; }
+.ch-tal-d td.dsv { font-weight: 800; color: #b45309; }
+.ch-tal-d th.dedh, .ch-tal-d td.ded { width: 50px; }
+.ch-tal-d td.dc { color: #cbd5e1; }
+.ch-tal-d td.dc.on { color: #b45309; font-weight: 800; background: #fef3c7; }
+.ch-tal-d td.dsum { background: #f1f6ff; color: #1e3a8a; font-weight: 800; font-size: 11.5px; }
+.ch-tal-d td.ddt.sum { color: #1e3a8a; font-weight: 800; font-size: 11.5px; }
+.ch-tal-d tr.dnote { display: none; }
+.ch-tal-d tr.dnote td { text-align: left; padding: 0 5px 4px; font-size: 11px; color: #64748b; white-space: pre-wrap; word-break: break-word; background: #fffdf5; border-bottom: 1px solid #e8eef7; }
+.tald-ed { width: 100%; box-sizing: border-box; height: 24px; min-height: 0; padding: 0 2px; border-radius: 6px; border: 1px solid #93c5fd; background: #f5faff; color: #1e40af; font-family: inherit; font-size: 11.5px; font-weight: 700; line-height: 1; cursor: pointer; }
+.tald-ed:active { background: #dbeafe; }
+.tald-lock { font-size: 12px; opacity: .55; }
+
+/* ===== 모바일: 상세 팝업 표를 390px 팝업 안에 한눈에 ===== */
+@media (max-width: 480px) {
+  .ch-tal.ch-tal-d { font-size: 10.5px; }
+  .ch-tal-d th { padding: 2px 2px; font-size: 8.5px; letter-spacing: -0.35px; }
+  .ch-tal-d td { padding: 1px 2px; }
+  .ch-tal-d th.dth, .ch-tal-d td.ddt { width: 40px; padding-left: 2px; }
+  .ch-tal-d td.ddt b { font-size: 10px; }
+  .ch-tal-d td.ddt .ddow { font-size: 8px; }
+  .ch-tal-d th.dnth, .ch-tal-d td.dnt { width: 30px; padding-left: 2px; }
+  .ch-tal-d td.dnt .dntx { display: none; }
+  .ch-tal-d td.dnt.has .dnem { display: inline; }
+  .ch-tal-d th.dsvh, .ch-tal-d td.dsv { width: 24px; }
+  .ch-tal-d th.dedh, .ch-tal-d td.ded { width: 34px; }
+  .ch-tal-d tr.dnote { display: table-row; }
+  .tald-ed { height: 26px; font-size: 10px; border-radius: 5px; }
+  .ch-rk-percur { font-size: 12px; }
+  .ch-rk-perbar .ch-btn { min-height: 28px; font-size: 12px; padding: 0 7px; }
+}
+
+/* ===== 달란트 지급 표 머리: 학년(반) 검색 + ⚙ 항목 설정 ===== */
+.ch-tal-hd { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; min-width: 0; }
+.ch-tal-hd .ch-btn { flex: 0 0 auto; min-height: 30px; padding: 0 8px; font-size: 12.5px; white-space: nowrap; }
+.ch-tal-hd select.ch-input { width: 100%; height: 30px; margin: 0; padding: 0 4px; font-size: 12.5px; }
+@media (max-width: 480px) {
+  .ch-tal-hd { gap: 3px; }
+  .ch-tal-hd > div { width: 106px !important; }
+  .ch-tal-hd .ch-btn { min-height: 28px; padding: 0 6px; font-size: 12px; }
+  .ch-tal-hd select.ch-input { height: 28px; font-size: 12px; padding: 0 1px; }
+}
+.ch-tal td.nm .tal-ico { margin-left: 2px; font-size: 10px; opacity: .8; }
