@@ -65,7 +65,13 @@
     }
     var teachers = C.normTeachers(null), att = {}, absn = {};
     /* 교사 출석체크는 부서와 상관없이 항상 '전체'로 시작한다 (학생·주일·행사 화면만 가입 부서를 따른다) */
-    var tab = 'att', day = 'sun', fDept = '', wk = sundayOf(fmt(new Date()));
+    /* 처음 들어올 때의 탭: 수요일(교사모임)이 아직 지나지 않았으면(월·화·수) 수요일, 지났으면(목~일) 주일.
+       수요 교사모임 날짜는 그 주일의 4일 전 수요일이라 dateKey()와 같은 기준으로 센다 */
+    function defaultDay(t) {
+      var s = t || fmt(new Date());
+      return s <= addDays(sundayOf(s), -4) ? 'wed' : 'sun';
+    }
+    var tab = 'att', day = defaultDay(), fDept = '', wk = sundayOf(fmt(new Date()));
     var nowD = new Date(), cMode = 'q', cYear = nowD.getFullYear(), cQ = Math.floor(nowD.getMonth() / 3) + 1;
 
     body.appendChild(el('div', '', '교사 출석체크', 'ch-h2'));
@@ -151,7 +157,8 @@
           [p, d, n, t].forEach(function (x) { x.style.height = '34px'; x.style.margin = '0'; x.style.minHeight = '0'; x.style.flex = x === d ? '1 1 auto' : '0 0 auto'; x.style.minWidth = x === d ? '0' : ''; nav.appendChild(x); });
           filt.appendChild(nav);
         }
-        filt.appendChild(seg('ch-tchr-day', [['sun', '일요일(주일)'], ['wed', '수요일(교사모임)']], day, function (v) { day = v; }));
+        /* 수요일이 먼저, 주일이 다음 (주일 교회학교 화면의 교사모임 순서와 같게) */
+        filt.appendChild(seg('ch-tchr-day', [['wed', '수요일(교사모임)'], ['sun', '일요일(주일)']], day, function (v) { day = v; }));
       }
       filt.appendChild(seg('ch-tchr-dept', [['', '전체'], ['kinder', '🐣 유치부', 'kinder'], ['elem', '🎒 초등부', 'elem']], fDept, function (v) { fDept = v; }));
     }
