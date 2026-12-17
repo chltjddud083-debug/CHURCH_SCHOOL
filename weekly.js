@@ -1003,7 +1003,9 @@
       grid.appendChild(b1);
       /* 유튜브 배지는 곡 제목이 아니라 박스 제목(🎵 찬율 / 🎶 노래로 외우는 암송) 옆에 */
       var hymnUrl = keepDef(w.hymnUrl, isElem ? ls.hymnUrl : '');
-      var b2 = box('🎵 찬율', '', ed ? null : ytLink(hymnUrl));
+      /* 「찬율」 제목 옆: 유튜브 아이콘 + 그 곡의 악보(찬양하세) 아이콘 — 같은 크기로 나란히 */
+      var hymnNow = function () { return ed ? ed.hymn : keepDef(w.hymn, isElem ? ls.hymn : ''); };
+      var b2 = box('🎵 찬율', '', badges(ed ? null : ytLink(hymnUrl), C.scoreBtn ? C.scoreBtn(hymnNow) : null));
       if (ed) { b2.appendChild(inp(ed.hymn, function (v) { ed.hymn = v; })); urlInput(b2, ed.hymnUrl, function (v) { ed.hymnUrl = v; }); }
       else val(b2, keepDef(w.hymn, isElem ? ls.hymn : ''), true);
       grid.appendChild(b2);

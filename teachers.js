@@ -696,7 +696,8 @@
           var meta = el('div', '', undefined, 'ch-tchr-meta');
           meta.appendChild(C.nameEl(t.name, 'ch-tchr-nm'));
           meta.appendChild(el('span', '', NAMES[t.dept] || '미지정', 'ch-dep-badge ' + (t.dept === 'elem' ? 'elem' : 'kinder')));
-          var clsNames = C.cls ? C.cls.teacherCids(classes, t).map(function (cid) { return C.cls.nameOf(classes, cid); }).filter(Boolean) : [];
+          /* 담당 반: 부서 배지(유치부/초등부)가 바로 앞에 있으니 반 이름은 학년만 ('유치부 3세반' → '3세반') */
+          var clsNames = C.cls ? C.cls.teacherCids(classes, t).map(function (cid) { return C.cls.shortNameOf(classes, cid); }).filter(Boolean) : [];
           if (clsNames.length) clsNames.forEach(function (n) { meta.appendChild(el('span', '', n, 'ch-tchr-gr')); });
           else if (t.grade) meta.appendChild(el('span', '', t.grade, 'ch-tchr-gr'));
           /* 고유번호(tk1·te3)는 화면에 쓰지 않는다 — 내부 데이터 키·연결 관리용 */
