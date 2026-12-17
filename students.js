@@ -69,7 +69,7 @@
       }).sort(function (a, b) {
         var ga = stu[a].grade || '', gb = stu[b].grade || '';
         if (ga !== gb) { if (!ga) return 1; if (!gb) return -1; return ga.localeCompare(gb, 'ko', { numeric: true }); }
-        return sortAge(a, b);
+        return String(stu[a].name).localeCompare(String(stu[b].name), 'ko');
       });
     }
     function away(id, w) { var l = stu[id] && stu[id].lta; return !!l && w >= l; }
@@ -429,7 +429,7 @@
         topL.appendChild(g2);
       }
 
-      var lst = section('📝 출석체크 (나이 많은 순)');
+      var lst = section('📝 출석체크');
       if (!ids.length) lst.appendChild(el('div', 'color:#94a3b8;padding:10px;', allIds().length ? '조건에 맞는 학생이 없습니다.' : '등록된 학생이 없습니다. "학생 명단" 탭에서 학생을 추가하세요.'));
       var total = Object.keys(att).filter(function (s) { return s <= wk; });
       groups(ids).forEach(function (grp) { lst.appendChild(gHead(grp.g, grp.ids.length, null, grp.ids)); var gg = el('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:6px;'); lst.appendChild(gg); grp.ids.forEach(function (id) {
@@ -677,7 +677,7 @@
           Object.keys(patch).forEach(function (k) { stu[k.split('/')[0]].grade = patch[k]; }); draw();
         }).catch(function (e) { alert('학년 올리기 실패: ' + e.message); });
       }
-      main.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:6px;', '총 ' + ids.length + '명 (나이 많은 순)'));
+      main.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:6px;', '총 ' + ids.length + '명'));
       if (!ids.length) main.appendChild(el('div', 'color:#94a3b8;padding:10px;', '등록된 학생이 없습니다.'));
       groups(ids).forEach(function (grp) { main.appendChild(gHead(grp.g, grp.ids.length, canEdit ? function () { form(null, { grade: grp.g === '학년 미지정' ? '' : grp.g }); } : null, grp.ids)); var rg = el('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:6px;align-items:start;'); main.appendChild(rg); grp.ids.forEach(function (id) {
         var s = stu[id], item = el('div', '', undefined, 'ch-item');
@@ -713,7 +713,7 @@
         fb.textContent = '';
         var box = el('div', '', undefined, 'ch-form'), f = {};
         box.appendChild(el('div', 'font-weight:700;margin-bottom:6px;', id ? '학생 수정' : '학생 추가'));
-        [['name', '이름'], ['grade', '학년/반 (예: 1학년, 햇살반)'], ['teacher', '담당 교사'], ['birth', '생년월일 (나이순 정렬에 사용)', 'date'], ['phone', '본인 연락처 (있으면)'], ['gphone', '보호자 번호'], ['lta', '장기 결석 시작일 (비우면 정상 출석 대상)', 'date'], ['note', '특이사항', 'ta']].forEach(function (c) {
+        [['name', '이름'], ['grade', '학년/반 (예: 1학년, 햇살반)'], ['teacher', '담당 교사'], ['birth', '생년월일 (만 나이 표시에 사용)', 'date'], ['phone', '본인 연락처 (있으면)'], ['gphone', '보호자 번호'], ['lta', '장기 결석 시작일 (비우면 정상 출석 대상)', 'date'], ['note', '특이사항', 'ta']].forEach(function (c) {
           box.appendChild(el('label', '', c[1], 'ch-flabel'));
           var i = c[2] === 'ta' ? el('textarea', '', undefined, 'ch-input') : el('input', '', undefined, 'ch-input');
           if (c[2] === 'ta') i.rows = 2; else i.type = c[2] || 'text';
