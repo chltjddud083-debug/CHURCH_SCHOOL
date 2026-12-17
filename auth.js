@@ -18,7 +18,7 @@
         if (!rec || !rec.hash || sha256(rec.salt + pw) !== rec.hash) throw new Error(BAD);
         return FBA.signUp(key, 0, pw).then(function (t) {
           t.ver = 0; FBA.save(t, false);
-          return putRaw('church_ok/' + t.uid, 'PUT', rec.role === 'admin' ? 'admin' : 'member')
+          return putRaw('church_ok/' + t.uid, 'PUT', (C.cls ? C.cls.okValue(rec) : (rec.role === 'admin' ? 'admin' : 'member')))
             .then(function () { return api('/' + key, 'PATCH', { uid: t.uid, salt: null, hash: null }); })
             .then(function () { return t; });
         }, function (e2) { throw new Error('계정 전환 실패: ' + (e2.code || e2.message)); });
@@ -34,13 +34,16 @@
       });
     });
   }
-  function secureSignup(key, name, dept, pw) {
+  function secureSignup(key, name, dept, pw, cids, classLabel) {
     return api('/' + key, 'GET').catch(function () { return null; }).then(function (ex) {
       if (ex) throw new Error('이미 사용 중인 이름입니다. 동명이인은 이름 뒤에 숫자를 붙이세요. (예: 홍길동2)');
       return FBA.signUp(key, 0, pw);
     }).then(function (t) {
       FBA.save(t, false);
-      return putRaw('church_pending/' + t.uid, 'PUT', { key: key, name: name, dept: dept, createdAt: Date.now() }).then(function () { FBA.clear(); });
+      return putRaw('church_pending/' + t.uid, 'PUT', {
+        key: key, name: name, dept: dept, createdAt: Date.now(),
+        cids: Array.isArray(cids) ? cids : [], classLabel: classLabel || ''
+      }).then(function () { FBA.clear(); });
     }, function (e) {
       if (/EMAIL_EXISTS/.test(e.code || '')) throw new Error('이미 사용 중인 이름입니다. 동명이인은 이름 뒤에 숫자를 붙이세요. (예: 홍길동2)');
       throw e;
@@ -110,6 +113,26 @@
       var SDEPTS = ['유치부', '초등부', '중고등부'], SPK = { '유치부': 'elem', '초등부': 'elem', '중고등부': 'mid' };
       SDEPTS.forEach(function (d) { var o = document.createElement('option'); o.value = d; o.textContent = d; sel.appendChild(o); });
       box.appendChild(sel);
+      /* 담당 반 (선택): 관리자가 반을 만들어 두었으면 골라서 신청한다. 반 목록을 읽지 못하면 직접 입력 */
+      var cBox = el('div', 'margin-bottom:10px;');
+      cBox.appendChild(el('div', 'font-size:13px;color:#475569;margin-bottom:4px;', '담당 반 (선택)'));
+      var csel = el('select', INPUT); csel.style.marginBottom = '0';
+      var ctxt = el('input', INPUT); ctxt.style.marginBottom = '0'; ctxt.placeholder = '담당 반 (예: 초등부 3반)';
+      cBox.appendChild(csel); cBox.appendChild(ctxt); box.appendChild(cBox);
+      var CLASSES = {};
+      function fillClasses() {
+        var d = C.cls ? C.cls.deptOf(sel.value) : '';
+        csel.textContent = '';
+        var o0 = document.createElement('option'); o0.value = ''; o0.textContent = '담당 반 — 나중에 지정'; csel.appendChild(o0);
+        var list = C.cls ? C.cls.list(CLASSES, d) : [];
+        list.forEach(function (c) { var o = document.createElement('option'); o.value = c.cid; o.textContent = c.name; csel.appendChild(o); });
+        csel.style.display = list.length ? '' : 'none';
+        ctxt.style.display = list.length ? 'none' : '';
+      }
+      sel.onchange = fillClasses;
+      fillClasses();
+      fetch(FB + '/church_classes.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) { CLASSES = (C.cls ? C.cls.norm(d) : {}); fillClasses(); }).catch(function () {});
       var p1 = field('비밀번호 (4자 이상)', 'password'), p2 = field('비밀번호 확인', 'password');
       var sid2 = saveIdBox(); sid2.checked = true;
       var kb2 = keepBox();
@@ -122,8 +145,11 @@
           if (p1.value.length < 4) throw new Error('비밀번호는 4자 이상이어야 합니다.');
           if (p1.value !== p2.value) throw new Error('비밀번호 확인이 일치하지 않습니다.');
           var key = ukey(name);
+          var pickCid = csel.value || '';
+          var pickCids = pickCid ? [pickCid] : [];
+          var pickLabel = pickCid && CLASSES[pickCid] ? C.cls.stripDept(CLASSES[pickCid].name) : ctxt.value.trim();
           if (C.secure) {
-            return secureSignup(key, name, sel.value, p1.value).then(function () {
+            return secureSignup(key, name, sel.value, p1.value, pickCids, pickLabel).then(function () {
               storeId(sid2, name);
               alert('가입 신청되었습니다. 관리자가 승인하면 로그인할 수 있습니다.');
               authView('login');
@@ -138,7 +164,7 @@
             var d = sel.value;
             var perms = { elem: 'none', mid: 'none' };
             perms[SPK[d]] = first ? 'edit' : 'none';
-            var rec = { name: name, dept: d, salt: salt, hash: sha256(salt + p1.value), role: first ? 'admin' : 'user', perms: perms, createdAt: Date.now() };
+            var rec = { name: name, dept: d, salt: salt, hash: sha256(salt + p1.value), role: first ? 'owner' : 'teacher', scope: first ? 'all' : 'class', cids: pickCids, perms: perms, createdAt: Date.now() };
             return api('/' + key, 'PUT', rec).then(function () {
               storeId(sid2, name);
               setSession(key, rec, kb2.checked);

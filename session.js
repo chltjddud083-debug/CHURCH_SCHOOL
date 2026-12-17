@@ -96,7 +96,7 @@ if (!CUR_USER || !CUR_USER.key) CUR_USER = null;
 CH_DL.apply(CUR_USER);
 function permOf(u, d) {
   if (!u) return 'none';
-  if (u.role === 'admin') return 'edit';
+  if (u.role === 'admin' || u.role === 'owner' || u.role === 'subadmin') return 'edit';
   var v = (u.perms || {})[d === '중고등부' ? 'mid' : 'elem'];
   return v === 'edit' ? 'edit' : v === 'view' ? 'view' : 'none';
 }
