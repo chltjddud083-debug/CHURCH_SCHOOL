@@ -173,6 +173,17 @@
 .ch-yt { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: #ff0000; color: #fff !important; font-size: 12px; font-weight: 800; text-decoration: none !important; line-height: 1; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.25); vertical-align: middle; }
 .ch-yt:hover, .ch-yt:active { background: #cc0000; color: #fff !important; }
 .ch-yt.sm { padding: 3px 7px; font-size: 11px; gap: 4px; }
+/* 분반계획안(네이버 밴드) 배지: 공과 주제 옆, 유튜브 배지와 나란히 */
+.ch-band { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: #03c75a; color: #fff !important; font-size: 12px; font-weight: 800; text-decoration: none !important; line-height: 1; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.25); vertical-align: middle; }
+.ch-band:hover, .ch-band:active { background: #02a94d; color: #fff !important; }
+.ch-band.sm { padding: 3px 7px; font-size: 11px; gap: 4px; }
+.ch-wk-badges { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+@media (max-width: 420px) { .ch-wk-badges { gap: 4px; } .ch-wk-badges .ch-band, .ch-wk-badges .ch-yt { padding: 3px 7px; font-size: 11px; gap: 3px; } }
+/* 공과표 '분반계획안' 칸(맨 끝 열): 주소 입력 + 눌러서 열기 배지 */
+.ch-grid th:last-child, .ch-grid td.ch-bandcell { min-width: 250px; }
+.ch-grid td.ch-bandcell { display: flex; align-items: center; gap: 4px; }
+.ch-grid td.ch-bandcell > input { flex: 1 1 auto; min-width: 130px; }
+.ch-band.cell { padding: 0 6px; font-size: 12px; height: 22px; flex: 0 0 auto; }
 /* 박스 헤더 줄: 제목 + 배지 */
 .ch-wk-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 .ch-wk-h > .ch-wk-t { margin-bottom: 0; }
