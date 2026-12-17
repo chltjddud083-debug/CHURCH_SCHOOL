@@ -230,8 +230,14 @@
           var patch = d.u;
           var rec = all[key] || {};
           /* 관리자(오너·부관리자)의 탭 권한을 직접 정했으면 표시해 둔다(permAdmin) — 그때부터는 그 설정을 따른다.
-             정하기 전에는 관리자가 모든 탭을 수정할 수 있다 */
-          if (patch.perms !== undefined && CLS.canAdmin({ role: patch.role !== undefined ? patch.role : rec.role, name: rec.name })) patch.permAdmin = true;
+             정하기 전에는 관리자가 모든 탭을 수정할 수 있다. 손대지 않은 탭은 기본값(수정)으로 채워,
+             한 탭만 바꿔도 다른 탭(회계 등)이 잠기지 않게 한다 */
+          if (patch.perms !== undefined && CLS.canAdmin({ role: patch.role !== undefined ? patch.role : rec.role, name: rec.name })) {
+            patch.permAdmin = true;
+            var pp = Object.assign({}, patch.perms);
+            TABS.forEach(function (t) { if (!(t[0] in pp)) pp[t[0]] = 'edit'; });
+            patch.perms = pp;
+          }
           if (key === me.key) selfPatch = Object.assign({}, patch);
           jobs.push(function () {
             return api('/' + key, 'PATCH', patch).then(function () {

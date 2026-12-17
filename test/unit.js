@@ -1275,6 +1275,24 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('권한1218: 연결 뒤 담당 반 칩이 보임', Array.from(card2.querySelectorAll('button')).some((b) => txt(b) === '3학년' && b.title.indexOf('달란트') < 0), null);
   }
 
+  {
+    /* 11-14) 관리자가 탭 하나만 바꿔 저장해도 손대지 않은 탭(회계 등)은 잠기지 않는다 */
+    const db = baseDb();
+    db.church_users.u_owner.perms = { elem: 'edit' };   /* 예전 기록: 회계(유초)만 있음 */
+    const w = makeDom({ db });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const me = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit' } };
+    w.CH.membersView(body, me);
+    await tick(160);
+    const card = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('최성영') >= 0);
+    card.querySelector('.ch-permbtn[data-tab="student"][data-level="view"]').click();
+    await tick(80);
+    btn(body, '저장').click(); await tick(240);
+    const p2 = w.__db.church_users.u_owner.perms || {};
+    ok('권한1218: 손대지 않은 탭(중고 회계)은 기본 수정으로 남김', p2.mid === 'edit' && p2.elem === 'edit' && p2.student === 'view', p2);
+    ok('권한1218: 저장 후에도 중고 회계 접근 유지', w.CH.perm(me, '중고등부') === 'edit', w.CH.perm(me, '중고등부'));
+  }
+
   const pass = results.filter((r) => r.pass).length;
   results.forEach((r) => { if (!r.pass) console.log('FAIL ' + r.name, JSON.stringify(r.detail)); });
   console.log(`\n${pass}/${results.length} 통과`);
