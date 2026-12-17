@@ -179,9 +179,9 @@
 .ch-band.sm { padding: 3px 7px; font-size: 11px; gap: 4px; }
 .ch-wk-badges { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
 @media (max-width: 420px) { .ch-wk-badges { gap: 4px; } .ch-wk-badges .ch-band, .ch-wk-badges .ch-yt { padding: 3px 7px; font-size: 11px; gap: 3px; } }
-/* 공과표 '분반계획안' 칸(맨 끝 열): 주소 입력 + 눌러서 열기 배지 */
-.ch-grid th:last-child, .ch-grid td.ch-bandcell { min-width: 250px; }
-.ch-grid td.ch-bandcell { display: flex; align-items: center; gap: 4px; }
+/* 공과표 '분반계획안' 칸(맨 끝 열): 주소 입력 + 눌러서 열기 배지 (공과표 표에만 적용) */
+.ch-grid.ch-grid-band th:last-child { min-width: 250px; }
+.ch-grid td.ch-bandcell { min-width: 250px; display: flex; align-items: center; gap: 4px; }
 .ch-grid td.ch-bandcell > input { flex: 1 1 auto; min-width: 130px; }
 .ch-band.cell { padding: 0 6px; font-size: 12px; height: 22px; flex: 0 0 auto; }
 /* 박스 헤더 줄: 제목 + 배지 */
