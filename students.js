@@ -35,11 +35,8 @@
       body: body !== undefined ? JSON.stringify(body) : undefined
     }).then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); return r.json(); });
   }
-  function ageOf(b) { if (!b) return ''; var d = parse(b), n = new Date(), a = n.getFullYear() - d.getFullYear(); if (n.getMonth() < d.getMonth() || (n.getMonth() === d.getMonth() && n.getDate() < d.getDate())) a--; return isNaN(a) ? '' : a; }
-
   C.studentsView = function (body, user, div) {
     var canEdit = C.featEdit(user, 'student');
-    var isAdmin = !!(user && user.role === 'admin');
     function nmNorm(v) { return String(v == null ? '' : v).replace(/\s+/g, '').replace(C.HONOR_RE, ''); }
     var myKey = nmNorm(user && user.name);
     /* 관리자가 준 달란트 관리 학년 (전체는 ['*']) */
@@ -49,13 +46,12 @@
       if (tGrades.indexOf('*') >= 0) return true;
       return tGrades.indexOf(String(g == null ? '' : g).trim()) >= 0;
     }
-    /* 달란트 지급·수정 권한: 관리자 · 담당(담임) 교사 본인 · 관리자가 그 학년 달란트 권한을 준 교사 */
+    /* 달란트 지급·수정 권한: 담당(담임) 교사 본인 · 관리자가 그 학년 달란트 권한(talentGrades)을 준 교사.
+       관리자(role === 'admin')도 예외가 아니다 — 회원 관리에서 본인 계정에 학년(또는 전체) 권한을 줘야 수정할 수 있다 */
     function talPerm(id) {
       if (!canEdit) return false;
-      if (isAdmin) return true;
       var s = stu[id] || {}, t = String(s.teacher || '').trim();
-      if (!t || C.blankName(t)) return true;   /* 담당 교사가 비어 있는 학생은 수정 권한 있는 교사가 관리 */
-      if (myKey && t.split(/[,·\/&、]+/).some(function (x) { return nmNorm(x) === myKey; })) return true;
+      if (myKey && !C.blankName(t) && t.split(/[,·\/&、]+/).some(function (x) { return nmNorm(x) === myKey; })) return true;
       return gradeAllowed(s.grade);
     }
     /* 회원 정보를 다시 읽어 이름·권한·달란트 학년을 최신으로 (관리자가 방금 준 권한도 다음 새로고침에 반영) */
@@ -70,7 +66,6 @@
         user.dept = rec.dept || user.dept;
         tGrades = rec.talentGrades || [];
         user.talentGrades = tGrades;
-        isAdmin = user.role === 'admin';
         myKey = nmNorm(user.name);
         canEdit = C.featEdit(user, 'student');
         if (JSON.stringify([user.role, user.perms || {}, tGrades]) === before) return '';
@@ -305,7 +300,7 @@
       function paint() {
         bx.textContent = '';
         var hd = el('div', 'display:flex;align-items:center;gap:8px;');
-        hd.appendChild(el('b', 'flex:1;font-size:18px;', s.name + (ageOf(s.birth) !== '' ? ' (만 ' + ageOf(s.birth) + '세)' : '')));
+        hd.appendChild(el('b', 'flex:1;font-size:18px;', s.name));
         var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { o.close(); }; hd.appendChild(cl);
         bx.appendChild(hd);
         var sub = el('div', 'font-size:13px;color:#64748b;margin:2px 0 6px;');
@@ -547,8 +542,8 @@
         var row = el('div', 'display:flex;align-items:center;gap:6px;padding:6px 8px;margin-bottom:6px;border-radius:10px;border:2px solid ' + (on ? '#16a34a' : abw >= 3 ? '#f97316' : '#e2e8f0') + ';background:' + (on ? '#f0fdf4' : '#fff') + ';cursor:' + (canEdit ? 'pointer' : 'default') + ';');
         row.appendChild(el('div', 'font-size:18px;width:22px;text-align:center;', on ? '✅' : '⬜'));
         var info = el('div', 'flex:1;min-width:0;');
-        info.appendChild(el('div', 'font-weight:700;font-size:14px;', (abw >= 3 ? '❗' : '') + (stk ? '🏅' : '') + s.name + (ageOf(s.birth) !== '' ? ' (만 ' + ageOf(s.birth) + '세)' : '')));
-        info.appendChild(el('div', 'font-size:12.5px;color:#64748b;', '누적 ' + cnt + '회' + (abw >= 3 ? ' · ' + abw + '주 결석' : '') + (stk ? ' · 개근중 ' + stk + '주' : '')));
+        info.appendChild(el('div', 'font-weight:700;font-size:15.5px;line-height:1.3;', (abw >= 3 ? '❗' : '') + (stk ? '🏅' : '') + s.name));
+        info.appendChild(el('div', 'font-size:13px;color:#64748b;', '누적 ' + cnt + '회' + (abw >= 3 ? ' · ' + abw + '주 결석' : '') + (stk ? ' · 개근중 ' + stk + '주' : '')));
         row.appendChild(info);
         var cbt = el('button', 'flex:0 0 auto;border:0;background:transparent;font-size:16px;padding:0 2px;cursor:pointer;', '📅'); cbt.type = 'button'; cbt.title = '개인 출석 달력';
         cbt.onclick = function (ev) { ev.stopPropagation(); showStu(id); }; row.appendChild(cbt);
@@ -672,20 +667,20 @@
             var nm = el('td', '', undefined, 'nm');
             nm.appendChild(document.createTextNode(stu[id].name));
             if (!ok) nm.appendChild(el('span', '', '🔒', 'tal-ico'));
-            nm.title = stu[id].name + (ok ? '' : ' · 담당 교사만 수정할 수 있습니다'); r.appendChild(nm);
+            nm.title = stu[id].name + (ok ? '' : ' · 담당 교사나 달란트 학년 권한이 있어야 수정할 수 있습니다'); r.appendChild(nm);
             cats.forEach(function (c) {
               var td = el('td', '', undefined, 'c'), v = tv(wk, id, c.k);
               sum += v; colSum[c.k] = (colSum[c.k] || 0) + v;
               if (c.k === 'etc' || c.v == null) {
                 var ei = el('input', '', undefined, 'ch-input num'); ei.type = 'number'; ei.step = '1'; ei.inputMode = 'numeric';
                 ei.value = v ? String(v) : ''; ei.disabled = !canEdit || !ok; ei.placeholder = '±';
-                ei.title = ok ? '직접 입력 (마이너스 가능)' : '담당 교사만 수정할 수 있습니다';
+                ei.title = ok ? '직접 입력 (마이너스 가능)' : '담당 교사나 달란트 학년 권한이 있어야 수정할 수 있습니다';
                 ei.onchange = function () { setTal(id, c.k, intOr(ei.value)); draw(); };
                 td.appendChild(ei); r.appendChild(td); return;
               }
               var bt = el('button', '', v ? String(v) : '·', 'aw' + (v ? ' on' : ''));
               bt.type = 'button'; bt.disabled = !canEdit || !ok;
-              bt.title = !ok ? '담당 교사만 수정할 수 있습니다' : (c.n + ' ' + (v ? '취소' : (c.v == null ? '직접 입력' : c.v + '개 지급')) + (c.k === 'att' ? ' · 출석체크와 함께 바뀝니다' : ''));
+              bt.title = !ok ? '담당 교사나 달란트 학년 권한이 있어야 수정할 수 있습니다' : (c.n + ' ' + (v ? '취소' : (c.v == null ? '직접 입력' : c.v + '개 지급')) + (c.k === 'att' ? ' · 출석체크와 함께 바뀝니다' : ''));
               bt.onclick = function () {
                 setTal(id, c.k, v ? 0 : (c.v == null ? 1 : c.v));
                 if (c.k === 'att') attSet(sundayOf(wk), id, !v);   /* 달란트 출석 ↔ 출석체크 */
@@ -708,7 +703,7 @@
         fr.appendChild(el('td', '', undefined, 'sf'));
         t.appendChild(fr); wrap.appendChild(t); box.appendChild(wrap);
         if (lockN) box.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin-top:5px;',
-          '🔒 잠긴 학생 ' + lockN + '명 — 담당 교사(또는 관리자)만 달란트를 지급·수정할 수 있습니다.'));
+          '🔒 잠긴 학생 ' + lockN + '명 — 담당 교사이거나 달란트 학년 권한을 받은 교사만 지급·수정할 수 있습니다.'));
         /* 상세 팝업에서 넘어온 경우: 그 학생 행까지 스크롤하고 잠깐 노랗게 표시 */
         if (hitId) {
           var htr = null;
@@ -959,7 +954,7 @@
             eb.title = mdy(d.s) + ' 달란트 지급 화면에서 고치기';
             eb.onclick = function () { goEdit(d.s); };
             ed.appendChild(eb);
-          } else { ed.appendChild(el('span', '', '🔒', 'tald-lock')); ed.title = '담당 교사만 수정할 수 있습니다'; }
+          } else { ed.appendChild(el('span', '', '🔒', 'tald-lock')); ed.title = '담당 교사나 달란트 학년 권한이 있어야 수정할 수 있습니다'; }
           tr.appendChild(ed);
           t.appendChild(tr);
           if (d.note) {   /* 좁은 화면에서는 비고를 다음 줄에 통으로 (글자가 잘리지 않게) */
@@ -976,7 +971,7 @@
         t.appendChild(fr);
         wrap.appendChild(t); db.appendChild(wrap);
         db.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin-top:5px;',
-          talPerm(r.id) ? '「수정」을 누르면 이 날짜의 달란트 지급 화면으로 바로 넘어갑니다. (· 는 받지 않은 항목)' : '🔒 담당 교사만 수정할 수 있습니다. (· 는 받지 않은 항목)'));
+          talPerm(r.id) ? '「수정」을 누르면 이 날짜의 달란트 지급 화면으로 바로 넘어갑니다. (· 는 받지 않은 항목)' : '🔒 담당 교사이거나 달란트 학년 권한을 받은 교사만 수정할 수 있습니다. (· 는 받지 않은 항목)'));
       }
       bx.appendChild(db);
 
@@ -1269,7 +1264,7 @@
       if (!ids.length) main.appendChild(el('div', 'color:#94a3b8;padding:10px;', '등록된 학생이 없습니다.'));
       groups(ids).forEach(function (grp) { main.appendChild(gHead(grp.g, grp.ids.length, canEdit ? function () { form(null, { grade: grp.g === '학년 미지정' ? '' : grp.g }); } : null, grp.ids)); var rg = el('div', '', undefined, 'ch-stu-grid'); main.appendChild(rg); grp.ids.forEach(function (id) {
         var s = stu[id], item = el('div', '', undefined, 'ch-item ch-stu-card');
-        item.appendChild(el('div', '', s.name + (ageOf(s.birth) !== '' ? ' (만 ' + ageOf(s.birth) + '세)' : ''), 'ch-stu-nm'));
+        item.appendChild(el('div', '', s.name, 'ch-stu-nm'));
         if (s.birth) item.appendChild(el('div', '', '생일 ' + s.birth, 'ch-stu-meta'));
         if (s.phone || s.hasPhone) {
           var pl = el('div', '', '📞 ', 'ch-stu-meta');
@@ -1303,7 +1298,7 @@
         formBox.textContent = '';
         var box = el('div', '', undefined, 'ch-form'), f = {};
         box.appendChild(el('div', 'font-weight:700;margin-bottom:6px;', id ? '학생 수정' : '학생 추가'));
-        [['name', '이름'], ['grade', '학년/반 (예: 1학년, 햇살반)'], ['teacher', '담당 교사'], ['birth', '생년월일 (만 나이 표시에 사용)', 'date'], ['phone', '본인 연락처 (있으면)'], ['gphone', '보호자 번호'], ['lta', '장기 결석 시작일 (비우면 정상 출석 대상)', 'date'], ['note', '특이사항', 'ta']].forEach(function (c) {
+        [['name', '이름'], ['grade', '학년/반 (예: 1학년, 햇살반)'], ['teacher', '담당 교사'], ['birth', '생년월일', 'date'], ['phone', '본인 연락처 (있으면)'], ['gphone', '보호자 번호'], ['lta', '장기 결석 시작일 (비우면 정상 출석 대상)', 'date'], ['note', '특이사항', 'ta']].forEach(function (c) {
           box.appendChild(el('label', '', c[1], 'ch-flabel'));
           var i = c[2] === 'ta' ? el('textarea', '', undefined, 'ch-input') : el('input', '', undefined, 'ch-input');
           if (c[2] === 'ta') i.rows = 2; else i.type = c[2] || 'text';
