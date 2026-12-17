@@ -49,7 +49,8 @@
         /* 담당 반: 신청한 반을 그대로 두거나, 승인 전에 바꾼다 */
         var sel = el('select', 'margin:6px 0 4px;padding:6px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;max-width:100%;');
         var o0 = document.createElement('option'); o0.value = ''; o0.textContent = '담당 반 — 나중에 지정'; sel.appendChild(o0);
-        CLS.list(classes, CLS.deptOf(r.dept)).forEach(function (c) { var o = document.createElement('option'); o.value = c.cid; o.textContent = c.name; sel.appendChild(o); });
+        var pendDept = CLS.deptOf(r.dept);
+        CLS.list(classes, pendDept).forEach(function (c) { var o = document.createElement('option'); o.value = c.cid; o.textContent = pendDept ? CLS.shortName(c) : c.name; sel.appendChild(o); });
         var want = (r.cids && r.cids[0]) || CLS.matchGrade(classes, CLS.deptOf(r.dept), r.classLabel || '') || '';
         sel.value = want && sel.querySelector('option[value="' + want + '"]') ? want : '';
         row.appendChild(sel);
@@ -360,9 +361,10 @@
           var curCids = (dirty[tid] && dirty[tid].cids) ? dirty[tid].cids : CLS.teacherCids(classes, t);
           var lab2 = el('div', 'margin-top:6px;font-size:12.5px;color:#334155;display:flex;gap:4px;flex-wrap:wrap;align-items:center;');
           lab2.appendChild(el('span', 'font-weight:700;', '담당 반'));
-          CLS.list(classes, CLS.deptOf(t.dept)).forEach(function (c) {
+          var chipDept = CLS.deptOf(t.dept);
+          CLS.list(classes, chipDept).forEach(function (c) {
             var on = curCids.indexOf(c.cid) >= 0;
-            lab2.appendChild(chip(c.name, on, locked, function () {
+            lab2.appendChild(chip(chipDept ? CLS.shortName(c) : c.name, on, locked, function () {
               var d = dirty[tid] = dirty[tid] || {};
               var next = (d.cids || CLS.teacherCids(classes, t)).slice();
               var i = next.indexOf(c.cid);

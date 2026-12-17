@@ -125,7 +125,7 @@
         csel.textContent = '';
         var o0 = document.createElement('option'); o0.value = ''; o0.textContent = '담당 반 — 나중에 지정'; csel.appendChild(o0);
         var list = C.cls ? C.cls.list(CLASSES, d) : [];
-        list.forEach(function (c) { var o = document.createElement('option'); o.value = c.cid; o.textContent = c.name; csel.appendChild(o); });
+        list.forEach(function (c) { var o = document.createElement('option'); o.value = c.cid; o.textContent = C.cls.shortLabel(c.name); csel.appendChild(o); });
         csel.style.display = list.length ? '' : 'none';
         ctxt.style.display = list.length ? 'none' : '';
       }

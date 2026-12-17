@@ -740,7 +740,7 @@
             var lab = el('label', 'display:flex;align-items:center;gap:4px;font-size:13px;border:1px solid #e2e8f0;border-radius:8px;padding:4px 8px;cursor:pointer;');
             var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = curCids.indexOf(c.cid) >= 0;
             cb.style.cssText = 'width:15px;height:15px;margin:0;';
-            lab.appendChild(cb); lab.appendChild(el('span', '', c.name));
+            lab.appendChild(cb); lab.appendChild(el('span', '', C.cls.shortName(c)));
             cw.appendChild(lab); cChecks.push({ cid: c.cid, cb: cb });
           });
           box.appendChild(cw);

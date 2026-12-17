@@ -256,7 +256,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     deptSel.value = '초등부';
     if (deptSel.onchange) deptSel.onchange();
     await tick(80);
-    const clsSel = Array.from(gate.querySelectorAll('select')).find((s2) => Array.from(s2.options).some((o) => o.textContent.indexOf('초등부 3학년') >= 0));
+    const clsSel = Array.from(gate.querySelectorAll('select')).find((s2) => Array.from(s2.options).some((o) => o.textContent.trim() === '3학년'));
     ok('가입: 담당 반 목록이 보임', !!clsSel, Array.from(gate.querySelectorAll('select')).map((s2) => s2.options.length));
     const inputs = Array.from(gate.querySelectorAll('input'));
     const byPh = (t) => inputs.find((i) => (i.placeholder || '').indexOf(t) >= 0);
@@ -567,7 +567,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('학생 출석체크: 왼쪽 이번 주로 버튼', !!drow && txt(drow.querySelector('.ch-drow-l')).indexOf('이번 주로') >= 0, drow ? txt(drow.querySelector('.ch-drow-l')) : null);
     const pick = drow && drow.querySelector('.ch-drow-r select');
     ok('반 고르기: 기능 줄 오른쪽 끝에 셀렉트', !!pick, pick ? pick.className : null);
-    ok('반 고르기: 반 목록(초등부 3학년 등)', !!pick && Array.from(pick.options).some((o) => o.textContent.indexOf('초등부 3학년') >= 0), pick ? Array.from(pick.options).map((o) => o.textContent) : null);
+    ok('반 고르기: 반 목록은 학년만(부서 이름 없이)', !!pick && Array.from(pick.options).some((o) => o.textContent.trim() === '3학년') && !Array.from(pick.options).some((o) => /초등부|유치부/.test(o.textContent)), pick ? Array.from(pick.options).map((o) => o.textContent) : null);
     ok('생일 배너: 상단 요약 박스 없음', body.querySelectorAll('.ch-stu-brief').length === 0 && txt(body).indexOf('3주 이상 결석') < 0, txt(body).slice(0, 100));
     /* 날짜 ▶ 누르면 다음 주 */
     const before = txt(drow.querySelector('.ch-drow-lab'));
@@ -657,7 +657,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const card = Array.from(body.querySelectorAll('.ch-tchr-item')).find((c) => txt(c).indexOf('위하영') >= 0);
     Array.from(card.querySelectorAll('button')).find((b) => txt(b) === '수정').click();
     await tick(120);
-    const cb = Array.from(body.querySelectorAll('.ch-form input[type=checkbox]')).find((x) => txt(x.parentNode).indexOf('초등부 3학년') >= 0);
+    const cb = Array.from(body.querySelectorAll('.ch-form input[type=checkbox]')).find((x) => txt(x.parentNode).indexOf('3학년') >= 0);
     ok('교사현황: 담당 반 체크가 현재 담당으로 표시', !!cb && cb.checked, null);
     if (cb) cb.checked = false;
     btn(body, '저장').click(); await tick(320);
@@ -750,10 +750,10 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     await tick(200);
     btn(body, '출석현황').click(); await tick(200);
     ok('미입력 반: 출석현황 상단에 미입력 반 표시', txt(body).indexOf('출석 입력') >= 0 && txt(body).indexOf('미입력 2반') >= 0, txt(body).slice(0, 200));
-    const missBtn = Array.from(body.querySelectorAll('button')).find((b) => txt(b).indexOf('초등부 3학년') >= 0 && txt(b).indexOf('명') >= 0);
+    const missBtn = Array.from(body.querySelectorAll('button')).find((b) => txt(b).indexOf('3학년') >= 0 && txt(b).indexOf('명') >= 0);
     ok('미입력 반: 반 이름 버튼으로 바로 갈 수 있음', !!missBtn, null);
     if (missBtn) { missBtn.click(); await tick(220); }
-    ok('미입력 반: 누르면 그 반 출석체크로 이동', w.sessionStorage.getItem('church_stu_tab') === 'att' && txt(body).indexOf('초등부 3학년') >= 0, null);
+    ok('미입력 반: 누르면 그 반 출석체크로 이동', w.sessionStorage.getItem('church_stu_tab') === 'att' && txt(body).indexOf('3학년') >= 0, null);
     /* 전체 반으로 되돌려 모든 학생 표시 */
     const selAll = body.querySelector('.ch-drow-r select');
     if (selAll) { selAll.value = ''; selAll.onchange(); await tick(220); }
@@ -909,6 +909,113 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     if (sel) { sel.value = ''; sel.onchange(); await tick(200); }
     const sel2 = body.querySelector('.ch-drow-r select');
     ok('내 반 먼저: 「전체 반」으로 언제든 전환', !!sel2 && sel2.value === '' && txt(sel2.options[0]).indexOf('전체 반') >= 0, sel2 ? sel2.value : null);
+  }
+
+
+  /* --- 10-1) 반 이름: 화면에서는 학년만 (부서 탭이 이미 있으므로) --- */
+  {
+    ok('반 이름: 화면 표시는 학년만', CHM.cls.shortName({ name: '초등부 3학년' }) === '3학년' && CHM.cls.shortName({ name: '유치부 5세반' }) === '5세반', [CHM.cls.shortName({ name: '초등부 3학년' }), CHM.cls.shortName({ name: '유치부 5세반' })]);
+    ok('반 이름: 저장된 이름은 그대로', CHM.cls.list(CHM.cls.norm(CLASSES), 'elem').map((c) => c.name).join(',') === '초등부 3학년,초등부 5,6학년(남)', CHM.cls.list(CHM.cls.norm(CLASSES), 'elem').map((c) => c.name));
+    ok('반 이름: 부서가 없는 이름은 그대로', CHM.cls.shortLabel('햇살반') === '햇살반' && CHM.cls.shortLabel('') === '', null);
+
+    const w = makeDom({ db: baseDb() });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    w.CH.studentsView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' }, 'elem');
+    await tick(200);
+    /* 출석체크·달란트 지급 탭의 반 고르기 */
+    const pick = body.querySelector('.ch-drow-r select');
+    ok('반 이름: 출석체크 반 고르기에 부서 이름 없음', !!pick && !Array.from(pick.options).some((o) => /초등부|유치부/.test(o.textContent)), pick ? Array.from(pick.options).map((o) => o.textContent) : null);
+    btn(body, '달란트 지급').click(); await tick(200);
+    const pick2 = body.querySelector('.ch-drow-r select');
+    ok('반 이름: 달란트 지급 반 고르기에도 부서 이름 없음', !!pick2 && !Array.from(pick2.options).some((o) => /초등부|유치부/.test(o.textContent)) && Array.from(pick2.options).some((o) => o.textContent.trim() === '3학년'), pick2 ? Array.from(pick2.options).map((o) => o.textContent) : null);
+    /* 학생 명단의 반 머리글도 학년만 */
+    btn(body, '학생 명단').click(); await tick(160);
+    ok('반 이름: 학생 명단 반 머리글도 학년만', txt(body).indexOf('🏫 3학년') >= 0 && txt(body).indexOf('🏫 초등부') < 0, txt(body).slice(0, 200));
+    /* 반 관리(두 부서를 함께 보는 화면)는 부서까지 그대로 */
+    const body2 = w.document.createElement('div'); w.document.body.appendChild(body2);
+    w.CH.classesView(body2, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' });
+    await tick(160);
+    ok('반 이름: 반 관리 화면은 부서까지 그대로', txt(body2).indexOf('초등부 3학년') >= 0 && txt(body2).indexOf('유치부 5세반') >= 0, txt(body2).slice(0, 160));
+  }
+
+  /* --- 10-2) 학생 명단 「수정」 → 팝업(모달) 수정 화면 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    w.CH.studentsView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' }, 'elem');
+    await tick(200);
+    btn(body, '학생 명단').click(); await tick(160);
+    const item = Array.from(body.querySelectorAll('.ch-stu-card')).find((c) => txt(c).indexOf('이예승') >= 0);
+    ok('수정 팝업: 명단 안에는 인라인 수정 폼이 없음', body.querySelectorAll('.ch-form').length === 0, body.querySelectorAll('.ch-form').length);
+    Array.from(item.querySelectorAll('button')).find((b) => b.title === '수정').click();
+    await tick(120);
+    const ov = w.document.body.lastChild;
+    ok('수정 팝업: 누르면 팝업이 뜬다', !!ov && ov !== body && ov.style.position === 'fixed' && ov.style.zIndex === '100001', ov ? ov.style.zIndex : null);
+    ok('수정 팝업: 팝업 안에 수정 화면', txt(ov).indexOf('학생 수정') >= 0 && ov.querySelectorAll('.ch-form').length === 1, txt(ov).slice(0, 60));
+    ok('수정 팝업: 명단 화면은 그대로(폼이 끼어들지 않음)', body.querySelectorAll('.ch-form').length === 0, body.querySelectorAll('.ch-form').length);
+    const fld = (ph) => Array.from(ov.querySelectorAll('input,textarea,select')).find((i) => (i.placeholder || '').indexOf(ph) >= 0);
+    const nameIn = Array.from(ov.querySelectorAll('input')).find((i) => i.value === '이예승');
+    const birthIn = ov.querySelector('input[type=date]');
+    const inputs = Array.from(ov.querySelectorAll('input[type=tel]'));
+    ok('수정 팝업: 기존 값이 채워짐(이름·생일 미설정·부/모 칸)', !!nameIn && !!birthIn && inputs.length === 3 && birthIn.value === '', nameIn && nameIn.value, birthIn && birthIn.value);
+    const csel = ov.querySelector('select');
+    ok('수정 팝업: 반 고르기는 학년만', !!csel && Array.from(csel.options).some((o) => o.textContent.trim() === '3학년'), csel ? Array.from(csel.options).map((o) => o.textContent) : null);
+    /* 취소 → 저장하지 않고 닫힌다 */
+    btn(ov, '취소').click(); await tick(80);
+    ok('수정 팝업: 취소하면 닫히고 저장 안 함', !ov.parentNode && !w.__calls.some((c) => c.m === 'PUT' && c.p.indexOf('church_stu_elem') === 0), w.__calls.filter((c) => c.m !== 'GET').map((c) => c.p));
+    /* 다시 열어 고치고 저장 → DB 반영 + 팝업 닫힘 */
+    Array.from(item.querySelectorAll('button')).find((b) => b.title === '수정').click();
+    await tick(120);
+    const ov2 = w.document.body.lastChild;
+    const nameIn2 = Array.from(ov2.querySelectorAll('input')).find((i) => i.value === '이예승');
+    nameIn2.value = '이예승';
+    ov2.querySelector('input[type=date]').value = '2016-03-04';
+    const tel2 = Array.from(ov2.querySelectorAll('input[type=tel]'));
+    tel2[1].value = '010-1111-2222'; tel2[2].value = '010-3333-4444';
+    ov2.querySelector('select').value = 'c1';
+    btn(ov2, '저장').click();
+    await tick(220);
+    const saved = w.__db.church_stu_elem.s1 || {};
+    ok('수정 팝업: 저장하면 DB 반영(생일·부/모 연락처)', saved.birth === '2016-03-04' && saved.fphone === '010-1111-2222' && saved.mphone === '010-3333-4444' && saved.cid === 'c1', saved);
+    ok('수정 팝업: 저장하면 팝업이 닫힌다', !ov2.parentNode, !!ov2.parentNode);
+    ok('수정 팝업: 저장 후 명단에 반영', txt(body).indexOf('010-1111-2222') >= 0, txt(body).slice(0, 120));
+    /* 추가 버튼도 같은 팝업 */
+    btn(body, '+ 학생 추가').click(); await tick(120);
+    const ov3 = w.document.body.lastChild;
+    ok('수정 팝업: 「+ 학생 추가」도 팝업으로', !!ov3 && ov3.style.position === 'fixed' && txt(ov3).indexOf('학생 추가') >= 0, ov3 ? txt(ov3).slice(0, 40) : null);
+  }
+
+  /* --- 10-3) 화면 맨 위로 버튼 --- */
+  {
+    const html = read('index.html');
+    ok('맨 위로: index.html 에 버튼이 있음', /id="toTopBtn"/.test(html) && /scrolltop\.js\?v=/.test(html), null);
+    const css = read('hub.css');
+    const cssRule = (css.match(/\.ch-to-top \{[^}]*\}/) || [''])[0];
+    ok('맨 위로: 기본은 숨김(투명·클릭 불가) + 고정 위치', /position: *fixed/.test(cssRule) && /opacity: *0/.test(cssRule) && /pointer-events: *none/.test(cssRule), cssRule.slice(0, 80));
+    ok('맨 위로: 팝업(100001+)보다 낮은 z-index', /z-index: *100000/.test(cssRule), cssRule.slice(0, 200));
+
+    const w = makeDom({ db: baseDb() });
+    const btnEl = w.document.createElement('button'); btnEl.id = 'toTopBtn'; btnEl.className = 'ch-to-top';
+    w.document.body.appendChild(btnEl);
+    const dl = w.document.createElement('div'); dl.id = 'deptLauncher';
+    Object.defineProperty(dl, 'scrollTop', { value: 0, writable: true });
+    w.document.body.appendChild(dl);
+    w.__scrolled = [];
+    dl.scrollTo = function (o) { w.__scrolled.push(o); dl.scrollTop = 0; };
+    w.eval(read('scrolltop.js'));
+    ok('맨 위로: 처음에는 숨김', btnEl.classList.contains('on') === false, btnEl.className);
+    dl.scrollTop = 600;
+    dl.dispatchEvent(new w.Event('scroll'));
+    ok('맨 위로: 스크롤을 내리면 나타남', btnEl.classList.contains('on') === true, btnEl.className);
+    btnEl.click();
+    ok('맨 위로: 누르면 부드럽게 맨 위로', w.__scrolled.length === 1 && w.__scrolled[0].top === 0 && w.__scrolled[0].behavior === 'smooth', w.__scrolled);
+    dl.scrollTop = 0;
+    dl.dispatchEvent(new w.Event('scroll'));
+    ok('맨 위로: 맨 위에 오면 다시 숨김', btnEl.classList.contains('on') === false, btnEl.className);
+    /* 회계 화면처럼 창이 스크롤되는 경우 */
+    w.pageYOffset = 900;
+    w.dispatchEvent(new w.Event('scroll'));
+    ok('맨 위로: 창 스크롤에서도 나타남', btnEl.classList.contains('on') === true, btnEl.className);
   }
 
   const pass = results.filter((r) => r.pass).length;

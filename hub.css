@@ -1007,6 +1007,27 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-toast.bad { background: #b91c1c; }
 .ch-toast.hide { opacity: 0; transition: opacity .25s; pointer-events: none; }
 
+/* ===== 화면 맨 위로 버튼 =====
+   스크롤을 내렸을 때만 오른쪽 아래에 나타난다. 팝업(100001+)·토스트(100060+)보다 낮은 z-index 라
+   팝업이 열려 있으면 자연스럽게 가려지고, 아래 토스트와도 높이를 띄워 겹치지 않는다. */
+.ch-to-top {
+  position: fixed; right: 14px; bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  width: 42px; height: 42px; padding: 0; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid #cbd5e1; border-radius: 50%;
+  background: rgba(255, 255, 255, .95); color: #1d4ed8;
+  font-size: 19px; font-weight: 800; line-height: 1;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, .18);
+  z-index: 100000;
+  opacity: 0; transform: translateY(10px); pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.ch-to-top.on { opacity: 1; transform: none; pointer-events: auto; }
+.ch-to-top:active { transform: scale(.94); }
+@media (min-width: 900px) { .ch-to-top { right: 22px; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); width: 44px; height: 44px; font-size: 20px; } }
+@media print { .ch-to-top { display: none !important; } }
+
 /* ===== 주일 공과표(읽기) ===== */
 .ch-cur { padding: 6px 8px; }
 .ch-curtbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
