@@ -680,9 +680,10 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-share-hd strong { flex: 1; }
 .ch-share-x { border: 0; background: rgba(255,255,255,.18); color: #fff; width: 30px; height: 30px; border-radius: 50%; font-size: 15px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
 .ch-share-bd { padding: 14px 14px 4px; overflow: auto; }
-.ch-share-prev { display: flex; align-items: center; gap: 10px; border: 1px solid #bfdbfe; border-radius: 12px; padding: 10px; background: #f8fbff; margin-bottom: 10px; }
-.ch-share-thumb { width: 88px; height: 56px; border-radius: 10px; flex: 0 0 auto; object-fit: cover; border: 1px solid #dbeafe; }
-.ch-share-ptx { min-width: 0; }
+/* 카톡 미리보기 카드: 1200x630 비율을 그대로(자르지 않고) 크게 보여준다 */
+.ch-share-prev { display: flex; flex-direction: column; align-items: stretch; gap: 9px; border: 1px solid #bfdbfe; border-radius: 14px; padding: 8px 8px 10px; background: #f8fbff; margin-bottom: 10px; }
+.ch-share-thumb { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630; max-height: 42vh; object-fit: contain; background: #eef7ff; border-radius: 10px; border: 1px solid #dbeafe; }
+.ch-share-ptx { min-width: 0; padding: 0 4px; }
 .ch-share-ptitle { font-size: 14.5px; font-weight: 800; color: #1e3a8a; }
 .ch-share-pdesc { margin-top: 2px; font-size: 12.5px; color: #475569; line-height: 1.35; word-break: keep-all; }
 .ch-share-text { width: 100%; box-sizing: border-box; min-height: 170px; padding: 10px; border: 1px solid #93c5fd; border-radius: 10px; font-family: inherit; font-size: 13.5px; line-height: 1.55; color: #0f172a; background: #fff; resize: vertical; }
@@ -694,6 +695,12 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-share-hint { font-size: 12.5px; color: #475569; margin: 0 0 8px; line-height: 1.35; word-break: keep-all; }
 .ch-share-acts { display: flex; gap: 8px; padding: 10px 14px 14px; }
 .ch-share-acts .ch-btn { flex: 1 1 0; min-width: 0; white-space: nowrap; }
+@media (max-height: 700px) {
+  .ch-share-prev { padding: 6px 6px 8px; gap: 7px; }
+  .ch-share-thumb { width: auto; height: 116px; max-width: 100%; margin: 0 auto; }
+  .ch-share-ptitle { font-size: 13.5px; }
+  .ch-share-pdesc { font-size: 12px; }
+}
 @media (max-width: 430px) { .ch-share-acts .ch-btn { padding: 6px 4px; font-size: 13px; } }
 /* ===== 달란트 현황: 합산 기간 접기/펼치기 ===== */
 .ch-rk-perbar { display: flex; align-items: center; gap: 6px; min-width: 0; }
