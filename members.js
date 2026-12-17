@@ -295,18 +295,20 @@
         if (adminRow) {
           var sum = role === 'owner'
             ? '👑 오너 · 모든 화면 편집 (계정 보호: 다른 사람은 수정 불가)'
-            : '🔧 부관리자 · 관리자 탭 + 공지 편집 (오너 계정은 수정 불가)';
+            : '🔧 부관리자 · 관리자 탭 + 공지 편집 (오너 계정은 수정 불가)' + (meRole === 'owner' ? ' · 아래에서 교사·보기로 되돌릴 수 있습니다' : '');
           card.appendChild(el('div', 'font-size:12.5px;color:#334155;margin-top:4px;', sum));
         }
-        /* 역할 칩: 오너는 표시만 */
+        /* 역할 칩: 오너 줄은 표시만 — 부관리자 줄은 오너가 교사·보기 등으로 되돌릴 수 있다 */
         var rr = el('div', 'display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;');
-        if (adminRow) rr.style.display = 'none';
+        if (isOwnerRow) rr.style.display = 'none';
         rr.appendChild(chip('👑 오너', role === 'owner', role !== 'owner' || isOwnerRow,
           function () { }, '오너는 최성영 계정 한 명뿐입니다'));
         [['subadmin', '부관리자'], ['teacher', '교사'], ['viewer', '보기']].forEach(function (x) {
           var allowed = !locked && CLS.canSetRole(Object.assign({}, me, { role: pend(me.key, 'role', me.role) }), r, x[0]);
-          rr.appendChild(chip(x[1], role === x[0], !allowed, function () { setPending(k, { role: x[0] }); },
-            x[0] === 'subadmin' && meRole !== 'owner' ? '부관리자 임명은 오너만' : ''));
+          var why = '';
+          if (x[0] === 'subadmin') why = meRole !== 'owner' ? '부관리자 임명은 오너만' : '';
+          else if (!allowed && meRole === 'subadmin') why = '부관리자는 다른 부관리자를 바꿀 수 없습니다';
+          rr.appendChild(chip(x[1], role === x[0], !allowed, function () { setPending(k, { role: x[0] }); }, why));
         });
         card.appendChild(rr);
 

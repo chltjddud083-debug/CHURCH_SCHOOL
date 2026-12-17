@@ -88,8 +88,8 @@
     /* 반 중심 구조: 교사(tid)·반(cid) 명단. 못 읽어도 화면은 기존처럼 동작한다 */
     var teachers = {}, classes = {}, myCids = [];
     var wk = sundayOf(fmt(new Date())), tab = 'att', fGrade = '', fPick = '', fTeacher = '', cMode = 'y', cYear = new Date().getFullYear(), cQ = Math.floor(new Date().getMonth() / 3) + 1, cM = new Date().getMonth() + 1, showSet = false, selId = '', bulkOpen = false, statRsnAll = false;
-    /* 부서(유치부↔초등부)를 전환해도 보던 세부탭을 그대로 연다 — 부서별로 기억 */
-    var TAB_KEY = 'church_stu_tab_' + div;
+    /* 부서(유치부↔초등부)를 전환해도 보던 세부탭을 그대로 연다 — 부서 공통 키(교사관리와 같은 방식) */
+    var TAB_KEY = 'church_stu_tab';
     try { var st0 = sessionStorage.getItem(TAB_KEY); if (st0 && ['att', 'stat', 'roster', 'tal', 'rank'].indexOf(st0) >= 0) tab = st0; } catch (e) {}
     /* 개인 설정 「내 반 먼저 보기」: 담당 반이 기본 필터로 골라진다 (「전체 반」으로 언제든 바꿈) */
     var myFirst = !!(user && user.myFirst), fPickInit = false;
