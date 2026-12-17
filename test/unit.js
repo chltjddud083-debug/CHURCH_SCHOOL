@@ -428,7 +428,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('주일: 회의록은 적은 내용 그대로 보임', !!pv && txt(pv).indexOf('이번 주 교사모임') >= 0, pv ? txt(pv) : null);
     /* ⑤ 참석자: 그 날 교사 출석체크(출석·지각)에서 자동 */
     const who = meetBox ? meetBox.querySelector('.ch-meet-who') : null;
-    ok('주일: 회의록 참석자가 출석체크에서 자동 반영', !!who && txt(who).indexOf('2명') >= 0 && txt(who).indexOf('위하영') >= 0 && txt(who).indexOf('손탁안(지각)') >= 0, who ? txt(who) : null);
+    ok('주일: 회의록 참석자가 출석체크에서 자동 반영', !!who && txt(who).indexOf('2명') >= 0 && txt(who).indexOf('위하영') >= 0 && txt(who).indexOf('손탁안') >= 0, who ? txt(who) : null);
+    ok('주일: 지각 교사도 (지각) 표기 없이 이름만', !!who && txt(who).indexOf('(지각)') < 0, who ? txt(who) : null);
     ok('주일: 결석 표시된 교사는 참석자에 없음', !!who && txt(who).indexOf('최성영') < 0, who ? txt(who) : null);
     const headRow = meetBox ? meetBox.querySelector('.ch-meet-hd') : null;
     const bodyEl = meetBox ? meetBox.querySelector('.ch-meet-body') : null;
@@ -481,6 +482,124 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     await tick(200);
     const cTxt = txt(b3);
     ok('고유번호: 반 관리에 cid·tid 없음', cTxt.indexOf('c1') < 0 && cTxt.indexOf('te3') < 0, cTxt.slice(0, 160));
+  }
+
+  /* --- 2-8) 탭별 3단 권한(접근불가·보기·수정) + 관리자 소속 변경 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    w.CH.membersView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' });
+    await tick(120);
+    const km = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('김지훈') >= 0);
+    const rows = Array.from(km.querySelectorAll('.ch-permrow'));
+    ok('3단권한: 탭 6줄(주일·행사·학생·교사출석·회계유초·회계중고)', rows.length === 6, rows.map((r) => txt(r.querySelector('.ch-permtab'))));
+    ok('3단권한: 줄마다 접근불가·보기·수정 3버튼', rows.every((r) => Array.from(r.querySelectorAll('button')).map(txt).join(',') === '접근불가,보기,수정'), rows[0] ? Array.from(rows[0].querySelectorAll('button')).map(txt) : null);
+    /* 다시 그려지므로 카드·줄을 매번 새로 찾는다 */
+    const rowOf = (label) => {
+      const card = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('김지훈') >= 0);
+      return Array.from(card.querySelectorAll('.ch-permrow')).find((r) => txt(r.querySelector('.ch-permtab')) === label);
+    };
+    const clickLv = async (label, lv) => { Array.from(rowOf(label).querySelectorAll('button')).find((b) => txt(b) === lv).click(); await tick(60); };
+    const lvOf = (label) => { const b = Array.from(rowOf(label).querySelectorAll('button')).find((x) => x.className.indexOf(' on') >= 0); return b ? txt(b) : ''; };
+    ok('3단권한: 처음에는 지금 단계가 켜져 있음(주일=접근불가)', lvOf('주일') === '접근불가', lvOf('주일'));
+    await clickLv('주일', '보기');
+    ok('3단권한: 고른 단계가 바로 표시(보기)', lvOf('주일') === '보기', rowOf('주일').innerHTML.slice(0, 120));
+    ok('3단권한: 저장 전에는 DB에 안 씀', w.__db.church_users.u_km.perms.sunday === undefined, JSON.stringify(w.__db.church_users.u_km.perms));
+    await clickLv('회계(유초)', '접근불가');
+    await clickLv('교사출석', '수정');
+    ok('3단권한: 변경 사항 3건 표시', txt(body.querySelector('.ch-savebar')).indexOf('3건') >= 0, txt(body.querySelector('.ch-savebar')));
+    btn(body, '저장').click(); await tick(250);
+    const pp = w.__db.church_users.u_km.perms || {};
+    ok('3단권한: 저장 후 주일 보기=view', pp.sunday === 'view', JSON.stringify(pp));
+    ok('3단권한: 저장 후 회계 접근불가=none', pp.elem === 'none', JSON.stringify(pp));
+    ok('3단권한: 저장 후 교사출석 수정=edit', pp.teacher === 'edit', JSON.stringify(pp));
+
+    /* 소속 변경: 같은 카드의 소속 셀렉트 → 일괄 저장에 포함 */
+    const km2 = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('김지훈') >= 0);
+    const dsel2 = km2.querySelector('.ch-mdept-sel');
+    ok('소속: 카드에 소속 셀렉트', !!dsel2 && dsel2.value === '초등부', dsel2 && dsel2.value);
+    dsel2.value = '유치부'; dsel2.onchange(); await tick(60);
+    ok('소속: 변경 사항 표시(저장 전)', txt(body.querySelector('.ch-savebar')).indexOf('1건') >= 0 && w.__db.church_users.u_km.dept === '초등부', w.__db.church_users.u_km.dept);
+    btn(body, '저장').click(); await tick(250);
+    ok('소속: 저장 후 DB 반영', w.__db.church_users.u_km.dept === '유치부', w.__db.church_users.u_km.dept);
+  }
+
+  /* --- 2-8b) 오너 계정은 부관리자가 소속·권한을 못 바꾼다 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    w.CH.membersView(body, { key: 'u_sub', name: '김지훈', role: 'subadmin', dept: '초등부' });
+    await tick(120);
+    const owner = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('최성영') >= 0);
+    const ds = owner.querySelector('.ch-mdept-sel');
+    ok('소속: 부관리자는 오너 소속 비활성', !!ds && ds.disabled, ds ? ds.disabled : null);
+    const rows = Array.from(owner.querySelectorAll('.ch-permrow button'));
+    ok('3단권한: 부관리자는 오너 탭 권한 비활성', rows.length > 0 && rows.every((b) => b.disabled), rows.length);
+  }
+
+  /* --- 2-9) 날짜 줄(전 탭 공통): 요일 표시 + 가운데 대칭 구조 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    ok('날짜: dateText 요일 포함 (수)', w.CH.dateText('2026-12-16') === '12월 16일(수)', w.CH.dateText('2026-12-16'));
+    ok('날짜: dateText 요일 포함 (일)', w.CH.dateText('2026-12-20') === '12월 20일(일)', w.CH.dateText('2026-12-20'));
+    const row = w.CH.dateRow({ value: '2026-12-20', onPrev() {}, onNext() {}, onPick() {}, left: w.document.createElement('button'), right: w.document.createElement('select') });
+    ok('날짜: 좌·가운데·우 3칸 구조', row.className === 'ch-drow' && row.children.length === 3 && row.children[1].className.indexOf('ch-drow-mid') >= 0, row.className);
+    ok('날짜: 가운데 글자에 요일', txt(row.querySelector('.ch-drow-lab')).indexOf('(일)') >= 0, txt(row.querySelector('.ch-drow-lab')));
+    ok('날짜: 날짜 고르는 input 있음', !!row.querySelector('input[type=date]'), null);
+
+    /* 학생관리 출석체크: 기능 줄 = [이번 주로][◀ 날짜(일) ▶][반 고르기] */
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    w.CH.studentsView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' }, 'elem');
+    await tick(200);
+    const drow = body.querySelector('.ch-drow');
+    ok('학생 출석체크: 기능 줄에 날짜(요일) 가운데', !!drow && txt(drow.querySelector('.ch-drow-lab')).indexOf('(일)') >= 0, drow ? txt(drow.querySelector('.ch-drow-lab')) : null);
+    ok('학생 출석체크: 왼쪽 이번 주로 버튼', !!drow && txt(drow.querySelector('.ch-drow-l')).indexOf('이번 주로') >= 0, drow ? txt(drow.querySelector('.ch-drow-l')) : null);
+    const pick = drow && drow.querySelector('.ch-drow-r select');
+    ok('반 고르기: 기능 줄 오른쪽 끝에 셀렉트', !!pick, pick ? pick.className : null);
+    ok('반 고르기: 반 목록(초등부 3학년 등)', !!pick && Array.from(pick.options).some((o) => o.textContent.indexOf('초등부 3학년') >= 0), pick ? Array.from(pick.options).map((o) => o.textContent) : null);
+    ok('생일 배너: 상단 요약 박스 없음', body.querySelectorAll('.ch-stu-brief').length === 0 && txt(body).indexOf('3주 이상 결석') < 0, txt(body).slice(0, 100));
+    /* 날짜 ▶ 누르면 다음 주 */
+    const before = txt(drow.querySelector('.ch-drow-lab'));
+    drow.querySelector('.ch-drow-next').click(); await tick(120);
+    ok('날짜: ▶ 누르면 다음 주로 이동', txt(body.querySelector('.ch-drow-lab')) !== before, txt(body.querySelector('.ch-drow-lab')));
+  }
+
+  /* --- 2-10) 이번 주 생일은 이름 옆 🎂 / 반 선택 시 출석률·그래프 연동 --- */
+  {
+    const db = baseDb();
+    /* 이번 주(월~일) 안에 생일이 있는 학생 */
+    const d = new Date(), mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+    const md = ('0' + (mon.getMonth() + 1)).slice(-2) + '-' + ('0' + mon.getDate()).slice(-2);
+    db.church_stu_elem = clone(db.church_stu_elem);
+    db.church_stu_elem.sb = { name: '생일학생', grade: '3학년', cid: 'c1', birth: '2016-' + md };
+    db.church_att_elem = { '2026-12-06': { s1: true, sb: true }, '2026-12-13': { s1: true, sb: true } };
+    const w = makeDom({ db });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    w.CH.studentsView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' }, 'elem');
+    await tick(220);
+    const attNames = Array.from(body.querySelectorAll('.ch-att-info')).map(txt).join(' | ');
+    ok('생일: 이름 옆 🎂 배지', body.querySelectorAll('.ch-att-info .ch-bday').length === 1, attNames.slice(0, 160));
+    ok('생일: 이번 주 생일 학생에게만', attNames.indexOf('생일학생🎂') >= 0, attNames.slice(0, 160));
+
+    /* 출석현황: 반을 고르면 출석률 수치와 그래프가 그 반만으로 다시 계산 */
+    btn(body, '출석현황').click(); await tick(160);
+    const rateAll = (txt(body).match(/출석률 (\d+)%/) || [])[1];
+    ok('출석현황: 전체 출석률 계산', rateAll != null, txt(body).slice(0, 160));
+    const pick2 = body.querySelector('.ch-drow-r select');
+    pick2.value = 'c:c1'; pick2.onchange(); await tick(180);
+    const rateOne = (txt(body).match(/출석률 (\d+)%/) || [])[1];
+    ok('출석현황: 반 선택 시 출석률 다시 계산', rateAll !== rateOne && rateOne === '100', rateAll + ' → ' + rateOne);
+    ok('출석현황: 그래프도 고른 반 학생만', txt(body).indexOf('학생 2명') >= 0 && txt(body).indexOf('김은후') < 0, txt(body).slice(0, 200));
+  }
+
+  /* --- 2-11) 회계 콘솔 오류: 상태 변수는 부서 가드보다 먼저 초기화된다 --- */
+  {
+    const src = read('accounting.js');
+    const decl = src.indexOf('remoteLoaded = false, saveFailed = false');
+    const guard = src.indexOf("throw new Error('부서 선택 대기')");
+    ok('회계: remoteLoaded·saveFailed 선언이 가드보다 먼저', decl > 0 && guard > 0 && decl < guard, decl + ' < ' + guard);
+    ok('회계: 예전 늦은 선언(let remoteLoaded / let saveFailed)이 남아있지 않음', !/let remoteLoaded = false/.test(src) && !/let saveFailed = false/.test(src), null);
+    ok('회계: 부가 기능은 회계 화면에서만', read('accounting-extras.js').indexOf('if (!window.__acctOn) return;') >= 0 && read('session.js').indexOf('window.__acctOn = true') >= 0, null);
   }
 
   const pass = results.filter((r) => r.pass).length;

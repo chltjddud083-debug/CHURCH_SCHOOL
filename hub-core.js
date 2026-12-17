@@ -77,6 +77,50 @@
   };
   C.getUser = function () { try { return JSON.parse(sessionStorage.getItem('church_user')); } catch (e) { return null; } };
 
+  /* ================= 날짜 줄 (전 탭 공통) =================
+     · 가운데: ◀  12월 20일(일)  ▶ — 날짜 글자를 누르면 기기의 날짜 선택기가 열린다(투명 input 이 위에 덮여 있다).
+     · 좌·우 칸은 1fr 씩 똑같이 나누므로 날짜가 화면 가운데(대칭)에 온다.
+     · 좌·우 칸에는 탭별 버튼(이번 주로·반 선택 등)을 넣는다. */
+  C.DOW = ['일', '월', '화', '수', '목', '금', '토'];
+  C.dateText = function (s) {
+    var p = String(s == null ? '' : s).split('-');
+    if (p.length < 3) return String(s == null ? '' : s);
+    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    if (isNaN(d.getTime())) return String(s);
+    var y = d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + '년 ';
+    return y + (d.getMonth() + 1) + '월 ' + d.getDate() + '일(' + C.DOW[d.getDay()] + ')';
+  };
+  /* o = { value: 'YYYY-MM-DD', label: 가운데 글자(없으면 value 를 요일까지), onPrev, onNext, onPick(날짜),
+           left: 왼쪽 칸 노드, right: 오른쪽 칸 노드, prevTitle, nextTitle } */
+  C.dateRow = function (o) {
+    o = o || {};
+    var row = document.createElement('div'); row.className = 'ch-drow';
+    var L = document.createElement('div'); L.className = 'ch-drow-side ch-drow-l';
+    var M = document.createElement('div'); M.className = 'ch-drow-mid';
+    var R = document.createElement('div'); R.className = 'ch-drow-side ch-drow-r';
+    if (o.left) L.appendChild(o.left);
+    if (o.right) R.appendChild(o.right);
+    var pv = document.createElement('button'); pv.type = 'button'; pv.className = 'ch-btn sm ch-drow-prev'; pv.textContent = '◀';
+    pv.title = o.prevTitle || '이전';
+    if (o.onPrev) pv.onclick = o.onPrev;
+    var nx = document.createElement('button'); nx.type = 'button'; nx.className = 'ch-btn sm ch-drow-next'; nx.textContent = '▶';
+    nx.title = o.nextTitle || '다음';
+    if (o.onNext) nx.onclick = o.onNext;
+    var box = document.createElement('div'); box.className = 'ch-drow-date';
+    box.appendChild(C.el('span', '', o.label != null ? o.label : C.dateText(o.value), 'ch-drow-lab'));
+    if (o.onPick) {
+      var inp = document.createElement('input'); inp.type = 'date'; inp.className = 'ch-drow-inp';
+      inp.value = o.value || ''; inp.title = o.pickTitle || '날짜를 골라 이동';
+      inp.onchange = function () { if (inp.value) o.onPick(inp.value); };
+      box.appendChild(inp);
+    }
+    if (o.onPrev) M.appendChild(pv);
+    if (!o.noCenter) M.appendChild(box);
+    if (o.onNext) M.appendChild(nx);
+    row.appendChild(L); row.appendChild(M); row.appendChild(R);
+    return row;
+  };
+
   /* ================= 내 정보(🔑): 현재 비밀번호 확인 → 소속·아이디·비밀번호 변경 =================
      · 아이디는 곧 로그인 이름(church_users 의 키 = ukey(이름))이다. 아이디를 바꾸면 members 의 기록도 새 키로 옮긴다.
      · 권한(role·perms)·달란트 학년은 그대로 두고, 본인이 고칠 수 있는 것은 소속·아이디·비밀번호뿐이다.

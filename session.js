@@ -112,6 +112,8 @@ if (DEPT !== '유초등부' && DEPT !== '중고등부') {
   window.__gateMode = 'hub';
   throw new Error('부서 선택 대기');
 }
+/* 회계 화면일 때만 회계 스크립트·부가 기능(accounting.js · accounting-extras.js)이 켜진다 */
+window.__acctOn = true;
 const DB_SUFFIX = DEPT === '중고등부' ? '_mid' : '';
 document.title = DEPT + ' - 월별 결산 및 지출결의서 관리 시스템';
 document.getElementById('deptBadge').innerText = '[' + DEPT + ']';

@@ -7,6 +7,15 @@
 (function () {
   'use strict';
 
+  /* 부서를 고르지 않은 허브 화면에서는 회계 스크립트가 아래에서 일부러 '부서 선택 대기' 로 멈춘다(정상 흐름).
+     이 안내용 오류만 콘솔의 'Uncaught' 오류로 남기지 않는다 — 진짜 오류는 그대로 보인다. */
+  try {
+    window.addEventListener('error', function (e) {
+      var m = e && e.message;
+      if (m === '부서 선택 대기' || m === '교회학교 회계 접근 권한 없음') { if (e.preventDefault) e.preventDefault(); }
+    });
+  } catch (e) {}
+
   var TRY_KEY = 'church_inapp_try';
   var TRY_GAP = 5 * 60 * 1000; /* 5분 안에 이미 자동 이동을 시도했으면 다시 하지 않는다(뒤로가기 무한 루프 방지) */
   var BAR_ID = 'churchInappBar';

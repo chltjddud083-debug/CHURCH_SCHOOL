@@ -130,11 +130,22 @@
 
   /* ================= 관리자: 회원 · 권한 ================= */
   var TABS = [['sunday', '주일'], ['event', '행사'], ['student', '학생'], ['teacher', '교사출석'], ['elem', '회계(유초)'], ['mid', '회계(중고)']];
+  /* 탭마다 3단: 접근불가 · 보기 · 수정 (저장 값은 예전 그대로 — 회계는 none/view/edit, 나머지는 hide/view/edit) */
+  var TAB_LEVELS = [['none', '접근불가'], ['view', '보기'], ['edit', '수정']];
+  function isAcctTab(k) { return k === 'elem' || k === 'mid'; }
+  function hideVal(k) { return isAcctTab(k) ? 'none' : 'hide'; }
+  /* 소속(dept): 회원가입·🔑 내 정보 수정과 같은 값. 이미 쓰던 다른 값이 있으면 목록에 남긴다 */
+  var DEPTS = ['유치부', '초등부', '유초등부', '중고등부'];
   function permOf(rec, k) {
     if (k === 'elem' || k === 'mid') { var v = (rec.perms || {})[k]; return v === 'edit' ? 'edit' : v === 'view' ? 'view' : 'none'; }
     var p = (rec.perms || {})[k];
     if (p === 'edit' || p === 'view' || p === 'hide') return p;
     return (rec.perms || {}).elem === 'edit' ? 'edit' : 'none';
+  }
+  /* 3단 버튼이 보여 줄 단계: none · view · edit */
+  function tabLevel(rec, k) {
+    var v = permOf(rec, k);
+    return v === 'edit' ? 'edit' : v === 'view' ? 'view' : 'none';
   }
   function scopeOf(rec) {
     var s = rec.scope;
@@ -151,8 +162,20 @@
     var meRole = CLS.roleOf(me);
 
     function dirtyCount() {
+      /* 바뀐 항목 수: 탭 권한은 탭마다 하나씩 센다(perms 는 한 덩어리로 저장하지만 화면에는 바뀐 탭 수로 보인다) */
       var n = 0;
-      Object.keys(dirty).forEach(function (k) { n += Object.keys(dirty[k].u || {}).length; if (dirty[k].cids) n++; });
+      Object.keys(dirty).forEach(function (k) {
+        var u = dirty[k].u || {}, rec = all[k] || {};
+        Object.keys(u).forEach(function (f) {
+          if (f !== 'perms') { n++; return; }
+          var a = u.perms || {}, b = rec.perms || {};
+          Object.keys(a).forEach(function (t) {
+            if (t === 'scope') return;
+            if (a[t] !== b[t]) n++;
+          });
+        });
+        if (dirty[k].cids) n++;
+      });
       return n;
     }
     function paintBar() {
@@ -257,9 +280,25 @@
         var card = el('div', '', undefined, 'ch-mcard');
         var top = el('div', 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;');
         top.appendChild(el('span', 'font-weight:800;', r.name || '-'));
-        top.appendChild(el('span', '', r.dept || '부서 미지정', 'ch-mdept'));
         if (k === me.key) top.appendChild(el('span', '', '나', 'ch-mdept'));
         card.appendChild(top);
+
+        /* 소속(dept) 변경 — 🔑 내 정보 수정·회원가입과 같은 값. 바꾸면 저장 버튼으로 함께 저장된다 */
+        var dRow = el('div', 'display:flex;align-items:center;gap:6px;margin-top:5px;');
+        dRow.appendChild(el('span', 'font-size:12.5px;color:#334155;font-weight:700;white-space:nowrap;', '소속'));
+        var dsel = el('select', 'flex:1 1 auto;min-width:0;height:30px;margin:0;padding:0 6px;font-size:12.5px;', undefined, 'ch-input ch-mdept-sel');
+        var curDept = pend(k, 'dept', r.dept || '');
+        var dOpts = DEPTS.slice();
+        if (curDept && dOpts.indexOf(curDept) < 0) dOpts.push(curDept);
+        if (!curDept) dOpts.unshift('');
+        dOpts.forEach(function (d) {
+          var o = document.createElement('option'); o.value = d; o.textContent = d || '미지정'; dsel.appendChild(o);
+        });
+        dsel.value = curDept;
+        dsel.disabled = locked;
+        dsel.onchange = function () { setPending(k, { dept: dsel.value }); };
+        dRow.appendChild(dsel);
+        card.appendChild(dRow);
 
         /* 관리자(오너·부관리자)는 권한 요약 한 줄만 — 탭 권한은 일반 교사용 */
         var adminRow = role === 'owner' || role === 'subadmin';
@@ -296,23 +335,29 @@
           }));
         });
         if (!adminRow) card.appendChild(toggles);
-        var tb = el('div', 'display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:12.5px;color:#334155;');
+        var tb = el('div', '', undefined, 'ch-permrows');
         if (adminRow) tb.style.display = 'none';
         TABS.forEach(function (t) {
-          var cur = permOf(Object.assign({}, r, { perms: pend(k, 'perms', r.perms) }), t[0]);
-          var on = cur === 'edit' || cur === 'view';
-          var lab = el('label', 'display:flex;align-items:center;gap:3px;cursor:' + (locked ? 'not-allowed' : 'pointer') + ';');
-          var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = on; cb.disabled = locked;
-          cb.style.cssText = 'width:16px;height:16px;margin:0;';
-          cb.onchange = function () {
-            var p = Object.assign({}, r.perms || {});
-            var raw = permOf(r, t[0]);
-            p[t[0]] = cb.checked ? 'edit' : (t[0] === 'elem' || t[0] === 'mid' ? 'none' : 'hide');
-            if (cb.checked && raw === 'view' && scope === 'all') p[t[0]] = 'view';
-            setPending(k, { perms: p });
-          };
-          lab.appendChild(cb); lab.appendChild(el('span', '', t[1] + (cur === 'view' ? '(보기)' : '')));
-          tb.appendChild(lab);
+          var cur = tabLevel(Object.assign({}, r, { perms: pend(k, 'perms', r.perms) }), t[0]);
+          var row = el('div', '', undefined, 'ch-permrow');
+          row.appendChild(el('span', '', t[1], 'ch-permtab'));
+          var seg = el('div', '', undefined, 'ch-permseg');
+          TAB_LEVELS.forEach(function (lv) {
+            var on = cur === lv[0];
+            var b = el('button', '', lv[1], 'ch-pchip ch-permbtn' + (on ? ' on' : '') + (locked ? ' off' : ''));
+            b.type = 'button'; b.disabled = !!locked;
+            b.title = t[1] + ' 탭 — ' + lv[1];
+            b.setAttribute('data-tab', t[0]); b.setAttribute('data-level', lv[0]);
+            if (on) b.setAttribute('aria-pressed', 'true');
+            b.onclick = function () {
+              var p = Object.assign({}, pend(k, 'perms', r.perms || {}));
+              p[t[0]] = lv[0] === 'edit' ? 'edit' : lv[0] === 'view' ? 'view' : hideVal(t[0]);
+              setPending(k, { perms: p });
+            };
+            seg.appendChild(b);
+          });
+          row.appendChild(seg);
+          tb.appendChild(row);
         });
         card.appendChild(tb);
 

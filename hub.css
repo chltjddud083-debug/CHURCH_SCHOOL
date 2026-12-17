@@ -391,6 +391,30 @@
   .ch-att-acts .ch-btn { flex: 1 1 0; min-width: 0; white-space: nowrap; padding: 5px 2px; font-size: 12.5px; }
 }
 
+/* ===== 날짜 줄 (전 탭 공통 · 가운데 정렬 대칭) =====
+   좌·우 칸은 1fr 로 똑같이, 가운데는 날짜(요일 포함). 좌·우 칸 안 버튼은 칸 폭을 꽉 채운다. */
+.ch-drow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; margin: 0 0 6px; width: 100%; box-sizing: border-box; }
+.ch-drow-side { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ch-drow-side > .ch-btn, .ch-drow-side > select.ch-input, .ch-drow-side > .ch-seg { flex: 1 1 auto; min-width: 0; width: 100%; margin: 0; }
+.ch-drow-side > .ch-btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 5px 4px; }
+/* 넓은 화면에서 버튼·셀렉트가 지나치게 늘어나지 않게 (칸은 1fr 그대로라 날짜는 계속 가운데) */
+.ch-drow-l > .ch-btn { max-width: 240px; }
+.ch-drow-r > select.ch-input { max-width: 240px; margin-left: auto; }
+.ch-drow-l { justify-content: flex-start; }
+.ch-drow-r { justify-content: flex-end; }
+.ch-drow-mid { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; }
+.ch-wrap .ch-drow-mid .ch-drow-prev, .ch-wrap .ch-drow-mid .ch-drow-next { flex: 0 0 auto; min-width: 32px; padding: 0 7px; margin: 0; }
+.ch-drow-date { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; height: 32px; padding: 0 8px; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
+.ch-drow-lab { font-size: 13.5px; font-weight: 700; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 날짜 글자를 누르면 기기 날짜 선택기 — 같은 자리에 투명한 date input 을 덮어 둔다 */
+.ch-drow-inp { position: absolute; left: 0; top: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+@media (max-width: 420px) {
+  .ch-drow { gap: 4px; }
+  .ch-drow-lab { font-size: 13px; }
+  .ch-drow-date { height: 31px; padding: 0 5px; }
+  .ch-wrap .ch-drow-mid .ch-drow-prev, .ch-wrap .ch-drow-mid .ch-drow-next { min-width: 28px; padding: 0 4px; }
+}
+
 /* ===== 학생관리: 생일·장기결석 컴팩트 요약 바 ===== */
 .ch-stu-brief { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0 0 6px; }
 .ch-stu-brief .ch-brief { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; padding: 3px 8px; border-radius: 8px; font-size: 12.5px; line-height: 1.35; background: #f8fafc; border: 1px solid #e2e8f0; }
@@ -956,6 +980,17 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-pchip { padding: 5px 10px; min-height: 30px; font-size: 12.5px; font-weight: 700; border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 999px; cursor: pointer; }
 .ch-pchip.on { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
 .ch-pchip.off, .ch-pchip:disabled { opacity: .45; cursor: not-allowed; }
+/* 탭별 3단 권한: [탭 이름] [접근불가 | 보기 | 수정] — 탭마다 한 줄 */
+.ch-permrows { margin-top: 6px; display: grid; gap: 4px; }
+.ch-permrow { display: grid; grid-template-columns: 62px minmax(0, 460px); justify-content: start; gap: 6px; align-items: center; }
+.ch-permtab { font-size: 12.5px; font-weight: 700; color: #334155; white-space: nowrap; }
+.ch-permseg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.ch-wrap .ch-permseg .ch-permbtn { width: 100%; min-width: 0; min-height: 30px; padding: 4px 2px; font-size: 12px; font-weight: 700; border-radius: 8px; line-height: 1.15; white-space: nowrap; overflow: hidden; }
+.ch-mdept-sel { max-width: 200px; }
+/* 고른 단계 색: 접근불가=회색 · 보기=청록 · 수정=파랑 (한눈에 구분) */
+.ch-wrap .ch-permbtn.on[data-level="none"] { background: #64748b; border-color: #64748b; }
+.ch-wrap .ch-permbtn.on[data-level="view"] { background: #0d9488; border-color: #0d9488; }
+.ch-wrap .ch-permbtn.on[data-level="edit"] { background: #1d4ed8; border-color: #1d4ed8; }
 .ch-tchr-tid { font-size: 10.5px; color: #94a3b8; font-family: ui-monospace, monospace; }
 
 /* ===== 저장 바 ===== */
@@ -1059,3 +1094,21 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-meet-pv { flex: 1; min-width: 0; white-space: pre-wrap; font-size: 13px; line-height: 1.5; color: #1e293b; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ch-meet-xi { flex: 0 0 auto; margin-left: auto; font-size: 12px; color: #1d4ed8; line-height: 1.5; }
 .ch-meet-body { display: none; margin-top: 6px; font-size: 13.5px; line-height: 1.55; color: #1e293b; white-space: pre-wrap; }
+
+/* ===== 날짜 줄 2줄(주일: 이전/다음 + 이번 주로·날짜·수정하기)을 같은 3칸 격자로 =====
+   좌·우 칸은 1fr 로 똑같고 가운데 칸도 두 줄이 같은 폭이라, 「이번 주로」 버튼 폭이 위 「◀ 이전 주」와
+   정확히 같고 날짜는 두 줄 모두 화면 가운데에 온다. (요일은 12월 20일(일) 처럼 함께 보인다) */
+.ch-wrap .ch-wknav, .ch-wrap .ch-wkbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 184px) minmax(0, 1fr); gap: 6px !important; align-items: center; }
+.ch-wrap .ch-wknav > .ch-btn, .ch-wrap .ch-wkbar > .ch-btn { width: 100%; min-width: 0; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-wrap .ch-wknav .ch-wkmid { min-width: 0; padding: 0; border: 0; text-align: center; }
+.ch-wrap .ch-wknav .ch-wkdate { font-size: 15px; white-space: nowrap; }
+.ch-wrap .ch-wkbar .ch-wkdate-in { width: 100%; min-width: 0; margin: 0; height: 33px; }
+.ch-wrap .ch-wkbar .ch-wkdate-in .tb-date { position: absolute; left: 0; top: 0; width: 100% !important; max-width: none !important; min-width: 0 !important; height: 100% !important; margin: 0 !important; padding: 0 !important; border: 0 !important; opacity: 0; cursor: pointer; }
+.ch-wrap .ch-wkbar .eb-slot { display: flex; gap: 4px; min-width: 0; width: 100%; }
+.ch-wrap .ch-wkbar .eb-slot .ch-btn { flex: 1 1 0; width: auto !important; min-width: 0; }
+@media (max-width: 640px) {
+  .ch-wrap .ch-wknav, .ch-wrap .ch-wkbar { grid-template-columns: minmax(0, 1fr) minmax(132px, 160px) minmax(0, 1fr); gap: 4px !important; }
+  .ch-wrap .ch-wknav > .ch-btn, .ch-wrap .ch-wkbar > .ch-btn { padding: 4px 2px !important; font-size: 12px !important; }
+  .ch-wrap .ch-wknav .ch-wkdate { font-size: 13.5px; }
+  .ch-wrap .ch-wkbar .ch-wkdate-in .ch-drow-lab { font-size: 12.5px; }
+}
