@@ -338,7 +338,10 @@
     });
   };
   C.FEATS = [['sunday', '주일 교회학교'], ['event', '행사관리'], ['student', '학생관리'], ['teacher', '교사 출석체크']];
-  C.TAB_LABELS = { sunday: '주일', event: '행사', student: '학생', teacher: '교사출석', elem: '회계(유초)', mid: '회계(중고)' };
+  C.TAB_LABELS = { sunday: '주일', event: '행사', student: '학생', teacher: '교사출석', manual: '교사 매뉴얼', elem: '회계(유초)', mid: '회계(중고)' };
+  /* 교사 매뉴얼: church_manual — 누구나 읽고, 추가·수정·삭제는 관리자·부관리자만 (탭별 권한 C.FEATS 와 별개로 항상 열람) */
+  C.MANUAL_PATH = 'church_manual';
+  C.canEditManual = function (u) { return !!(u && C.cls && C.cls.canAdmin && C.cls.canAdmin(u)); };
   // 교사 현황 기본 명단 (church_teachers 가 비어 있을 때 기본으로 보여주고, 저장하면 이 값부터 DB에 기록된다)
   C.TEACHER_DEPTS = { kinder: '유치부', elem: '초등부' };
   C.TEACHER_DEFAULTS = {
@@ -454,7 +457,7 @@
   // 변경 이력: church_* 데이터에 쓰는 모든 요청을 church_log에 기록한다 (값 전체는 저장하지 않음)
   (function () {
     var _f = window.fetch.bind(window);
-    var LAB = [[/^church_week_|^church_elem_week/, '주일 교회학교'], [/^church_curriculum/, '공과·담당자표'], [/^church_classes/, '반'], [/^church_teachers/, '교사 현황'], [/^church_teacher_off/, '교사모임 미진행'], [/^church_teacher_att/, '교사 출석'], [/^church_teacher_absn/, '교사 불참 사유'], [/^church_events/, '행사관리'], [/^church_stu_/, '학생'], [/^church_att_/, '출석'], [/^church_absn_/, '불참 사유'], [/^church_off_/, '출석 제외일'], [/^church_evatt/, '행사 참가'], [/^church_taluse_/, '달란트 사용'], [/^church_talset_/, '달란트 설정'], [/^church_tal_/, '달란트'], [/^church_budget_system/, '회계'], [/^church_notice/, '공지'], [/^church_users/, '회원']];
+    var LAB = [[/^church_week_|^church_elem_week/, '주일 교회학교'], [/^church_curriculum/, '공과·담당자표'], [/^church_classes/, '반'], [/^church_teachers/, '교사 현황'], [/^church_teacher_off/, '교사모임 미진행'], [/^church_teacher_att/, '교사 출석'], [/^church_teacher_absn/, '교사 불참 사유'], [/^church_manual/, '교사 매뉴얼'], [/^church_events/, '행사관리'], [/^church_stu_/, '학생'], [/^church_att_/, '출석'], [/^church_absn_/, '불참 사유'], [/^church_off_/, '출석 제외일'], [/^church_evatt/, '행사 참가'], [/^church_taluse_/, '달란트 사용'], [/^church_talset_/, '달란트 설정'], [/^church_tal_/, '달란트'], [/^church_budget_system/, '회계'], [/^church_notice/, '공지'], [/^church_users/, '회원']];
     C.logLabel = function (p) {
       var seg = p.split('/'), root = seg[0], lab = '기타';
       LAB.some(function (l) { if (l[0].test(root)) { lab = l[1]; return true; } });
