@@ -681,11 +681,17 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-share-x { border: 0; background: rgba(255,255,255,.18); color: #fff; width: 30px; height: 30px; border-radius: 50%; font-size: 15px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
 .ch-share-bd { padding: 14px 14px 4px; overflow: auto; }
 .ch-share-prev { display: flex; align-items: center; gap: 10px; border: 1px solid #bfdbfe; border-radius: 12px; padding: 10px; background: #f8fbff; margin-bottom: 10px; }
-.ch-share-thumb { width: 54px; height: 54px; border-radius: 10px; flex: 0 0 auto; object-fit: cover; }
+.ch-share-thumb { width: 88px; height: 56px; border-radius: 10px; flex: 0 0 auto; object-fit: cover; border: 1px solid #dbeafe; }
 .ch-share-ptx { min-width: 0; }
 .ch-share-ptitle { font-size: 14.5px; font-weight: 800; color: #1e3a8a; }
 .ch-share-pdesc { margin-top: 2px; font-size: 12.5px; color: #475569; line-height: 1.35; word-break: keep-all; }
 .ch-share-text { width: 100%; box-sizing: border-box; min-height: 170px; padding: 10px; border: 1px solid #93c5fd; border-radius: 10px; font-family: inherit; font-size: 13.5px; line-height: 1.55; color: #0f172a; background: #fff; resize: vertical; }
+.ch-share-text.short { min-height: 0; }
+/* 공유 모달 탭: 전체 양식 / 간단 링크 */
+.ch-share-tabs { display: flex; gap: 6px; margin: 0 0 8px; }
+.ch-share-tab { flex: 1 1 0; min-width: 0; border: 1px solid #bfdbfe; background: #f1f5f9; color: #334155; font-family: inherit; font-size: 13.5px; font-weight: 700; padding: 7px 6px; border-radius: 999px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-share-tab.on { background: #2563eb; border-color: #2563eb; color: #fff; box-shadow: 0 2px 6px rgba(37,99,235,.28); }
+.ch-share-hint { font-size: 12.5px; color: #475569; margin: 0 0 8px; line-height: 1.35; word-break: keep-all; }
 .ch-share-acts { display: flex; gap: 8px; padding: 10px 14px 14px; }
 .ch-share-acts .ch-btn { flex: 1 1 0; min-width: 0; white-space: nowrap; }
 @media (max-width: 430px) { .ch-share-acts .ch-btn { padding: 6px 4px; font-size: 13px; } }
