@@ -46,13 +46,25 @@
     function gradeAllowed(g) {
       if (!tGrades.length) return false;
       if (tGrades.indexOf('*') >= 0) return true;
-      return tGrades.indexOf(String(g == null ? '' : g).trim()) >= 0;
+      var mine = String(g == null ? '' : g).trim();
+      var base = C.cls && C.cls.baseGrade ? C.cls.baseGrade(mine) : mine;
+      return tGrades.some(function (x) {
+        x = String(x == null ? '' : x).trim();
+        if (x === mine) return true;
+        var b = C.cls && C.cls.baseGrade ? C.cls.baseGrade(x) : x;   /* '3학년(여)' ↔ '3학년' */
+        return !!b && b === base;
+      });
     }
-    /* 달란트 지급·수정 권한: 담당(담임) 교사 본인 · 관리자가 그 학년 달란트 권한(talentGrades)을 준 교사.
-       관리자(role === 'admin')도 예외가 아니다 — 회원 관리에서 본인 계정에 학년(또는 전체) 권한을 줘야 수정할 수 있다 */
+    /* 달란트 지급·수정 권한 — 반 권한(담당 반)·달란트 학년 권한이 그대로 수정 권한으로 이어진다:
+       · 관리자(오너·부관리자): 예외 없이 전체
+       · 전체 권한(scope='all')을 받은 교사: 전체
+       · 담당 반(여러 반 포함)이 있으면 그 반 학생
+       · 학생의 담당 교사 이름이 본인이면 그 학생, 달란트 학년 권한(talentGrades)에 든 학년 */
     function talPerm(id) {
       if (!canEdit) return false;
-      if (myCids.length) return inScope(id);   /* 담당 반 교사: 자기 반 학생만 */
+      if (C.cls && C.cls.canAdmin(user)) return true;
+      if (user && user.scope === 'all') return true;
+      if (myCids.length) return inScope(id);   /* 담당 반 교사: 담당한 반 학생 전부 */
       var s = stu[id] || {}, t = String(s.teacher || '').trim();
       if (myKey && !C.blankName(t) && t.split(/[,·\/&、]+/).some(function (x) { return nmNorm(x) === myKey; })) return true;
       return gradeAllowed(s.grade);
@@ -60,7 +72,7 @@
     /* 회원 정보를 다시 읽어 이름·권한·달란트 학년을 최신으로 (관리자가 방금 준 권한도 다음 새로고침에 반영) */
     function loadMe() {
       if (!user || !user.key) return Promise.resolve('');
-      var before = JSON.stringify([user.role, user.perms || {}, tGrades]);
+      var before = JSON.stringify([user.role, user.perms || {}, tGrades, user.permAdmin === true]);
       return req('church_users/' + user.key, 'GET').then(function (rec) {
         if (!rec) return '';
         user.name = rec.name || user.name;
@@ -69,13 +81,14 @@
         user.dept = rec.dept || user.dept;
         tGrades = rec.talentGrades || [];
         user.talentGrades = tGrades;
+        user.permAdmin = rec.permAdmin === true;
         myFirst = rec.myFirst === true;
         user.tid = rec.tid || user.tid || '';
         user.scope = rec.scope || user.scope || '';
         myKey = nmNorm(user.name);
         canEdit = C.featEdit(user, 'student');
         refreshScope();
-        if (JSON.stringify([user.role, user.perms || {}, tGrades]) === before) return '';
+        if (JSON.stringify([user.role, user.perms || {}, tGrades, user.permAdmin === true]) === before) return '';
         if (C.setSession) C.setSession(user.key, rec);   /* 바뀐 것만 세션에도 반영 */
         return 'me';
       }).catch(function () { return ''; });
@@ -86,7 +99,7 @@
     var UP = 'church_taluse_' + div;
     var stu = {}, att = {}, tal = {}, rsn = {}, off = {}, uses = {};
     /* 반 중심 구조: 교사(tid)·반(cid) 명단. 못 읽어도 화면은 기존처럼 동작한다 */
-    var teachers = {}, classes = {}, myCids = [];
+    var teachers = {}, classes = {}, myCids = [], ownCids = [];
     var wk = sundayOf(fmt(new Date())), tab = 'att', fGrade = '', fPick = '', fTeacher = '', cMode = 'y', cYear = new Date().getFullYear(), cQ = Math.floor(new Date().getMonth() / 3) + 1, cM = new Date().getMonth() + 1, showSet = false, selId = '', bulkOpen = false, statRsnAll = false;
     /* 부서(유치부↔초등부)를 전환해도 보던 세부탭을 그대로 연다 — 부서 공통 키(교사관리와 같은 방식) */
     var TAB_KEY = 'church_stu_tab';
@@ -123,20 +136,25 @@
         draw();
       }).catch(function (e) { main.textContent = '불러오기 실패: ' + e.message; });
     }
-    /* 내 반 먼저 보기: 켜져 있고 담당 반이 있으면 그 반을 기본 필터로 고른다 (한 번만) */
+    /* 내 반 먼저 보기: 켜져 있고 이 부서에 내가 맡은 반이 있으면 그 반을 기본 필터로 고른다 (한 번만).
+       관리자·전체 권한 교사도 담당 반(회원 관리에서 받은 반)이 있으면 먼저 그 반을 보여 준다 — 「전체 반」으로 바꿀 수 있다 */
     function applyMyFirst() {
       if (fPickInit) return;
       fPickInit = true;
-      if (!myFirst || !myCids.length || fPick) return;
-      fPick = 'c:' + myCids[0];
+      if (!myFirst || fPick) return;
+      var cid = (ownCids || []).filter(function (c) { return classes[c] && classes[c].dept === div; })[0];
+      if (!cid) return;
+      fPick = 'c:' + cid;
     }
-    /* 담당 반 교사(scope='class' + tid)는 자기 반 학생만 본다. 반이 없으면(기존 데이터) 예전처럼 전체 */
+    /* 담당 반 교사(scope='class' + tid)는 자기 반 학생만 본다. 반이 없으면(기존 데이터) 예전처럼 전체.
+       ownCids: 내가 맡은 반(관리자·전체 권한 교사 포함) — 「내 반 먼저 보기」가 이 값을 쓴다 */
     function refreshScope() {
-      myCids = [];
+      myCids = []; ownCids = [];
       if (!user || !C.cls || !teachers) return;
+      ownCids = C.cls.myCids(classes, teachers, user) || [];
       if (user.scope === 'all' || user.scope === 'none') return;
       if (C.cls.roleOf(user) !== 'teacher') return;
-      myCids = C.cls.myCids(classes, teachers, user);
+      myCids = ownCids.slice();
     }
     function inScope(id) {
       if (!myCids.length) return true;

@@ -1018,6 +1018,281 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('맨 위로: 창 스크롤에서도 나타남', btnEl.classList.contains('on') === true, btnEl.className);
   }
 
+  /* --- 11) 1218 권한 정책: 관리자(오너·부관리자) 전체 수정 · 본인 탭/반/달란트 권한 설정 · 반 권한↔달란트 연동 --- */
+  {
+    /* 11-1) 오너: 담당 반은 있지만 달란트 학년 권한은 없음 → 달란트 지급 표 전체 수정 가능 (예전엔 전부 잠김) */
+    const db = baseDb();
+    db.church_users.u_owner.tid = 'tmx1';
+    db.church_teachers.tmx1 = { dept: 'elem', grade: '교무', name: '최성영', cids: ['c1'], cidsSet: true };
+    delete db.church_users.u_owner.talentGrades;
+    db.church_tal_elem = {}; db.church_talset_elem = null;
+    const w = makeDom({ db });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    w.CH.studentsView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', tid: 'tmx1', scope: 'all', perms: { elem: 'edit', student: 'edit' } }, 'elem');
+    await tick(220);
+    btn(body, '달란트 지급').click(); await tick(200);
+    const rows = Array.from(body.querySelectorAll('tr[data-sid]'));
+    ok('권한1218: 오너는 달란트 학년 권한 없이도 전 학생 수정(잠금 0)', rows.length >= 3 && rows.every((r) => r.className.indexOf('tal-lock') < 0), rows.map((r) => r.getAttribute('data-sid') + ':' + r.className));
+    const cells = Array.from(body.querySelectorAll('tr[data-sid="s1"] button.aw'));
+    ok('권한1218: 오너 달란트 칸 버튼 활성', cells.length > 0 && cells.every((b) => !b.disabled), cells.map((b) => b.disabled));
+    const before = JSON.stringify(w.__db.church_tal_elem || {});
+    cells[1].click(); await tick(160);
+    ok('권한1218: 오너가 실제로 달란트 지급 저장', JSON.stringify(w.__db.church_tal_elem || {}) !== before, w.__db.church_tal_elem);
+  }
+  {
+    /* 11-2) 부관리자도 전체 수정 */
+    const db = baseDb();
+    db.church_users.u_km.role = 'subadmin';
+    db.church_ok.uid_km = 'admin';
+    db.church_tal_elem = {}; db.church_talset_elem = null;
+    const w = makeDom({ db });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    w.CH.studentsView(body, { key: 'u_km', name: '김지훈', role: 'subadmin', dept: '초등부', scope: 'all', perms: { elem: 'edit' } }, 'elem');
+    await tick(220);
+    btn(body, '달란트 지급').click(); await tick(200);
+    const rows = Array.from(body.querySelectorAll('tr[data-sid]'));
+    ok('권한1218: 부관리자도 전 학생 달란트 수정', rows.length >= 3 && rows.every((r) => r.className.indexOf('tal-lock') < 0), rows.map((r) => r.getAttribute('data-sid') + ':' + r.className));
+  }
+  {
+    /* 11-3) 일반 교사: 담당 반을 두 개 받으면 두 반 모두 수정 (반 권한 → 달란트 권한 연동) */
+    const db = baseDb();
+    db.church_teachers.te3 = { dept: 'elem', grade: '3학년', name: '위하영', cids: ['c1', 'c2'], cidsSet: true };
+    db.church_tal_elem = {}; db.church_talset_elem = null;
+    const w = makeDom({ db });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const t3 = { key: 'u_t3', name: '위하영', role: 'teacher', scope: 'class', tid: 'te3', dept: '초등부', perms: { elem: 'edit', student: 'edit' } };
+    w.__db.church_users.u_t3 = clone(t3);
+    w.CH.studentsView(body, t3, 'elem');
+    await tick(220);
+    btn(body, '달란트 지급').click(); await tick(200);
+    const rowOf = (id) => body.querySelector('tr[data-sid="' + id + '"]');
+    ok('권한1218: 교사는 받은 반(2개) 학생 모두 달란트 수정', !!rowOf('s1') && !!rowOf('s2') && rowOf('s1').className.indexOf('tal-lock') < 0 && rowOf('s2').className.indexOf('tal-lock') < 0, [rowOf('s1') && rowOf('s1').className, rowOf('s2') && rowOf('s2').className]);
+    ok('권한1218: 담당 아닌 학생(졸업)은 목록에서도 빠짐', !rowOf('s3'), rowOf('s3') && rowOf('s3').className);
+  }
+  {
+    /* 11-4) 일반 교사: 반은 없지만 달란트 학년 권한('5,6학년(남)')만 받음 → 그 학년만 수정 */
+    const db = baseDb();
+    db.church_tal_elem = {}; db.church_talset_elem = null;
+    const w = makeDom({ db });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const t9 = { key: 'u_t9', name: '박교사', role: 'teacher', scope: 'class', dept: '초등부', talentGrades: ['5,6학년(남)'], perms: { elem: 'edit', student: 'edit' } };
+    w.__db.church_users.u_t9 = clone(t9);
+    w.CH.studentsView(body, t9, 'elem');
+    await tick(220);
+    btn(body, '달란트 지급').click(); await tick(200);
+    const rowOf = (id) => body.querySelector('tr[data-sid="' + id + '"]');
+    ok('권한1218: 달란트 학년 권한만 받은 교사도 그 학년은 수정', !!rowOf('s2') && rowOf('s2').className.indexOf('tal-lock') < 0, rowOf('s2') && rowOf('s2').className);
+    ok('권한1218: 권한 없는 학년은 잠금 유지', !!rowOf('s1') && rowOf('s1').className.indexOf('tal-lock') >= 0, rowOf('s1') && rowOf('s1').className);
+  }
+  {
+    /* 11-5) 부관리자 본인 줄: 탭 권한·담당 반·달란트 학년을 스스로 정하고 저장 */
+    const db = baseDb();
+    db.church_users.u_km.role = 'subadmin';
+    db.church_ok.uid_km = 'admin';
+    db.church_users.u_km.tid = '';
+    const w = makeDom({ db });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const me = { key: 'u_km', name: '김지훈', role: 'subadmin', dept: '초등부', perms: { elem: 'edit' } };
+    w.__db.church_users.u_km = clone(me);
+    w.CH.membersView(body, me);
+    await tick(160);
+    const card = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('김지훈') >= 0);
+    const permBtns = Array.from(card.querySelectorAll('.ch-permbtn'));
+    ok('권한1218: 부관리자 본인 줄 탭 권한 18칸 활성', permBtns.length === 18 && permBtns.every((b) => !b.disabled), permBtns.length + ':' + permBtns.filter((b) => b.disabled).length);
+    ok('권한1218: 부관리자 본인 줄에 달란트 학년 칩', !!Array.from(card.querySelectorAll('button')).find((b) => b.title === '모든 학년의 달란트를 지급·수정'), null);
+    const scopeOn = Array.from(card.querySelectorAll('.ch-pchip')).filter((b) => ['전체', '내 반만', '없음'].indexOf(txt(b)) >= 0 && (b.title || '') === '');
+    ok('권한1218: 관리자 줄에는 전체/내 반만/없음 토글이 없음', scopeOn.length === 0, scopeOn.map(txt));
+    /* 학생 탭을 「보기」로, 달란트 학년은 「3학년」 하나 고르고 저장 */
+    const viewBtn = card.querySelector('.ch-permbtn[data-tab="student"][data-level="view"]');
+    viewBtn.click(); await tick(60);
+    const gChip = Array.from(card.querySelectorAll('button')).find((b) => txt(b) === '3학년' && b.title === '3학년 달란트 지급·수정');
+    ok('권한1218: 본인 달란트 학년 칩 있음(3학년)', !!gChip, null);
+    if (gChip) { gChip.click(); await tick(60); }
+    ok('권한1218: 저장 전 변경 사항 표시', txt(body.querySelector('.ch-savebar')).indexOf('변경 사항') >= 0, txt(body.querySelector('.ch-savebar')));
+    btn(body, '저장').click(); await tick(260);
+    const rec = w.__db.church_users.u_km;
+    ok('권한1218: 부관리자 본인 탭 권한 저장', (rec.perms || {}).student === 'view', rec.perms);
+    ok('권한1218: 관리자 탭 권한을 정했으면 permAdmin 표시', rec.permAdmin === true, rec.permAdmin);
+    ok('권한1218: 본인 달란트 학년 저장', JSON.stringify(rec.talentGrades || []) === JSON.stringify(['3학년']), rec.talentGrades);
+    ok('권한1218: 저장한 탭 권한이 바로 적용(학생 탭 보기)', w.CH.featEdit(me, 'student') === false && w.CH.featView(me, 'student') === true, w.CH.featEdit(me, 'student'));
+    ok('권한1218: 본인 계정은 삭제 버튼 비활성', Array.from(card.querySelectorAll('button')).filter((b) => txt(b) === '삭제').every((b) => b.disabled), null);
+    const selfRole = Array.from(card.querySelectorAll('.ch-pchip')).filter((b) => !b.classList.contains('ch-permbtn') && ['부관리자', '교사', '보기'].indexOf(txt(b)) >= 0);
+    ok('권한1218: 본인 역할 칩은 비활성(위계 유지)', selfRole.length === 3 && selfRole.every((b) => b.disabled), selfRole.map((b) => txt(b) + ':' + b.disabled));
+  }
+  {
+    /* 11-6) 오너 본인 줄도 탭·달란트 권한 설정 가능, 오너 역할은 그대로 보호 */
+    const db = baseDb();
+    db.church_users.u_owner.tid = 'tmx1';
+    const w = makeDom({ db });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const me = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', tid: 'tmx1', perms: { elem: 'edit' } };
+    w.CH.membersView(body, me);
+    await tick(160);
+    const card = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('최성영') >= 0);
+    const permBtns = Array.from(card.querySelectorAll('.ch-permbtn'));
+    ok('권한1218: 오너 본인 줄 탭 권한 18칸 활성', permBtns.length === 18 && permBtns.every((b) => !b.disabled), permBtns.length + ':' + permBtns.filter((b) => b.disabled).length);
+    ok('권한1218: 오너 본인 줄 담당 반 칩 활성', Array.from(card.querySelectorAll('button')).filter((b) => ['3학년', '5,6학년(남)'].indexOf(txt(b)) >= 0 && b.title.indexOf('달란트') < 0).every((b) => !b.disabled), null);
+    ok('권한1218: 오너 역할 칩은 숨김(강등 불가)', Array.from(card.querySelectorAll('.ch-pchip')).filter((b) => !b.classList.contains('ch-permbtn') && ['부관리자', '교사', '보기'].indexOf(txt(b)) >= 0).every((b) => b.parentNode.style.display === 'none'), null);
+    /* 달란트 학년 「전체」 저장 */
+    const allChip = Array.from(card.querySelectorAll('button')).find((b) => txt(b) === '전체' && b.title === '모든 학년의 달란트를 지급·수정');
+    if (allChip) { allChip.click(); await tick(60); }
+    btn(body, '저장').click(); await tick(240);
+    ok('권한1218: 오너 달란트 학년 전체 저장', JSON.stringify(w.__db.church_users.u_owner.talentGrades || []) === JSON.stringify(['*']), w.__db.church_users.u_owner.talentGrades);
+    ok('권한1218: 오너 역할은 저장해도 owner', w.__db.church_users.u_owner.role === 'admin' || w.__db.church_users.u_owner.role === 'owner', w.__db.church_users.u_owner.role);
+  }
+  {
+    /* 11-7) 위계 유지: 부관리자는 오너 줄·다른 부관리자 줄을 손댈 수 없다 */
+    const db = baseDb();
+    db.church_users.u_sub2 = { name: '박부관', role: 'subadmin', dept: '초등부', createdAt: 5 };
+    db.church_ok.uid_sub2 = 'admin';
+    const w = makeDom({ db });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    w.CH.membersView(body, { key: 'u_km', name: '김지훈', role: 'subadmin', dept: '초등부' });
+    await tick(160);
+    const cardOf = (n) => Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf(n) >= 0);
+    const ownerBtns = Array.from(cardOf('최성영').querySelectorAll('.ch-permbtn'));
+    ok('권한1218: 부관리자는 오너 줄 탭 권한 비활성', ownerBtns.length === 18 && ownerBtns.every((b) => b.disabled), ownerBtns.filter((b) => !b.disabled).length);
+    const sub2Btns = Array.from(cardOf('박부관').querySelectorAll('.ch-permbtn'));
+    ok('권한1218: 부관리자는 다른 부관리자 줄도 비활성', sub2Btns.length === 18 && sub2Btns.every((b) => b.disabled), sub2Btns.filter((b) => !b.disabled).length);
+    /* 오너는 부관리자 줄 탭 권한을 정할 수 있다 */
+    const w2 = makeDom({ db });
+    const b2 = w2.document.createElement('div'); w2.document.body.appendChild(b2);
+    w2.CH.membersView(b2, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' });
+    await tick(160);
+    const subCard = Array.from(b2.querySelectorAll('.ch-mcard')).find((c) => txt(c) === '' ? false : txt(c).indexOf('박부관') >= 0);
+    const subBtns = Array.from(subCard.querySelectorAll('.ch-permbtn'));
+    ok('권한1218: 오너는 부관리자 줄 탭 권한을 정할 수 있다', subBtns.length === 18 && subBtns.every((b) => !b.disabled), subBtns.filter((b) => b.disabled).length);
+  }
+  {
+    /* 11-8) featEdit/featView: 관리자는 기본 전체 수정, 스스로 정한 탭 설정은 그대로 따른다 */
+    const w = makeDom({ db: baseDb() });
+    const ownerNoSet = { name: '최성영', role: 'owner', perms: { elem: 'none', student: 'hide' } };
+    ok('권한1218: 관리자는 예전 perms 값이 남아 있어도 전체 수정', w.CH.featEdit(ownerNoSet, 'student') === true && w.CH.featView(ownerNoSet, 'student') === true, null);
+    const ownerSet = { name: '최성영', role: 'owner', permAdmin: true, perms: { student: 'view', sunday: 'hide' } };
+    ok('권한1218: 관리자가 직접 정하면 보기 탭은 수정 불가', w.CH.featEdit(ownerSet, 'student') === false && w.CH.featView(ownerSet, 'student') === true, null);
+    ok('권한1218: 관리자가 숨긴 탭은 보이지도 않음', w.CH.featView(ownerSet, 'sunday') === false, null);
+    const tView = { name: '위하영', role: 'teacher', perms: { elem: 'edit', student: 'view' } };
+    ok('권한1218: 교사 보기 탭은 수정 불가(유초등부 edit 이어도)', w.CH.featEdit(tView, 'student') === false && w.CH.featView(tView, 'student') === true, w.CH.featEdit(tView, 'student'));
+  }
+
+  {
+    /* 11-9) 「내 반 먼저 보기」: 관리자도 받은 담당 반을 먼저 보여 준다(전체 반으로 바뀔 수 있다) */
+    const db = baseDb();
+    db.church_users.u_owner.tid = 'tmx1';
+    db.church_users.u_owner.myFirst = true;
+    db.church_teachers.tmx1 = { dept: 'elem', grade: '교무', name: '최성영', cids: ['c1'], cidsSet: true };
+    const w = makeDom({ db });
+    w.sessionStorage.setItem('church_stu_tab', 'roster');
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const me = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', tid: 'tmx1', myFirst: true, perms: { elem: 'edit', student: 'edit' } };
+    w.CH.studentsView(body, me, 'elem');
+    await tick(260);
+    const pick = body.querySelector('.ch-stu-pick');
+    ok('권한1218: 관리자 「내 반 먼저 보기」 → 담당 반이 기본 선택', !!pick && pick.value === 'c:c1', pick && pick.value);
+    ok('권한1218: 먼저 보기 상태에서도 담당 반 학생은 보임', txt(body).indexOf('이예승') >= 0, txt(body).slice(0, 140));
+    ok('권한1218: 먼저 보기의 다른 반 학생은 접혀 있음', body.innerHTML.indexOf('김은후') < 0, null);
+    const all = Array.from(body.querySelectorAll('option')).find((o) => o.value === '');
+    ok('권한1218: 「전체 반」 선택지가 있음', !!all, null);
+    if (pick) { pick.value = ''; pick.onchange(); await tick(200); }
+    ok('권한1218: 「전체 반」으로 바꾸면 모든 반 학생 표시', txt(body).indexOf('김은후') >= 0 && txt(body).indexOf('이예승') >= 0, txt(body).slice(0, 160));
+    /* 달란트 지급 탭에서도 같은 기본 필터 */
+    const mb = w.document.createElement('div'); w.document.body.appendChild(mb);
+    const me2 = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', tid: 'tmx1', myFirst: true, perms: { elem: 'edit', student: 'edit' } };
+    w.sessionStorage.setItem('church_stu_tab', 'tal');
+    w.CH.studentsView(mb, me2, 'elem');
+    await tick(260);
+    const pick2 = mb.querySelector('.ch-stu-pick');
+    const talRows = Array.from(mb.querySelectorAll('tr[data-sid]')).map((r) => r.getAttribute('data-sid'));
+    ok('권한1218: 달란트 지급 탭도 담당 반만 먼저', !!pick2 && pick2.value === 'c:c1' && talRows.length === 1 && talRows[0] === 's1', (pick2 && pick2.value) + '/' + talRows.join(','));
+  }
+  {
+    /* 11-10) 부관리자 「내 반 먼저 보기」도 담당 반으로 */
+    const db = baseDb();
+    db.church_users.u_km.role = 'subadmin';
+    db.church_ok.uid_km = 'admin';
+    db.church_users.u_km.tid = 'te7';
+    db.church_users.u_km.myFirst = true;
+    db.church_users.u_km.dept = '초등부';
+    db.church_teachers.te7 = { dept: 'elem', grade: '5,6학년(남)', name: '김지훈', cids: ['c2'], cidsSet: true };
+    const w = makeDom({ db });
+    w.sessionStorage.setItem('church_stu_tab', 'roster');
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const me = { key: 'u_km', name: '김지훈', role: 'subadmin', dept: '초등부', tid: 'te7', myFirst: true, scope: 'all', perms: { elem: 'edit' } };
+    w.CH.studentsView(body, me, 'elem');
+    await tick(260);
+    const pick = body.querySelector('.ch-stu-pick');
+    ok('권한1218: 부관리자 「내 반 먼저 보기」 → 담당 반(c2)', !!pick && pick.value === 'c:c2', pick && pick.value);
+    ok('권한1218: 부관리자 먼저 보기에 자기 반 학생', txt(body).indexOf('김은후') >= 0, txt(body).slice(0, 120));
+  }
+  {
+    /* 11-11) 담당 반이 다른 부서면 이 부서 화면에서는 전체 (엉뚱한 빈 화면 금지) */
+    const db = baseDb();
+    db.church_users.u_owner.tid = 'tmx1';
+    db.church_users.u_owner.myFirst = true;
+    db.church_teachers.tmx1 = { dept: 'kinder', grade: '보조교사', name: '최성영', cids: ['c3'], cidsSet: true };
+    const w = makeDom({ db });
+    w.sessionStorage.setItem('church_stu_tab', 'roster');
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const me = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', tid: 'tmx1', myFirst: true, perms: { elem: 'edit', student: 'edit' } };
+    w.CH.studentsView(body, me, 'elem');
+    await tick(260);
+    const pick = body.querySelector('.ch-stu-pick');
+    ok('권한1218: 다른 부서 담당 반이면 초등부는 전체 보기', !!pick && pick.value === '' && txt(body).indexOf('이예승') >= 0 && txt(body).indexOf('김은후') >= 0, (pick && pick.value) + '/' + txt(body).slice(0, 80));
+  }
+  {
+    /* 11-12) 교사 출석체크 탭의 「내 반 먼저 보기」도 관리자에게 동작 */
+    const db = baseDb();
+    db.church_users.u_owner.tid = 'tmx1';
+    db.church_users.u_owner.myFirst = true;
+    db.church_teachers.tmx1 = { dept: 'elem', grade: '교무', name: '최성영', cids: ['c1'], cidsSet: true };
+    const w = makeDom({ db });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const me = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', tid: 'tmx1', myFirst: true, perms: { elem: 'edit', teacher: 'edit' } };
+    w.CH.teachersView(body, me, '');
+    await tick(240);
+    const deptBtns = Array.from(body.querySelectorAll('.ch-tchr-dept .ch-btn'));
+    const on = deptBtns.filter((b) => b.className.indexOf('primary') >= 0).map(txt);
+    ok('권한1218: 교사 출석체크도 담당 반 부서(초등부) 먼저', on.length === 1 && on[0].indexOf('초등부') >= 0, on);
+  }
+
+  {
+    /* 11-13) 교사 연결이 없는 회원: 교사를 골라 연결하면 담당 반·달란트 권한을 줄 수 있다 */
+    const db = baseDb();
+    db.church_users.u_km.role = 'subadmin';
+    db.church_ok.uid_km = 'admin';
+    delete db.church_users.u_km.tid;
+    const w = makeDom({ db });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    w.CH.membersView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' });
+    await tick(160);
+    const card = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('김지훈') >= 0);
+    const sel = card.querySelector('.ch-mtid-sel');
+    ok('권한1218: 교사 연결이 없는 회원에 교사 연결 고르기', !!sel && !sel.disabled && Array.from(sel.options).some((o) => o.value === 'te3'), sel ? Array.from(sel.options).map((o) => o.textContent) : null);
+    if (sel) { sel.value = 'te3'; sel.onchange(); await tick(80); }
+    btn(body, '저장').click(); await tick(240);
+    ok('권한1218: 교사 연결 저장(tid)', w.__db.church_users.u_km.tid === 'te3', w.__db.church_users.u_km.tid);
+    const card2 = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('김지훈') >= 0);
+    ok('권한1218: 연결 뒤 담당 반 칩이 보임', Array.from(card2.querySelectorAll('button')).some((b) => txt(b) === '3학년' && b.title.indexOf('달란트') < 0), null);
+  }
+
+  {
+    /* 11-14) 관리자가 탭 하나만 바꿔 저장해도 손대지 않은 탭(회계 등)은 잠기지 않는다 */
+    const db = baseDb();
+    db.church_users.u_owner.perms = { elem: 'edit' };   /* 예전 기록: 회계(유초)만 있음 */
+    const w = makeDom({ db });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const me = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit' } };
+    w.CH.membersView(body, me);
+    await tick(160);
+    const card = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('최성영') >= 0);
+    card.querySelector('.ch-permbtn[data-tab="student"][data-level="view"]').click();
+    await tick(80);
+    btn(body, '저장').click(); await tick(240);
+    const p2 = w.__db.church_users.u_owner.perms || {};
+    ok('권한1218: 손대지 않은 탭(중고 회계)은 기본 수정으로 남김', p2.mid === 'edit' && p2.elem === 'edit' && p2.student === 'view', p2);
+    ok('권한1218: 저장 후에도 중고 회계 접근 유지', w.CH.perm(me, '중고등부') === 'edit', w.CH.perm(me, '중고등부'));
+  }
+
   const pass = results.filter((r) => r.pass).length;
   results.forEach((r) => { if (!r.pass) console.log('FAIL ' + r.name, JSON.stringify(r.detail)); });
   console.log(`\n${pass}/${results.length} 통과`);

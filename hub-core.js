@@ -66,7 +66,7 @@
     return e;
   };
   C.setSession = function (key, rec, keep) {
-    var obj = { key: key, name: rec.name, role: rec.role || 'teacher', perms: rec.perms || {}, dept: rec.dept || '', talentGrades: rec.talentGrades || [], tid: rec.tid || '', scope: rec.scope || '', myFirst: rec.myFirst === true };
+    var obj = { key: key, name: rec.name, role: rec.role || 'teacher', perms: rec.perms || {}, permAdmin: rec.permAdmin === true, dept: rec.dept || '', talentGrades: rec.talentGrades || [], tid: rec.tid || '', scope: rec.scope || '', myFirst: rec.myFirst === true };
     sessionStorage.setItem('church_user', JSON.stringify(obj));
     try {
       var old = JSON.parse(localStorage.getItem('church_user_keep'));
@@ -252,7 +252,7 @@
       if (renamed) return C.noticeReadMove(oldKey, newKey);
       return null;
     }).then(function () {
-      C.setSession(newKey, { name: name, role: out.role || role, perms: out.perms || {}, dept: dept, talentGrades: out.talentGrades || [], tid: out.tid || '', scope: out.scope || '', myFirst: out.myFirst === true }, keep);
+      C.setSession(newKey, { name: name, role: out.role || role, perms: out.perms || {}, permAdmin: out.permAdmin === true, dept: dept, talentGrades: out.talentGrades || [], tid: out.tid || '', scope: out.scope || '', myFirst: out.myFirst === true }, keep);
       try { if (localStorage.getItem('church_saved_id') === (rec.name || u.name || '')) localStorage.setItem('church_saved_id', name); } catch (e) {}
       return { key: newKey, name: name, dept: dept, renamed: renamed, changedPw: rePw };
     });
@@ -377,18 +377,25 @@
     Object.keys(C.TEACHER_DEFAULTS).forEach(function (k) { add(k, C.TEACHER_DEFAULTS[k]); });
     return out;
   };
+  /* 관리자(오너·부관리자)의 탭 권한을 회원 화면에서 직접 정했는지 (permAdmin).
+     정하기 전에는 관리자에게 모든 탭의 수정·보기가 열려 있다 — 예전 회원 기록에 남은
+     perms(elem:'none' 등) 때문에 관리자가 갑자기 잠기는 일이 없게 한다. */
+  function adminPermSet(u) { return !!(u && u.permAdmin === true); }
   // 기능별 수정 권한. 개별 설정이 없는 기존 회원은 유초등부 수정 권한을 따른다.
+  // 관리자(오너·부관리자)는 예외 없이 모든 기능을 수정할 수 있다 (스스로 탭 권한을 정했으면 그 설정을 따른다).
   C.featEdit = function (u, f) {
     if (!u) return false;
-    if (C.cls && C.cls.canAdmin(u)) return true;
-    if (C.cls && C.cls.roleOf(u) === 'viewer') return false;
+    var admin = !!(C.cls && C.cls.canAdmin(u));
+    if (admin && !adminPermSet(u)) return true;
+    if (!admin && C.cls && C.cls.roleOf(u) === 'viewer') return false;
     var v = (u.perms || {})[f];
     if (v === 'edit') return true;
-    if (v === 'none' || v === 'hide') return false;
-    return C.perm(u, '유초등부') === 'edit';
+    if (v === 'view' || v === 'none' || v === 'hide') return false;
+    return admin ? true : C.perm(u, '유초등부') === 'edit';
   };
   C.featView = function (u, f) {
-    if (!u || (C.cls && C.cls.canAdmin(u))) return true;
+    if (!u) return true;
+    if (C.cls && C.cls.canAdmin(u) && !adminPermSet(u)) return true;
     return (u.perms || {})[f] !== 'hide';
   };
   /* 딥링크로 적용된 화면/부서/날짜 (적용 후 그 화면에 머무는 동안 유지) */
@@ -412,8 +419,9 @@
   };
   C.perm = function (u, d) {
     if (!u) return 'none';
-    if (C.cls && C.cls.canAdmin(u)) return 'edit';
-    if (C.cls && C.cls.roleOf(u) === 'viewer') return 'view';
+    var admin = !!(C.cls && C.cls.canAdmin(u));
+    if (admin && !adminPermSet(u)) return 'edit';
+    if (!admin && C.cls && C.cls.roleOf(u) === 'viewer') return 'view';
     var v = (u.perms || {})[C.PK[d]];
     return v === 'edit' ? 'edit' : v === 'view' ? 'view' : 'none';
   };
