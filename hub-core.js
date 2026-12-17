@@ -54,7 +54,7 @@
     return e;
   };
   C.setSession = function (key, rec, keep) {
-    var obj = { key: key, name: rec.name, role: rec.role || 'user', perms: rec.perms || {}, dept: rec.dept || '' };
+    var obj = { key: key, name: rec.name, role: rec.role || 'user', perms: rec.perms || {}, dept: rec.dept || '', talentGrades: rec.talentGrades || [] };
     sessionStorage.setItem('church_user', JSON.stringify(obj));
     try {
       var old = JSON.parse(localStorage.getItem('church_user_keep'));
