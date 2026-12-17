@@ -208,39 +208,27 @@
         toast('저장 실패: ' + e.message, 1);
       });
     }
-    /* 교사의 cids 가 바뀌면 반의 teacherTids 도 맞춘다 (둘이 어긋나지 않게) */
+    /* 교사의 cids 가 바뀌면 반의 teacherTids 도 맞춘다 (둘이 어긋나지 않게) — 저장 뒤 서버 값을 다시 읽어 계산한다 */
     function syncClasses() {
-      var want = {};
-      Object.keys(teachers).forEach(function (tid) {
-        var t = teachers[tid]; if (!t || !t.name) return;
-        want[tid] = Array.isArray(t.cids) ? t.cids.slice() : [];
+      return Promise.all([
+        fetch(FB + '/church_teachers.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }),
+        fetch(FB + '/church_classes.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+      ]).then(function (rs) {
+        var ts = C.normTeachers(rs[0]), cs = CLS.norm(rs[1]), jobs = [];
+        Object.keys(cs).forEach(function (cid) {
+          var tids = [];
+          Object.keys(ts).forEach(function (tid) {
+            if (tid === '_init') return;
+            var t = ts[tid];
+            if (!t || !t.name) return;
+            if (CLS.teacherCids(cs, t).indexOf(cid) >= 0) tids.push(tid);
+          });
+          var cur = (cs[cid].teacherTids || []).slice().sort().join(',');
+          if (cur !== tids.slice().sort().join(',')) jobs.push(req('church_classes/' + cid, 'PATCH', { teacherTids: tids.length ? tids : null }));
+        });
+        return Promise.all(jobs);
       });
-      var jobs = [];
-      Object.keys(want).forEach(function (tid) {
-        var cls = CLS.teacherCids(classes, teachers[tid]);
-        cls.forEach(function (cid) {
-          var c = classes[cid]; if (!c) return;
-          var tids = (c.teacherTids || []).slice();
-          var has = (want[tid] || []).indexOf(cid) >= 0;
-          if (has && tids.indexOf(tid) < 0) { tids.push(tid); jobs.push({ cid: cid, tids: tids }); }
-          else if (!has && tids.indexOf(tid) >= 0) jobs.push({ cid: cid, tids: tids.filter(function (x) { return x !== tid; }) });
-        });
-        /* cids 를 새로 넣은 반 */
-        (want[tid] || []).forEach(function (cid) {
-          var c = classes[cid]; if (!c) return;
-          var tids = (c.teacherTids || []).slice();
-          if (tids.indexOf(tid) < 0) { tids.push(tid); jobs.push({ cid: cid, tids: tids }); }
-        });
-      });
-      var seen = {};
-      return jobs.reduce(function (p, j) {
-        return p.then(function () {
-          if (seen[j.cid]) return null; seen[j.cid] = 1;
-          return req('church_classes/' + j.cid, 'PATCH', { teacherTids: j.tids });
-        });
-      }, Promise.resolve());
     }
-
     function load() {
       Promise.all([api('', 'GET'), req('church_classes', 'GET').catch(function () { return null; }), req('church_teachers', 'GET').catch(function () { return null; })])
         .then(function (r) {
