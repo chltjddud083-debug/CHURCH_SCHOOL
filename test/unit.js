@@ -115,12 +115,15 @@ function makeDom(opts) {
     else if (m === 'PUT') { setPath(p, body); out = body; }
     else if (m === 'PATCH') {
       const cur = getPath(p) || {};
+      let flat = false;
       if (body && typeof body === 'object') {
         Object.keys(body).forEach((k) => {
-          if (k.indexOf('/') >= 0) setPath(p + '/' + k, body[k]); else if (body[k] === null) delete cur[k]; else cur[k] = body[k];
+          if (k.indexOf('/') >= 0) setPath(p + '/' + k, body[k]);
+          else { flat = true; if (body[k] === null) delete cur[k]; else cur[k] = body[k]; }
         });
       }
-      setPath(p, cur); out = clone(cur);
+      if (flat) setPath(p, cur);
+      out = getPath(p);
     } else if (m === 'DELETE') { setPath(p, null); out = null; }
     return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(out), text: () => Promise.resolve('') });
   };
@@ -1413,6 +1416,287 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('찬율: 아이콘을 누르면 악보 팝업이 열린다', !!ov, null);
     ok('찬율: 그 곡의 악보 쪽을 찾아 넣는다', !!im && /assets\/scores\/p\d{3}\.jpg$/.test(im.getAttribute('src') || ''), im ? im.getAttribute('src') : null);
     ok('찬율: 팝업 안에 쪽 넘기기·크게 보기·곡 찾기가 있다', !!(ov && ov.querySelector('.ch-score-nav') && ov.querySelector('.ch-score-list input')), null);
+  }
+
+  /* --- 13-1) 찬율·성경노래·공과 마스터 목록 + 초성·번호·띄어쓰기 무시 검색 + 링크 자동 연동 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    ['grid.js', 'scores-data.js', 'masters-data.js', 'scores.js', 'autocomplete.js', 'weekly.js'].forEach((f) => w.eval(read(f)));
+    const C = w.CH, ac = C.ac, MD = w.CH_MASTER_DATA;
+    ok('마스터: 찬양하세 207 + 전도집회찬율 6 = 213', C.hymnMaster.count === 213 && C.hymnMaster.items().length === 213 && MD.evangelism.length === 6, [C.hymnMaster.count, MD.evangelism.length]);
+    ok('마스터: 찬양하세 207곡 중 유튜브 링크 165곡', MD.hymns.length === 207 && MD.hymns.filter((h) => h[2]).length === 165, MD.hymns.filter((h) => h[2]).length);
+    ok('마스터: 노래로 외우는 성경 60곡', MD.songs.length === 60 && C.songMaster.count === 60 && C.songMaster.items().length === 60, [MD.songs.length, C.songMaster.count]);
+    const lm = C.lessonMaster();
+    ok('마스터: 공과 초등 104과 + 유치 52과', lm.filter((e) => e.div === 'elem').length === 104 && lm.filter((e) => e.div === 'kinder').length === 52, [lm.filter((e) => e.div === 'elem').length, lm.filter((e) => e.div === 'kinder').length]);
+    let r = ac.rank(C.hymnMaster.items(), 'ㅇㄹㄷ', 12);
+    ok('자동완성: 초성 ㅇㄹㄷ → 130장 아름다운 사랑을 나눠요 포함', r.some((e) => e.value === '130장 아름다운 사랑을 나눠요'), r.map((e) => e.value));
+    r = ac.rank(C.hymnMaster.items(), 'ㅇㄹㄷㅇㅅㄹ', 12);
+    ok('자동완성: 초성 ㅇㄹㄷㅇㅅㄹ → 130장 아름다운 사랑을 나눠요 첫 항목', r.length > 0 && r[0].value === '130장 아름다운 사랑을 나눠요', r.map((e) => e.value));
+    r = ac.rank(C.hymnMaster.items(), '아름다운사랑', 12);
+    ok('자동완성: 띄어쓰기 무시 아름다운사랑 → 130장', r.length > 0 && r[0].value === '130장 아름다운 사랑을 나눠요', r.map((e) => e.value));
+    ok('자동완성: 번호 130·130장 → 130장 우선', ac.rank(C.hymnMaster.items(), '130', 5)[0].value === '130장 아름다운 사랑을 나눠요' && ac.rank(C.hymnMaster.items(), '130장', 5)[0].value === '130장 아름다운 사랑을 나눠요', null);
+    ok('자동완성: 전도집회찬율 6곡도 검색', ac.rank(C.hymnMaster.items(), '전도집회찬율3', 5).some((e) => e.value === '전도집회찬율3일차'), null);
+    const e130 = MD.hymns.find((h) => h[0] === 130)[2];
+    ok('찬율 링크: 제목·번호·띄어쓰기 무시 모두 130장 유튜브', C.hymnUrlFor('130장 아름다운 사랑을 나눠요') === e130 && C.hymnUrlFor('130') === e130 && C.hymnUrlFor('아름다운사랑') === e130, C.hymnUrlFor('130'));
+    ok('찬율 링크: 영상 없는 13장은 빈 링크', C.hymnUrlFor('13장 신구약 성경 목록가') === '', C.hymnUrlFor('13장'));
+    const badSong = [];
+    MD.songs.forEach((s) => ['', ' 1', ' 2', ' 발표'].forEach((suf) => { const t = s[0] + ' ' + s[1] + suf; if (C.songUrlFor(t) !== s[2]) badSong.push(t); }));
+    ok('성경노래 링크: 60곡 × 그대로·1·2·발표 모두 유튜브 자동 연동', badSong.length === 0, badSong.slice(0, 3));
+    ok('성경노래 링크: 60곡 모두 빈 링크 없이 연결', MD.songs.every((s) => /^https:\/\//.test(s[2])), MD.songs.filter((s) => !/^https?:\/\//.test(s[2])));
+    ok('성경노래 자동완성: 2-11 → 2-11 내가 증거하노니, 뒤에 1·2·발표 붙여도 검색', ac.rank(C.songMaster.items(), '2-11', 5)[0].value === '2-11 내가 증거하노니' && ac.rank(C.songMaster.items(), '2-11 내가 증거하노니 1', 5).some((e) => e.value === '2-11 내가 증거하노니') && ac.rank(C.songMaster.items(), '2-11 내가 증거하노니 발표', 5).some((e) => e.value === '2-11 내가 증거하노니'), null);
+    r = ac.rank(C.lessonSearchItems('elem'), '9과', 5);
+    ok('공과 자동완성: 9과 → 9과 무지개와 하나님의 약속', r[0] && r[0].value === '9과 무지개와 하나님의 약속', r.map((e) => e.value));
+    ok('공과 자동완성: 초성 ㅁㅈㄱ → 무지개 공과', ac.rank(C.lessonSearchItems('elem'), 'ㅁㅈㄱ', 5).some((e) => e.value === '9과 무지개와 하나님의 약속'), null);
+    ok('공과 링크: 9과 교사공과 유튜브 자동', C.teachUrlForTitle('elem', '9과 무지개와 하나님의 약속', '9', 2027) === 'https://www.youtube.com/watch?v=f8863Hws_3U', C.teachUrlForTitle('elem', '9과 무지개와 하나님의 약속', '9', 2027));
+    const b9 = C.bandLinksForTitle('elem', '9과 무지개와 하나님의 약속', '9', 2027);
+    ok('공과 링크: 9과 분반계획안 밴드 글 자동', b9.length > 0 && /^https:\/\/band\.us\//.test(b9[0].url), b9[0]);
+    ok('공과 링크: 유치부 공과도 자동', /^https:\/\//.test(C.teachUrlForTitle('kinder', '4과 나를 사랑하시는 하나님', '4', 2027)) && C.bandLinksForTitle('kinder', '4과 나를 사랑하시는 하나님', '4', 2027).length > 0, null);
+  }
+
+  /* --- 13-2) 주일 수정 화면: 수정할 때만 자동완성 + 선택 시 링크 즉시 갱신 + 공과표 URL 열 정리 --- */
+  {
+    const db = baseDb();
+    const w = makeDom({ db });
+    ['grid.js', 'scores-data.js', 'masters-data.js', 'scores.js', 'autocomplete.js', 'weekly.js'].forEach((f) => w.eval(read(f)));
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', perms: { elem: 'edit' }, dept: '유초등부' };
+    w.CH.weeklyView(body, owner, 'elem');
+    await tick(260);
+    ok('주일: 보기 화면에는 자동완성 입력칸이 없다', !body.querySelector('.ch-ac-list') && !body.querySelector('.ch-wk input'), null);
+    btn(body, '수정하기').click(); await tick(140);
+    const topicInp = body.querySelector('input[placeholder*="공과 제목"]');
+    const hymnInp = body.querySelector('input[placeholder*="찬율 번호"]');
+    const songInp = body.querySelector('input[placeholder*="성경노래"]');
+    ok('주일 수정: 공과·찬율·성경노래 칸에 자동완성 연결', !!(topicInp && hymnInp && songInp && topicInp.__chAc && hymnInp.__chAc && songInp.__chAc), null);
+    const boxOf = (title) => Array.from(body.querySelectorAll('.ch-wk')).find((b) => txt(b.querySelector('.ch-wk-t')) === title);
+    topicInp.value = '9과'; topicInp.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(30);
+    let list = w.document.querySelector('.ch-ac-list');
+    let opts = list ? Array.from(list.querySelectorAll('.ch-ac-item')).map(txt) : [];
+    ok('주일 수정: 9과 입력 → 자동완성 드롭다운', opts.some((t) => t.indexOf('9과 무지개와 하나님의 약속') >= 0), opts.slice(0, 4));
+    let pickItem = list && Array.from(list.querySelectorAll('.ch-ac-item')).find((b) => txt(b).indexOf('9과 무지개와 하나님의 약속') >= 0);
+    if (pickItem) pickItem.click();
+    await tick(60);
+    const topicBox = boxOf('📖 공과 주제');
+    const tYt = topicBox && topicBox.querySelector('.ch-wk-h .ch-yt');
+    ok('주일 수정: 공과 항목 선택 → 제목 채워지고 교사공과 유튜브·밴드 아이콘 즉시 갱신', topicInp.value === '9과 무지개와 하나님의 약속' && !!tYt && tYt.getAttribute('href') === 'https://www.youtube.com/watch?v=f8863Hws_3U' && !!topicBox.querySelector('.ch-wk-h .ch-band'), topicInp.value + '/' + (tYt && tYt.getAttribute('href')));
+    hymnInp.value = '130'; hymnInp.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(30);
+    list = w.document.querySelector('.ch-ac-list');
+    pickItem = list && Array.from(list.querySelectorAll('.ch-ac-item')).find((b) => txt(b).indexOf('130장 아름다운 사랑을 나눠요') >= 0);
+    if (pickItem) pickItem.click();
+    await tick(60);
+    const e130 = w.CH_MASTER_DATA.hymns.find((h) => h[0] === 130)[2];
+    const hymnBox = boxOf('🎵 찬율');
+    const hYt = hymnBox && hymnBox.querySelector('.ch-wk-h .ch-yt');
+    ok('주일 수정: 찬율 130 선택 → 제목·유튜브·악보 아이콘 갱신', hymnInp.value === '130장 아름다운 사랑을 나눠요' && !!hYt && hYt.getAttribute('href') === e130 && !!hymnBox.querySelector('.ch-wk-h .ch-score'), hymnInp.value + '/' + (hYt && hYt.getAttribute('href')));
+    hymnInp.value = 'ㅇㄹㄷㅇㅅㄹ'; hymnInp.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(30);
+    list = w.document.querySelector('.ch-ac-list');
+    ok('주일 수정: 찬율 초성 ㅇㄹㄷㅇㅅㄹ → 130장 드롭다운', !!list && Array.from(list.querySelectorAll('.ch-ac-item')).some((b) => txt(b).indexOf('130장 아름다운 사랑을 나눠요') >= 0), null);
+    const hit130 = list && Array.from(list.querySelectorAll('.ch-ac-item')).find((b) => txt(b).indexOf('130장 아름다운 사랑을 나눠요') >= 0);
+    if (hit130) hit130.click();
+    await tick(30);
+    w.CH.ac.close();
+    songInp.value = '2-11'; songInp.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(30);
+    list = w.document.querySelector('.ch-ac-list');
+    pickItem = list && Array.from(list.querySelectorAll('.ch-ac-item')).find((b) => txt(b).indexOf('2-11 내가 증거하노니') >= 0);
+    if (pickItem) pickItem.click();
+    await tick(60);
+    const songBox = boxOf('🎶 ' + '노래로 외우는 암송');
+    const sBox = songBox || Array.from(body.querySelectorAll('.ch-wk')).find((b) => /노래로 외우는/.test(txt(b.querySelector('.ch-wk-t'))));
+    const sYt = sBox && sBox.querySelector('.ch-wk-h .ch-yt');
+    ok('주일 수정: 성경노래 2-11 선택 → 제목·유튜브 아이콘 갱신', songInp.value === '2-11 내가 증거하노니' && !!sYt && sYt.getAttribute('href') === 'https://youtu.be/XBL15m0JiQ4', songInp.value + '/' + (sYt && sYt.getAttribute('href')));
+    songInp.value = '2-11 내가 증거하노니 1'; songInp.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(30);
+    ok('주일 수정: 성경노래 뒤에 1 을 붙여도 같은 유튜브 링크', !!sBox.querySelector('.ch-wk-h .ch-yt') && sBox.querySelector('.ch-wk-h .ch-yt').getAttribute('href') === 'https://youtu.be/XBL15m0JiQ4', sBox.querySelector('.ch-wk-h .ch-yt') && sBox.querySelector('.ch-wk-h .ch-yt').getAttribute('href'));
+    const details = body.querySelector('details.ch-directlinks');
+    ok('주일 수정: 「직접 링크 변경(선택)」 접힌 영역에 링크 4칸', !!details && details.querySelectorAll('input').length === 4 && !details.open, details ? details.querySelectorAll('input').length : null);
+    const dHymn = details.querySelectorAll('input')[0];
+    dHymn.value = 'https://youtu.be/CUSTOMhymn1'; dHymn.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(30);
+    ok('주일 수정: 직접 입력한 링크가 자동 링크보다 우선', hymnBox.querySelector('.ch-wk-h .ch-yt').getAttribute('href') === 'https://youtu.be/CUSTOMhymn1', hymnBox.querySelector('.ch-wk-h .ch-yt').getAttribute('href'));
+    dHymn.value = ''; dHymn.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(30);
+    ok('주일 수정: 직접 링크를 비우면 자동 링크로 돌아온다', hymnBox.querySelector('.ch-wk-h .ch-yt').getAttribute('href') === e130, hymnBox.querySelector('.ch-wk-h .ch-yt').getAttribute('href'));
+    const curform = body.querySelector('.ch-curform');
+    const heads = curform ? Array.from(curform.querySelectorAll('thead th')).map(txt) : [];
+    ok('공과표: URL 링크 열(찬율 링크·성경노래 링크·교사공과 링크·분반계획안) 제거', heads.length > 0 && !heads.some((h) => /찬율 링크|노래로 외우는 성경 링크|교사공과 링크|분반계획안/.test(h)), heads);
+    ok('공과표: 날짜·과·공과 주제·담당·찬율·성경노래·암송·월암송 열 유지', ['날짜', '과', '공과 주제', '찬율', '노래로 외우는 성경 제목', '암송 말씀', '월암송'].every((h) => heads.indexOf(h) >= 0) && heads.some((h) => /담당$/.test(h)), heads);
+    ok('공과표: 공과 주제·찬율·성경노래 칸에도 자동완성 연결', curform && Array.from(curform.querySelectorAll('tbody tr')).every((tr) => { const td = tr.children; return td[2] && td[2].firstChild && td[2].firstChild.__chAc && td[9] && td[9].firstChild && td[9].firstChild.__chAc && td[10] && td[10].firstChild && td[10].firstChild.__chAc; }), null);
+    /* 직접 링크를 저장하면 DB에 남고, 표를 저장해도 URL 링크가 지워지지 않는다 */
+    dHymn.value = 'https://youtu.be/CUSTOMhymn1'; dHymn.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(20);
+    btn(body, '수정완료').click();
+    await tick(300);
+    const rec = (w.__db.church_week_elem || {})['2026-12-14'] || {};
+    ok('주일 저장: 직접 입력한 찬율 링크·제목이 DB에 저장', rec.hymnUrl === 'https://youtu.be/CUSTOMhymn1' && rec.hymn === '130장 아름다운 사랑을 나눠요', [rec.hymnUrl, rec.hymn]);
+    const readH = Array.from(body.querySelectorAll('.ch-wk')).find((b) => txt(b.querySelector('.ch-wk-t')) === '🎵 찬율');
+    ok('주일 저장 뒤 보기 화면도 직접 입력한 링크 우선', !!readH && readH.querySelector('.ch-wk-h .ch-yt') && readH.querySelector('.ch-wk-h .ch-yt').getAttribute('href') === 'https://youtu.be/CUSTOMhymn1', readH && readH.querySelector('.ch-wk-h .ch-yt') && readH.querySelector('.ch-wk-h .ch-yt').getAttribute('href'));
+  }
+
+  /* --- 13-3) DB에 저장된 커스텀 링크 4종: 보기 우선 + 수정 화면에서 확인·삭제, 표 저장에도 보존 --- */
+  {
+    const db = baseDb();
+    db.church_week_elem = { '2026-12-14': { sunday: '2026-12-20', topic: '9과 무지개와 하나님의 약속', hymn: '130장 아름다운 사랑을 나눠요', hymnUrl: 'https://youtu.be/CUSTOM00001', song: '2-11 내가 증거하노니 1', songUrl: 'https://youtu.be/CUSTOM00002', teachUrl: 'https://youtu.be/CUSTOM00003', bandUrl: 'https://band.us/band/86268403/post/999999', updatedAt: 1 } };
+    const w = makeDom({ db });
+    ['grid.js', 'scores-data.js', 'masters-data.js', 'scores.js', 'autocomplete.js', 'weekly.js'].forEach((f) => w.eval(read(f)));
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', perms: { elem: 'edit' }, dept: '유초등부' };
+    w.CH.weeklyView(body, owner, 'elem');
+    await tick(260);
+    const boxOf = (title) => Array.from(body.querySelectorAll('.ch-wk')).find((b) => txt(b.querySelector('.ch-wk-t')) === title);
+    const b1 = boxOf('📖 공과 주제'), b2 = boxOf('🎵 찬율');
+    const b3 = Array.from(body.querySelectorAll('.ch-wk')).find((b) => /노래로 외우는/.test(txt(b.querySelector('.ch-wk-t'))));
+    ok('커스텀 링크: 보기 화면에서 교사공과·찬율·성경노래 모두 직접 링크 우선', b1.querySelector('.ch-wk-h .ch-yt').getAttribute('href') === 'https://youtu.be/CUSTOM00003' && b2.querySelector('.ch-wk-h .ch-yt').getAttribute('href') === 'https://youtu.be/CUSTOM00001' && b3.querySelector('.ch-wk-h .ch-yt').getAttribute('href') === 'https://youtu.be/CUSTOM00002', [b1.querySelector('.ch-wk-h .ch-yt').getAttribute('href'), b2.querySelector('.ch-wk-h .ch-yt').getAttribute('href'), b3.querySelector('.ch-wk-h .ch-yt').getAttribute('href')]);
+    btn(body, '수정하기').click(); await tick(140);
+    const din = Array.from(body.querySelectorAll('details.ch-directlinks input')).map((i) => i.value);
+    ok('커스텀 링크: 수정 화면 「직접 링크 변경(선택)」에 저장된 4개 링크가 그대로 보인다', JSON.stringify(din) === JSON.stringify(['https://youtu.be/CUSTOM00001', 'https://youtu.be/CUSTOM00002', 'https://youtu.be/CUSTOM00003', 'https://band.us/band/86268403/post/999999']), din);
+    const curform = body.querySelector('.ch-curform');
+    const saveTbl = curform && Array.from(curform.querySelectorAll('button')).find((b) => txt(b) === '저장');
+    if (saveTbl) saveTbl.click();
+    await tick(320);
+    const rec = (w.__db.church_week_elem || {})['2026-12-14'] || {};
+    ok('커스텀 링크: 공과표를 저장해도 기존 직접 링크 4개가 지워지지 않는다', rec.hymnUrl === 'https://youtu.be/CUSTOM00001' && rec.songUrl === 'https://youtu.be/CUSTOM00002' && rec.teachUrl === 'https://youtu.be/CUSTOM00003' && rec.bandUrl === 'https://band.us/band/86268403/post/999999', [rec.hymnUrl, rec.songUrl, rec.teachUrl, rec.bandUrl]);
+  }
+
+  /* --- 13-4) 교사 매뉴얼 탭: 위치·검색·관리자/교사 권한 분리 --- */
+  {
+    const db = baseDb();
+    const w = makeDom({ db });
+    ['autocomplete.js', 'modules.js', 'notice.js', 'manual.js'].forEach((f) => w.eval(read(f)));
+    w.sessionStorage.setItem('church_hub_tab', 'portal');
+    w.eval(read('hub.js'));
+    await tick(80);
+    const root = w.document.getElementById('deptLauncher');
+    const names = Array.from(root.querySelectorAll('.ch-menu-item .nm')).map((e) => txt(e).replace(/^🔒\s*/, ''));
+    const iT = names.indexOf('교사 출석체크'), iM = names.indexOf('교사 매뉴얼');
+    ok('매뉴얼: 유초등부 메뉴에서 교사 출석체크 바로 아래', iT >= 0 && iM === iT + 1, names);
+    ok('매뉴얼: 메뉴 한 줄에 6개(주일·행사·학생·교사출석·매뉴얼·회계)', names.length === 6 && names[5] === '교회학교 회계', names);
+    ok('매뉴얼: 메뉴 버튼에 manual 색상 class', !!root.querySelector('.ch-menu-item.manual'));
+    const mbtn = Array.from(root.querySelectorAll('.ch-menu-item')).find((b) => txt(b).indexOf('교사 매뉴얼') >= 0);
+    mbtn.click(); await tick(120);
+    ok('매뉴얼: 비로그인도 열람 가능 + 기본 예시 6개 표시', !!root.querySelector('.ch-manual') && root.querySelectorAll('.ch-mitem').length === 6, root.querySelectorAll('.ch-mitem').length);
+    ok('매뉴얼: 비로그인은 추가·수정·삭제 버튼이 없다', !root.querySelector('#chManualAdd') && !root.querySelector('#chManualSeed') && !root.querySelector('.ch-mitem-edit') && !root.querySelector('.ch-mitem-del'), null);
+    const search = root.querySelector('.ch-manual-search');
+    search.value = '회계·영수증'; search.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(20);
+    ok('매뉴얼: 키워드 검색이 제목·본문을 즉시 거른다', root.querySelectorAll('.ch-mitem').length === 1 && txt(root.querySelector('.ch-mitem')).indexOf('회계') >= 0, root.querySelectorAll('.ch-mitem').length);
+    search.value = 'ㅎㄱㅇㅅㅈ'; search.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(20);
+    ok('매뉴얼: 초성 검색 ㅎㄱㅇㅅㅈ → 회계·영수증', root.querySelectorAll('.ch-mitem').length === 1 && txt(root.querySelector('.ch-mitem-t')).indexOf('회계·영수증') >= 0, Array.from(root.querySelectorAll('.ch-mitem-t')).map(txt));
+    search.value = ''; search.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(20);
+    const catB = Array.from(root.querySelectorAll('.ch-manual-cat')).find((b) => txt(b) === '달란트');
+    if (catB) catB.click(); await tick(20);
+    ok('매뉴얼: 카테고리 필터(달란트)', root.querySelectorAll('.ch-mitem').length === 1 && txt(root.querySelector('.ch-mitem-t')).indexOf('달란트') >= 0, Array.from(root.querySelectorAll('.ch-mitem-t')).map(txt));
+    /* 아코디언 접기/펼치기 */
+    const hd = root.querySelector('.ch-mitem-hd'); hd.click(); await tick(20);
+    ok('매뉴얼: 카드를 누르면 본문이 펼쳐진다(아코디언)', !!root.querySelector('.ch-mitem.open .ch-mitem-body') && root.querySelector('.ch-mitem.open .ch-mitem-text'), null);
+  }
+  {
+    /* 관리자·부관리자: 추가·수정·삭제 + 기본 예시 채우기 / 일반 교사: 읽기 전용 */
+    const db = baseDb();
+    const w = makeDom({ db });
+    w.eval(read('manual.js'));
+    const admin = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' };
+    const sub = { key: 'u_sub', name: '김로운', role: 'subadmin', dept: '유치부' };
+    const teacher = { key: 'u_t', name: '박교사', role: 'teacher', dept: '초등부' };
+    ok('매뉴얼: 수정 권한은 관리자·부관리자만', w.CH.canEditManual(admin) === true && w.CH.canEditManual(sub) === true && w.CH.canEditManual(teacher) === false && w.CH.canEditManual(null) === false, null);
+    ok('매뉴얼: C.FEATS 에 넣어 탭별 권한과 충돌하지 않게 함(항상 열람)', w.CH.FEATS.every((f) => f[0] !== 'manual') && w.CH.featView(teacher, 'manual') === true, null);
+    const bodyA = w.document.createElement('div'); w.document.body.appendChild(bodyA);
+    w.CH.manualView(bodyA, admin);
+    await tick(120);
+    ok('매뉴얼(관리자): + 기준 추가·기본 예시 채우기 버튼', !!bodyA.querySelector('#chManualAdd') && !!bodyA.querySelector('#chManualSeed'), null);
+    bodyA.querySelector('#chManualSeed').click(); await tick(180);
+    ok('매뉴얼(관리자): 기본 예시 채우기 → church_manual 에 6개 저장', !!w.__db.church_manual && Object.keys(w.__db.church_manual).length === 6, w.__db.church_manual && Object.keys(w.__db.church_manual).length);
+    const cards = bodyA.querySelectorAll('.ch-mitem');
+    ok('매뉴얼(관리자): 각 항목에 수정·삭제 버튼', cards.length === 6 && bodyA.querySelectorAll('.ch-mitem .ch-mitem-edit').length === 6 && bodyA.querySelectorAll('.ch-mitem .ch-mitem-del').length === 6, null);
+    /* 새 기준 추가 */
+    bodyA.querySelector('#chManualAdd').click(); await tick(40);
+    const ti = bodyA.querySelector('.ch-manual-title'), bo = bodyA.querySelector('.ch-manual-body'), sel = bodyA.querySelector('.ch-manual-catsel');
+    ti.value = '성가대 준비'; bo.value = '찬양팀은 9시까지 모입니다.'; sel.value = 'role';
+    bodyA.querySelector('.ch-manual-save').click(); await tick(200);
+    const added = Object.values(w.__db.church_manual || {}).find((x) => x.title === '성가대 준비');
+    ok('매뉴얼(관리자): 새 기준 추가(PUT)', !!added && added.cat === 'role' && added.body.indexOf('9시') >= 0, added);
+    /* 삭제 */
+    const cardNew = Array.from(bodyA.querySelectorAll('.ch-mitem')).find((c) => txt(c).indexOf('성가대 준비') >= 0);
+    const delB = cardNew && cardNew.querySelector('.ch-mitem-del');
+    if (delB) delB.click(); await tick(180);
+    ok('매뉴얼(관리자): 기준 삭제(DELETE)', !Object.values(w.__db.church_manual || {}).some((x) => x.title === '성가대 준비'), Object.keys(w.__db.church_manual || {}).length);
+    /* 일반 교사: 저장된 기준을 읽기 전용으로 */
+    const bodyT = w.document.createElement('div'); w.document.body.appendChild(bodyT);
+    w.CH.manualView(bodyT, teacher);
+    await tick(140);
+    ok('매뉴얼(교사): 기준은 읽되 추가·수정·삭제 버튼은 없다', bodyT.querySelectorAll('.ch-mitem').length === 6 && !bodyT.querySelector('#chManualAdd') && !bodyT.querySelector('.ch-mitem-edit') && !bodyT.querySelector('.ch-mitem-del'), bodyT.querySelectorAll('.ch-mitem').length);
+    ok('매뉴얼(교사): 카드를 펼치면 본문이 보인다', (() => { const h = bodyT.querySelector('.ch-mitem-hd'); if (h) h.click(); return !!bodyT.querySelector('.ch-mitem.open .ch-mitem-text'); })(), null);
+  }
+
+  /* --- 13-5) 공과 순환: 유치부 1년 주기 · 초등부 2년 주기(홀수=1과정, 짝수=2과정) — 2029·2030 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    ['grid.js', 'scores-data.js', 'masters-data.js', 'scores.js', 'autocomplete.js', 'weekly.js'].forEach((f) => w.eval(read(f)));
+    const C = w.CH;
+    const l29 = C.lessonFor('2029-03-04');
+    ok('순환 2029(홀수=1과정): 초등 9과 무지개와 하나님의 약속 · 유치 9과 해와 달과 별', l29 && l29.no === '9' && l29.elem === '9과 무지개와 하나님의 약속' && l29.kinder === '9과 해와 달과 별을 만드신 하나님', l29);
+    ok('순환 2029: 찬율 101장 하나님의 약속은 · 3월 월암송 1과정', l29 && l29.hymn === '101장 하나님의 약속은' && l29.hymnUrl === 'https://youtu.be/gsFVlI_5k3o' && l29.monthVerse.indexOf('복 있는 사람은') === 0, l29 && [l29.hymn, (l29.monthVerse || '').slice(0, 16)]);
+    ok('순환 2029: 교사공과 유튜브(1과정)·밴드 링크 자동', C.teachUrlForTitle('elem', l29.elem, '9', 2029) === 'https://www.youtube.com/watch?v=f8863Hws_3U' && C.bandLinksForTitle('elem', l29.elem, '9', 2029).length > 0 && C.teachUrlFor(2029, 'elem', ['20과 보호를 받은 아기 모세'], '20') === 'https://www.youtube.com/watch?v=tIsoECMOQOs', [C.teachUrlForTitle('elem', l29.elem, '9', 2029), C.bandLinksForTitle('elem', l29.elem, '9', 2029).length]);
+    const l30 = C.lessonFor('2030-03-03');
+    ok('순환 2030(짝수=2과정): 초등 9과 기쁜 소식을 전한 문둥병자 · 유치 9과 해와 달과 별', l30 && l30.no === '9' && l30.elem === '9과 기쁜 소식을 전한 문둥병자' && l30.kinder === '9과 해와 달과 별을 만드신 하나님', l30);
+    ok('순환 2030: 찬율 179장 복음 들고 산을 넘는 자 · 3월 월암송 2과정', l30 && l30.hymn === '179장 복음 들고 산을 넘는 자' && l30.hymnUrl === 'https://youtu.be/q0Dw0gsUjRg' && l30.monthVerse.indexOf('이와 같이 성령도') === 0, l30 && [l30.hymn, (l30.monthVerse || '').slice(0, 16)]);
+    ok('순환 2030: 교사공과 유튜브(2과정)·밴드 링크 자동', C.teachUrlForTitle('elem', l30.elem, '9', 2030) === 'https://www.youtube.com/watch?v=9rt2svPvLVU' && C.bandLinksForTitle('elem', l30.elem, '9', 2030).length > 0 && C.teachUrlFor(2030, 'elem', ['14과 성경책을 발견한 요시아'], '14') === 'https://www.youtube.com/watch?v=P2G9y2E3xpo', [C.teachUrlForTitle('elem', l30.elem, '9', 2030), C.bandLinksForTitle('elem', l30.elem, '9', 2030).length]);
+    ok('순환: 유치부는 모든 해 같은 52과(2026·2027·2029·2030 1과·교사공과)', ['2026-01-04', '2027-01-03', '2029-01-07', '2030-01-06'].every((d) => { const l = C.lessonFor(d); return l && l.kinder === '1과 친구야 안녕' && C.teachUrlForTitle('kinder', l.kinder, '1', +d.slice(0, 4)) === 'https://www.youtube.com/watch?v=ZNTtW3CCioo'; }), ['2026-01-04', '2027-01-03', '2029-01-07', '2030-01-06'].map((d) => C.lessonFor(d) && C.lessonFor(d).kinder));
+    const mk = (date, div) => {
+      const ww = makeDom({ db: baseDb() });
+      ['grid.js', 'scores-data.js', 'masters-data.js', 'scores.js', 'autocomplete.js', 'weekly.js'].forEach((f) => ww.eval(read(f)));
+      ww.sessionStorage.setItem('church_deeplink_applied', JSON.stringify({ tab: 'sunday', div: div, date: date }));
+      const body = ww.document.createElement('div'); ww.document.body.appendChild(body);
+      const owner = { key: 'u_owner', name: '최성영', role: 'owner', perms: { elem: 'edit' }, dept: '유초등부' };
+      ww.CH.weeklyView(body, owner, div);
+      return body;
+    };
+    const body29 = mk('2029-03-04', 'elem'); await tick(260);
+    const t29 = txt(body29);
+    const b1 = Array.from(body29.querySelectorAll('.ch-wk')).find((b) => /공과 주제/.test(txt(b.querySelector('.ch-wk-t'))));
+    const view29 = t29.indexOf('9과 무지개와 하나님의 약속') >= 0 && t29.indexOf('101장 하나님의 약속은') >= 0 && t29.indexOf('복 있는 사람은') >= 0 && !!b1 && !!b1.querySelector('.ch-wk-h .ch-yt') && b1.querySelector('.ch-wk-h .ch-yt').getAttribute('href') === 'https://www.youtube.com/watch?v=f8863Hws_3U' && !!b1.querySelector('.ch-wk-h .ch-band');
+    const body30 = mk('2030-03-03', 'elem'); await tick(260);
+    const t30 = txt(body30);
+    const c1 = Array.from(body30.querySelectorAll('.ch-wk')).find((x) => /공과 주제/.test(txt(x.querySelector('.ch-wk-t'))));
+    const view30 = t30.indexOf('9과 기쁜 소식을 전한 문둥병자') >= 0 && t30.indexOf('179장 복음 들고 산을 넘는 자') >= 0 && t30.indexOf('이와 같이 성령도') >= 0 && !!c1 && !!c1.querySelector('.ch-wk-h .ch-yt') && c1.querySelector('.ch-wk-h .ch-yt').getAttribute('href') === 'https://www.youtube.com/watch?v=9rt2svPvLVU' && !!c1.querySelector('.ch-wk-h .ch-band');
+    const bodyK = mk('2029-03-04', 'kinder'); await tick(260);
+    const viewK = txt(bodyK).indexOf('9과 해와 달과 별을 만드신 하나님') >= 0;
+    ok('순환: 2029·2030 화면 조회 — 공과·찬율·월암송·교사공과·밴드 아이콘 적용', view29 && view30 && viewK, [view29, view30, viewK, txt(body29).slice(0, 120)]);
+  }
+
+  /* --- 13-6) 공과 주제 ↔ 주암송 자동 연동: 선택하면 그 과 암송이 따라오고, 직접 고친 암송은 유지 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    ['grid.js', 'scores-data.js', 'masters-data.js', 'scores.js', 'autocomplete.js', 'weekly.js'].forEach((f) => w.eval(read(f)));
+    const C = w.CH;
+    const l9 = C.lessonFor('2029-03-04');   /* 홀수 해 9과: 9과 무지개와 하나님의 약속 */
+    const l5 = C.lessonFor('2029-02-04');   /* 홀수 해 5과 */
+    ok('암송 연동: 과 마스터에 1·2과정 주암송이 붙어 있다', C.verseForTopic('elem', l9.elem, 2029) === l9.verse && l9.verse.indexOf('나의 인자는') >= 0 && C.verseForTopic('elem', l5.elem, 2029) === l5.verse && l5.verse.length > 10, [l9.elem, (C.verseForTopic('elem', l9.elem, 2029) || '').slice(0, 20)]);
+    const l9e = C.lessonFor('2030-03-03');   /* 짝수 해 9과: 9과 기쁜 소식을 전한 문둥병자 */
+    ok('암송 연동: 짝수 해(2과정) 과에 2과정 주암송이 붙는다', C.verseForTopic('elem', l9e.elem, 2030) === l9e.verse && l9e.verse.indexOf('아름답도다') === 0, (C.verseForTopic('elem', l9e.elem, 2030) || '').slice(0, 20));
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', perms: { elem: 'edit' }, dept: '유초등부' };
+    C.weeklyView(body, owner, 'elem');
+    await tick(260);
+    btn(body, '수정하기').click(); await tick(140);
+    const topicInp = body.querySelector('input[placeholder*="공과 제목"]');
+    const verseBox = () => Array.from(body.querySelectorAll('.ch-wk')).find((b) => /^이번 주/.test(txt(b.querySelector('.ch-wk-t'))));
+    const verseInp = () => verseBox().querySelector('textarea');
+    ok('암송 연동: 이번 주 암송 칸이 수정 화면에 있다', !!verseInp() && verseInp().value.length > 10, verseInp() && verseInp().value.slice(0, 20));
+    topicInp.value = l9.elem; topicInp.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(60);
+    ok('암송 연동: 공과를 9과 무지개와 하나님의 약속으로 바꾸면 이번 주 암송도 따라 바뀐다', verseInp().value === l9.verse, [verseInp().value.slice(0, 24), l9.verse.slice(0, 24)]);
+    verseInp().value = '직접 쓴 암송 말씀'; verseInp().dispatchEvent(new w.Event('input', { bubbles: true })); await tick(30);
+    topicInp.value = l5.elem; topicInp.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(60);
+    ok('암송 연동: 주암송을 직접 수정한 뒤에는 공과를 바꿔도 직접 입력값 유지', verseInp().value === '직접 쓴 암송 말씀', verseInp().value);
+    /* 공과표에서도 같은 규칙 */
+    const curform = body.querySelector('.ch-curform');
+    const heads = Array.from(curform.querySelectorAll('thead th')).map(txt);
+    const iVerse = heads.indexOf('암송 말씀');
+    const tr = Array.from(curform.querySelectorAll('tbody tr')).find((r) => r.children[0].firstChild.value === '2026-12-20');
+    ok('암송 연동(공과표): 2026-12-20 줄을 찾고 암송 열 있다', !!tr && iVerse > 0, iVerse);
+    if (tr) {
+      const tInp = tr.children[2].firstChild, vInp = tr.children[iVerse].firstChild;
+      tInp.value = l9.elem; tInp.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(40);
+      const autoOk = vInp.value === l9.verse;
+      vInp.value = '표에서 직접 쓴 암송'; vInp.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(30);
+      tInp.value = l5.elem; tInp.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(40);
+      ok('암송 연동(공과표): 공과 주제를 바꾸면 그 줄 암송이 자동 갱신, 직접 고친 줄은 유지', autoOk && vInp.value === '표에서 직접 쓴 암송', [autoOk, vInp.value]);
+    }
+    w.CH.ac.close();
   }
 
   const pass = results.filter((r) => r.pass).length;

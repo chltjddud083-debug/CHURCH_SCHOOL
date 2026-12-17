@@ -2,7 +2,7 @@
 (function () {
   if (!window.__gateMode) return;
   var C = window.CH, el = C.el, getUser = C.getUser;
-  var TABS = [['sunday', '⛪', '주일 교회학교'], ['event', '🎉', '행사관리'], ['student', '🧑‍🎓', '학생관리'], ['teacher', '👩‍🏫', '교사 출석체크'], ['acct', '💰', '교회학교 회계']];
+  var TABS = [['sunday', '⛪', '주일 교회학교'], ['event', '🎉', '행사관리'], ['student', '🧑‍🎓', '학생관리'], ['teacher', '👩‍🏫', '교사 출석체크'], ['manual', '📘', '교사 매뉴얼'], ['acct', '💰', '교회학교 회계']];
 
   function hubView() {
     var root = document.getElementById('deptLauncher');
@@ -137,10 +137,11 @@
     if (tab === 'portal') {
       /* 5개 메뉴를 1열 세로(1×5)로 크게 나열 — 부서 선택 후 첫 화면 */
       wrap.className += ' ch-portal'; /* 화면 높이에 맞춰 메뉴가 남은 높이를 채우게(hub.css) */
-      var SUB = { sunday: '이번 주 공과 · 찬율 · 암송 · 담당자', event: '행사 일정 · 준비물 체크', student: '출석 · 달란트 · 생일 · 결석', teacher: '주일·수요 출석 · 교사 현황', acct: '지출 · 수입 · 영수증' };
+      var SUB = { sunday: '이번 주 공과 · 찬율 · 암송 · 담당자', event: '행사 일정 · 준비물 체크', student: '출석 · 달란트 · 생일 · 결석', teacher: '주일·수요 출석 · 교사 현황', manual: '운영 기준 · 교사 안내', acct: '지출 · 수입 · 영수증' };
       var bar = el('div', '', undefined, 'ch-menu');
       TABS.forEach(function (t) {
-        var locked = (t[0] === 'acct' && C.perm(u, '유초등부') === 'none') || (t[0] !== 'acct' && C.featView && !C.featView(u, t[0]));
+        /* 교사 매뉴얼은 로그인·탭별 권한과 상관없이 누구나 볼 수 있다 (수정만 관리자·부관리자) */
+        var locked = (t[0] === 'acct' && C.perm(u, '유초등부') === 'none') || (t[0] !== 'acct' && t[0] !== 'manual' && C.featView && !C.featView(u, t[0]));
         var b = el('button', '', undefined, 'ch-menu-item ' + t[0] + (locked ? ' locked' : '')); b.type = 'button';
         b.appendChild(el('span', '', t[1], 'ic'));
         var tx = el('span', '', undefined, 'tx');
@@ -169,6 +170,8 @@
       } else if (tab === 'teacher' && C.teachersView) {
         var tdl = C.deeplinkApplied ? C.deeplinkApplied('teacher') : null;
         C.teachersView(body, u, tdl && tdl.div ? tdl.div : '');
+      } else if (tab === 'manual' && C.manualView) {
+        C.manualView(body, u);
       } else {
         C.moduleView(body, tab, u);
       }

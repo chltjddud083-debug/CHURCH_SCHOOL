@@ -337,15 +337,17 @@
       if (!found) found = TEACH_VID_KINDER_BY_NO[String(no)] || '';
       return found;
     }
-    if (div !== 'elem' || !(year >= 2027)) return '';
-    list = year === 2027 ? TEACH_VID_1ST : TEACH_VID_2ND;
+    if (div !== 'elem') return '';
+    /* 초등부는 2년 주기: 홀수 해(2025·2027·2029…) = 1과정, 짝수 해(2026·2028·2030…) = 2과정 */
+    var odd = (+year) % 2 === 1;
+    list = odd ? TEACH_VID_1ST : TEACH_VID_2ND;
     for (i = 0; keys.length && i < list.length; i++) {
       p = list[i].split('@@');
       if (keys.indexOf(teachKey(p[0])) < 0) continue;
       if (found && found !== p[1]) return '';   /* 같은 제목 영상이 둘이면 붙이지 않음 */
       found = p[1];
     }
-    if (!found) found = (TEACH_VID_BY_NO[year] || {})[String(no)] || '';
+    if (!found) found = (TEACH_VID_BY_NO[odd ? 2027 : 2028] || {})[String(no)] || '';
     return found;
   }
   C.teachUrlFor = teachUrlFor;
@@ -397,6 +399,89 @@
     return l.length ? l[0].url : '';
   }
   C.bandUrlFor = bandUrlFor;
+  /* ================= 공과 마스터 목록 (초등부 1·2과정 104과 + 유치부 52과) =================
+     표·자동완성·링크 자동 연동이 모두 이 목록 하나를 본다.
+     - LESSONS: 2027년 1과정(초등부)과 유치부 52과, LESSONS_6TH: 2026·2028년 2과정(초등부) 52과
+     - 교사공과 유튜브(TEACH_VID_*)·분반계획안 밴드 글(BAND_*)을 과 이름·번호로 미리 붙여 둔다 */
+  var MASTER_LESSONS = null, LESSON_SEARCH = {};
+  function lessonMaster() {
+    if (MASTER_LESSONS) return MASTER_LESSONS;
+    var out = [], seen = {};
+    function add(div, rawTitle, courseYear, verse) {
+      var title = String(rawTitle || '').trim().replace(/\s+/g, ' ');
+      if (!title) return;
+      var m = /^(\d+)\s*과\s*/.exec(title);
+      var no = m ? m[1] : '';
+      var bare = m ? title.slice(m[0].length).trim() : title;
+      var val = no ? (no + '과 ' + bare) : title;
+      var key = div + '|' + courseYear + '|' + no + '|' + teachKey(title);
+      if (seen[key]) return;
+      seen[key] = 1;
+      var bands = bandLinksFor(courseYear, div, [title, bare, val], no);
+      out.push({
+        div: div, no: no, year: courseYear, course: div === 'kinder' ? '유치부' : (courseYear === 2027 ? '초등 1과정' : '초등 2과정'),
+        title: title, bare: bare, value: val, verse: div === 'elem' ? String(verse || '') : '',
+        teach: teachUrlFor(courseYear, div, [title, bare, val], no), bands: bands
+      });
+    }
+    LESSONS.forEach(function (l, i) {
+      if (l.kinder) add('kinder', l.kinder, 2027, '');
+      if (l.elem) add('elem', l.elem, 2027, VERSES_5TH[i]);
+    });
+    LESSONS_6TH.forEach(function (t, i) { add('elem', t, 2028, VERSES_6TH[i]); });
+    MASTER_LESSONS = out;
+    return out;
+  }
+  function lessonSearchItems(div) {
+    if (LESSON_SEARCH[div]) return LESSON_SEARCH[div];
+    LESSON_SEARCH[div] = lessonMaster().filter(function (e) { return e.div === div; }).map(function (e) {
+      return { value: e.value, label: e.value, sub: e.course, kind: 'lesson', no: e.no, title: e.title, div: div };
+    });
+    return LESSON_SEARCH[div];
+  }
+  /* 입력한 공과 제목이 마스터 목록의 어느 과인지 찾는다 (제목 비교는 띄어쓰기·문자부호·괄호·과 번호 무시) */
+  function lessonEntryFor(div, txt, no, year) {
+    var raw = String(txt == null ? '' : txt).trim();
+    if (!raw) return null;
+    var list = lessonMaster(), k = teachKey(raw), n = Number(String(raw).match(/^\s*(\d+)\s*과/) ? String(raw).match(/^\s*(\d+)\s*과/)[1] : (no || 0)) || 0;
+    var wantYear = div === 'kinder' ? 0 : (year ? ((+year) % 2 === 1 ? 2027 : 2028) : 0);
+    var i, e, best = null, bestScore = 99;
+    for (i = 0; i < list.length; i++) {
+      e = list[i];
+      if (e.div !== div) continue;
+      var ek = teachKey(e.title), eb = teachKey(e.bare), vk = teachKey(e.value);
+      var sc = 99;
+      if (k && (k === ek || k === eb || k === vk)) sc = 0;
+      else if (k && (ek.indexOf(k) >= 0 || k.indexOf(ek) >= 0) && Math.min(ek.length, k.length) >= 3) sc = 1;
+      else if (n && e.no === String(n)) sc = 2;
+      if (sc < 99 && wantYear && e.year !== wantYear) sc += 0.25;   /* 같은 제목이 두 과정에 있으면 그 해 과정을 먼저 */
+      if (sc < bestScore) { best = e; bestScore = sc; }
+    }
+    return bestScore < 99 ? best : null;
+  }
+  /* 제목·번호로 교사공과 유튜브 링크를 찾는다. 직접 입력한 링크(w.teachUrl)가 있으면 그쪽이 우선 */
+  function teachUrlForTitle(div, title, no, year) {
+    var e = lessonEntryFor(div, title, no, year);
+    if (e) return e.teach || '';
+    return teachUrlFor(year || 2027, div, [title], no || '');
+  }
+  /* 공과 제목·번호에 미리 붙여 둔 주암송 말씀 (초등부 1·2과정 각각 그 해 과정 기준) */
+  function verseForTopic(div, title, year) {
+    if (div !== 'elem') return '';
+    var e = lessonEntryFor(div, title, '', year);
+    return e ? (e.verse || '') : '';
+  }
+  /* 제목·번호로 분반계획안 밴드 글 목록을 찾는다 */
+  function bandLinksForTitle(div, title, no, year) {
+    var e = lessonEntryFor(div, title, no, year);
+    if (e) return (e.bands || []).slice();
+    return bandLinksFor(year || 2027, div, [title], no || '');
+  }
+  C.lessonMaster = lessonMaster;
+  C.lessonSearchItems = lessonSearchItems;
+  C.teachUrlForTitle = teachUrlForTitle;
+  C.verseForTopic = verseForTopic;
+  C.bandLinksForTitle = bandLinksForTitle;
   /* 빨간 유튜브 재생 아이콘·초록 밴드 아이콘 (글자 없이 모양만) */
   var YT_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><rect x="1" y="3" width="22" height="18" rx="5" fill="#ff0000"/><path d="M10 8.2v7.6l6.4-3.8z" fill="#fff"/></svg>';
   var BAND_ICON = '<svg viewBox="0 0 79.375 79.374" width="22" height="22" aria-hidden="true" focusable="false"><path fill="#06c755" d="M147.5 684.67c-20.294 0-36.747-16.452-36.747-36.746v-104c0-20.295 16.453-36.747 36.747-36.747h104c20.295 0 36.747 16.452 36.747 36.747v104c0 20.294-16.452 36.746-36.747 36.746z" transform="matrix(.4472 0 0 -.4472 -49.529 306.18)"/><g transform="matrix(.4472 0 0 -.4472 -49.529 306.18)"><path fill="#fff" d="M186.89 582.48c0 6.966 5.647 12.614 12.614 12.614 6.966 0 12.614-5.648 12.614-12.614s-5.648-12.613-12.614-12.613c-6.967 0-12.614 5.647-12.614 12.613m12.614-43.152c-23.832 0-43.152 19.32-43.152 43.152v58.587c0 6.325 5.127 11.452 11.452 11.452 6.324 0 11.452-5.127 11.452-11.452V582.48c0-11.183 9.065-20.248 20.248-20.248 11.182 0 20.248 9.065 20.248 20.248s-9.066 20.249-20.248 20.249c-4.77 0-9.154-1.651-12.614-4.41v9.031a27.748 27.748 0 0 0 12.614 3.013c15.399 0 27.883-12.484 27.883-27.883s-12.484-27.883-27.883-27.883c-15.4 0-27.883 12.484-27.883 27.883v58.587a3.817 3.817 0 0 1-7.635 0V582.48c0-19.616 15.902-35.517 35.518-35.517 19.615 0 35.517 15.901 35.517 35.517s-15.902 35.518-35.517 35.518c-4.443 0-8.694-.817-12.614-2.308v8.066a43.104 43.104 0 0 0 12.614 1.876c23.832 0 43.152-19.319 43.152-43.152 0-23.832-19.32-43.152-43.152-43.152m0 93.939a50.87 50.87 0 0 1-12.614-1.581v9.381c0 10.541-8.545 19.087-19.086 19.087s-19.087-8.546-19.087-19.087V582.48c0-28.048 22.738-50.786 50.787-50.786s50.786 22.738 50.786 50.786c0 28.049-22.737 50.787-50.786 50.787"/></g></svg>';
@@ -536,31 +621,35 @@
     var k = i % 3;
     return { title: s[0] + (k === 0 ? ' 1' : k === 1 ? ' 2' : ' 발표'), url: s[1] };
   }
-  /* 그 주일이 속한 달(1월~12월)의 월암송. 과가 없는 53번째 주일에도 달 기준으로 나옴 (초등부 전용) */
+  /* 그 주일이 속한 달(1월~12월)의 월암송. 과가 없는 53번째 주일에도 달 기준으로 나옴 (초등부 전용)
+     초등부는 2년 주기: 홀수 해 = 1과정(5학년) 월암송, 짝수 해 = 2과정(6학년) 월암송 */
   function monthVerseFor(sundayKey) {
     var y = +sundayKey.slice(0, 4);
-    if (y !== 2026 && y !== 2027 && y !== 2028) return '';
-    return ((y === 2027 ? MONTH_5TH : MONTH_6TH)[+sundayKey.slice(5, 7) - 1]) || '';
+    if (!(y > 0)) return '';
+    var arr = (y % 2 === 1) ? MONTH_5TH : MONTH_6TH;
+    return arr[+sundayKey.slice(5, 7) - 1] || '';
   }
   C.monthVerseFor = monthVerseFor;
-  /* 그 해 첫 일요일이 1과, 이후 매 주일이 2~52과 (53번째 주일은 해당 과 없음). 찬율·암송·월암송은 초등부에만 기본 입력 */
+  /* 그 해 첫 일요일이 1과, 이후 매 주일이 2~52과 (53번째 주일은 해당 과 없음)
+     유치부는 1년 주기(매년 같은 52과), 초등부는 2년 주기(홀수 해=1과정, 짝수 해=2과정)로 모든 해에 순환 적용.
+     찬율·암송·월암송·노래로 외우는 성경은 초등부에만 기본 입력 */
   function lessonFor(sundayKey) {
     var y = +sundayKey.slice(0, 4), f = new Date(y, 0, 1);
-    if (y !== 2026 && y !== 2027 && y !== 2028) return null;
+    if (!(y > 0)) return null;
     f.setDate(1 + (7 - f.getDay()) % 7);
     var i = Math.round((parse(sundayKey) - f) / 604800000);
     if (i < 0 || i >= LESSONS.length) return null;
-    var sg = songFor(i);
+    var odd = y % 2 === 1, sg = songFor(i);
     return {
       no: String(i + 1),
-      kinder: y === 2027 ? LESSONS[i].kinder : '',
-      elem: y === 2027 ? LESSONS[i].elem : LESSONS_6TH[i],
-      hymn: (y === 2027 ? HYMNS_5TH[i] : HYMNS_6TH[i]) || '',
-      hymnUrl: (y === 2027 ? HYMN_URLS_5TH[i] : HYMN_URLS_6TH[i]) || '',
-      verse: (y === 2027 ? VERSES_5TH[i] : VERSES_6TH[i]) || '',
+      kinder: LESSONS[i].kinder || '',
+      elem: odd ? LESSONS[i].elem : LESSONS_6TH[i],
+      hymn: (odd ? HYMNS_5TH[i] : HYMNS_6TH[i]) || '',
+      hymnUrl: (odd ? HYMN_URLS_5TH[i] : HYMN_URLS_6TH[i]) || '',
+      verse: (odd ? VERSES_5TH[i] : VERSES_6TH[i]) || '',
       monthVerse: monthVerseFor(sundayKey),
-      song: y === 2027 && sg ? sg.title : '',
-      songUrl: y === 2027 && sg ? sg.url : ''
+      song: odd && sg ? sg.title : '',
+      songUrl: odd && sg ? sg.url : ''
     };
   }
   /* 저장된 유튜브 링크를 새 탭에서 여는 표시: 글자 없이 빨간 유튜브 재생 아이콘만 */
@@ -726,58 +815,54 @@
       if (!m) return '';
       return (m[1] || year) + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
     }
-    /* 공과표 + 기능 담당자표 + 암송을 한 표로: 엑셀에서 복사해 붙여넣거나 칸을 직접 고침 */
+    /* 공과표 + 기능 담당자표 + 암송을 한 표로: 엑셀에서 복사해 붙여넣거나 칸을 직접 고침
+       링크 열(찬율·성경노래·교사공과·분반계획안)은 표에서 뺐다 — 제목·번호만 적으면 마스터 목록에서 링크가 자동으로 따라온다.
+       직접 바꾼 링크는 주일 수정 화면의 「직접 링크 변경(선택)」에서 다룬다. */
     function tableForm(year) {
       var f = el('div', '', undefined, 'ch-form ch-curform');
       f.appendChild(el('label', '', '📋 ' + D.name + ' 공과·담당자표', 'ch-flabel'));
-      var cols = ['날짜', '과', '공과 주제'].concat(D.roles.map(function (r) { return r + ' 담당'; }), ['찬율 제목', '찬율 링크', D.songCol, D.songUrlCol, '암송 말씀'], D.noMonth ? [] : ['월암송']);
-      /* 표 맨 끝에 교사공과 영상 링크 칸.
-         초등부는 2027년부터, 유치부는 모든 해에 공과 이름과 교사공과 영상 제목이 같은 링크가 기본으로 들어 있고
-         (유치부 2026·2027년 공과 제목이 기본값이나 저장값으로 있을 때), 없으면 교사가 직접 넣는 빈 칸 */
-      var tiCol = -1;
-      if ((div === 'elem' && year >= 2027) || div === 'kinder') { tiCol = cols.length; cols.push('교사공과 링크'); }
-      /* 맨 끝에 분반계획안 링크 칸 (밴드 공과 글). 기본값이 들어 있고, 지우거나 다른 주소로 고칠 수 있다 */
-      var biCol = cols.length; cols.push('분반계획안');
+      var nr = D.roles.length;
+      var cols = ['날짜', '과', '공과 주제'].concat(D.roles.map(function (r) { return r + ' 담당'; }), ['찬율', D.songCol, '암송 말씀'], D.noMonth ? [] : ['월암송']);
+      var iHymn = 3 + nr, iSong = 4 + nr, iVerse = 5 + nr, iMonth = 6 + nr;
       var isElem = div === 'elem';
-      var rowLinks = [];
       var init = sundaysOf(year).map(function (sd) {
         var mk = fmt(monday(parse(sd))), w = data[mk] || {}, c = curr[sd] || {}, ls = lessonFor(sd) || {}, st = w.staff || [];
-        var vs = w.verse ? (w.verseText ? w.verse + ' ' + w.verseText : w.verse) : (w.verseText || (isElem ? ls.verse || '' : ''));
-        var hy = keepDef(w.hymn, isElem ? ls.hymn : ''), hu = keepDef(w.hymnUrl, isElem ? ls.hymnUrl : '');
-        var so = keepDef(w.song, isElem ? ls.song : ''), su = keepDef(w.songUrl, isElem ? ls.songUrl : '');
+        var vs = w.verse ? (w.verseText ? w.verse + ' ' + w.verseText : w.verse) : (w.verseText || defaultVerseOf(mk));
+        var hy = keepDef(w.hymn, isElem ? ls.hymn : '');
+        var so = keepDef(w.song, isElem ? ls.song : '');
         var noRow = c.no || ls.no || lessonNoFor(sd);
-        var row = [sd, noRow, withLessonNo(w.topic || keepDef(c[div], ls[div]), noRow)].concat(D.roles.map(function (role) {
+        return [sd, noRow, withLessonNo(w.topic || keepDef(c[div], ls[div]), noRow)].concat(D.roles.map(function (role) {
           var s = st.filter(function (x) { return x.role === role; })[0]; return s ? s.name : '';
-        }), [hy, hu, so, su, vs].concat(D.noMonth ? [] : [w.monthVerse || (isElem ? monthVerseFor(sd) : '')]));
-        if (tiCol >= 0) row.push(keepDef(w.teachUrl, teachUrlFor(+sd.slice(0, 4), div, [ls[div], c[div]], ls.no || noRow)));
-        var bl = bandLinksFor(+sd.slice(0, 4), div, [ls[div], c[div]], noRow);
-        var bu = keepDef(w.bandUrl, bl.length ? bl[0].url : '');
-        if (bu && !bl.some(function (it) { return it.url === bu; })) bl.unshift({ url: bu, date: '', title: '직접 지정한 밴드 링크' });
-        rowLinks.push(bl);
-        row.push(bu);
-        return row;
+        }), [hy, so, vs].concat(D.noMonth ? [] : [w.monthVerse || (isElem ? monthVerseFor(sd) : '')]));
       });
       var g = C.makeGrid(cols, 10, init, { freeze: 3 });
       f.appendChild(g.el);
       var tblEl = g.el.querySelector('table'); if (tblEl) tblEl.className += ' ch-grid-band';
-      /* 분반계획안 칸에 주소가 있으면 칸 안에 밴드 아이콘을 붙인다 — 누르면 그 과의 최신·과거 밴드 글을 골라 연다 */
-      [].forEach.call(g.el.querySelectorAll('tbody tr'), function (tr, ri) {
-        var td = tr.children[biCol]; if (!td || !td.firstChild) return;
-        var inp = td.firstChild, a = null;
-        td.className = 'ch-bandcell';
-        function curList() {
-          var url = String(inp.value || '').trim(), out = (rowLinks[ri] || []).slice();
-          if (/^https?:\/\//i.test(url) && !out.some(function (it) { return it.url === url; })) out.unshift({ url: url, date: '', title: '입력한 밴드 링크' });
-          return out;
-        }
-        function sync() {
-          var url = String(inp.value || '').trim();
-          if (/^https?:\/\//i.test(url)) {
-            if (!a) { a = bandLink(curList, '분반계획안 밴드 글 선택'); a.className = 'ch-band sm cell'; td.appendChild(a); }
-          } else if (a) { td.removeChild(a); a = null; }
-        }
-        inp.addEventListener('input', sync); sync();
-      });
+      /* 수정할 때만: 공과 주제·찬율·노래로 외우는 성경 칸에 초성·번호 자동완성
+         공과 주제를 바꾸면 그 과의 주암송 칸도 따라 바뀐다 (암송 칸을 직접 고친 줄은 건드리지 않는다) */
+      if (C.ac) {
+        [].forEach.call(g.el.querySelectorAll('tbody tr'), function (tr) {
+          [['lesson', 2], ['hymn', iHymn], ['song', iSong]].forEach(function (a) {
+            var td = tr.children[a[1]]; if (!td || !td.firstChild) return;
+            var entries = a[0] === 'lesson' ? C.lessonSearchItems(div) : (a[0] === 'hymn' ? C.hymnMaster.items() : C.songMaster.items());
+            C.ac.attach(td.firstChild, entries, null, 10);
+          });
+          if (isElem && tr.children[2] && tr.children[2].firstChild && tr.children[iVerse] && tr.children[iVerse].firstChild) {
+            var tInp = tr.children[2].firstChild, vInp = tr.children[iVerse].firstChild, st = { prog: false, touched: false };
+            var sd0 = normDate(tr.children[0].firstChild.value, String(year));
+            var dv0 = sd0 ? defaultVerseOf(fmt(monday(parse(sd0)))) : '';
+            st.touched = !!(String(vInp.value || '').trim() && String(vInp.value || '').trim() !== String(dv0).trim());
+            vInp.addEventListener('input', function () { if (!st.prog) st.touched = true; });
+            tInp.addEventListener('input', function () {
+              if (st.touched) return;
+              var sd = normDate(tr.children[0].firstChild.value, String(year)); if (!sd) return;
+              var v = verseForTopic('elem', tInp.value, +sd.slice(0, 4));
+              if (!v || vInp.value === v) return;
+              st.prog = true; vInp.value = v; vInp.dispatchEvent(new Event('input', { bubbles: true })); st.prog = false;
+            });
+          }
+        });
+      }
       var yr = el('input', 'max-width:110px;', undefined, 'ch-input'); yr.type = 'number'; yr.value = year;
       yr.onchange = function () { var y = parseInt(yr.value, 10); if (y > 2000 && y < 2200 && confirm('연도를 바꾸면 입력 중인 표가 ' + y + '년 표로 바뀝니다. 계속할까요?')) { curForm = null; curGrid = null; curYear = y; render(); } else yr.value = year; };
       var act = el('div', 'margin-top:8px;', undefined, 'ch-actions');
@@ -788,9 +873,10 @@
       var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button';
       cn.onclick = function () { editing = null; setEditBar(false); render(); };
       sv.onclick = function () { saveEdit(sv, true); };
-      /* 표에서 읽은 값을 모아 두었다가 saveEdit 이 본문 수정분과 함께 한 번에 저장한다 */
+      /* 표에서 읽은 값을 모아 두었다가 saveEdit 이 본문 수정분과 함께 한 번에 저장한다.
+         링크(hymnUrl·songUrl·teachUrl·bandUrl)는 표에서 건드리지 않는다 — 제목에서 자동으로 따라오고, 직접 넣은 값은 그대로 남는다. */
       function collectTable() {
-        var cp = {}, wp = {}, n = 0, nr = D.roles.length, nowT = Date.now();
+        var cp = {}, wp = {}, n = 0, nowT = Date.now();
         function put(map, path, v, had) { if (v) map[path] = v; else if (had) map[path] = null; }
         g.rows().forEach(function (r) {
           var sd = normDate(r[0], String(year)); if (!sd) return;
@@ -806,19 +892,14 @@
           var staff = [];
           D.roles.forEach(function (role, i) { if (r[3 + i]) staff.push({ role: role, name: r[3 + i] }); });
           put(wp, mk + '/staff', staff.length ? staff : null, w.staff && w.staff.length);
-          var dHy = isElem ? (ls.hymn || '') : '', dHu = isElem ? (ls.hymnUrl || '') : '';
-          var dSo = isElem ? (ls.song || '') : '', dSu = isElem ? (ls.songUrl || '') : '';
-          put(wp, mk + '/hymn', r[3 + nr] === dHy ? '' : r[3 + nr], w.hymn);
-          put(wp, mk + '/hymnUrl', r[4 + nr] === dHu ? '' : r[4 + nr], w.hymnUrl);
-          put(wp, mk + '/song', r[5 + nr] === dSo ? '' : r[5 + nr], w.song);
-          put(wp, mk + '/songUrl', r[6 + nr] === dSu ? '' : r[6 + nr], w.songUrl);
-          var v = splitVerse(r[7 + nr]), dvs = isElem ? (ls.verse || '') : '', dms = isElem ? monthVerseFor(sk) : '';
+          var dHy = isElem ? (ls.hymn || '') : '';
+          var dSo = isElem ? (ls.song || '') : '';
+          put(wp, mk + '/hymn', r[iHymn] === dHy ? '' : r[iHymn], w.hymn);
+          put(wp, mk + '/song', r[iSong] === dSo ? '' : r[iSong], w.song);
+          var v = splitVerse(r[iVerse]), dvs = isElem ? (ls.verse || '') : '', dms = isElem ? monthVerseFor(sk) : '';
           put(wp, mk + '/verse', v.verse === dvs && !w.verse ? '' : v.verse, w.verse);
           put(wp, mk + '/verseText', v.verseText, w.verseText);
-          if (!D.noMonth) put(wp, mk + '/monthVerse', r[8 + nr] === dms && !w.monthVerse ? '' : r[8 + nr], w.monthVerse);
-          if (tiCol >= 0) { var dTu = teachUrlFor(+sd.slice(0, 4), div, [ls[div], c[div]], ls.no || noBase); put(wp, mk + '/teachUrl', r[tiCol] === dTu ? '' : r[tiCol], w.teachUrl); }
-          var dBu = bandUrlFor(+sd.slice(0, 4), div, [ls[div], c[div]], noBase);
-          if (r[biCol] !== dBu) put(wp, mk + '/bandUrl', r[biCol], w.bandUrl);
+          if (!D.noMonth) put(wp, mk + '/monthVerse', r[iMonth] === dms && !w.monthVerse ? '' : r[iMonth], w.monthVerse);
           if (r.slice(3).some(Boolean) || w.updatedAt) { wp[mk + '/sunday'] = sk; wp[mk + '/updatedAt'] = nowT; wp[mk + '/updatedBy'] = user.name; }
           n++;
         });
@@ -906,12 +987,54 @@
       hd.setAttribute('aria-expanded', open ? 'false' : 'true');
     }
     function verseOf(r) { r = r || {}; return r.verse ? (r.verseText ? r.verse + ' ' + r.verseText : r.verse) : (r.verseText || ''); }
+    /* 그 주에 화면에 보여 줄 공과 제목(기본값·저장값 반영)과, 그 공과에 붙은 주암송 말씀 */
+    function defaultTopicOf(k) {
+      var sk = addDays(k, 6), lsn = lessonFor(sk) || {}, c = (curr[sk] || {})[div];
+      var no = (curr[sk] || {}).no || lsn.no || lessonNoFor(sk);
+      return withLessonNo((data[k] && data[k].topic) || keepDef(c, lsn[div]), no);
+    }
+    function defaultVerseOf(k) {
+      if (div !== 'elem') return '';
+      var sk = addDays(k, 6), lsn = lessonFor(sk) || {};
+      var v = verseForTopic('elem', defaultTopicOf(k), +sk.slice(0, 4));
+      return v || lsn.verse || '';
+    }
     function monthVerseOf(k) {
       var sd = parse(addDays(k, 6));
       var cand = Object.keys(data).filter(function (x) {
         var s = parse(addDays(x, 6)); return s.getFullYear() === sd.getFullYear() && s.getMonth() === sd.getMonth() && data[x] && data[x].monthVerse;
       }).sort();
       return (data[k] && data[k].monthVerse) || (cand.length ? data[cand[cand.length - 1]].monthVerse : '') || (div === 'elem' ? monthVerseFor(addDays(k, 6)) : '');
+    }
+    /* 제목·번호에 맞는 링크: 직접 입력한 링크(custom)가 있으면 그것을 먼저 쓰고, 없으면 마스터 목록에서 찾는다 */
+    function resolveHymnUrl(custom, title, ls, isElem) {
+      var cu = String(custom == null ? '' : custom).trim();
+      if (cu) return cu;
+      var u = C.hymnUrlFor ? C.hymnUrlFor(title) : '';
+      if (u) return u;
+      if (isElem && ls && ls.hymn && String(title || '').replace(/\s+/g, '') === String(ls.hymn).replace(/\s+/g, '')) return ls.hymnUrl || '';
+      return '';
+    }
+    function resolveSongUrl(custom, title, ls, isElem) {
+      var cu = String(custom == null ? '' : custom).trim();
+      if (cu) return cu;
+      var u = C.songUrlFor ? C.songUrlFor(title) : '';
+      if (u) return u;
+      if (isElem && ls && ls.song && String(title || '').replace(/\s+/g, '') === String(ls.song).replace(/\s+/g, '')) return ls.songUrl || '';
+      return '';
+    }
+    function resolveTeachUrl(custom, title, no, year) {
+      var cu = String(custom == null ? '' : custom).trim();
+      if (cu) return cu;
+      return teachUrlForTitle(div, title, no, year) || '';
+    }
+    function resolveBandList(custom, title, no, year) {
+      var list = bandLinksForTitle(div, title, no, year);
+      var cu = String(custom == null ? '' : custom).trim();
+      if (/^https?:\/\//i.test(cu) && !list.some(function (it) { return it.url === cu; })) {
+        list.unshift({ url: cu, date: '', title: '직접 지정한 밴드 링크' });
+      }
+      return list;
     }
     function startEdit() {
       var w = data[viewKey] || {}, sk = addDays(viewKey, 6), cr = curr[sk] || {}, ls = lessonFor(sk) || {};
@@ -924,12 +1047,27 @@
       var vs = {};
       [-7, 0, 7].forEach(function (d) {
         var wk = addDays(viewKey, d);
-        vs[d] = verseOf(data[wk]) || (div === 'elem' ? ((lessonFor(addDays(wk, 6)) || {}).verse || '') : '');
+        vs[d] = verseOf(data[wk]) || defaultVerseOf(wk);
       });
       var isElem = div === 'elem';
-      editing = { key: viewKey, topic: withLessonNo(w.topic || keepDef(cr[div], ls[div]), cr.no || ls.no || lessonNoFor(sk)), hymn: keepDef(w.hymn, isElem ? ls.hymn : ''), hymnUrl: keepDef(w.hymnUrl, isElem ? ls.hymnUrl : ''), song: keepDef(w.song, isElem ? ls.song : ''), songUrl: keepDef(w.songUrl, isElem ? ls.songUrl : ''), monthVerse: monthVerseOf(viewKey), staff: staff, verses: vs, origVerses: JSON.parse(JSON.stringify(vs)) };
+      var defV0 = defaultVerseOf(viewKey);
+      var savedV0 = verseOf(data[viewKey]);
+      /* 링크 칸은 '직접 입력한 링크'만 들고 있는다 — 비어 있으면 제목·번호에서 자동으로 따라온다 */
+      editing = {
+        key: viewKey, topic: withLessonNo(w.topic || keepDef(cr[div], ls[div]), cr.no || ls.no || lessonNoFor(sk)),
+        hymn: keepDef(w.hymn, isElem ? ls.hymn : ''), hymnUrl: w.hymnUrl || '',
+        song: keepDef(w.song, isElem ? ls.song : ''), songUrl: w.songUrl || '',
+        teachUrl: w.teachUrl || '', bandUrl: w.bandUrl || '',
+        monthVerse: monthVerseOf(viewKey), staff: staff, verses: vs, origVerses: JSON.parse(JSON.stringify(vs)),
+        /* 주암송을 이미 저장한 뒤라 기본값과 다르면(직접 쓴 말씀) 공과를 바꿔도 덮어쓰지 않는다 */
+        verseTouched0: !!(savedV0 && String(savedV0).trim() !== String(defV0).trim())
+      };
       /* 고치지 않은 칸은 저장하지 않는다(공과표에서 받은 값을 덮지 않게) — 처음 값을 따로 들고 있는다 */
-      editing.orig = { topic: editing.topic, hymn: editing.hymn, hymnUrl: editing.hymnUrl, song: editing.song, songUrl: editing.songUrl, monthVerse: editing.monthVerse, staff: JSON.parse(JSON.stringify(staff)) };
+      editing.orig = {
+        topic: editing.topic, hymn: editing.hymn, hymnUrl: editing.hymnUrl, song: editing.song, songUrl: editing.songUrl,
+        teachUrl: editing.teachUrl, bandUrl: editing.bandUrl,
+        monthVerse: editing.monthVerse, staff: JSON.parse(JSON.stringify(staff))
+      };
       setEditBar(true); render();
     }
     function setEditBar(on) {
@@ -948,14 +1086,16 @@
       var cr = curr[sk] || {}, ls = lessonFor(sk) || {}, def = withLessonNo(keepDef(cr[div], ls[div]), cr.no || ls.no || lessonNoFor(sk));
       var og = e.orig || {};
       function put(path, v, had) { if (v) body[path] = v; else if (had) body[path] = null; }
-      var defHymn = div === 'elem' ? (ls.hymn || '') : '', defHymnUrl = div === 'elem' ? (ls.hymnUrl || '') : '';
-      var defSong = div === 'elem' ? (ls.song || '') : '', defSongUrl = div === 'elem' ? (ls.songUrl || '') : '';
+      var defHymn = div === 'elem' ? (ls.hymn || '') : '';
+      var defSong = div === 'elem' ? (ls.song || '') : '';
       /* 기본값과 같으면 저장하지 않고, 예전에 남은 값은 지움 (고치지 않은 칸은 공과표 값을 덮지 않도록 건드리지 않는다) */
       if (e.topic !== og.topic) put(k + '/topic', e.topic.trim() === def ? '' : e.topic.trim(), w.topic);
       if (e.hymn !== og.hymn) put(k + '/hymn', e.hymn.trim() === defHymn ? '' : e.hymn.trim(), w.hymn);
-      if (e.hymnUrl !== og.hymnUrl) put(k + '/hymnUrl', e.hymnUrl.trim() === defHymnUrl ? '' : e.hymnUrl.trim(), w.hymnUrl);
+      if (e.hymnUrl !== og.hymnUrl) put(k + '/hymnUrl', e.hymnUrl.trim(), w.hymnUrl);
       if (e.song !== og.song) put(k + '/song', e.song.trim() === defSong ? '' : e.song.trim(), w.song);
-      if (e.songUrl !== og.songUrl) put(k + '/songUrl', e.songUrl.trim() === defSongUrl ? '' : e.songUrl.trim(), w.songUrl);
+      if (e.songUrl !== og.songUrl) put(k + '/songUrl', e.songUrl.trim(), w.songUrl);
+      if (e.teachUrl !== og.teachUrl) put(k + '/teachUrl', e.teachUrl.trim(), w.teachUrl);
+      if (e.bandUrl !== og.bandUrl) put(k + '/bandUrl', e.bandUrl.trim(), w.bandUrl);
       if (!D.noMonth && e.monthVerse !== og.monthVerse) put(k + '/monthVerse', e.monthVerse.trim() === monthVerseOf(k).trim() ? '' : e.monthVerse.trim(), w.monthVerse);
       var staff = e.staff.filter(function (r) { return r.role.trim() && r.name.trim(); }).map(function (r) { return { role: r.role.trim(), name: r.name.trim() }; });
       if (JSON.stringify(staff) !== JSON.stringify(og.staff || [])) put(k + '/staff', staff.length ? staff : null, w.staff && w.staff.length);
@@ -963,7 +1103,12 @@
       [-7, 0, 7].forEach(function (d) {
         var wk = addDays(k, d), t = e.verses[d].trim();
         if (t === e.origVerses[d].trim()) return;
-        var o = data[wk] || {}, dv = div === 'elem' ? ((lessonFor(addDays(wk, 6)) || {}).verse || '') : '';
+        var o = data[wk] || {};
+        var dv = '';
+        if (div === 'elem') {
+          /* 이번 주 공과를 바꿨으면 그 새 공과의 주암송을 기본값으로 본다 */
+          dv = (d === 0 && e.topic !== og.topic ? (verseForTopic(div, e.topic, +addDays(wk, 6).slice(0, 4)) || defaultVerseOf(wk)) : defaultVerseOf(wk));
+        }
         if (t === dv && !o.verse && !o.verseText) return;   /* 기본값과 같은 내용은 DB에 쓰지 않음 */
         body[wk + '/verse'] = null; body[wk + '/verseText'] = t || null;
         body[wk + '/sunday'] = addDays(wk, 6); body[wk + '/updatedAt'] = nowT; body[wk + '/updatedBy'] = user.name;
@@ -988,6 +1133,13 @@
       i.value = v || ''; i.oninput = function () { set(i.value); };
       return i;
     }
+    /* 수정 중에만: 초성·번호 자동완성 입력칸 */
+    function acInp(v, set, entries, ph) {
+      var i = inp(v, set);
+      if (ph) i.placeholder = ph;
+      if (C.ac) C.ac.attach(i, entries, null, 10);
+      return i;
+    }
 
     function render() {
       if (editing && editing.key !== viewKey) { editing = null; setEditBar(false); }
@@ -1006,26 +1158,51 @@
       var noNow = cr.no || ls.no || lessonNoFor(skNow);
       var topicNow = withLessonNo(w.topic || ct, noNow);
       var isElem = div === 'elem';
-      /* 공과 제목 옆 배지: 첫 번째 빨간 유튜브 아이콘(교사공과 영상), 그 오른쪽 옆에 초록 밴드 아이콘(최신·과거 글 선택) */
-      var teachUrl = keepDef(w.teachUrl, teachUrlFor(+skNow.slice(0, 4), div, [ls[div], cr[div]], ls.no || noNow));
-      var bandList = bandLinksFor(+skNow.slice(0, 4), div, [ls[div], cr[div]], noNow);
-      var bandUrl = keepDef(w.bandUrl, bandList.length ? bandList[0].url : '');
-      if (bandUrl && !bandList.some(function (it) { return it.url === bandUrl; })) bandList.unshift({ url: bandUrl, date: '', title: '직접 지정한 밴드 링크' });
-      var b1 = box('📖 공과 주제', 'wide', badges(ytLink(teachUrl, '교사공과 영상 열기 (새 탭)'), bandLink(bandList, '분반계획안 밴드 글 선택 (' + bandList.length + '개)')));
-      if (ed) b1.appendChild(inp(ed.topic, function (v) { ed.topic = v; })); else val(b1, topicNow, true);
+      var yearNow = +skNow.slice(0, 4);
+      /* 제목·번호만 입력해도 링크가 자동으로 따라온다. 직접 입력한 링크(w.*Url)는 그대로 우선한다. */
+      var hymnTitleNow = keepDef(w.hymn, isElem ? ls.hymn : '');
+      var songTitleNow = keepDef(w.song, isElem ? ls.song : '');
+      var teachUrl = resolveTeachUrl(w.teachUrl, topicNow, noNow, yearNow);
+      var bandList = resolveBandList(w.bandUrl, topicNow, noNow, yearNow);
+      var hymnUrl = resolveHymnUrl(w.hymnUrl, hymnTitleNow, ls, isElem);
+      var songUrl = resolveSongUrl(w.songUrl, songTitleNow, ls, isElem);
+      function fillBadges(bx, nodes) {
+        if (!bx) return;
+        while (bx.firstChild) bx.removeChild(bx.firstChild);
+        var any = false;
+        nodes.forEach(function (n) { if (n) { bx.appendChild(n); any = true; } });
+        bx.style.display = any ? '' : 'none';
+      }
+      function makeBadge() { return el('span', '', undefined, 'ch-wk-badges'); }
+      var b1Badge = makeBadge();
+      var b1 = box('📖 공과 주제', 'wide', b1Badge);
+      var b2Badge = makeBadge();
+      var b2 = box('🎵 찬율', '', b2Badge);
+      var b3Badge = makeBadge();
+      var b3 = box('🎶 ' + D.song, '', b3Badge);
+      var refreshEd = null, directInputs = [], syncVerseFromTopic = null;
+      var topicInp = null, hymnInp = null, songInp = null, verseNowInp = null;
+      if (ed) {
+        /* 수정할 때만: 초성·번호·띄어쓰기 무시 자동완성 드롭다운 */
+        var lessonItems = C.lessonSearchItems ? C.lessonSearchItems(div) : [];
+        var hymnItems = C.hymnMaster ? C.hymnMaster.items() : [];
+        var songItems = C.songMaster ? C.songMaster.items() : [];
+        topicInp = acInp(ed.topic, function (v) { ed.topic = v; }, lessonItems, '공과 제목·번호 (예: 9과, 무지개, ㅁㅈㄱ)');
+        hymnInp = acInp(ed.hymn, function (v) { ed.hymn = v; }, hymnItems, '찬율 번호·제목 (예: 130, ㅇㄹㄷ)');
+        songInp = acInp(ed.song, function (v) { ed.song = v; }, songItems, '성경노래 번호·제목 (예: 2-11, ㄴㄱㅈㄱ)');
+        b1.appendChild(topicInp);
+        b2.appendChild(hymnInp);
+        b3.appendChild(songInp);
+      } else {
+        fillBadges(b1Badge, [ytLink(teachUrl, '교사공과 영상 열기 (새 탭)'), bandLink(bandList, '분반계획안 밴드 글 선택 (' + bandList.length + '개)')]);
+        fillBadges(b2Badge, [ytLink(hymnUrl), C.scoreBtn ? C.scoreBtn(function () { return hymnTitleNow; }) : null]);
+        fillBadges(b3Badge, [ytLink(songUrl)]);
+        val(b1, topicNow, true);
+        val(b2, hymnTitleNow, true);
+        val(b3, songTitleNow, true);
+      }
       grid.appendChild(b1);
-      /* 유튜브 배지는 곡 제목이 아니라 박스 제목(🎵 찬율 / 🎶 노래로 외우는 암송) 옆에 */
-      var hymnUrl = keepDef(w.hymnUrl, isElem ? ls.hymnUrl : '');
-      /* 「찬율」 제목 옆: 유튜브 아이콘 + 그 곡의 악보(찬양하세) 아이콘 — 같은 크기로 나란히 */
-      var hymnNow = function () { return ed ? ed.hymn : keepDef(w.hymn, isElem ? ls.hymn : ''); };
-      var b2 = box('🎵 찬율', '', badges(ed ? null : ytLink(hymnUrl), C.scoreBtn ? C.scoreBtn(hymnNow) : null));
-      if (ed) { b2.appendChild(inp(ed.hymn, function (v) { ed.hymn = v; })); urlInput(b2, ed.hymnUrl, function (v) { ed.hymnUrl = v; }); }
-      else val(b2, keepDef(w.hymn, isElem ? ls.hymn : ''), true);
       grid.appendChild(b2);
-      var songUrl = keepDef(w.songUrl, isElem ? ls.songUrl : '');
-      var b3 = box('🎶 ' + D.song, '', ed ? null : ytLink(songUrl));
-      if (ed) { b3.appendChild(inp(ed.song, function (v) { ed.song = v; })); urlInput(b3, ed.songUrl, function (v) { ed.songUrl = v; }); }
-      else val(b3, keepDef(w.song, isElem ? ls.song : ''), true);
       grid.appendChild(b3);
 
       var b4 = box('👥 기능 담당자', 'wide');
@@ -1059,6 +1236,55 @@
         b4.appendChild(sg);
       }
       grid.appendChild(b4);
+      if (ed) {
+        /* 직접 입력한 링크(찬율·성경노래·교사공과·분반계획안)는 접어 둔 「직접 링크 변경(선택)」에서 확인·수정·삭제 */
+        var directDefs = [
+          { label: '찬율 유튜브 링크', get: function () { return ed.hymnUrl; }, set: function (v) { ed.hymnUrl = v; }, auto: function () { return C.hymnUrlFor ? (C.hymnUrlFor(ed.hymn) || '') : ''; } },
+          { label: '노래로 외우는 성경 유튜브 링크', get: function () { return ed.songUrl; }, set: function (v) { ed.songUrl = v; }, auto: function () { return C.songUrlFor ? (C.songUrlFor(ed.song) || '') : ''; } },
+          { label: '교사공과 유튜브 링크', get: function () { return ed.teachUrl; }, set: function (v) { ed.teachUrl = v; }, auto: function () { return teachUrlForTitle(div, ed.topic, noNow, yearNow) || ''; } },
+          { label: '분반계획안(밴드) 링크', get: function () { return ed.bandUrl; }, set: function (v) { ed.bandUrl = v; }, auto: function () { var l = bandLinksForTitle(div, ed.topic, noNow, yearNow); return l.length ? l[0].url : ''; } }
+        ];
+        var dlBox = el('details', '', undefined, 'ch-directlinks');
+        dlBox.style.gridColumn = '1/-1';
+        dlBox.appendChild(el('summary', '', '🔗 직접 링크 변경(선택)'));
+        dlBox.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin:6px 0 4px;line-height:1.45;', '제목·번호만 적으면 유튜브·악보·밴드 링크가 자동으로 붙습니다. 다른 주소로 바꿀 때만 여기에 넣으세요. 비우면 자동 링크로 돌아갑니다.'));
+        directDefs.forEach(function (dd) {
+          var wb = el('div', 'margin-bottom:8px;');
+          wb.appendChild(el('label', 'display:block;font-size:12.5px;font-weight:700;color:#334155;margin-bottom:3px;', dd.label));
+          var di = el('input', 'width:100%;', undefined, 'ch-input');
+          di.type = 'url'; di.value = dd.get() || '';
+          di.oninput = function () { dd.set(di.value); if (refreshEd) refreshEd(); };
+          wb.appendChild(di); dlBox.appendChild(wb);
+          directInputs.push({ el: di, def: dd });
+        });
+        grid.appendChild(dlBox);
+        refreshEd = function () {
+          var tt = String(ed.topic || '').trim();
+          var tu = resolveTeachUrl(ed.teachUrl, tt, noNow, yearNow);
+          var bl = resolveBandList(ed.bandUrl, tt, noNow, yearNow);
+          fillBadges(b1Badge, [ytLink(tu, '교사공과 영상 열기 (새 탭)'), bandLink(bl, '분반계획안 밴드 글 선택 (' + bl.length + '개)')]);
+          var hu = resolveHymnUrl(ed.hymnUrl, ed.hymn, ls, isElem);
+          fillBadges(b2Badge, [ytLink(hu), C.scoreBtn ? C.scoreBtn(function () { return ed.hymn; }) : null]);
+          var su = resolveSongUrl(ed.songUrl, ed.song, ls, isElem);
+          fillBadges(b3Badge, [ytLink(su)]);
+          directInputs.forEach(function (it) {
+            var au = it.def.auto() || '';
+            it.el.placeholder = au ? ('자동: ' + au) : '자동 링크 없음 — 직접 입력(https://...)';
+          });
+        };
+        refreshEd();
+        /* 공과 주제를 바꾸면(자동완성 선택·직접 수정) 그 과의 이번 주 암송 말씀도 따라 바뀐다.
+           암송 칸을 직접 고친 경우(verseTouched0)에는 그 값을 덮어쓰지 않는다. */
+        syncVerseFromTopic = function () {
+          if (!ed || div !== 'elem' || ed.verseTouched0) return;
+          var tv = verseForTopic('elem', ed.topic, yearNow);
+          if (!tv || String(ed.verses[0] || '') === tv) return;
+          ed.verses[0] = tv;
+          if (verseNowInp) verseNowInp.value = tv;
+        };
+        if (topicInp) topicInp.addEventListener('input', function () { if (refreshEd) refreshEd(); if (syncVerseFromTopic) syncVerseFromTopic(); });
+        [hymnInp, songInp].forEach(function (ii) { if (ii) ii.addEventListener('input', function () { if (refreshEd) refreshEd(); }); });
+      }
       view.appendChild(grid);
 
       view.appendChild(el('div', 'margin:14px 0 6px;', '📜 암송', 'ch-h2'));
@@ -1066,8 +1292,11 @@
       [['지난 주', -7], ['이번 주', 0], ['다음 주', 7]].forEach(function (p) {
         var k = addDays(viewKey, p[1]);
         var vb = box(p[0] + ' · ' + sunShort(k), p[1] === 0 ? 'now' : '');
-        if (ed) vb.appendChild(inp(ed.verses[p[1]], function (v) { ed.verses[p[1]] = v; }, 4));
-        else { var vt = verseOf(data[k]) || (isElem ? ((lessonFor(addDays(k, 6)) || {}).verse || '') : ''); vb.appendChild(el('div', 'white-space:pre-wrap;', vt || '미정', 'ch-wk-v' + (vt ? '' : ' empty'))); }
+        if (ed) {
+          var vi = inp(ed.verses[p[1]], function (v) { ed.verses[p[1]] = v; if (p[1] === 0) ed.verseTouched0 = true; }, 4);
+          if (p[1] === 0) verseNowInp = vi;
+          vb.appendChild(vi);
+        } else { var vt = verseOf(data[k]) || defaultVerseOf(k); vb.appendChild(el('div', 'white-space:pre-wrap;', vt || '미정', 'ch-wk-v' + (vt ? '' : ' empty'))); }
         vg.appendChild(vb);
       });
       view.appendChild(vg);

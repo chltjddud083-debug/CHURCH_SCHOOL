@@ -1165,3 +1165,60 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-score-li .n { flex: 0 0 auto; min-width: 46px; font-weight: 800; color: #1d4ed8; font-size: 13px; }
 .ch-score-li .t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch-score-li .c { flex: 0 0 auto; font-size: 11.5px; color: #64748b; }
+
+/* ===== 교사 매뉴얼 메뉴(유초등부 포털) ===== */
+.ch-menu-item.manual { border-color: #a5b4fc; background: linear-gradient(135deg, #f8faff, #eef2ff); color: #3730a3; }
+.ch-menu-item.manual .sub { color: #4338ca; opacity: .85; }
+
+/* ===== 초성·번호 자동완성 드롭다운 (수정 모드 전용) ===== */
+.ch-ac-list { position: fixed; z-index: 100002; box-sizing: border-box; max-height: 260px; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #fff; border: 1px solid #93c5fd; border-radius: 10px; box-shadow: 0 12px 28px rgba(15,23,42,.22); padding: 4px; }
+.ch-ac-item { display: flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; padding: 8px 9px; border: 0; border-radius: 8px; background: transparent; text-align: left; font-family: inherit; font-size: 14px; color: #0f172a; cursor: pointer; }
+.ch-ac-item:hover, .ch-ac-item.on { background: #eff6ff; }
+.ch-ac-item.on { font-weight: 700; }
+.ch-ac-v { flex: 1 1 auto; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.ch-ac-s { flex: 0 0 auto; font-size: 11px; font-weight: 600; color: #64748b; white-space: nowrap; }
+.ch-ac-empty { padding: 8px 9px; font-size: 12.5px; color: #94a3b8; }
+
+/* ===== 주일 수정: 직접 링크 변경(선택) 접힌 상자 ===== */
+.ch-directlinks { background: #fff; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 8px 10px; margin-top: 2px; }
+.ch-directlinks > summary { font-size: 13px; font-weight: 700; color: #475569; cursor: pointer; }
+.ch-directlinks[open] > summary { color: #1d4ed8; margin-bottom: 2px; }
+
+/* ===== 교사 매뉴얼 탭 ===== */
+.ch-manual-intro { font-size: 13.5px; color: #475569; line-height: 1.5; margin-bottom: 8px; }
+.ch-manual-bar { display: flex; gap: 6px; align-items: stretch; }
+.ch-manual-searchwrap { flex: 1 1 auto; min-width: 0; }
+.ch-manual-searchwrap .ch-input { margin: 0; }
+.ch-manual-bar .ch-manual-add { flex: 0 0 auto; width: auto; white-space: nowrap; padding: 8px 11px; font-size: 13.5px; }
+.ch-manual-cats { display: flex; gap: 4px; flex-wrap: wrap; margin: 8px 0; }
+.ch-manual-cats .ch-btn.sm { width: auto; padding: 5px 9px; font-size: 12.5px; }
+.ch-manual-note { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 12.5px; line-height: 1.45; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+.ch-manual-note .ch-manual-seed { display: inline-block; width: auto; padding: 4px 9px; font-size: 12.5px; margin-top: 4px; }
+.ch-manual-msg { min-height: 16px; font-size: 12.5px; font-weight: 700; color: #0f766e; margin: 4px 0; }
+.ch-manual-formbox:empty { display: none; }
+.ch-manual-formbox .ch-mitem { margin-bottom: 8px; }
+.ch-manual-form { padding: 10px 10px 8px; background: #fff; }
+.ch-manual-form .ch-flabel { display: block; font-size: 12.5px; font-weight: 700; color: #475569; margin: 6px 0 3px; }
+.ch-manual-form .ch-input { margin-bottom: 6px; }
+.ch-manual-formt { font-weight: 800; font-size: 15px; color: #1d4ed8; }
+.ch-mitem { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; margin-bottom: 6px; overflow: hidden; }
+.ch-mitem.open { border-color: #93c5fd; box-shadow: 0 2px 8px rgba(37,99,235,.10); }
+.ch-mitem.editing { border-color: #3b82f6; }
+.ch-mitem-hd { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 0; background: #fff; text-align: left; font-family: inherit; font-size: 15px; color: #0f172a; cursor: pointer; }
+.ch-mitem-hd:hover { background: #eff6ff; }
+.ch-mitem.open > .ch-mitem-hd { background: #eff6ff; }
+.ch-mitem-cat { flex: 0 0 auto; font-size: 11.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #dbeafe; color: #1d4ed8; white-space: nowrap; }
+.ch-mitem-t { flex: 1 1 auto; min-width: 0; font-weight: 700; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
+.ch-mitem-sample { flex: 0 0 auto; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #fef3c7; color: #92400e; }
+.ch-mitem-xi { flex: 0 0 auto; font-size: 12px; color: #1d4ed8; margin-left: auto; }
+.ch-mitem-body { padding: 0 12px 10px; border-top: 1px solid #e2e8f0; }
+.ch-mitem-text { white-space: pre-wrap; font-size: 14px; line-height: 1.6; color: #1e293b; padding-top: 8px; }
+.ch-mitem-meta { font-size: 11.5px; color: #94a3b8; margin-top: 6px; }
+.ch-mitem-acts { display: flex; gap: 6px; margin-top: 8px; }
+.ch-mitem-acts .ch-btn.sm { width: auto; padding: 4px 10px; font-size: 12.5px; }
+@media (max-width: 420px) {
+  .ch-manual-bar .ch-manual-add { padding: 7px 9px; font-size: 12.5px; }
+  .ch-mitem-hd { padding: 9px 10px; font-size: 14.5px; gap: 6px; }
+  .ch-mitem-cat { font-size: 11px; padding: 2px 6px; }
+  .ch-mitem-text { font-size: 13.5px; }
+}
