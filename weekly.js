@@ -3,6 +3,37 @@
   if (!window.__gateMode) return;
   var C = window.CH, el = C.el;
   var PATH = 'church_elem_week';
+  /* 주일 공유 양식 템플릿 — 부서 공통 1개(church_sharefmt)에 저장하고, {토큰}만 해당 부서 데이터로 채운다 */
+  var SHARE_FMT_PATH = 'church_sharefmt';
+  var SHARE_FMT_DEF = {
+    simple: '[광양교회 {부서}] {날짜} 이번 주 교회학교 확인 바랍니다!\n\n👇 아래 링크를 눌러 공과·찬율·담당자를 확인해 주세요\n{링크}',
+    full: '{날짜} {하트}{부서} 공과{하트}\n•{공과}\n\n{하트}이번주 기능{하트}\n{기능}\n\n{하트}{곡제목}{하트}\n•{찬율곡}\n\n👇 확인하기\n{링크}'
+  };
+  var SHARE_FMT_TOKENS = ['날짜', '부서', '하트', '공과', '기능', '찬율곡', '곡제목', '링크'];
+  var SHARE_FMT_DESC = {
+    '날짜': '주일 날짜 (예: 12월 20일(일))',
+    '부서': '부서 이름 (초등부/유치부)',
+    '하트': '부서 색 하트 (초등부 💚 / 유치부 💛)',
+    '공과': '이번 주 공과 제목',
+    '기능': '이번 주 기능 담당자 (한 줄씩)',
+    '찬율곡': '찬율·노래 암송·체조 곡',
+    '곡제목': '곡 칸 제목 (초등부 찬율곡 / 유치부 체조)',
+    '링크': '주일 화면 링크'
+  };
+  var SHARE_FMT_REQ = {
+    simple: ['날짜', '부서', '링크'],
+    full: ['날짜', '부서', '하트', '공과', '기능', '찬율곡', '링크']
+  };
+  function shareTmplRender(tmpl, vals) {
+    return String(tmpl == null ? '' : tmpl).replace(/\{([^{}]+)\}/g, function (m, k) {
+      return vals && Object.prototype.hasOwnProperty.call(vals, k) ? String(vals[k] == null ? '' : vals[k]) : m;
+    });
+  }
+  function shareTmplMissing(tmpl, mode) {
+    var t = String(tmpl == null ? '' : tmpl), req = SHARE_FMT_REQ[mode === 'full' ? 'full' : 'simple'] || [];
+    return req.filter(function (k) { return t.indexOf('{' + k + '}') < 0; });
+  }
+  C.shareFmt = { path: SHARE_FMT_PATH, defaults: SHARE_FMT_DEF, tokens: SHARE_FMT_TOKENS, desc: SHARE_FMT_DESC, required: SHARE_FMT_REQ, render: shareTmplRender, missing: shareTmplMissing };
   /* 상단바의 🔗 공유 버튼이 부르는 함수 (주일 화면이 그려질 때 실제 동작을 연결한다) */
   C.weeklyShare = function () { return C._weeklyShare ? C._weeklyShare() : null; };
 
@@ -595,7 +626,7 @@
   C.weeklyView = function (body, user, div) {
     var D = DIVS[div] || DIVS.elem, PATH = 'church_week_' + (DIVS[div] ? div : 'elem');
     var canEdit = C.featEdit(user, 'sunday');
-    var data = {}, curr = {};
+    var data = {}, curr = {}, shareFmt = {};
     var todayKey = fmt(monday(new Date()));
     var viewKey = todayKey;
     /* 딥링크로 들어온 주일이면 그 주(일요일 날짜 기준)를 바로 연다 */
@@ -792,6 +823,10 @@
     }
     function load() {
       fetch(C.FB + '/church_curriculum.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) { curr = d || {}; render(); }).catch(function () {});
+      fetch(C.FB + '/' + SHARE_FMT_PATH + '.json?_=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) { shareFmt = (d && typeof d === 'object') ? d : {}; })
+        .catch(function () {});
       req('', 'GET').then(function (d) { data = d || {}; render(); })
         .catch(function (e) { view.textContent = '불러오기 실패: ' + e.message; });
     }
@@ -1048,6 +1083,10 @@
       if (!n) return '';
       return /(선생님|선생|쌤|t)$/i.test(n) ? n : n + ' 선생님';
     }
+    function shareTemplate(mode) {
+      var m = mode === 'full' ? 'full' : 'simple';
+      return (shareFmt && typeof shareFmt[m] === 'string') ? shareFmt[m] : SHARE_FMT_DEF[m];
+    }
     function buildShareInfo() {
       var w = data[viewKey] || {};
       var sk = addDays(viewKey, 6);
@@ -1059,8 +1098,6 @@
       var dateText = shareDateLabel(sk);
       /* 부서 색 하트: 초등부 초록(💚) · 유치부 노랑(💛) */
       var heart = isElem ? '💚' : '💛';
-      var lines = [dateText + ' ' + heart + D.name + ' 공과' + heart];
-      if (topic) lines.push('•' + topic);
       /* 이번주 기능: 기본 역할 순서대로, 이름이 등록된 담당자만 한 줄씩 */
       var saved = (w.staff || []).filter(function (s) { return s && String(s.role || '').trim() && shareClean(s.name); });
       var ordered = [], used = [];
@@ -1069,29 +1106,31 @@
         if (f) { ordered.push(f); used.push(f); }
       });
       saved.forEach(function (s) { if (used.indexOf(s) < 0) ordered.push(s); });
-      if (ordered.length) {
-        lines.push('');
-        lines.push(heart + '이번주 기능' + heart);
-        ordered.forEach(function (s) { lines.push('• ' + String(s.role).trim() + ': ' + shareTeacher(s.name)); });
-      }
+      var staffLines = ordered.map(function (s) { return '• ' + String(s.role).trim() + ': ' + shareTeacher(s.name); }).join('\n');
       /* 곡 블록: 찬율 + 노래로 외우는 암송(유치부는 체조)을 한 줄로, 링크는 넣지 않는다 */
       var songs = [];
       if (hymn) songs.push(hymn);
       if (song) songs.push(song);
-      if (songs.length) {
-        lines.push('');
-        lines.push(heart + (isElem || hymn ? '찬율곡' : D.songCol) + heart);
-        lines.push('•' + songs.join(' / '));
-      }
       var url = C.weeklyUrl ? C.weeklyUrl(div, sk) : (C.APP_URL || 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/') + '?tab=weekly&div=' + div + '&date=' + sk;
-      lines.push('');
-      lines.push('👇 확인하기');
-      lines.push(url);
-      var text = lines.join('\n');
-      /* 간단 링크(기본): 앱으로 들어오게 하는 짧은 안내 + 탭 링크 — 카톡에서 미리보기 카드가 큼직하게 뜨는 형태 */
-      var textSimple = '[광양교회 ' + D.name + '] ' + dateText + ' 이번 주 교회학교 확인 바랍니다!\n\n'
-        + '👇 아래 링크를 눌러 공과·찬율·담당자를 확인해 주세요\n' + url;
-      return { div: div, divName: D.name, date: sk, dateText: dateText, url: url, title: '광양교회 ' + D.name + ' ' + dateText + ' 주일 안내', text: text, textFull: text, textSimple: textSimple };
+      var vals = {
+        '날짜': dateText,
+        '부서': D.name,
+        '하트': heart,
+        '공과': topic,
+        '기능': staffLines,
+        '찬율곡': songs.join(' / '),
+        '곡제목': (isElem || hymn ? '찬율곡' : D.songCol),
+        '링크': url
+      };
+      var templates = { simple: shareTemplate('simple'), full: shareTemplate('full') };
+      var text = shareTmplRender(templates.full, vals);
+      var textSimple = shareTmplRender(templates.simple, vals);
+      return {
+        div: div, divName: D.name, date: sk, dateText: dateText, url: url,
+        title: '광양교회 ' + D.name + ' ' + dateText + ' 주일 안내',
+        text: text, textFull: text, textSimple: textSimple,
+        values: vals, templates: templates
+      };
     }
     function showShareToast(msg) {
       var t = document.getElementById('chShareToast');
@@ -1121,10 +1160,18 @@
       if (o.parentNode) o.parentNode.removeChild(o);
       document.removeEventListener('keydown', shareKeyHandler);
     }
-    /* 공유 모달: [간단 링크](기본·앱 유도) / [전체 양식](보조) 탭으로 미리 보고, 공유하기(OS 공유 시트)·복사하기를 한 번에 */
+    /* 공유 모달: [간단 링크](기본·앱 유도) / [전체 양식](보조) 탭으로 미리 보고, 문구를 직접 고치거나 양식 자체를 편집·저장한다 */
     function openShareModal(info) {
       closeShareModal();
       shareMode = 'simple';   /* 기본은 앱으로 들어오게 하는 간단 링크 */
+      var dps = info.values || {};
+      var draft = { simple: info.textSimple, full: info.textFull };
+      var saved = {
+        simple: (info.templates && info.templates.simple) || SHARE_FMT_DEF.simple,
+        full: (info.templates && info.templates.full) || SHARE_FMT_DEF.full
+      };
+      var editing = { simple: false, full: false };
+      var editBuf = { simple: '', full: '' };
       var ov = el('div', '', undefined, 'ch-share-ov');
       ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '공유');
       var card = el('div', '', undefined, 'ch-share-card');
@@ -1148,29 +1195,188 @@
       var tFull = el('button', '', '전체 양식', 'ch-share-tab'); tFull.type = 'button'; tFull.setAttribute('role', 'tab');
       tabs.appendChild(tSimple); tabs.appendChild(tFull); bd.appendChild(tabs);
       var hint = el('div', '', '', 'ch-share-hint'); bd.appendChild(hint);
+
+      /* 양식 편집: 부서 공통 템플릿(문구·이모지·줄바꿈·띄어쓰기)을 고치고 {치환자}는 고정값으로 지킨다 */
+      var fmtBar = el('div', '', undefined, 'ch-share-fmtbar');
+      var editBtn = el('button', '', '⚙ 양식 편집', 'ch-btn sm ch-share-fmtbtn'); editBtn.type = 'button'; editBtn.id = 'chShareFmtEdit';
+      var fmtState = el('span', '', '', 'ch-share-fmtstate');
+      fmtBar.appendChild(editBtn); fmtBar.appendChild(fmtState); bd.appendChild(fmtBar);
+      var tokWrap = el('div', '', undefined, 'ch-share-tokens');
+      tokWrap.appendChild(el('div', '', '고정 치환자 · 누르면 커서 자리에 들어가요', 'ch-share-tokens-label'));
+      var tokenBtns = {};
+      SHARE_FMT_TOKENS.forEach(function (k) {
+        var b = el('button', '', '{' + k + '}', 'ch-share-token'); b.type = 'button';
+        b.title = SHARE_FMT_DESC[k] || '';
+        b.setAttribute('aria-label', k + ' 치환자 넣기');
+        b.onmousedown = function (e) { if (e && e.preventDefault) e.preventDefault(); };
+        b.onclick = function () { insertToken(k); };
+        tokenBtns[k] = b; tokWrap.appendChild(b);
+      });
+      bd.appendChild(tokWrap);
+      var fmtNote = el('div', '', '위의 파란 {치환자} 칩은 앱이 채우는 고정 부분이라 지워지면 저장되지 않아요. 문구·이모지·줄바꿈·띄어쓰기는 자유롭게 고치세요.', 'ch-share-fmtnote');
+      bd.appendChild(fmtNote);
+      var fmtErr = el('div', '', '', 'ch-share-fmterr'); fmtErr.style.display = 'none'; bd.appendChild(fmtErr);
+
       var ta = document.createElement('textarea');
-      ta.className = 'ch-share-text'; ta.readOnly = true;
+      ta.className = 'ch-share-text';
       ta.setAttribute('aria-label', '공유할 문구');
-      bd.appendChild(ta); card.appendChild(bd);
-      function curText() { return shareMode === 'simple' ? info.textSimple : info.textFull; }
+      ta.spellcheck = false;
+      bd.appendChild(ta);
+      var live = el('div', '', undefined, 'ch-share-live');
+      live.appendChild(el('div', '', '👀 미리보기', 'ch-share-live-t'));
+      var liveTxt = el('div', '', '', 'ch-share-live-p');
+      live.appendChild(liveTxt); bd.appendChild(live);
+      var fmtActs = el('div', '', undefined, 'ch-share-fmtacts');
+      var saveBtn = el('button', '', '💾 양식 저장', 'ch-btn primary'); saveBtn.type = 'button';
+      var resetBtn = el('button', '', '↺ 기본값으로 되돌리기', 'ch-btn'); resetBtn.type = 'button';
+      var cancelBtn = el('button', '', '취소', 'ch-btn'); cancelBtn.type = 'button';
+      fmtActs.appendChild(saveBtn); fmtActs.appendChild(resetBtn); fmtActs.appendChild(cancelBtn);
+      card.appendChild(bd); card.appendChild(fmtActs);
+
+      function curText() {
+        if (editing[shareMode]) return shareTmplRender(editBuf[shareMode], dps);
+        return draft[shareMode];
+      }
+      function updateTokenChips() {
+        var ed = !!editing[shareMode];
+        var cur = ed ? String(editBuf[shareMode] || '') : '';
+        var req = SHARE_FMT_REQ[shareMode] || [];
+        SHARE_FMT_TOKENS.forEach(function (k) {
+          var b = tokenBtns[k], has = cur.indexOf('{' + k + '}') >= 0;
+          b.className = 'ch-share-token' + (ed && !has && req.indexOf(k) >= 0 ? ' miss' : '');
+          b.title = (SHARE_FMT_DESC[k] || '') + (ed ? (has ? ' · 사용 중' : ' · 누르면 넣기') : '');
+        });
+      }
+      function fitRows() {
+        if (editing[shareMode]) {
+          var lines = String(ta.value || '').split('\n').length;
+          ta.rows = Math.max(10, Math.min(14, lines + 2));
+        } else {
+          /* 줄바꿈으로 늘어난 만큼 칸을 키워 '👇 확인하기'+링크까지 한 번에 보이게 (카드가 길면 본문만 스크롤) */
+          ta.rows = shareMode === 'simple' ? 5 : 12;
+          for (var i = 0; i < 10 && ta.scrollHeight > ta.clientHeight + 22; i++) ta.rows += 1;
+        }
+      }
       function paint() {
         var simple = shareMode === 'simple';
+        var ed = !!editing[shareMode];
         tFull.className = 'ch-share-tab' + (simple ? '' : ' on');
         tSimple.className = 'ch-share-tab' + (simple ? ' on' : '');
         tFull.setAttribute('aria-selected', simple ? 'false' : 'true');
         tSimple.setAttribute('aria-selected', simple ? 'true' : 'false');
-        ta.value = curText();
-        ta.className = 'ch-share-text' + (simple ? ' short' : '');
-        /* 줄바꿈으로 늘어난 만큼 칸을 키워 '👇 확인하기'+링크까지 한 번에 보이게 (카드가 길면 본문만 스크롤) */
-        ta.rows = simple ? 5 : 12;
-        for (var i = 0; i < 10 && ta.scrollHeight > ta.clientHeight + 22; i++) ta.rows += 1;
-        hint.textContent = simple
-          ? '이 짧은 안내 + 링크만 보내고, 자세한 건 앱에서 보게 합니다.'
-          : '공과·이번주 기능·찬율곡까지 전부 적어서 보내는 양식입니다.';
+        ta.value = ed ? editBuf[shareMode] : draft[shareMode];
+        ta.className = 'ch-share-text' + (simple ? ' short' : '') + (ed ? ' editing' : '');
+        ta.setAttribute('aria-label', ed ? '공유 양식 편집' : '공유할 문구');
+        hint.textContent = ed
+          ? (simple ? '간단 링크 양식의 문구·줄바꿈·띄어쓰기를 고칩니다. 저장하면 초등부·유치부에 함께 적용됩니다.' : '전체 양식의 문구·줄바꿈·띄어쓰기를 고칩니다. 저장하면 초등부·유치부에 함께 적용됩니다.')
+          : (simple ? '이 짧은 안내 + 링크만 보내고, 자세한 건 앱에서 보게 합니다. 칸에서 바로 고쳐도 됩니다.' : '공과·이번주 기능·찬율곡까지 전부 적어서 보내는 양식입니다. 칸에서 바로 고쳐도 됩니다.');
+        editBtn.style.display = ed ? 'none' : '';
+        fmtState.textContent = ed ? '편집 중 · 두 부서 공통' : (saved[shareMode] !== SHARE_FMT_DEF[shareMode] ? '저장된 양식 사용 중 · 두 부서 공통' : '기본 양식 · 두 부서 공통');
+        tokWrap.style.display = ed ? '' : 'none';
+        fmtNote.style.display = ed ? '' : 'none';
+        fmtActs.style.display = ed ? 'flex' : 'none';
+        acts.style.display = ed ? 'none' : '';
+        prev.style.display = ed ? 'none' : '';
+        live.style.display = ed ? '' : 'none';
+        if (ed) liveTxt.textContent = shareTmplRender(editBuf[shareMode], dps);
+        updateTokenChips();
+        fitRows();
       }
-      tFull.onclick = function () { shareMode = 'full'; paint(); };
-      tSimple.onclick = function () { shareMode = 'simple'; paint(); };
-      paint();
+      function showFmtError(msg) { fmtErr.textContent = msg; fmtErr.style.display = msg ? '' : 'none'; }
+      function enterEdit() {
+        editing[shareMode] = true;
+        editBuf[shareMode] = saved[shareMode] || SHARE_FMT_DEF[shareMode];
+        showFmtError('');
+        paint();
+        try { ta.focus(); var p = ta.value.length; ta.setSelectionRange(p, p); } catch (e) {}
+      }
+      function cancelEdit() {
+        editing[shareMode] = false;
+        editBuf[shareMode] = '';
+        showFmtError('');
+        paint();
+      }
+      function resetEdit() {
+        editBuf[shareMode] = SHARE_FMT_DEF[shareMode];
+        showFmtError('');
+        paint();
+        showShareToast('기본 양식을 불러왔습니다. 💾 양식 저장을 눌러 주세요.');
+        try { ta.focus(); } catch (e) {}
+      }
+      function insertToken(k) {
+        if (!editing[shareMode]) return;
+        var t = '{' + k + '}', v = ta.value;
+        var s = typeof ta.selectionStart === 'number' ? ta.selectionStart : v.length;
+        var e = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : s;
+        ta.value = v.slice(0, s) + t + v.slice(e);
+        editBuf[shareMode] = ta.value;
+        var pos = s + t.length;
+        try { ta.focus(); ta.setSelectionRange(pos, pos); } catch (er) {}
+        showFmtError('');
+        liveTxt.textContent = shareTmplRender(editBuf[shareMode], dps);
+        updateTokenChips();
+      }
+      function saveTemplate() {
+        var mode = shareMode;
+        var tmpl = String(editBuf[mode] == null ? '' : editBuf[mode]).replace(/\r\n?/g, '\n');
+        var miss = shareTmplMissing(tmpl, mode);
+        if (miss.length) {
+          showFmtError('고정 치환자가 빠졌습니다: ' + miss.map(function (k) { return '{' + k + '}'; }).join(', '));
+          updateTokenChips();
+          showShareToast('고정 치환자는 지울 수 없습니다.');
+          return;
+        }
+        saveBtn.disabled = true; resetBtn.disabled = true; cancelBtn.disabled = true;
+        var payload = { updatedAt: Date.now() };
+        payload[mode] = tmpl;
+        if (user && user.name) payload.updatedBy = user.name;
+        fetch(C.FB + '/' + SHARE_FMT_PATH + '.json', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+          .then(function (r) {
+            if (!r.ok) {
+              return r.text().then(function (t) {
+                var msg = ''; try { var j = JSON.parse(t); msg = (j && j.error) || ''; } catch (e) {}
+                throw new Error('서버 오류 (' + r.status + ')' + (msg ? ' — ' + msg : ''));
+              }, function () { throw new Error('서버 오류 (' + r.status + ')'); });
+            }
+            return r.json();
+          })
+          .then(function () {
+            if (!shareFmt || typeof shareFmt !== 'object') shareFmt = {};
+            shareFmt[mode] = tmpl; shareFmt.updatedAt = payload.updatedAt; if (payload.updatedBy) shareFmt.updatedBy = payload.updatedBy;
+            saved[mode] = tmpl;
+            if (!info.templates) info.templates = {};
+            info.templates[mode] = tmpl;
+            var out = shareTmplRender(tmpl, dps);
+            draft[mode] = out;
+            if (mode === 'simple') info.textSimple = out; else { info.text = out; info.textFull = out; }
+            editing[mode] = false; editBuf[mode] = '';
+            saveBtn.disabled = false; resetBtn.disabled = false; cancelBtn.disabled = false;
+            showFmtError(''); paint();
+            showShareToast('양식을 저장했습니다. 초등부·유치부에 함께 적용됩니다.');
+          })
+          .catch(function (e) {
+            saveBtn.disabled = false; resetBtn.disabled = false; cancelBtn.disabled = false;
+            showFmtError('저장 실패: ' + e.message);
+            showShareToast('양식을 저장하지 못했습니다.');
+          });
+      }
+      ta.oninput = function () {
+        if (editing[shareMode]) {
+          editBuf[shareMode] = ta.value;
+          showFmtError('');
+          liveTxt.textContent = shareTmplRender(ta.value, dps);
+          updateTokenChips();
+        } else {
+          draft[shareMode] = ta.value;
+        }
+        fitRows();
+      };
+      editBtn.onclick = enterEdit;
+      saveBtn.onclick = saveTemplate;
+      resetBtn.onclick = resetEdit;
+      cancelBtn.onclick = cancelEdit;
+      tFull.onclick = function () { shareMode = 'full'; showFmtError(''); paint(); };
+      tSimple.onclick = function () { shareMode = 'simple'; showFmtError(''); paint(); };
       var acts = el('div', '', undefined, 'ch-share-acts');
       var cp = el('button', '', '📋 복사하기', 'ch-btn primary'); cp.type = 'button';
       cp.onclick = function () {
@@ -1198,6 +1404,7 @@
       }
       var cl = el('button', '', '닫기', 'ch-btn'); cl.type = 'button'; cl.onclick = function () { closeShareModal(); };
       acts.appendChild(cl); card.appendChild(acts);
+      paint();
       ov.appendChild(card);
       ov.onclick = function (e) { if (e.target === ov) closeShareModal(); };
       document.body.appendChild(ov);
@@ -1216,6 +1423,6 @@
     C._weeklyShare = doShare;
     C.weeklyShareInfo = buildShareInfo;
     load();
-    C.watch(view, [PATH, 'church_curriculum'], load, function () { return !!(formBox.firstChild || editing || meetEd); });
+    C.watch(view, [PATH, 'church_curriculum', SHARE_FMT_PATH], load, function () { return !!(formBox.firstChild || editing || meetEd || shareOv); });
   };
 })();
