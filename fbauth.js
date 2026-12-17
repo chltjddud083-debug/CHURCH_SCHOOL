@@ -94,6 +94,11 @@
       return idt('update', { idToken: id, password: A.pw(key, pw), returnSecureToken: true });
     }).then(function (j) { var n = tokOf(j); wr(n); return n; });
   };
+  /* 계정 지우기 (아이디를 바꿀 때 예전 아이디 계정을 정리한다). t 는 그 계정으로 로그인한 토큰 */
+  A.remove = function (t) {
+    if (!t || !t.id) return Promise.reject(new Error('INVALID_ID_TOKEN'));
+    return idt('delete', { idToken: t.id });
+  };
   // 비밀번호가 맞는 계정을 찾는다. 관리자가 초기화하면 버전(ver)이 올라간 새 계정이 만들어진다.
   A.login = function (key, pw) {
     var v = 0;

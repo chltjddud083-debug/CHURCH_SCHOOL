@@ -76,6 +76,139 @@
     } catch (e) {}
   };
   C.getUser = function () { try { return JSON.parse(sessionStorage.getItem('church_user')); } catch (e) { return null; } };
+
+  /* ================= 내 정보(🔑): 현재 비밀번호 확인 → 소속·아이디·비밀번호 변경 =================
+     · 아이디는 곧 로그인 이름(church_users 의 키 = ukey(이름))이다. 아이디를 바꾸면 members 의 기록도 새 키로 옮긴다.
+     · 권한(role·perms)·달란트 학년은 그대로 두고, 본인이 고칠 수 있는 것은 소속·아이디·비밀번호뿐이다.
+     · 비밀번호는 지금 쓰는 방식 그대로: Firebase Auth(secure) 계정의 비밀번호 또는 예전 salt+hash. */
+  C.ACCT_DEPTS = ['유치부', '초등부', '중고등부'];
+  /* 현재 비밀번호 확인. 맞으면 secure 모드에서는 로그인 토큰({id,rt,uid,exp,ver})을, 예전 방식이면 null 을 돌려준다. */
+  C.verifyPw = function (key, rec, pw) {
+    pw = pw == null ? '' : String(pw);
+    if (!pw) return Promise.reject(new Error('현재 비밀번호를 입력하세요.'));
+    if (C.secure) {
+      return FBA.login(key, pw).then(function (t) { return t; }, function (e) {
+        var msg = (e && (e.code || e.message)) || '';
+        if (/TOO_MANY/.test(msg)) throw new Error('로그인 시도가 너무 많습니다. 잠시 후 다시 시도하세요.');
+        if (msg !== 'NOACCT') throw new Error(msg || '비밀번호 확인에 실패했습니다.');
+        /* 아직 Firebase 계정으로 옮겨지지 않은 예전 회원: 예전 해시로 확인 */
+        if (rec && rec.hash && sha256(rec.salt + pw) === rec.hash) return null;
+        throw new Error('비밀번호가 올바르지 않습니다.');
+      });
+    }
+    if (!rec || !rec.hash || sha256(rec.salt + pw) !== rec.hash) return Promise.reject(new Error('비밀번호가 올바르지 않습니다.'));
+    return Promise.resolve(null);
+  };
+  /* 공지 확인 상태(church_notice_read)와 기기의 '본 공지' 표시를 새 키로 옮긴다 (아이디를 바꿔도 공지가 다시 뜨지 않게) */
+  C.noticeReadMove = function (fromKey, toKey) {
+    if (!fromKey || !toKey || fromKey === toKey) return Promise.resolve(null);
+    try {
+      var s = localStorage.getItem('church_notice_seen_' + fromKey);
+      if (s) { localStorage.setItem('church_notice_seen_' + toKey, s); localStorage.removeItem('church_notice_seen_' + fromKey); }
+    } catch (e) {}
+    var base = C.FB + '/church_notice_read/';
+    return fetch(base + encodeURIComponent(fromKey) + '.json?_=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (v) {
+        if (!v) return null;
+        return fetch(base + encodeURIComponent(toKey) + '.json', { method: 'PUT', body: JSON.stringify(v) })
+          .then(function () { return fetch(base + encodeURIComponent(fromKey) + '.json', { method: 'DELETE' }); });
+      }).catch(function () { return null; });
+  };
+  /* 본인 정보 저장. o = { user(세션), rec(DB 기록), newName, newDept, newPw, newPw2, curPw, token, keep }
+     token 은 verifyPw 가 돌려준 지금 계정의 로그인 토큰(예전 방식이면 null).
+     → { key, name, dept, renamed, changedPw } */
+  C.saveMyAccount = function (o) {
+    o = o || {};
+    var u = o.user || {}, rec = o.rec || {};
+    var oldKey = u.key || '';
+    var name = String(o.newName == null ? (rec.name || u.name || '') : o.newName).trim();
+    var dept = String(o.newDept == null ? (rec.dept || '') : o.newDept).trim();
+    var newPw = o.newPw ? String(o.newPw) : '';
+    var role = rec.role === 'admin' ? 'admin' : 'user';
+    if (!oldKey) return Promise.reject(new Error('로그인 정보가 없습니다. 다시 로그인해 주세요.'));
+    if (!name) return Promise.reject(new Error('아이디를 입력하세요.'));
+    if (name.length > 20) return Promise.reject(new Error('아이디는 20자 이하로 입력하세요.'));
+    if (newPw && newPw.length < 4) return Promise.reject(new Error('새 비밀번호는 4자 이상이어야 합니다.'));
+    if (o.newPw2 != null && newPw !== String(o.newPw2)) return Promise.reject(new Error('새 비밀번호 확인이 일치하지 않습니다.'));
+    if (dept && C.ACCT_DEPTS.indexOf(dept) < 0) return Promise.reject(new Error('소속 부서를 다시 선택하세요.'));
+    var newKey = C.ukey(name), renamed = newKey !== oldKey, rePw = !!newPw;
+    var pwUse = rePw ? newPw : (o.curPw || '');
+    var keep = o.keep === true ? true : (o.keep === false ? false : undefined);
+    var out = Object.assign({}, rec), tok = null, verifyTok = o.token || null;
+    var job = Promise.resolve();
+    if (renamed) {
+      job = job.then(function () { return C.api('/' + newKey, 'GET'); }).then(function (ex) {
+        if (ex) throw new Error('이미 사용 중인 아이디입니다. 다른 아이디를 입력하세요.');
+        return fetch(C.FB + '/church_pending.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; });
+      }).then(function (p) {
+        var dup = Object.keys(p || {}).some(function (k) { return (p[k] || {}).key === newKey; });
+        if (dup) throw new Error('같은 아이디로 가입 신청한 사람이 있습니다. 다른 아이디를 입력하세요.');
+      });
+    }
+    if (C.secure) {
+      if (renamed) {
+        job = job.then(function () {
+          return FBA.signUp(newKey, 0, pwUse).catch(function (e) {
+            var m = (e && (e.code || e.message)) || '';
+            if (/EMAIL_EXISTS/.test(m)) return FBA.signIn(newKey, 0, pwUse); /* 예전에 쓰던 계정 흔적이 있으면 그 계정을 그대로 쓴다 */
+            throw new Error('새 아이디로 계정을 만들지 못했습니다: ' + m);
+          });
+        }).then(function (t) {
+          tok = t; FBA.save(t, keep);
+          return fetch(C.FB + '/church_ok/' + t.uid + '.json', { method: 'PUT', body: JSON.stringify(role === 'admin' ? 'admin' : 'member') });
+        }).then(function (r) {
+          if (r && !r.ok) throw new Error('승인 정보를 저장하지 못했습니다 (' + r.status + ')');
+          out.name = name; out.dept = dept; out.uid = tok.uid; out.ver = 0;
+          delete out.salt; delete out.hash;
+          return C.api('/' + newKey, 'PUT', out);
+        }).then(function () {
+          return C.api('/' + oldKey, 'DELETE');
+        }).then(function () {
+          if (!rec.uid) return null;
+          return fetch(C.FB + '/church_ok/' + rec.uid + '.json', { method: 'DELETE' }).catch(function () {});
+        }).then(function () {
+          if (!verifyTok) return null;
+          return FBA.remove(verifyTok).catch(function () {}); /* 예전 아이디 계정은 지운다(실패해도 진행) */
+        });
+      } else {
+        job = job.then(function () {
+          if (!rePw) return null;
+          return FBA.changePw(oldKey, newPw);
+        }).then(function () {
+          var patch = {};
+          if (name !== rec.name) patch.name = name;
+          if (dept !== (rec.dept || '')) patch.dept = dept;
+          if (rePw && (rec.salt || rec.hash)) { patch.salt = null; patch.hash = null; }
+          if (!Object.keys(patch).length) return null;
+          return C.api('/' + oldKey, 'PATCH', patch);
+        }).then(function () {
+          out.name = name; out.dept = dept;
+          if (rePw) { delete out.salt; delete out.hash; }
+        });
+      }
+    } else {
+      job = job.then(function () {
+        out.name = name; out.dept = dept;
+        if (rePw) { out.salt = C.newSalt(); out.hash = sha256(out.salt + newPw); }
+        if (renamed) {
+          var rec2 = Object.assign({}, out);
+          return C.api('/' + newKey, 'PUT', rec2).then(function () { return C.api('/' + oldKey, 'DELETE'); });
+        }
+        var patch = { name: name, dept: dept };
+        if (rePw) { patch.salt = out.salt; patch.hash = out.hash; }
+        return C.api('/' + oldKey, 'PATCH', patch);
+      });
+    }
+    return job.then(function () {
+      if (renamed) return C.noticeReadMove(oldKey, newKey);
+      return null;
+    }).then(function () {
+      C.setSession(newKey, { name: name, role: role, perms: out.perms || {}, dept: dept, talentGrades: out.talentGrades || [] }, keep);
+      try { if (localStorage.getItem('church_saved_id') === (rec.name || u.name || '')) localStorage.setItem('church_saved_id', name); } catch (e) {}
+      return { key: newKey, name: name, dept: dept, renamed: renamed, changedPw: rePw };
+    });
+  };
   C.FEATS = [['sunday', '주일 교회학교'], ['event', '행사관리'], ['student', '학생관리'], ['teacher', '교사 출석체크']];
   // 교사 현황 기본 명단 (church_teachers 가 비어 있을 때 기본으로 보여주고, 저장하면 이 값부터 DB에 기록된다)
   C.TEACHER_DEPTS = { kinder: '유치부', elem: '초등부' };

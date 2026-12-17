@@ -198,15 +198,16 @@
       if (!keys.length) { list.textContent = '회원이 없습니다.'; return; }
       var table = el('div', 'overflow-x:auto;');
       var t = document.createElement('table');
-      t.style.cssText = 'width:100%;border-collapse:collapse;font-size:13px;';
+      t.className = 'ch-mtbl';
+      t.style.cssText = 'width:100%;border-collapse:collapse;font-size:12.5px;';
       var hr = document.createElement('tr');
-      ['이름', '부서', '가입일', '주일 교회학교', '행사관리', '학생관리', '교사 출석체크', '회계 유초등부', '회계 중고등부', '달란트 학년', '구분', '관리'].forEach(function (h) { hr.appendChild(el('th', 'border-bottom:2px solid #e2e8f0;padding:6px;text-align:left;white-space:nowrap;', h)); });
+      ['이름', '부서', '가입일', '주일 교회학교', '행사관리', '학생관리', '교사 출석체크', '회계 유초등부', '회계 중고등부', '달란트 학년', '구분', '관리'].forEach(function (h) { hr.appendChild(el('th', 'border-bottom:2px solid #e2e8f0;padding:5px;text-align:left;white-space:nowrap;', h)); });
       t.appendChild(hr);
       keys.forEach(function (k) {
         var r = all[k]; if (!r) return;
         var self = k === me.key;
         var tr = document.createElement('tr');
-        function td(node) { var c = el('td', 'border-bottom:1px solid #f1f5f9;padding:6px;white-space:nowrap;'); if (typeof node === 'string') c.textContent = node; else c.appendChild(node); tr.appendChild(c); return c; }
+        function td(node) { var c = el('td', 'border-bottom:1px solid #f1f5f9;padding:5px;white-space:nowrap;'); if (typeof node === 'string') c.textContent = node; else c.appendChild(node); tr.appendChild(c); return c; }
         td(r.name || '-'); td(memberDeptSel(k, r, me));
         td(r.createdAt ? new Date(r.createdAt).toLocaleDateString('ko-KR') : '-');
         function featSel(f) {
@@ -278,6 +279,7 @@
         t.appendChild(tr);
       });
       table.appendChild(t);
+      list.appendChild(el('div', '', '표를 옆으로 밀면 오른쪽 항목(달란트 학년 · 구분 · 관리)까지 볼 수 있습니다.', 'ch-mtbl-hint'));
       list.appendChild(table);
     }).catch(function (e) { list.textContent = '불러오기 실패: ' + e.message; });
 
@@ -291,7 +293,7 @@
       lbox.textContent = '';
       var rows = logs.filter(function (r) { return !lf.value || r.by === lf.value; });
       if (!rows.length) { lbox.textContent = '이력이 없습니다. (이 기능을 올린 이후의 변경부터 기록됩니다)'; return; }
-      var t = document.createElement('table'); t.style.cssText = 'width:100%;border-collapse:collapse;font-size:12px;';
+      var t = document.createElement('table'); t.className = 'ch-ltbl'; t.style.cssText = 'width:100%;border-collapse:collapse;font-size:12px;';
       var h = document.createElement('tr');
       ['일시', '수정자', '구분', '작업', '대상', '내용'].forEach(function (x) { h.appendChild(el('th', 'border-bottom:2px solid #e2e8f0;padding:5px;text-align:left;white-space:nowrap;', x)); });
       t.appendChild(h);
@@ -316,6 +318,141 @@
     }
     lf.onchange = drawLog; lr.onclick = loadLog; loadLog();
   }
+  /* ---------- 🔑 내 정보 변경: 현재 비밀번호 확인 → 소속 · 아이디 · 비밀번호 ---------- */
+  function acctSetMsg(box, text, ok) {
+    box.textContent = text || '';
+    box.style.color = ok ? '#15803d' : '#b91c1c';
+  }
+  function accountView(u) {
+    if (!u || !u.key) return;
+
+    var ov = el('div', '', undefined, 'ch-modal-ov');
+    ov.id = 'chAcctOverlay';
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-modal', 'true');
+    var card = el('div', '', undefined, 'ch-acct-card');
+    ov.appendChild(card);
+
+    var hd = el('div', '', undefined, 'ch-acct-hd');
+    hd.appendChild(el('span', '', '🔑 내 정보 변경'));
+    var x = el('button', '', '✕', 'ch-notice-x'); x.type = 'button'; x.title = '닫기';
+    hd.appendChild(x);
+    card.appendChild(hd);
+
+    var body = el('div', '', undefined, 'ch-acct-body');
+    card.appendChild(body);
+
+    function close() {
+      if (window.MH) window.MH.close(ov);
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+    }
+    x.onclick = close;
+    ov.onclick = function (e) { if (e.target === ov) close(); };
+    document.body.appendChild(ov);
+    if (window.MH) window.MH.open(ov, close); /* 뒤로가기 → 이 창만 닫힘 */
+
+    /* --- 1단계: 현재 비밀번호 확인 --- */
+    var s1 = el('div', '', undefined, 'ch-acct-step');
+    s1.appendChild(el('div', '', u.name + (u.dept ? ' · ' + u.dept : ''), 'ch-acct-who'));
+    s1.appendChild(el('div', '', '지금 쓰는 비밀번호를 한 번 확인한 뒤 바꿀 수 있습니다.', 'ch-acct-lead'));
+    s1.appendChild(el('label', '', '현재 비밀번호', 'ch-notice-lb'));
+    var pwIn = el('input', '', undefined, 'ch-input');
+    pwIn.type = 'password'; pwIn.autocomplete = 'current-password'; pwIn.placeholder = '현재 비밀번호';
+    s1.appendChild(pwIn);
+    var m1 = el('div', '', '', 'ch-acct-msg');
+    s1.appendChild(m1);
+    var go = el('button', '', '확인', 'ch-btn primary'); go.type = 'button';
+    s1.appendChild(go);
+    body.appendChild(s1);
+    setTimeout(function () { try { pwIn.focus(); } catch (e) {} }, 60);
+
+    function verify() {
+      var pw = pwIn.value;
+      if (!pw) { acctSetMsg(m1, '현재 비밀번호를 입력하세요.'); try { pwIn.focus(); } catch (e) {} return; }
+      go.disabled = true; acctSetMsg(m1, '확인 중...', true);
+      C.api('/' + u.key, 'GET').then(function (rec) {
+        if (!rec) throw new Error('회원 정보를 불러오지 못했습니다. 다시 로그인해 주세요.');
+        return C.verifyPw(u.key, rec, pw).then(function (tok) { return { rec: rec, tok: tok }; });
+      }).then(function (r) {
+        go.disabled = false;
+        pwIn.value = ''; /* 비밀번호는 화면에 남겨 두지 않는다 */
+        showStep2(r.rec, r.tok, pw);
+      }).catch(function (e) {
+        go.disabled = false;
+        acctSetMsg(m1, e.message || String(e));
+        try { pwIn.select(); } catch (err) {}
+      });
+    }
+    go.onclick = verify;
+    pwIn.onkeydown = function (e) { if (e.key === 'Enter') verify(); };
+
+    /* --- 2단계: 소속 · 아이디 · 새 비밀번호 --- */
+    function showStep2(rec, tok, curPw) {
+      s1.style.display = 'none';
+      var s2 = el('div', '', undefined, 'ch-acct-step');
+      s2.appendChild(el('div', '', '확인되었습니다. 바꿀 내용만 고쳐 주세요.', 'ch-acct-lead'));
+
+      s2.appendChild(el('label', '', '소속 부서', 'ch-notice-lb'));
+      var dept = el('select', '', undefined, 'ch-input ch-acct-select');
+      var opts = C.ACCT_DEPTS.slice();
+      if (rec.dept && opts.indexOf(rec.dept) < 0) opts.push(rec.dept);
+      if (!rec.dept) { var o0 = document.createElement('option'); o0.value = ''; o0.textContent = '미지정'; dept.appendChild(o0); }
+      opts.forEach(function (d) { var o = document.createElement('option'); o.value = d; o.textContent = d; dept.appendChild(o); });
+      dept.value = rec.dept || '';
+      s2.appendChild(dept);
+      s2.appendChild(el('div', '', '부서를 바꾸면 다음 화면부터 그 부서 기준으로 열립니다.', 'ch-acct-hint'));
+
+      s2.appendChild(el('label', '', '아이디', 'ch-notice-lb'));
+      var idIn = el('input', '', undefined, 'ch-input');
+      idIn.type = 'text'; idIn.maxLength = 20; idIn.value = rec.name || u.name || ''; idIn.autocomplete = 'username';
+      s2.appendChild(idIn);
+      s2.appendChild(el('div', '', '아이디는 로그인 이름이며 위쪽에 보이는 이름도 같습니다. 아이디를 바꾸면 다음부터 새 아이디로 로그인합니다. 권한은 그대로 유지됩니다.', 'ch-acct-hint'));
+
+      s2.appendChild(el('label', '', '새 비밀번호', 'ch-notice-lb'));
+      var np1 = el('input', '', undefined, 'ch-input');
+      np1.type = 'password'; np1.autocomplete = 'new-password'; np1.placeholder = '바꾸지 않으려면 비워 두세요 (4자 이상)';
+      s2.appendChild(np1);
+      s2.appendChild(el('label', '', '새 비밀번호 확인', 'ch-notice-lb'));
+      var np2 = el('input', '', undefined, 'ch-input');
+      np2.type = 'password'; np2.autocomplete = 'new-password'; np2.placeholder = '한 번 더 입력';
+      s2.appendChild(np2);
+
+      var m2 = el('div', '', '', 'ch-acct-msg');
+      s2.appendChild(m2);
+      var acts = el('div', '', undefined, 'ch-acct-acts');
+      var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button';
+      var cl = el('button', '', '닫기', 'ch-btn'); cl.type = 'button';
+      acts.appendChild(sv); acts.appendChild(cl);
+      s2.appendChild(acts);
+      body.appendChild(s2);
+      try { idIn.focus(); } catch (e) {}
+
+      cl.onclick = close;
+      sv.onclick = function () {
+        var name = idIn.value.trim(), d = dept.value, p1 = np1.value, p2 = np2.value;
+        if (!name) { acctSetMsg(m2, '아이디를 입력하세요.'); try { idIn.focus(); } catch (e) {} return; }
+        if (p1 && p1.length < 4) { acctSetMsg(m2, '새 비밀번호는 4자 이상이어야 합니다.'); try { np1.focus(); } catch (e) {} return; }
+        if (p1 !== p2) { acctSetMsg(m2, '새 비밀번호 확인이 일치하지 않습니다.'); try { np2.focus(); } catch (e) {} return; }
+        if (name === (rec.name || '') && d === (rec.dept || '') && !p1) { acctSetMsg(m2, '바뀐 내용이 없습니다.'); return; }
+        if (name !== (rec.name || '') && !confirm('아이디를 「' + name + '」 로 바꿀까요?\n다음부터는 새 아이디로 로그인해야 합니다.')) return;
+        sv.disabled = true; cl.disabled = true; acctSetMsg(m2, '저장 중...', true);
+        C.saveMyAccount({ user: u, rec: rec, newName: name, newDept: d, newPw: p1, newPw2: p2, curPw: curPw, token: tok, keep: !!localStorage.getItem('church_user_keep') })
+          .then(function (res) {
+            close();
+            alert(res.renamed
+              ? '저장되었습니다.\n아이디가 「' + res.name + '」(으)로 바뀌었습니다. 다음부터는 새 아이디와 비밀번호로 로그인하세요.'
+              : '저장되었습니다.');
+            hubView();
+          })
+          .catch(function (e) {
+            sv.disabled = false; cl.disabled = false;
+            acctSetMsg(m2, e.message || String(e));
+          });
+      };
+    }
+  }
+  C.accountView = accountView;
+
   C.membersView = membersView;
   C.collectBackup = function () {
     var P = [], out = {}, base = C.FB;

@@ -209,10 +209,9 @@
     b.appendChild(el('span', '', '📢 전체공지'));
     b.onclick = function () { openAdmin(u); };
     bar.appendChild(b);
-    /* 부서줄(← 부서 선택 | 유초등부) 오른쪽 끝에 붙여, 머리줄 오른쪽 「로그아웃」 버튼 바로 아래에 여백 없이 놓는다 */
-    var nav = wrap.querySelector('.ch-nav');
-    if (nav) { nav.appendChild(bar); wrap.className += ' has-admbar'; }
-    else wrap.appendChild(bar);
+    /* 부서줄과 메뉴 사이에 자기 줄로 놓아, 머리줄(로그아웃)에 바짝 붙지 않게 위아래 여백을 준다(hub.css) */
+    wrap.appendChild(bar);
+    wrap.className += ' has-admbar';
   };
 
   function openAdmin(u) {
