@@ -470,6 +470,50 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('공과표: 편집을 닫으면 상단에 다시 수정하기', !!Array.from(body.querySelectorAll('.ch-wkbar button')).find((b) => txt(b).indexOf('수정하기') >= 0), Array.from(body.querySelectorAll('.ch-wkbar button')).map(txt));
   }
 
+  /* --- 2-6c) 주일: 수정 중 좌우 스와이프로 주가 넘어가지 않는다 (공과표를 옆으로 밀어도 수정 유지) --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    w.eval(read('grid.js'));
+    w.eval(read('weekly.js'));
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', dept: '초등부', tid: 'tmx1' };
+    w.CH.weeklyView(body, owner, 'elem');
+    await tick(220);
+    const view = body.querySelector('.ch-wk-grid').parentNode;
+    const weekTxt = () => txt(body.querySelector('.ch-wkdate'));
+    /* jsdom 에는 TouchEvent 가 없어 touches/changedTouches 를 직접 붙인다 */
+    const swipe = (target, x1, x2) => {
+      const ts = new w.Event('touchstart', { bubbles: true });
+      const te = new w.Event('touchend', { bubbles: true });
+      Object.defineProperty(ts, 'touches', { value: [{ clientX: x1, clientY: 400 }] });
+      Object.defineProperty(te, 'changedTouches', { value: [{ clientX: x2, clientY: 400 }] });
+      target.dispatchEvent(ts); target.dispatchEvent(te);
+    };
+    /* ① 표 위에서 시작한 터치는 넘기지 않는다 (표 가로 스크롤을 방해하지 않게) */
+    const probe = w.document.createElement('div');
+    probe.className = 'ch-cur';
+    probe.innerHTML = '<table><tbody><tr><td id="swprobe">표 칸</td></tr></tbody></table>';
+    view.appendChild(probe);
+    const w0 = weekTxt();
+    swipe(w.document.getElementById('swprobe'), 300, 100); await tick(120);
+    ok('주일: 표(.ch-cur·table) 위 스와이프는 주를 넘기지 않는다', weekTxt() === w0, [w0, weekTxt()]);
+    ok('주일: 표 위 스와이프 뒤에도 화면 그대로', !!body.querySelector('#swprobe'), null);
+    /* ② 수정 중이 아닐 때 보통 화면 스와이프는 그대로 주 이동 */
+    swipe(view, 300, 100); await tick(150);
+    ok('주일: 수정 중이 아닐 때 좌우 스와이프는 다음 주로 이동', weekTxt() !== w0, [w0, weekTxt()]);
+    /* ③ 수정 중에는 화면 어디를 밀어도 주가 넘어가지 않고 편집이 유지된다 */
+    const eb = Array.from(body.querySelectorAll('.ch-wkbar button')).find((b) => txt(b).indexOf('수정하기') >= 0);
+    if (eb) { eb.click(); await tick(220); }
+    const wkE = weekTxt();
+    swipe(view, 300, 100); await tick(150);
+    ok('주일: 수정 중 스와이프는 주를 넘기지 않는다', weekTxt() === wkE, [wkE, weekTxt()]);
+    ok('주일: 수정 중 스와이프해도 공과표 편집·수정완료 상태 유지', !!body.querySelector('.ch-cur .ch-form') && !!Array.from(body.querySelectorAll('.ch-wkbar button')).find((b) => txt(b) === '취소'), Array.from(body.querySelectorAll('.ch-wkbar button')).map(txt));
+    /* ④ 수정 중 공과표(가로 스크롤 표) 위에서 시작한 스와이프도 마찬가지 */
+    const cell = body.querySelector('.ch-cur .ch-form input');
+    if (cell) { swipe(cell, 300, 100); await tick(120); }
+    ok('주일: 수정 중 표·입력칸 위 스와이프도 편집을 취소시키지 않는다', weekTxt() === wkE && !!body.querySelector('.ch-cur .ch-form') && !!Array.from(body.querySelectorAll('.ch-wkbar button')).find((b) => txt(b) === '취소'), null);
+  }
+
   /* --- 2-7) 고유번호(tid·cid)는 화면에 보이지 않는다 --- */
   {
     const w = makeDom({ db: baseDb() });
@@ -1332,9 +1376,14 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       w.CH.scores.find('시편 40편')[0] === 148 && w.CH.scores.find('시편 40편')[1] === 163 &&
       w.CH.scores.find('130장 아름다운 사랑을 나눠요')[1] === 143, [w.CH.scores.find('시편 40편'), w.CH.scores.find('130장 아름다운 사랑을 나눠요')]);
     ok('악보: 장 번호로 찾기', S.find('134장 아름다운 사랑을 나눠요')[0] === 134 && S.find('찬양하세 61장 그 나라 갈 때에')[0] === 61, [S.find('134장 아름다운 사랑을 나눠요'), S.find('찬양하세 61장 그 나라 갈 때에')]);
+    ok('악보: 「134 제목」 형식 유지', S.find('134 아름다운 사랑을 나눠요')[0] === 134 && S.find('203 주는 내 피난처')[0] === 203, [S.find('134 아름다운 사랑을 나눠요'), S.find('203 주는 내 피난처')]);
     ok('악보: 번호 없이 제목만으로 찾기', S.find('그 나라 갈 때에')[0] === 61 && S.find('주는 내 피난처')[0] === 205, [S.find('그 나라 갈 때에'), S.find('주는 내 피난처')]);
     ok('악보: 띄어쓰기·문장부호를 무시하고 찾기', S.find('싱글벙글')[0] === 5 && S.find('오! 주님께서')[0] === 143, [S.find('싱글벙글'), S.find('오! 주님께서')]);
     ok('악보: 빈 값은 못 찾음', S.find('') === null && S.find('   ') === null, null);
+    /* 번호만 단독으로 입력(134)해도 그 장 악보로 연동 */
+    ok('악보: 장 번호만 적어도 찾기 (134)', S.noOf('134') === 134 && S.find('134')[0] === 134 && S.find(' 134 ')[0] === 134, [S.noOf('134'), S.find('134'), S.find(' 134 ')]);
+    ok('악보: 번호만 적기 — 세 자리까지 그대로 인식', S.noOf('7') === 7 && S.noOf('207') === 207 && S.noOf('134번') === 134, [S.noOf('7'), S.noOf('207'), S.noOf('134번')]);
+    ok('악보: 번호만 적기 — 네 자리·없는 번호는 번호로 보지 않음', S.noOf('2026') === 0 && S.find('999') === null, [S.noOf('2026'), S.find('999')]);
     const css = read('hub.css');
     ok('악보: 팝업은 폰에서 화면을 거의 다 쓰고 PC에서는 1000px까지 크게', /\.ch-score-ov \{[^}]*calc\(100% - 8px\)/.test(css) && /min\(92vw, *1000px\)/.test(css) && /92vh/.test(css), null);
     ok('악보: 그림은 잘리지 않고 화면에 맞춰 크게 (contain) + 「크게」는 원본 크기로 스크롤', /object-fit: *contain/.test(css) && /\.ch-score-body\.zoom \.ch-score-img \{[^}]*max-width: *none/.test(css), null);

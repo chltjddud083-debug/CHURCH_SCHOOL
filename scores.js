@@ -30,12 +30,16 @@
     for (var i = 0; i < DATA.list.length; i++) if (DATA.list[i][0] === n) return DATA.list[i];
     return null;
   }
-  /* 「134장 아름다운 사랑을 나눠요」·「134장」·「찬양하세 134장 …」 → 134 */
+  /* 「134장 아름다운 사랑을 나눠요」·「134장」·「찬양하세 134장 …」·「134」 → 134 */
   function noOf(txt) {
-    var m = /(?:^|[^0-9])(\d{1,3})\s*(?:장|번|페이지)/.exec(String(txt || ''));
+    var s = String(txt || '');
+    var m = /(?:^|[^0-9])(\d{1,3})\s*(?:장|번|페이지)/.exec(s);
     if (m) return +m[1];
-    var m2 = /^\s*(\d{1,3})\s+\S/.exec(String(txt || ''));
+    var m2 = /^\s*(\d{1,3})\s+\S/.exec(s);
     if (m2) return +m2[1];
+    /* 번호만 단독으로 적은 경우(134, 「 134 」)도 그 장으로 본다 */
+    var m3 = /^\s*(\d{1,3})\s*$/.exec(s);
+    if (m3) return +m3[1];
     return 0;
   }
   /* 곡 찾기: 장 번호 → 제목 정확 → 제목 포함 순. 못 찾으면 null */
