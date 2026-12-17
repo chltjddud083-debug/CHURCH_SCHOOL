@@ -80,11 +80,20 @@
     }
     function tHead(ids) {
       var o = {}; (ids || []).forEach(function (id) { if (stu[id].teacher) o[stu[id].teacher] = 1; });
-      var t = Object.keys(o); return t.length ? ' · ' + t.join(', ') + ' 선생님' : '';
+      return Object.keys(o);
     }
+    /* 반(학년) 머리: 🏫 반 · 담임 이름(작은 선생님) (n명) */
     function gHead(g, n, onAdd, ids) {
       var h = el('div', 'margin:10px 0 6px;padding:4px 10px;background:var(--d-head,#e0e7ff);color:var(--d-head-ink,#3730a3);font-weight:700;border-radius:8px;font-size:13px;display:flex;align-items:center;gap:8px;');
-      h.appendChild(el('span', 'flex:1;', '🏫 ' + g + tHead(ids) + ' (' + n + '명)'));
+      var lb = el('span', 'flex:1;');
+      lb.appendChild(document.createTextNode('🏫 ' + g));
+      var tn = tHead(ids);
+      if (tn.length) {
+        lb.appendChild(document.createTextNode(' · '));
+        tn.forEach(function (nm, i) { if (i) lb.appendChild(document.createTextNode(', ')); lb.appendChild(C.nameEl(nm)); });
+      }
+      lb.appendChild(document.createTextNode(' (' + n + '명)'));
+      h.appendChild(lb);
       if (onAdd) { var b = el('button', 'white-space:nowrap;', '+ 학생 추가', 'ch-btn sm'); b.type = 'button'; b.onclick = onAdd; h.appendChild(b); }
       return h;
     }
@@ -237,7 +246,11 @@
         hd.appendChild(el('b', 'flex:1;font-size:18px;', s.name + (ageOf(s.birth) !== '' ? ' (만 ' + ageOf(s.birth) + '세)' : '')));
         var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { o.ov.remove(); }; hd.appendChild(cl);
         bx.appendChild(hd);
-        bx.appendChild(el('div', 'font-size:13px;color:#64748b;margin:2px 0 6px;', [s.grade, s.teacher ? s.teacher + ' 선생님' : ''].filter(Boolean).join(' · ')));
+        var sub = el('div', 'font-size:13px;color:#64748b;margin:2px 0 6px;');
+        if (s.grade) sub.appendChild(document.createTextNode(s.grade));
+        if (s.grade && s.teacher && !C.blankName(s.teacher)) sub.appendChild(document.createTextNode(' · '));
+        if (s.teacher && !C.blankName(s.teacher)) sub.appendChild(C.nameEl(s.teacher));
+        bx.appendChild(sub);
         var ph = s.gphone || s.phone; if (ph) { var pr = el('div', 'margin-bottom:6px;'); pr.appendChild(telLinks(ph)); bx.appendChild(pr); }
         var rw = recWeeks().filter(function (k) { return !away(id, k); }), yr = cm.getFullYear();
         var py = rw.filter(function (k) { return k.slice(0, 4) === String(yr); }), pp = py.filter(function (k) { return att[k][id]; }).length;
@@ -411,7 +424,11 @@
         ab.forEach(function (x) {
           var s = stu[x.id], c = el('div', 'padding:8px 10px;background:#fff7ed;border:1px solid #fdba74;border-radius:8px;font-size:13px;');
           c.appendChild(el('b', '', s.name)); c.appendChild(el('span', 'color:#c2410c;margin-left:6px;', x.n + '주 연속 결석'));
-          c.appendChild(el('div', 'color:#64748b;', [s.grade, s.teacher ? s.teacher + ' 선생님' : ''].filter(Boolean).join(' · ')));
+          var sub = el('div', 'color:#64748b;');
+          if (s.grade) sub.appendChild(document.createTextNode(s.grade));
+          if (s.grade && s.teacher && !C.blankName(s.teacher)) sub.appendChild(document.createTextNode(' · '));
+          if (s.teacher && !C.blankName(s.teacher)) sub.appendChild(C.nameEl(s.teacher));
+          c.appendChild(sub);
           var ph = s.gphone || s.phone;
           if (ph) { var pr = el('div'); pr.appendChild(telLinks(ph)); c.appendChild(pr); }
           og.appendChild(c);
@@ -531,7 +548,15 @@
         t.appendChild(hr);
         var colSum = {}, grand = 0, ncol = cats.length + 3;
         groups(ids).forEach(function (grp) {
-          var gr = el('tr', '', undefined, 'grp'), gtd = el('td', '', grp.g + tHead(grp.ids) + ' (' + grp.ids.length + '명)'); gtd.colSpan = ncol; gr.appendChild(gtd); t.appendChild(gr);
+          var gr = el('tr', '', undefined, 'grp'), gtd = el('td');
+          gtd.appendChild(document.createTextNode(grp.g));
+          var gtn = tHead(grp.ids);
+          if (gtn.length) {
+            gtd.appendChild(document.createTextNode(' · '));
+            gtn.forEach(function (nm, i) { if (i) gtd.appendChild(document.createTextNode(', ')); gtd.appendChild(C.nameEl(nm)); });
+          }
+          gtd.appendChild(document.createTextNode(' (' + grp.ids.length + '명)'));
+          gtd.colSpan = ncol; gr.appendChild(gtd); t.appendChild(gr);
           grp.ids.forEach(function (id) {
             var r = el('tr'), sum = 0;
             var nm = el('td', '', stu[id].name, 'nm'); nm.title = stu[id].name; r.appendChild(nm);

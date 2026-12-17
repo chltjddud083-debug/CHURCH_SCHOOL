@@ -60,7 +60,59 @@
     cb0.onclick = function () { showCal = !showCal; cb0.textContent = showCal ? '📆 달력 숨기기' : '📆 달력 보기'; render(); };
     bar.appendChild(cb0);
     body.appendChild(formBox); body.appendChild(calBox); body.appendChild(list);
+    var calIds = [];
+    /* 달력에서 날짜 칸·잘린 행사 칩을 누르면 그 날 행사 전체 내용을 팝업으로 보여 준다 (이동하기 → 아래 카드로 스크롤) */
+    function openDay(k, focusId) {
+      var dayIds = calIds.filter(function (id) {
+        var e = data[id]; if (!e) return false;
+        var st = e.start || '', en = endOf(e);
+        return st && st <= k && k <= en;
+      });
+      if (focusId && dayIds.indexOf(focusId) >= 0) dayIds = [focusId].concat(dayIds.filter(function (x) { return x !== focusId; }));
+      if (!dayIds.length) return;
+      var ov = el('div', '', undefined, 'ch-ev-sheet');
+      var bx = el('div', '', undefined, 'ch-ev-sheet-bx');
+      ov.appendChild(bx); document.body.appendChild(ov);
+      ov.onclick = function (ev) { if (ev.target === ov) ov.remove(); };
+      var hd = el('div', 'display:flex;align-items:center;gap:8px;margin-bottom:4px;');
+      hd.appendChild(el('b', 'flex:1;font-size:16px;', '📅 ' + nice(k) + ' 행사' + (dayIds.length > 1 ? ' ' + dayIds.length + '건' : '')));
+      var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { ov.remove(); };
+      hd.appendChild(cl); bx.appendChild(hd);
+      dayIds.forEach(function (id) {
+        var e = data[id], kd = evKind(e), kc = EVCLR[kd], en = endOf(e);
+        var box = el('div', 'border-left-color:' + kc.line + ';background:' + kc.chip + ';', undefined, 'ch-ev-sheet-ev');
+        var tr = el('div', 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;');
+        tr.appendChild(el('span', '', e.title || '(제목 없음)', 'ch-ev-sheet-t'));
+        tr.appendChild(el('span', '', kc.label, 'ch-dep-badge ch-ev-badge ev-' + kd));
+        if (en && en < fmt(new Date())) tr.appendChild(el('span', 'font-size:11px;padding:1px 7px;border-radius:10px;background:#e2e8f0;color:#475569;', '지난 행사'));
+        box.appendChild(tr);
+        if (e.start) box.appendChild(el('div', '', '📅 ' + nice(e.start) + (e.end && e.end !== e.start ? ' ~ ' + nice(e.end) + ' (' + (Math.round((parse(e.end) - parse(e.start)) / 86400000) + 1) + '일간)' : ''), 'ch-ev-sheet-line'));
+        if (e.place) box.appendChild(el('div', '', '📍 ' + e.place, 'ch-ev-sheet-line'));
+        if (e.owner) {
+          var ow = el('div', '', undefined, 'ch-ev-sheet-line');
+          ow.appendChild(document.createTextNode('👤 ')); ow.appendChild(C.nameEl(e.owner)); box.appendChild(ow);
+        }
+        if (e.note) box.appendChild(el('div', '', e.note, 'ch-ev-sheet-note'));
+        var acts = el('div', '', undefined, 'ch-ev-sheet-acts');
+        var go = el('button', '', '이동하기 ↓', 'ch-btn sm primary'); go.type = 'button';
+        go.onclick = function () { ov.remove(); goToCard(id); };
+        acts.appendChild(go); box.appendChild(acts);
+        bx.appendChild(box);
+      });
+    }
+    /* 아래 등록된 행사 카드로 부드럽게 이동 + 잠깐 강조. 검색어 때문에 안 보이면 검색을 풀어서 찾는다 */
+    function goToCard(id) {
+      var card = document.getElementById('ev-card-' + id);
+      if (!card && search.value.trim()) { search.value = ''; render(); card = document.getElementById('ev-card-' + id); }
+      if (!card) return;
+      if (card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.classList.remove('ch-ev-flash');
+      void card.offsetWidth;
+      card.classList.add('ch-ev-flash');
+      setTimeout(function () { card.classList.remove('ch-ev-flash'); }, 1900);
+    }
     function drawCal(ids) {
+      calIds = ids || [];
       calBox.textContent = '';
       if (!showCal) return;
       var box = el('div', 'background:var(--d-tint,#f8fbff);border:1px solid var(--d-edge,#bfdbfe);border-radius:12px;padding:10px;margin-bottom:12px;');
@@ -76,7 +128,8 @@
       for (var i = 0; i < first.getDay(); i++) g.appendChild(el('div'));
       for (var day = 1; day <= last.getDate(); day++) {
         var k = fmt(new Date(cm.getFullYear(), cm.getMonth(), day));
-        var cell = el('div', 'min-height:62px;background:#fff;border:1px solid ' + (k === today ? '#2563eb' : '#e2e8f0') + ';border-radius:6px;padding:2px 3px;overflow:hidden;');
+        var cell = el('div', 'min-height:62px;background:#fff;border:1px solid ' + (k === today ? '#2563eb' : '#e2e8f0') + ';border-radius:6px;padding:2px 3px;overflow:hidden;', undefined, 'ch-ev-cell');
+        var cellN = 0;
         cell.appendChild(el('div', 'font-size:11px;color:#64748b;' + (k === today ? 'font-weight:800;color:#2563eb;' : ''), String(day)));
         ids.forEach(function (id) {
           var e = data[id], st = e.start || '', en = endOf(e);
@@ -84,9 +137,11 @@
             var kd = evKind(e), kc = EVCLR[kd];
             var ch = el('div', 'font-size:10px;line-height:1.3;margin-top:1px;padding:1px 4px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;border-left:3px solid ' + (en < today ? '#94a3b8' : kc.line) + ';background:' + (en < today ? '#e2e8f0;color:#475569' : kc.chip + ';color:' + kc.chipInk) + ';', e.title || '', 'ch-ev-chip ev-' + kd);
             ch.title = (kc.label + ' · ' + (e.title || ''));
-            cell.appendChild(ch);
+            ch.onclick = (function (dayKey, eid) { return function (ev) { ev.stopPropagation(); openDay(dayKey, eid); }; })(k, id);
+            cell.appendChild(ch); cellN++;
           }
         });
+        if (cellN) cell.onclick = (function (dayKey) { return function () { openDay(dayKey); }; })(k);
         g.appendChild(cell);
       }
       box.appendChild(g); calBox.appendChild(box);
@@ -101,6 +156,7 @@
       var kind = evKind(e), K = EVCLR[kind], both = kind === 'common';
       var css = 'background:' + (past ? '#f1f5f9' : '#ffffff') + ';border-color:' + (past ? '#cbd5e1' : K.edge) + ';border-left-color:' + K.line + ';' + (past ? 'opacity:.88;' : '');
       var item = el('div', css, undefined, 'ch-item ch-ev-item ev-' + kind + (past ? ' is-past' : ''));
+      item.id = 'ev-card-' + id; item.dataset.eventId = id;
       var head = el('div', 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;');
       head.appendChild(el('b', 'font-size:16px;', e.title || '(제목 없음)'));
       head.appendChild(el('span', '', both ? '공통' : (kind === 'kinder' ? '🐣 유치부' : '🎒 초등부'), 'ch-dep-badge ch-ev-badge ev-' + kind));
@@ -112,7 +168,7 @@
       item.appendChild(head);
       if (e.start) item.appendChild(el('div', 'margin-top:4px;font-weight:600;color:#1e293b;', '📅 ' + nice(e.start) + (e.end && e.end !== e.start ? ' ~ ' + nice(e.end) + ' (' + (Math.round((parse(e.end) - parse(e.start)) / 86400000) + 1) + '일간)' : '')));
       if (e.place) item.appendChild(el('div', 'margin-top:2px;', '📍 ' + e.place));
-      if (e.owner) item.appendChild(el('div', 'margin-top:2px;', '👤 ' + e.owner));
+      if (e.owner) { var ow = el('div', 'margin-top:2px;'); ow.appendChild(document.createTextNode('👤 ')); ow.appendChild(C.nameEl(e.owner)); item.appendChild(ow); }
       if (e.note) item.appendChild(el('div', 'margin-top:4px;white-space:pre-wrap;color:#475569;', e.note));
       var cl = (e.checklist || []).filter(Boolean);
       if (cl.length) {
@@ -227,7 +283,11 @@
             sub.sort(function (a, b) { return String(a.t.grade || '').localeCompare(String(b.t.grade || ''), 'ko', { numeric: true }) || String(a.t.name).localeCompare(String(b.t.name), 'ko'); }).forEach(function (x) {
               var on = !!cur[x.key];
               var c = el('div', 'padding:7px 6px;border-radius:8px;border:2px solid ' + (on ? '#16a34a' : '#e2e8f0') + ';background:' + (on ? '#f0fdf4' : '#fff') + ';font-weight:700;font-size:14px;cursor:' + (canEdit ? 'pointer' : 'default') + ';');
-              c.appendChild(el('div', 'display:flex;align-items:center;gap:4px;flex-wrap:wrap;', (on ? '✅ ' : '⬜ ') + x.t.name)).appendChild(el('span', '', NAMES[x.d] || '', 'ch-dep-badge ' + (x.d === 'elem' ? 'elem' : 'kinder')));
+              var nc = el('div', 'display:flex;align-items:center;gap:4px;flex-wrap:wrap;');
+              nc.appendChild(document.createTextNode(on ? '✅ ' : '⬜ '));
+              nc.appendChild(C.nameEl(x.t.name));
+              nc.appendChild(el('span', '', NAMES[x.d] || '', 'ch-dep-badge ' + (x.d === 'elem' ? 'elem' : 'kinder')));
+              c.appendChild(nc);
               if (x.t.grade) c.appendChild(el('div', 'font-size:11.5px;color:#64748b;font-weight:500;', x.t.grade));
               c.onclick = function () { save(x.key, !on); paint(); };
               tg.appendChild(c);
@@ -240,9 +300,13 @@
           var groups = {};
           list.forEach(function (x) { var g = (ds.length > 1 ? NAMES[x.d] + ' ' : '') + (x.s.grade || '학년 미지정'); (groups[g] = groups[g] || []).push(x); });
           Object.keys(groups).sort(function (a, b) { return a.localeCompare(b, 'ko', { numeric: true }); }).forEach(function (g) {
-            var tn = {}; groups[g].forEach(function (x) { if (x.s.teacher) tn[x.s.teacher] = 1; });
+            var tn = {}; groups[g].forEach(function (x) { if (x.s.teacher && !C.blankName(x.s.teacher)) tn[x.s.teacher] = 1; });
             var tk = Object.keys(tn);
-            bx.appendChild(el('div', 'margin:8px 0 4px;padding:3px 10px;background:#e0e7ff;color:#3730a3;font-weight:700;border-radius:8px;font-size:13px;', '🏫 ' + g + (tk.length ? ' · ' + tk.join(', ') + ' 선생님' : '') + ' (' + groups[g].length + '명)'));
+            var gh = el('div', 'margin:8px 0 4px;padding:3px 10px;background:#e0e7ff;color:#3730a3;font-weight:700;border-radius:8px;font-size:13px;');
+            gh.appendChild(document.createTextNode('🏫 ' + g));
+            if (tk.length) { gh.appendChild(document.createTextNode(' · ')); tk.forEach(function (nm, i) { if (i) gh.appendChild(document.createTextNode(', ')); gh.appendChild(C.nameEl(nm)); }); }
+            gh.appendChild(document.createTextNode(' (' + groups[g].length + '명)'));
+            bx.appendChild(gh);
             var gr = el('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;');
             groups[g].sort(function (a, b) { return String(a.s.name).localeCompare(String(b.s.name), 'ko'); }).forEach(function (x) {
               var on = !!cur[x.id];
