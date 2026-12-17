@@ -378,18 +378,18 @@
 /* 학생 명단 카드 (학생 명단 탭) */
 .ch-stu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 6px; align-items: start; }
 .ch-stu-card { padding: 8px 10px; }
-.ch-stu-nm { font-weight: 700; font-size: 16px; line-height: 1.25; }
-.ch-stu-meta { color: #475569; font-size: 12.5px; line-height: 1.35; }
-.ch-stu-note { white-space: pre-wrap; color: #64748b; font-size: 12.5px; line-height: 1.35; }
-.ch-stu-lta { color: #b45309; font-weight: 700; font-size: 12.5px; line-height: 1.35; }
+.ch-stu-nm { font-weight: 700; font-size: 17px; line-height: 1.25; }
+.ch-stu-meta { color: #475569; font-size: 13.5px; line-height: 1.35; }
+.ch-stu-note { white-space: pre-wrap; color: #64748b; font-size: 13.5px; line-height: 1.35; }
+.ch-stu-lta { color: #b45309; font-weight: 700; font-size: 13.5px; line-height: 1.35; }
 @media (max-width: 600px) {
   /* 학생 카드: 여백을 줄이고 수정·삭제·장기결석·달력 4버튼을 한 줄에 */
   .ch-stu-grid { gap: 4px; }
   .ch-stu-card { padding: 4px 8px 5px; border-radius: 8px; }
-  .ch-stu-nm { font-size: 14px; line-height: 1.25; }
-  .ch-stu-meta, .ch-stu-note, .ch-stu-lta { font-size: 11.5px; line-height: 1.3; }
+  .ch-stu-nm { font-size: 16px; line-height: 1.25; }
+  .ch-stu-meta, .ch-stu-note, .ch-stu-lta { font-size: 13px; line-height: 1.32; }
   .ch-wrap .ch-stu-acts { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin-top: 4px; }
-  .ch-wrap .ch-stu-acts .ch-btn { min-height: 28px; padding: 3px 1px; font-size: 11.5px; line-height: 1.15; border-radius: 6px; white-space: nowrap; overflow: hidden; }
+  .ch-wrap .ch-stu-acts .ch-btn { min-height: 28px; padding: 3px 1px; font-size: 12px; line-height: 1.15; border-radius: 6px; white-space: nowrap; overflow: hidden; }
 }
 /* 학생 명단 상단 버튼: 2열 + 긴 버튼은 한 줄 전체 */
 .ch-roster-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
@@ -402,7 +402,7 @@
 .ch-tal { border-collapse: collapse; width: 100%; font-size: 12.5px; }
 .ch-tal th { padding: 4px 3px; font-size: 12px; font-weight: 700; color: #1e3a8a; background: #eaf2ff; border-bottom: 1px solid #bfdbfe; white-space: nowrap; line-height: 1.15; text-align: center; }
 .ch-tal td { padding: 3px; border-bottom: 1px solid #e8eef7; text-align: center; font-size: 12.5px; }
-.ch-tal td.nm { width: 70px; max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; text-align: left; color: #1e293b; }
+.ch-tal td.nm { width: 70px; max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 13.5px; text-align: left; color: #1e293b; }
 .ch-tal th:first-child, .ch-tal td.nm, .ch-tal td.sf.stick { position: sticky; left: 0; z-index: 2; background: #fff; }
 .ch-tal th:first-child { background: #eaf2ff; }
 .ch-tal th:first-child, .ch-tal td.nm { box-shadow: 1px 0 0 #dbeafe; }
@@ -426,13 +426,13 @@
   .ch-tal .h-full { display: none; }
   .ch-tal .h-short { display: inline; }
   /* 비고 열은 확 줄이고(44px) 남는 폭은 달란트 항목 칸들이 똑같이 나눠 가진다 */
-  .ch-tal th.nmh { width: 40px; }
+  .ch-tal th.nmh { width: 52px; }
   .ch-tal th.cath { width: auto; }
   .ch-tal th.svh { width: 20px; }
   .ch-tal th.nth { width: 44px; }
   /* 위아래 여백은 없애고 버튼이 칸 높이를 꽉 채운다 (손가락 터치용) */
   .ch-tal td { padding: 0 1px; font-size: 11px; }
-  .ch-tal td.nm { width: auto; max-width: none; font-size: 11px; padding-left: 2px; }
+  .ch-tal td.nm { width: auto; max-width: none; font-size: 12.5px; letter-spacing: -0.2px; padding-left: 2px; }
   .ch-tal td.c { width: auto; }
   .ch-tal td.sv { width: auto; font-size: 11px; }
   .ch-tal td.ntc { width: auto; }
@@ -470,7 +470,7 @@
   .ch-evbar > .ch-btn:only-of-type { grid-column: 1 / -1; }
 }
 @media (max-width: 420px) {
-  .ch-tal th.nmh { width: 38px; }
+  .ch-tal th.nmh { width: 50px; }
   .ch-tal th.svh { width: 18px; }
   .ch-tal th.nth { width: 40px; }
 }
@@ -488,8 +488,8 @@
 .ch-rk-rank { flex: 0 0 auto; width: 32px; text-align: center; font-weight: 800; font-size: 14px; color: #b45309; }
 .ch-rk-rank.low { color: #64748b; font-size: 12.5px; }
 .ch-rk-nm { flex: 1 1 auto; min-width: 0; }
-.ch-rk-name { font-weight: 700; font-size: 14px; color: #1e293b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ch-rk-sub { font-size: 11.5px; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-rk-name { font-weight: 700; font-size: 15px; color: #1e293b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-rk-sub { font-size: 12.5px; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch-rk-tot { flex: 0 0 auto; font-weight: 800; font-size: 15px; color: #b45309; white-space: nowrap; }
 .ch-rk-go { flex: 0 0 auto; color: #94a3b8; font-size: 16px; line-height: 1; }
 @media (min-width: 601px) {
@@ -504,8 +504,8 @@
   .ch-rk-row { padding: 7px 2px; gap: 4px; }
   .ch-rk-rank { width: 26px; font-size: 12.5px; }
   .ch-rk-rank.low { font-size: 11.5px; }
-  .ch-rk-name { font-size: 13.5px; }
-  .ch-rk-sub { font-size: 11px; }
+  .ch-rk-name { font-size: 15px; }
+  .ch-rk-sub { font-size: 12px; }
   .ch-rk-tot { font-size: 14px; }
   .ch-rk-sorts .ch-btn { min-height: 32px; font-size: 12px; }
 }
@@ -767,4 +767,5 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   .ch-tal-hd .ch-btn { min-height: 28px; padding: 0 6px; font-size: 12px; }
   .ch-tal-hd select.ch-input { height: 28px; font-size: 12px; padding: 0 1px; }
 }
-.ch-tal td.nm .tal-ico { margin-left: 2px; font-size: 10px; opacity: .8; }
+.ch-tal td.nm .tal-ico { margin-left: 1px; font-size: 10px; opacity: .8; }
+@media (max-width: 480px) { .ch-tal td.nm .tal-ico { margin-left: 0; font-size: 8px; } }
