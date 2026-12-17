@@ -10,7 +10,7 @@
     body.appendChild(el('div', 'font-weight:700;color:#334155;margin-bottom:6px;', '회원 목록 및 권한 부여'));
     body.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:10px;', '수정 권한을 주일 교회학교 / 행사관리 / 학생관리 / 교사 출석체크 / 교회학교 회계(부서별) 5가지로 나눠 지정합니다. 기능 권한이 "보기만"이면 열람만 가능합니다. 회계는 "접근 불가"면 들어갈 수 없고, "보기"는 열람만, "수정 가능"은 수정까지 가능합니다. 변경은 즉시 저장됩니다.'));
     body.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:10px;', '부서(유치부·초등부)를 바꾸면 그 회원의 다음 화면부터 바뀐 부서 기준으로 열리고, 부서별 공지는 바뀐 부서 것만 보입니다.'));
-    body.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:10px;', '달란트 학년: 학생관리 「달란트 지급」을 그 학년 학생까지 수정할 수 있게 합니다. (담당 교사로 이름이 적힌 학생은 학년과 상관없이 수정 가능 · 비우면 권한 없음)'));
+    body.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:10px;', '달란트 학년: 학생관리 「달란트 지급」을 그 학년 학생까지 수정할 수 있게 합니다. (담당 교사로 이름이 적힌 학생은 학년과 상관없이 수정 가능 · 비우면 권한 없음 · 관리자도 학년을 지정해야 수정할 수 있음)'));
     var bk = el('div', 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;');
     var bb = el('button', '', '💾 전체 데이터 백업 다운로드', 'ch-btn primary'); bb.type = 'button';
     var bs = el('span', 'font-size:12.5px;color:#64748b;', '모든 데이터를 JSON 파일 하나로 저장합니다 (비밀번호 정보 제외, 회계 사진 제외).');
@@ -112,7 +112,7 @@
       ov.appendChild(bx);
       bx.appendChild(el('div', 'font-weight:800;font-size:16px;color:#1e293b;margin-bottom:2px;', name + ' · 달란트 관리 학년'));
       bx.appendChild(el('div', 'font-size:12px;color:#64748b;line-height:1.45;margin-bottom:8px;white-space:pre-line;',
-        '체크한 학년 학생은 이 교사가 달란트를 지급·수정할 수 있습니다.\n담당 교사로 이름이 적힌 학생은 학년과 상관없이 항상 수정할 수 있습니다.'));
+        '체크한 학년 학생은 이 교사가 달란트를 지급·수정할 수 있습니다.\n담당 교사로 이름이 적힌 학생은 학년과 상관없이 항상 수정할 수 있습니다.\n관리자도 여기서 학년을 지정해야 달란트를 수정할 수 있습니다.'));
       var boxes = [], one = [];
       function row(label, key) {
         var lab = el('label', 'display:flex;align-items:center;gap:8px;padding:7px 8px;border:1px solid #e2e8f0;border-radius:9px;margin-bottom:5px;cursor:pointer;font-size:14px;color:#1e293b;');

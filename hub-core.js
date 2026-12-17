@@ -15,12 +15,24 @@
 
   C.ukey = function (n) { return 'u_' + sha256('user:' + String(n).trim().toLowerCase()).slice(0, 20); };
   C.newSalt = function () { return Math.random().toString(36).slice(2) + Date.now().toString(36); };
+  /* body 가 undefined 면 본문 없이 보낸다. null 은 '값을 지운다'는 뜻이므로 반드시 JSON 'null' 로 보내야 한다
+     (본문 없이 보내면 파이어베이스가 400 "No data supplied." 로 거절한다) */
   C.api = function (path, method, body) {
+    var hasBody = body !== undefined;
     return fetch(C.FB + '/church_users' + path + '.json' + (method === 'GET' ? '?_=' + Date.now() : ''), {
       method: method, cache: 'no-store',
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined
-    }).then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); return r.json(); });
+      headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
+      body: hasBody ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      if (!r.ok) {
+        return r.text().then(function (t) {
+          var msg = '';
+          try { var j = JSON.parse(t); msg = (j && j.error) || ''; } catch (e) {}
+          throw new Error('서버 오류 (' + r.status + ')' + (msg ? ' — ' + msg : ''));
+        }, function () { throw new Error('서버 오류 (' + r.status + ')'); });
+      }
+      return r.json();
+    });
   };
   C.el = function (tag, css, text, cls) {
     var e = document.createElement(tag);
