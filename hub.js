@@ -12,6 +12,8 @@
     var isAdminUser = !!(u && C.cls && C.cls.canAdmin(u));
     var tab = sessionStorage.getItem(C.HUB_TAB_KEY) || 'home';
     if (tab === 'members' && !isAdminUser) tab = 'home';
+    /* 교사 매뉴얼 탭 권한이 '없음'으로 바뀐 회원은 매뉴얼 화면 대신 부서 선택으로 돌려보낸다 */
+    if (tab === 'manual' && C.featView && !C.featView(u, 'manual')) tab = 'home';
     /* 딥링크로 들어온 화면을 벗어나면(다른 탭·메뉴로 이동) 부서 고정을 풀어 준다 */
     var dap = C.deeplinkApplied ? C.deeplinkApplied() : null;
     if (dap && dap.tab !== tab && C.clearDeeplinkApplied) C.clearDeeplinkApplied();
@@ -104,10 +106,10 @@
       var back = el('button', '', '← 돌아가기', 'ch-btn sm'); back.type = 'button';
       back.onclick = goBack;
       wrap.appendChild(back);
-      /* 관리자 탭: 역할·권한 / 반 관리 (가입 승인은 권한 화면 안) */
+      /* 관리자 탭: 권한 · 반 관리 · 기본 목록 · 백업 (가입 승인은 권한 화면 안) */
       var atab = sessionStorage.getItem('church_admin_tab') || 'perm';
       var seg = el('div', '', undefined, 'ch-admintabs');
-      [['perm', '👑 권한'], ['cls', '🏫 반 관리'], ['bak', '💾 백업']].forEach(function (t) {
+      [['perm', '👑 권한'], ['cls', '🏫 반 관리'], ['mst', '📚 기본 목록 관리'], ['bak', '💾 백업']].forEach(function (t) {
         var b = el('button', '', t[1], 'ch-btn sm' + (atab === t[0] ? ' primary' : '')); b.type = 'button';
         b.onclick = function () { sessionStorage.setItem('church_admin_tab', t[0]); hubView(); };
         seg.appendChild(b);
@@ -115,6 +117,7 @@
       wrap.appendChild(seg);
       var mc = el('div', 'margin-top:10px;', undefined, 'ch-card');
       if (atab === 'cls' && C.classesView) C.classesView(mc, u);
+      else if (atab === 'mst' && C.mastersAdminView) C.mastersAdminView(mc, u);
       else if (atab === 'bak' && C.backupSection) C.backupSection(mc);
       else C.membersView(mc, u);
       wrap.appendChild(mc);
@@ -140,8 +143,8 @@
       var SUB = { sunday: '이번 주 공과 · 찬율 · 암송 · 담당자', event: '행사 일정 · 준비물 체크', student: '출석 · 달란트 · 생일 · 결석', teacher: '주일·수요 출석 · 교사 현황', manual: '운영 기준 · 교사 안내', acct: '지출 · 수입 · 영수증' };
       var bar = el('div', '', undefined, 'ch-menu');
       TABS.forEach(function (t) {
-        /* 교사 매뉴얼은 로그인·탭별 권한과 상관없이 누구나 볼 수 있다 (수정만 관리자·부관리자) */
-        var locked = (t[0] === 'acct' && C.perm(u, '유초등부') === 'none') || (t[0] !== 'acct' && t[0] !== 'manual' && C.featView && !C.featView(u, t[0]));
+        /* 교사 매뉴얼도 탭별 권한(featView 'manual')을 따른다 — 권한을 따로 정하지 않은 회원은 열람 가능 */
+        var locked = t[0] === 'acct' ? (C.perm(u, '유초등부') === 'none') : !!(C.featView && !C.featView(u, t[0]));
         var b = el('button', '', undefined, 'ch-menu-item ' + t[0] + (locked ? ' locked' : '')); b.type = 'button';
         b.appendChild(el('span', '', t[1], 'ic'));
         var tx = el('span', '', undefined, 'tx');
@@ -171,7 +174,8 @@
         var tdl = C.deeplinkApplied ? C.deeplinkApplied('teacher') : null;
         C.teachersView(body, u, tdl && tdl.div ? tdl.div : '');
       } else if (tab === 'manual' && C.manualView) {
-        C.manualView(body, u);
+        if (C.featView && !C.featView(u, 'manual')) body.appendChild(el('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 교사 매뉴얼 열람 권한이 없습니다. 관리자에게 요청하세요.'));
+        else C.manualView(body, u);
       } else {
         C.moduleView(body, tab, u);
       }

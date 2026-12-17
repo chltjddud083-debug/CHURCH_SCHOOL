@@ -63,7 +63,19 @@
         if (!best || k.length > tidy(best[3]).length) best = e;
       }
     }
-    return best;
+    if (best) return best;
+    /* 관리자 기본 목록(church_masters)에서 제목을 고친 곡: 바뀐 제목으로도 악보를 찾는다 */
+    if (C.masters && C.masters.hymns) {
+      var mh = C.masters.hymns();
+      for (i = 0; i < mh.length; i++) {
+        var mt = tidy(mh[i][1]);
+        if (mt && (mt === t || mt.indexOf(t) >= 0 || t.indexOf(mt) >= 0)) {
+          var me = byNo(parseFloat(mh[i][0]));
+          if (me) return me;
+        }
+      }
+    }
+    return null;
   }
   C.scores = { data: DATA, find: find, noOf: noOf, tidy: tidy };
 

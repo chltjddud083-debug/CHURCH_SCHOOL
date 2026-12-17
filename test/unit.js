@@ -550,7 +550,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     await tick(120);
     const km = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('김지훈') >= 0);
     const rows = Array.from(km.querySelectorAll('.ch-permrow'));
-    ok('3단권한: 탭 6줄(주일·행사·학생·교사출석·회계유초·회계중고)', rows.length === 6, rows.map((r) => txt(r.querySelector('.ch-permtab'))));
+    ok('3단권한: 탭 7줄(주일·행사·학생·교사출석·교사 매뉴얼·회계유초·회계중고)', rows.length === 7 && rows.some((r) => txt(r.querySelector('.ch-permtab')) === '교사 매뉴얼'), rows.map((r) => txt(r.querySelector('.ch-permtab'))));
     ok('3단권한: 줄마다 접근불가·보기·수정 3버튼', rows.every((r) => Array.from(r.querySelectorAll('button')).map(txt).join(',') === '접근불가,보기,수정'), rows[0] ? Array.from(rows[0].querySelectorAll('button')).map(txt) : null);
     /* 다시 그려지므로 카드·줄을 매번 새로 찾는다 */
     const rowOf = (label) => {
@@ -1145,7 +1145,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     await tick(160);
     const card = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('김지훈') >= 0);
     const permBtns = Array.from(card.querySelectorAll('.ch-permbtn'));
-    ok('권한1218: 부관리자 본인 줄 탭 권한 18칸 활성', permBtns.length === 18 && permBtns.every((b) => !b.disabled), permBtns.length + ':' + permBtns.filter((b) => b.disabled).length);
+    ok('권한1218: 부관리자 본인 줄 탭 권한 21칸 활성', permBtns.length === 21 && permBtns.every((b) => !b.disabled), permBtns.length + ':' + permBtns.filter((b) => b.disabled).length);
     ok('권한1218: 부관리자 본인 줄에 달란트 학년 칩', !!Array.from(card.querySelectorAll('button')).find((b) => b.title === '모든 학년의 달란트를 지급·수정'), null);
     const scopeOn = Array.from(card.querySelectorAll('.ch-pchip')).filter((b) => ['전체', '내 반만', '없음'].indexOf(txt(b)) >= 0 && (b.title || '') === '');
     ok('권한1218: 관리자 줄에는 전체/내 반만/없음 토글이 없음', scopeOn.length === 0, scopeOn.map(txt));
@@ -1177,7 +1177,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     await tick(160);
     const card = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('최성영') >= 0);
     const permBtns = Array.from(card.querySelectorAll('.ch-permbtn'));
-    ok('권한1218: 오너 본인 줄 탭 권한 18칸 활성', permBtns.length === 18 && permBtns.every((b) => !b.disabled), permBtns.length + ':' + permBtns.filter((b) => b.disabled).length);
+    ok('권한1218: 오너 본인 줄 탭 권한 21칸 활성', permBtns.length === 21 && permBtns.every((b) => !b.disabled), permBtns.length + ':' + permBtns.filter((b) => b.disabled).length);
     ok('권한1218: 오너 본인 줄 담당 반 칩 활성', Array.from(card.querySelectorAll('button')).filter((b) => ['3학년', '5,6학년(남)'].indexOf(txt(b)) >= 0 && b.title.indexOf('달란트') < 0).every((b) => !b.disabled), null);
     ok('권한1218: 오너 역할 칩은 숨김(강등 불가)', Array.from(card.querySelectorAll('.ch-pchip')).filter((b) => !b.classList.contains('ch-permbtn') && ['부관리자', '교사', '보기'].indexOf(txt(b)) >= 0).every((b) => b.parentNode.style.display === 'none'), null);
     /* 달란트 학년 「전체」 저장 */
@@ -1198,9 +1198,9 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     await tick(160);
     const cardOf = (n) => Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf(n) >= 0);
     const ownerBtns = Array.from(cardOf('최성영').querySelectorAll('.ch-permbtn'));
-    ok('권한1218: 부관리자는 오너 줄 탭 권한 비활성', ownerBtns.length === 18 && ownerBtns.every((b) => b.disabled), ownerBtns.filter((b) => !b.disabled).length);
+    ok('권한1218: 부관리자는 오너 줄 탭 권한 비활성', ownerBtns.length === 21 && ownerBtns.every((b) => b.disabled), ownerBtns.filter((b) => !b.disabled).length);
     const sub2Btns = Array.from(cardOf('박부관').querySelectorAll('.ch-permbtn'));
-    ok('권한1218: 부관리자는 다른 부관리자 줄도 비활성', sub2Btns.length === 18 && sub2Btns.every((b) => b.disabled), sub2Btns.filter((b) => !b.disabled).length);
+    ok('권한1218: 부관리자는 다른 부관리자 줄도 비활성', sub2Btns.length === 21 && sub2Btns.every((b) => b.disabled), sub2Btns.filter((b) => !b.disabled).length);
     /* 오너는 부관리자 줄 탭 권한을 정할 수 있다 */
     const w2 = makeDom({ db });
     const b2 = w2.document.createElement('div'); w2.document.body.appendChild(b2);
@@ -1208,7 +1208,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     await tick(160);
     const subCard = Array.from(b2.querySelectorAll('.ch-mcard')).find((c) => txt(c) === '' ? false : txt(c).indexOf('박부관') >= 0);
     const subBtns = Array.from(subCard.querySelectorAll('.ch-permbtn'));
-    ok('권한1218: 오너는 부관리자 줄 탭 권한을 정할 수 있다', subBtns.length === 18 && subBtns.every((b) => !b.disabled), subBtns.filter((b) => b.disabled).length);
+    ok('권한1218: 오너는 부관리자 줄 탭 권한을 정할 수 있다', subBtns.length === 21 && subBtns.every((b) => !b.disabled), subBtns.filter((b) => b.disabled).length);
   }
   {
     /* 11-8) featEdit/featView: 관리자는 기본 전체 수정, 스스로 정한 탭 설정은 그대로 따른다 */
@@ -1593,7 +1593,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const sub = { key: 'u_sub', name: '김로운', role: 'subadmin', dept: '유치부' };
     const teacher = { key: 'u_t', name: '박교사', role: 'teacher', dept: '초등부' };
     ok('매뉴얼: 수정 권한은 관리자·부관리자만', w.CH.canEditManual(admin) === true && w.CH.canEditManual(sub) === true && w.CH.canEditManual(teacher) === false && w.CH.canEditManual(null) === false, null);
-    ok('매뉴얼: C.FEATS 에 넣어 탭별 권한과 충돌하지 않게 함(항상 열람)', w.CH.FEATS.every((f) => f[0] !== 'manual') && w.CH.featView(teacher, 'manual') === true, null);
+    ok('매뉴얼: C.FEATS 에 교사 매뉴얼이 있고 기존 교사는 열람(view) 기본', w.CH.FEATS.some((f) => f[0] === 'manual' && f[1] === '교사 매뉴얼') && w.CH.featView(teacher, 'manual') === true && w.CH.featEdit(teacher, 'manual') === false, null);
     const bodyA = w.document.createElement('div'); w.document.body.appendChild(bodyA);
     w.CH.manualView(bodyA, admin);
     await tick(120);
@@ -1697,6 +1697,407 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('암송 연동(공과표): 공과 주제를 바꾸면 그 줄 암송이 자동 갱신, 직접 고친 줄은 유지', autoOk && vInp.value === '표에서 직접 쓴 암송', [autoOk, vInp.value]);
     }
     w.CH.ac.close();
+  }
+
+
+  /* --- 14-1) 유치부 1~52과 주암송 기본값 · 1년 주기 · 공과 변경 연동 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    ['grid.js', 'scores-data.js', 'masters-data.js', 'masters-admin.js', 'scores.js', 'autocomplete.js', 'weekly.js'].forEach((f) => w.eval(read(f)));
+    await tick(40);
+    const C = w.CH;
+    ok('유치부 암송: 52과 모두 말씀과 (책 장:절)이 있다', Array.isArray(C.VERSES_KINDER) && C.VERSES_KINDER.length === 52 && C.VERSES_KINDER.every((v) => /\([가-힣]+ \d+:\d+/.test(v)), C.VERSES_KINDER && C.VERSES_KINDER.length);
+    const l1 = C.lessonFor('2027-01-03', 'kinder');
+    ok('유치부 암송: 1과 친구야 안녕 — 친구는 사랑이 끊이지 아니하고 (잠 17:17)', !!l1 && l1.kinder === '1과 친구야 안녕' && l1.verse === '친구는 사랑이 끊이지 아니하고 (잠 17:17)', l1 && l1.verse);
+    const l9 = C.lessonFor('2027-02-28', 'kinder');
+    ok('유치부 암송: 9과 해와 달과 별을 만드신 하나님 — 창세기 1장 14절', !!l9 && l9.kinder === '9과 해와 달과 별을 만드신 하나님' && l9.verse === '하늘의 궁창에 광명이 있어 주야를 나뉘게 하라 (창 1:14)', l9 && [l9.kinder, l9.verse]);
+    const l52 = C.lessonFor('2027-12-26', 'kinder');
+    ok('유치부 암송: 52과 하나님 감사해요 — 너희는 감사하는 자가 되라 (골 3:15)', !!l52 && l52.kinder === '52과 하나님 감사해요' && l52.verse === '너희는 감사하는 자가 되라 (골 3:15)', l52 && [l52.kinder, l52.verse]);
+    ok('유치부 암송: 1년 주기 — 2026·2029·2030년 1과도 같은 말씀', ['2026-01-04', '2029-01-07', '2030-01-06'].every((d) => { const l = C.lessonFor(d, 'kinder'); return !!l && l.kinder === '1과 친구야 안녕' && l.verse === l1.verse; }), null);
+    ok('초등부 암송: div 생략 시 기존 초등부 주암송 그대로', C.lessonFor('2027-01-03').verse.indexOf('오직 심령으로 새롭게 되어') === 0 && C.lessonFor('2027-02-28').verse.indexOf('나의 인자는') >= 0, C.lessonFor('2027-01-03').verse.slice(0, 16));
+    ok('유치부 암송: 공과 제목으로 그 과 암송 찾기 (verseForTopic kinder, 모든 해)', C.verseForTopic('kinder', '9과 해와 달과 별을 만드신 하나님', 2027) === C.VERSES_KINDER[8] && C.verseForTopic('kinder', '해와 달과 별을 만드신 하나님', 2030) === C.VERSES_KINDER[8] && C.verseForTopic('kinder', '1과 친구야 안녕', 2029) === C.VERSES_KINDER[0], C.verseForTopic('kinder', '9과 해와 달과 별을 만드신 하나님', 2027));
+    const km9 = C.lessonMaster().find((e) => e.div === 'kinder' && e.no === '9');
+    ok('유치부 암송: 공과 마스터(C.lessonMaster)의 유치부 항목에도 verse 가 붙는다', !!km9 && km9.verse === C.VERSES_KINDER[8] && C.lessonMaster().filter((e) => e.div === 'kinder' && e.verse).length === 52, km9 && km9.verse);
+
+    /* 유치부 주일 화면: 기본 암송 표시 + 수정 화면에서 과 변경 시 암송 연동 + 기본값 저장 안 함 */
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', perms: { elem: 'edit' }, dept: '유초등부' };
+    w.sessionStorage.setItem('church_deeplink_applied', JSON.stringify({ tab: 'sunday', div: 'kinder', date: '2027-02-28' }));
+    C.weeklyView(body, owner, 'kinder');
+    await tick(280);
+    ok('유치부 주일 화면: 9과 기본 주암송이 표시된다', txt(body).indexOf('9과 해와 달과 별을 만드신 하나님') >= 0 && txt(body).indexOf('하늘의 궁창에 광명이 있어 주야를 나뉘게 하라 (창 1:14)') >= 0, txt(body).slice(0, 100));
+    btn(body, '수정하기').click(); await tick(160);
+    const vbox = () => Array.from(body.querySelectorAll('.ch-wk')).find((b) => /^이번 주/.test(txt(b.querySelector('.ch-wk-t'))));
+    const vta = () => vbox().querySelector('textarea');
+    ok('유치부 주일 수정: 이번 주 암송 칸에 기본 말씀이 들어 있다', vta().value === C.VERSES_KINDER[8], vta().value.slice(0, 24));
+    const kTopic = body.querySelector('input[placeholder*="공과 제목"]');
+    kTopic.value = '10과 새를 만드신 하나님'; kTopic.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(60);
+    ok('유치부 주일 수정: 공과 주제를 바꾸면 유치부 주암송도 따라 바뀐다', vta().value === C.VERSES_KINDER[9] && C.VERSES_KINDER[9].indexOf('새가 날으라') >= 0, vta().value);
+    /* 공과표에서도 유치부 암송 열이 기본값을 갖고 과 변경에 따라온다 */
+    const kcur = body.querySelector('.ch-curform');
+    const kheads = Array.from(kcur.querySelectorAll('thead th')).map(txt);
+    const kIv = kheads.indexOf('암송 말씀');
+    const ktr = Array.from(kcur.querySelectorAll('tbody tr')).find((r) => r.children[0].firstChild.value === '2027-02-28');
+    ok('유치부 공과표: 암송 말씀 열에 기본 암송이 채워진다', !!ktr && kIv > 0 && ktr.children[kIv].firstChild.value === C.VERSES_KINDER[8], ktr && ktr.children[kIv] && ktr.children[kIv].firstChild.value);
+    btn(body, '수정완료').click(); await tick(320);
+    const krec = (w.__db.church_week_kinder || {})['2027-02-22'] || {};   /* 2027-02-28(일)의 월요일 = 2027-02-22 */
+    ok('유치부 주일 저장: 바꾼 공과 주제는 저장, 기본과 같은 주암송은 DB에 남기지 않는다', krec.topic === '10과 새를 만드신 하나님' && !krec.verseText && !krec.verse, krec);
+    w.CH.ac.close();
+  }
+
+  /* --- 14-2) church_masters 오버라이드 병합 · 관리자 기본 목록 수정/복원 --- */
+  {
+    const db = baseDb();
+    db.church_masters = {
+      hymns: { '130': { title: '우리 사랑을 나누어요', url: 'https://youtu.be/OVR130' } },
+      songs: { '2-11': { title: '내가 증거하노니(개정)', url: 'https://youtu.be/OVR211' } },
+      lessons: {
+        'kinder|9': { title: '해와 달과 별', verse: '하나님이 두 큰 광명을 만드사 (창 1:16)', teach: 'https://www.youtube.com/watch?v=OVRK9' },
+        'elem|2027|9': { verse: '개정된 9과 암송 (시 1:1)' }
+      }
+    };
+    const w = makeDom({ db });
+    ['grid.js', 'scores-data.js', 'masters-data.js', 'masters-admin.js', 'scores.js', 'autocomplete.js', 'weekly.js'].forEach((f) => w.eval(read(f)));
+    await tick(60);
+    const C = w.CH;
+    const h130 = C.hymnMaster.items().find((e) => e.kind === 'hymn' && e.no === '130');
+    ok('기본 목록 병합: 찬율 130 제목·유튜브 링크가 church_masters 값으로 덮인다', !!h130 && h130.title === '우리 사랑을 나누어요' && h130.url === 'https://youtu.be/OVR130' && C.hymnUrlFor('130장 우리 사랑을 나누어요') === 'https://youtu.be/OVR130', h130);
+    const s211 = C.songMaster.items().find((e) => e.code === '2-11');
+    ok('기본 목록 병합: 성경노래 2-11 제목·링크 수정분 반영', !!s211 && s211.title === '내가 증거하노니(개정)' && s211.url === 'https://youtu.be/OVR211' && C.songUrlFor('2-11') === 'https://youtu.be/OVR211', s211);
+    const km9 = C.lessonMaster().find((e) => e.div === 'kinder' && e.no === '9');
+    ok('기본 목록 병합: 유치부 9과 제목·암송·교사공과 링크', !!km9 && km9.bare === '해와 달과 별' && km9.title === '9과 해와 달과 별' && km9.verse === '하나님이 두 큰 광명을 만드사 (창 1:16)' && km9.teach === 'https://www.youtube.com/watch?v=OVRK9' && km9.modified === true, km9);
+    const lk9 = C.lessonFor('2027-02-28', 'kinder');
+    ok('기본 목록 병합: 주일 lessonFor 유치부 9과에도 반영', lk9.kinder === '9과 해와 달과 별' && lk9.verse === '하나님이 두 큰 광명을 만드사 (창 1:16)', [lk9.kinder, lk9.verse]);
+    const le9 = C.lessonFor('2027-02-28');
+    ok('기본 목록 병합: 초등 1과정 9과 암송만 바뀌고 2과정·다른 과는 그대로', le9.verse === '개정된 9과 암송 (시 1:1)' && C.lessonFor('2028-02-27').verse.indexOf('개정된') < 0 && C.lessonFor('2027-01-03').verse.indexOf('오직 심령으로') === 0, le9.verse);
+    ok('기본 목록 병합: 교사공과·암송 찾기(teachUrlForTitle·verseForTopic)에 반영', C.verseForTopic('kinder', '9과 해와 달과 별', 2027) === '하나님이 두 큰 광명을 만드사 (창 1:16)' && C.teachUrlForTitle('kinder', '9과 해와 달과 별', '9', 2027) === 'https://www.youtube.com/watch?v=OVRK9', null);
+    ok('기본 목록: 변경 이력 라벨 church_masters → 기본 목록', C.logLabel('church_masters/hymns/130').cat === '기본 목록', C.logLabel('church_masters/hymns/130'));
+    /* 유치부 주일 화면에도 제목·암송·교사공과 링크 아이콘 반영 */
+    const wb = w.document.createElement('div'); w.document.body.appendChild(wb);
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', perms: { elem: 'edit' }, dept: '유초등부' };
+    w.sessionStorage.setItem('church_deeplink_applied', JSON.stringify({ tab: 'sunday', div: 'kinder', date: '2027-02-28' }));
+    C.weeklyView(wb, owner, 'kinder'); await tick(280);
+    const wb1 = Array.from(wb.querySelectorAll('.ch-wk')).find((b) => /공과 주제/.test(txt(b.querySelector('.ch-wk-t'))));
+    ok('기본 목록 병합: 주일 화면 공과 제목·암송·교사공과 유튜브 아이콘에 수정분 반영', txt(wb).indexOf('9과 해와 달과 별') >= 0 && txt(wb).indexOf('하나님이 두 큰 광명을 만드사') >= 0 && wb1.querySelector('.ch-wk-h .ch-yt').getAttribute('href') === 'https://www.youtube.com/watch?v=OVRK9', wb1.querySelector('.ch-wk-h .ch-yt') && wb1.querySelector('.ch-wk-h .ch-yt').getAttribute('href'));
+
+    /* 관리자 기본 목록 화면 */
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    C.mastersAdminView(body, { key: 'u_t', name: '박교사', role: 'teacher', dept: '초등부' });
+    ok('기본 목록 관리: 관리자·부관리자가 아니면 막힘', txt(body).indexOf('관리자만') >= 0 && !body.querySelector('.ch-mst-item'), txt(body).slice(0, 30));
+    body.textContent = '';
+    C.mastersAdminView(body, owner); await tick(40);
+    ok('기본 목록 관리: 화면 열림 + 카테고리 탭 3개(찬율·성경노래·공과)', !!body.querySelector('.ch-mst') && body.querySelectorAll('.ch-mst-tab').length === 3, body.querySelectorAll('.ch-mst-tab').length);
+    const search = body.querySelector('.ch-mst-search');
+    const setQ = (q) => { search.value = q; search.dispatchEvent(new w.Event('input', { bubbles: true })); };
+    setQ('130'); await tick(20);
+    let it130 = body.querySelector('.ch-mst-item[data-kind="hymns"][data-key="130"]');
+    ok('기본 목록 관리: 검색 130 → 수정됨 표시·현재 값·복원 버튼 활성', !!it130 && it130.className.indexOf('mod') >= 0 && it130.querySelector('.ch-mst-title').value === '우리 사랑을 나누어요' && it130.querySelector('.ch-mst-restore').disabled === false, it130 && it130.className);
+    it130.querySelector('.ch-mst-title').value = '사랑을 나누어요(새)';
+    it130.querySelector('.ch-mst-url').value = 'https://youtu.be/NEW130';
+    it130.querySelector('.ch-mst-save').click(); await tick(160);
+    ok('기본 목록 관리: 찬율 130 수정 저장 → church_masters 저장 + 자동완성·주일 링크 즉시 반영', w.__db.church_masters.hymns['130'].title === '사랑을 나누어요(새)' && w.__db.church_masters.hymns['130'].url === 'https://youtu.be/NEW130' && C.hymnUrlFor('130') === 'https://youtu.be/NEW130' && C.hymnMaster.items().find((e) => e.no === '130').title === '사랑을 나누어요(새)', w.__db.church_masters.hymns['130']);
+    it130 = body.querySelector('.ch-mst-item[data-kind="hymns"][data-key="130"]');
+    it130.querySelector('.ch-mst-restore').click(); await tick(160);
+    ok('기본 목록 관리: 기본값 복원 → church_masters 에서 지워지고 코드 기본값(130장 아름다운 사랑을 나눠요)으로 돌아온다', !(w.__db.church_masters.hymns || {})['130'] && C.hymnMaster.items().find((e) => e.no === '130').title === '아름다운 사랑을 나눠요' && C.hymnUrlFor('130') === w.CH_MASTER_DATA.hymns.find((h) => h[0] === 130)[2], (w.__db.church_masters.hymns || {})['130']);
+    /* 성경노래: 검색 → 수정 → 복원 */
+    Array.from(body.querySelectorAll('.ch-mst-tab')).find((b) => b.getAttribute('data-cat') === 'songs').click(); await tick(20);
+    setQ('2-11'); await tick(20);
+    let itS = body.querySelector('.ch-mst-item[data-kind="songs"][data-key="2-11"]');
+    ok('기본 목록 관리: 성경노래 탭에서 2-11 찾고 수정분 표시', !!itS && itS.querySelector('.ch-mst-title').value === '내가 증거하노니(개정)', itS && itS.querySelector('.ch-mst-title').value);
+    itS.querySelector('.ch-mst-title').value = '내가 증거하노니 4';
+    itS.querySelector('.ch-mst-save').click(); await tick(160);
+    ok('기본 목록 관리: 성경노래 수정 저장', w.__db.church_masters.songs['2-11'].title === '내가 증거하노니 4' && C.songUrlFor('2-11') === 'https://youtu.be/OVR211', w.__db.church_masters.songs['2-11']);
+    // 새 성경노래 추가
+    setQ(''); await tick(20);
+    body.querySelector('.ch-mst-addbtn').click(); await tick(20);
+    body.querySelector('.ch-mst-addno').value = '4-1';
+    body.querySelector('.ch-mst-addtitle').value = '새 성경노래';
+    body.querySelector('.ch-mst-addurl').value = 'https://youtu.be/NEW401';
+    body.querySelector('.ch-mst-addsave').click(); await tick(160);
+    ok('기본 목록 관리: 성경노래 추가(4-1) → church_masters 저장 + 자동완성에 나온다', w.__db.church_masters.songs['4-1'] && w.__db.church_masters.songs['4-1'].title === '새 성경노래' && C.songMaster.items().some((e) => e.code === '4-1' && e.url === 'https://youtu.be/NEW401'), w.__db.church_masters.songs['4-1']);
+    itS = body.querySelector('.ch-mst-item[data-kind="songs"][data-key="4-1"]');
+    ok('기본 목록 관리: 추가된 항목은 "추가됨" 표시', !!itS && itS.className.indexOf('added') >= 0 && itS.querySelector('.ch-mst-flag').textContent === '추가됨', itS && itS.className);
+    /* 공과: 유치부 9과 수정분 확인 후 복원 */
+    Array.from(body.querySelectorAll('.ch-mst-tab')).find((b) => b.getAttribute('data-cat') === 'lessons').click(); await tick(20);
+    Array.from(body.querySelectorAll('.ch-mst-sub')).find((b) => b.getAttribute('data-sub') === 'kinder').click(); await tick(20);
+    setQ('해와 달'); await tick(20);
+    let itL = body.querySelector('.ch-mst-item[data-key="kinder|9"]');
+    ok('기본 목록 관리: 공과 탭 > 유치부 > 검색으로 9과를 찾아 제목·암송·교사공과 링크를 보여 준다', !!itL && itL.querySelector('.ch-mst-title').value === '해와 달과 별' && itL.querySelector('.ch-mst-verse').value === '하나님이 두 큰 광명을 만드사 (창 1:16)' && itL.querySelector('.ch-mst-teach').value === 'https://www.youtube.com/watch?v=OVRK9' && itL.querySelector('.ch-mst-restore').disabled === false, itL && itL.querySelector('.ch-mst-title').value);
+    itL.querySelector('.ch-mst-restore').click(); await tick(160);
+    ok('기본 목록 관리: 공과 9과 기본값 복원 → church_masters.lessons 에서 지워지고 기본 제목·암송·링크로 돌아옴', !(w.__db.church_masters.lessons || {})['kinder|9'] && C.lessonMaster().find((e) => e.div === 'kinder' && e.no === '9').title === '9과 해와 달과 별을 만드신 하나님' && C.lessonFor('2027-02-28', 'kinder').verse === C.VERSES_KINDER[8], C.lessonMaster().find((e) => e.div === 'kinder' && e.no === '9'));
+    /* 찬율 추가 → 복원(제거) */
+    Array.from(body.querySelectorAll('.ch-mst-tab')).find((b) => b.getAttribute('data-cat') === 'hymns').click(); await tick(20);
+    setQ(''); await tick(20);
+    body.querySelector('.ch-mst-addbtn').click(); await tick(20);
+    body.querySelector('.ch-mst-addno').value = '208';
+    body.querySelector('.ch-mst-addtitle').value = '새 찬양';
+    body.querySelector('.ch-mst-addurl').value = 'https://youtu.be/NEW208';
+    body.querySelector('.ch-mst-addsave').click(); await tick(160);
+    ok('기본 목록 관리: 찬율 추가(208장) → church_masters 저장 + 자동완성에 나온다', w.__db.church_masters.hymns['208'] && w.__db.church_masters.hymns['208'].title === '새 찬양' && C.hymnMaster.items().some((e) => e.kind === 'hymn' && e.no === '208' && e.url === 'https://youtu.be/NEW208'), w.__db.church_masters.hymns['208']);
+    const it208 = body.querySelector('.ch-mst-item[data-kind="hymns"][data-key="208"]');
+    ok('기본 목록 관리: 추가한 208장이 목록에 보인다', !!it208 && it208.className.indexOf('added') >= 0, it208 && it208.className);
+    it208.querySelector('.ch-mst-restore').click(); await tick(160);
+    ok('기본 목록 관리: 추가한 208장 복원(제거) → 자동완성에서도 사라진다', !(w.__db.church_masters.hymns || {})['208'] && !C.hymnMaster.items().some((e) => e.kind === 'hymn' && e.no === '208'), null);
+    w.CH.ac.close();
+  }
+
+  /* --- 14-3) 주일 수정 화면 되돌리기 아이콘 버튼: 글자 없이 아이콘만, 클릭 시 그 주 기본값 복원 --- */
+  {
+    const db = baseDb();
+    db.church_week_elem = { '2026-12-14': { sunday: '2026-12-20', topic: '내가 고친 공과', hymn: '5장 싱글 벙글', song: '2-11 내가 증거하노니 1', monthVerse: '내가 고친 월암송', updatedAt: 1 } };
+    const w = makeDom({ db });
+    ['grid.js', 'scores-data.js', 'masters-data.js', 'masters-admin.js', 'scores.js', 'autocomplete.js', 'weekly.js'].forEach((f) => w.eval(read(f)));
+    await tick(40);
+    const C = w.CH;
+    const ls = C.lessonFor('2026-12-20');
+    const defTopic = C.withLessonNo('새 하늘과 새 땅', '51');
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', perms: { elem: 'edit' }, dept: '유초등부' };
+    w.sessionStorage.setItem('church_deeplink_applied', JSON.stringify({ tab: 'sunday', div: 'elem', date: '2026-12-20' }));
+    C.weeklyView(body, owner, 'elem'); await tick(280);
+    btn(body, '수정하기').click(); await tick(160);
+    const rbtns = Array.from(body.querySelectorAll('.ch-reset-btn'));
+    ok('되돌리기 버튼: 공과·찬율·성경노래·이번 주 암송·월암송 칸 옆에 아이콘 버튼이 있다', rbtns.length >= 5 && !!body.querySelector('.ch-reset-topic') && !!body.querySelector('.ch-reset-hymn') && !!body.querySelector('.ch-reset-song') && !!body.querySelector('.ch-reset-verse-now') && !!body.querySelector('.ch-reset-month') && !!body.querySelector('.ch-reset-all'), rbtns.length);
+    ok('되돌리기 버튼: 글자 없이 SVG 아이콘 모양만 (textContent 비어 있고 "기본값" 글자 없음)', rbtns.every((b) => b.textContent.trim() === '' && !!b.querySelector('svg') && b.textContent.indexOf('기본값') < 0), rbtns.map((b) => b.textContent));
+    ok('되돌리기 버튼: title·aria-label 로 설명', rbtns.every((b) => b.title === '기본값으로 되돌리기' && b.getAttribute('aria-label') === '기본값으로 되돌리기'), rbtns[0] && rbtns[0].title);
+    const boxOf = (re) => Array.from(body.querySelectorAll('.ch-wk')).find((b) => re.test(txt(b.querySelector('.ch-wk-t'))));
+    const topicInp = () => body.querySelector('input[placeholder*="공과 제목"]');
+    const hymnInp = () => body.querySelector('input[placeholder*="찬율"]');
+    const songInp = () => body.querySelector('input[placeholder*="성경노래"]');
+    const verseNow = () => boxOf(/^이번 주/).querySelector('textarea');
+    const monthTa = () => boxOf(/월암송/).querySelector('textarea');
+    ok('되돌리기 버튼: 저장값이 기본값과 다른 항목은 활성, 같은 항목(암송)은 비활성', !body.querySelector('.ch-reset-topic').disabled && !body.querySelector('.ch-reset-hymn').disabled && !body.querySelector('.ch-reset-song').disabled && !body.querySelector('.ch-reset-month').disabled && body.querySelector('.ch-reset-verse-now').disabled === true, [body.querySelector('.ch-reset-topic').disabled, body.querySelector('.ch-reset-verse-now').disabled]);
+    /* 공과 주제 되돌리기 → 순환 기본 공과 + 연동 암송·교사공과 아이콘 */
+    body.querySelector('.ch-reset-topic').click(); await tick(40);
+    ok('되돌리기: 공과 주제 → 그 주 순환 기본 공과로 복귀 + 버튼 비활성', topicInp().value === defTopic && body.querySelector('.ch-reset-topic').disabled === true, [topicInp().value, defTopic]);
+    ok('되돌리기: 공과 주제를 되돌리면 연동 주암송도 기본으로 맞춰진다', verseNow().value === ls.verse, [verseNow().value.slice(0, 20), ls.verse.slice(0, 20)]);
+    const b1 = boxOf(/공과 주제/);
+    ok('되돌리기: 교사공과 유튜브 아이콘도 기본 링크로 갱신', !!b1.querySelector('.ch-wk-h .ch-yt') && b1.querySelector('.ch-wk-h .ch-yt').getAttribute('href') === C.teachUrlForTitle('elem', defTopic, '51', 2026), b1.querySelector('.ch-wk-h .ch-yt') && b1.querySelector('.ch-wk-h .ch-yt').getAttribute('href'));
+    /* 찬율: 바꿨다가 되돌리기 → 기본 찬율 + 기본 링크 */
+    hymnInp().value = '130장 아름다운 사랑을 나눠요'; hymnInp().dispatchEvent(new w.Event('input', { bubbles: true })); await tick(40);
+    ok('되돌리기: 찬율을 바꾸면 버튼 활성 + 유튜브 아이콘이 바뀐 곡 링크로', body.querySelector('.ch-reset-hymn').disabled === false && boxOf(/찬율/).querySelector('.ch-wk-h .ch-yt').getAttribute('href') === 'https://youtu.be/zd7vNcDksl0', boxOf(/찬율/).querySelector('.ch-wk-h .ch-yt').getAttribute('href'));
+    body.querySelector('.ch-reset-hymn').click(); await tick(40);
+    ok('되돌리기: 찬율 → 그 주 기본 찬율 제목·기본 링크로 복귀 + 버튼 비활성', hymnInp().value === ls.hymn && body.querySelector('.ch-reset-hymn').disabled === true && boxOf(/찬율/).querySelector('.ch-wk-h .ch-yt').getAttribute('href') === (ls.hymnUrl || C.hymnUrlFor(ls.hymn)), [hymnInp().value, boxOf(/찬율/).querySelector('.ch-wk-h .ch-yt').getAttribute('href')]);
+    /* 성경노래 */
+    songInp().value = '3-1 아무것도 염려하지 말고'; songInp().dispatchEvent(new w.Event('input', { bubbles: true })); await tick(40);
+    body.querySelector('.ch-reset-song').click(); await tick(40);
+    ok('되돌리기: 성경노래 → 그 주 기본값(짝수 해 기본 없음)으로 복귀 + 버튼 비활성', songInp().value === (ls.song || '') && body.querySelector('.ch-reset-song').disabled === true, [songInp().value, ls.song]);
+    /* 이번 주 암송 */
+    verseNow().value = '직접 고친 암송'; verseNow().dispatchEvent(new w.Event('input', { bubbles: true })); await tick(30);
+    ok('되돌리기: 암송을 고치면 이번 주 암송 버튼이 활성', body.querySelector('.ch-reset-verse-now').disabled === false, null);
+    body.querySelector('.ch-reset-verse-now').click(); await tick(40);
+    ok('되돌리기: 이번 주 암송 → 그 주/공과 기본 암송으로 복귀 + 버튼 비활성', verseNow().value === ls.verse && body.querySelector('.ch-reset-verse-now').disabled === true, [verseNow().value.slice(0, 16), ls.verse.slice(0, 16)]);
+    /* 월암송 */
+    monthTa().value = '또 고친 월암송'; monthTa().dispatchEvent(new w.Event('input', { bubbles: true })); await tick(30);
+    body.querySelector('.ch-reset-month').click(); await tick(40);
+    ok('되돌리기: 월암송 → 그 달 기본 월암송으로 복귀 + 버튼 비활성', monthTa().value === C.monthVerseFor('2026-12-20') && body.querySelector('.ch-reset-month').disabled === true, monthTa().value.slice(0, 16));
+    /* 전체 되돌리기(수정완료 옆 아이콘) */
+    topicInp().value = '또 바꾼 공과'; topicInp().dispatchEvent(new w.Event('input', { bubbles: true })); await tick(20);
+    hymnInp().value = '5장 싱글 벙글'; hymnInp().dispatchEvent(new w.Event('input', { bubbles: true })); await tick(20);
+    body.querySelector('.ch-reset-all').click(); await tick(40);
+    ok('되돌리기: 전체 버튼 한 번으로 공과·찬율·성경노래·암송·월암송 모두 기본값', topicInp().value === defTopic && hymnInp().value === ls.hymn && verseNow().value === ls.verse && monthTa().value === C.monthVerseFor('2026-12-20') && body.querySelector('.ch-reset-topic').disabled && body.querySelector('.ch-reset-hymn').disabled, [topicInp().value, hymnInp().value]);
+    /* 되돌린 뒤 저장하면 DB에서 지워진다(기본값과 같은 값은 DB에 남기지 않음) */
+    btn(body, '수정완료').click(); await tick(320);
+    const rec = (w.__db.church_week_elem || {})['2026-12-14'] || {};
+    ok('되돌리기 저장: 기본값으로 되돌린 공과·찬율·성경노래·월암송이 DB에서 지워진다', !rec.topic && !rec.hymn && !rec.song && !rec.monthVerse && !rec.verseText, rec);
+    w.CH.ac.close();
+  }
+
+  /* --- 14-4) 교사 매뉴얼 탭 권한: 없음/보기/수정 (기존 회원 열람 기본) --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    ['autocomplete.js', 'modules.js', 'notice.js', 'manual.js'].forEach((f) => w.eval(read(f)));
+    const C = w.CH;
+    const tDefault = { key: 'u_t1', name: '박교사', role: 'teacher', dept: '초등부' };
+    const tNone = { key: 'u_t2', name: '이교사', role: 'teacher', dept: '초등부', perms: { manual: 'hide' } };
+    const tNone2 = { key: 'u_t3', name: '최교사', role: 'teacher', dept: '초등부', perms: { manual: 'none' } };
+    const tEdit = { key: 'u_t4', name: '김교사', role: 'teacher', dept: '초등부', perms: { manual: 'edit' } };
+    const sub = { key: 'u_sub', name: '김로운', role: 'subadmin', dept: '유치부' };
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' };
+    ok('매뉴얼 권한: 권한 미설정 기존 교사는 열람(view) 기본·수정 불가', C.featView(tDefault, 'manual') === true && C.featEdit(tDefault, 'manual') === false && C.canEditManual(tDefault) === false, null);
+    ok('매뉴얼 권한: 「없음」으로 정하면 열람 막힘 (hide·none 둘 다)', C.featView(tNone, 'manual') === false && C.featView(tNone2, 'manual') === false && C.canEditManual(tNone) === false, null);
+    ok('매뉴얼 권한: 「수정」으로 정하면 일반 교사도 추가·수정·삭제 가능', C.featView(tEdit, 'manual') === true && C.featEdit(tEdit, 'manual') === true && C.canEditManual(tEdit) === true, null);
+    const ownerHidden = Object.assign({}, owner, { permAdmin: true, perms: { manual: 'hide' } });
+    ok('매뉴얼 권한: 관리자·부관리자는 기본 수정, 관리자가 정한 없음은 관리자에게도 막힌다', C.canEditManual(sub) === true && C.canEditManual(owner) === true && C.featView(ownerHidden, 'manual') === false && C.canEditManual(ownerHidden) === false, null);
+    ok('매뉴얼 권한: C.FEATS 에 manual 추가(teacher 바로 아래) + TAB_LABELS', C.FEATS.map((x) => x[0]).join(',') === 'sunday,event,student,teacher,manual' && C.FEATS[4][1] === '교사 매뉴얼' && C.TAB_LABELS.manual === '교사 매뉴얼', C.FEATS);
+    /* 화면: 없음 회원은 차단, 수정 권한 교사는 관리 버튼, 기본은 읽기 전용 */
+    const bNone = w.document.createElement('div'); w.document.body.appendChild(bNone);
+    C.manualView(bNone, tNone); await tick(100);
+    ok('매뉴얼 권한: 없음 회원 화면은 🔒 차단 문구만 (목록·버튼 없음)', txt(bNone).indexOf('열람 권한이 없습니다') >= 0 && !bNone.querySelector('.ch-mitem') && !bNone.querySelector('#chManualAdd'), txt(bNone).slice(0, 40));
+    const bEdit = w.document.createElement('div'); w.document.body.appendChild(bEdit);
+    C.manualView(bEdit, tEdit); await tick(120);
+    ok('매뉴얼 권한: 수정 권한 교사는 추가·분류 관리·기본 예시 채우기 버튼이 보인다', !!bEdit.querySelector('#chManualAdd') && !!bEdit.querySelector('#chManualCatAdmin') && bEdit.querySelectorAll('.ch-mitem').length === 6, null);
+    /* 실제로 추가·수정·삭제가 되는지 */
+    bEdit.querySelector('#chManualSeed').click(); await tick(180);
+    bEdit.querySelector('#chManualAdd').click(); await tick(40);
+    bEdit.querySelector('.ch-manual-title').value = '수정권한 교사가 쓴 기준';
+    bEdit.querySelector('.ch-manual-body').value = '내용입니다.';
+    bEdit.querySelector('.ch-manual-save').click(); await tick(200);
+    const addedByTeacher = Object.values(w.__db.church_manual || {}).find((x) => x.title === '수정권한 교사가 쓴 기준');
+    ok('매뉴얼 권한: 수정 권한 교사가 새 기준을 저장(PUT)', !!addedByTeacher, addedByTeacher);
+    const bDef = w.document.createElement('div'); w.document.body.appendChild(bDef);
+    C.manualView(bDef, tDefault); await tick(140);
+    ok('매뉴얼 권한: 열람만 하는 기존 교사는 목록은 보되 추가·수정·삭제 버튼은 없다', bDef.querySelectorAll('.ch-mitem').length >= 6 && !bDef.querySelector('#chManualAdd') && !bDef.querySelector('#chManualCatAdmin') && !bDef.querySelector('.ch-mitem-edit') && !bDef.querySelector('.ch-mitem-del'), bDef.querySelectorAll('.ch-mitem').length);
+    /* 회원 권한 화면: 교사 매뉴얼 줄이 있고 없음/보기/수정 로 저장된다 */
+    const w2 = makeDom({ db: baseDb() });
+    const body = w2.document.createElement('div'); w2.document.body.appendChild(body);
+    w2.CH.membersView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' }); await tick(140);
+    const cardOf = (n) => Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c.querySelector('span')) === n);
+    const rowOfMan = (card) => Array.from(card.querySelectorAll('.ch-permrow')).find((r) => txt(r.querySelector('.ch-permtab')) === '교사 매뉴얼');
+    const kmRow = rowOfMan(cardOf('김지훈'));
+    const onLv = (row) => { const b = Array.from(row.querySelectorAll('button')).find((x) => x.className.indexOf(' on') >= 0); return b ? txt(b) : ''; };
+    ok('매뉴얼 권한 UI: 회원 권한 표에 「교사 매뉴얼」 줄 + 기본 단계는 보기(권한 미설정 기존 교사)', !!kmRow && onLv(kmRow) === '보기', kmRow && onLv(kmRow));
+    const lyRow = rowOfMan(cardOf('김로운'));
+    ok('매뉴얼 권한 UI: elem 수정 권한이 있어도 manual 이 비어 있으면 열람(보기) 기본', !!lyRow && onLv(lyRow) === '보기', lyRow && onLv(lyRow));
+    Array.from(kmRow.querySelectorAll('button')).find((b) => txt(b) === '접근불가').click(); await tick(60);
+    btn(body, '저장').click(); await tick(240);
+    const kmRec = w2.__db.church_users.u_km;
+    ok('매뉴얼 권한 UI: 「접근불가(없음)」로 저장 → perms.manual=hide, 그 회원은 매뉴얼 차단', kmRec.perms.manual === 'hide' && w2.CH.featView(kmRec, 'manual') === false && w2.CH.canEditManual(kmRec) === false, kmRec.perms);
+    const kmRow2 = rowOfMan(cardOf('김지훈'));
+    Array.from(kmRow2.querySelectorAll('button')).find((b) => txt(b) === '수정').click(); await tick(60);
+    btn(body, '저장').click(); await tick(240);
+    ok('매뉴얼 권한 UI: 「수정」으로 저장 → perms.manual=edit, 그 회원은 매뉴얼 수정 가능', w2.__db.church_users.u_km.perms.manual === 'edit' && w2.CH.canEditManual(w2.__db.church_users.u_km) === true, w2.__db.church_users.u_km.perms);
+    /* hub.js: 없음 회원은 메뉴 잠금 + 매뉴얼 탭 진입 차단 */
+    const db3 = baseDb();
+    db3.church_users.u_km.perms = { elem: 'view', manual: 'hide' };
+    const w3 = makeDom({ db: db3 });
+    ['autocomplete.js', 'modules.js', 'notice.js', 'manual.js'].forEach((f) => w3.eval(read(f)));
+    w3.sessionStorage.setItem('church_user', JSON.stringify({ key: 'u_km', name: '김지훈', role: 'teacher', perms: { elem: 'view', manual: 'hide' }, dept: '초등부' }));
+    w3.sessionStorage.setItem('church_hub_tab', 'portal');
+    w3.eval(read('hub.js')); await tick(100);
+    const root3 = w3.document.getElementById('deptLauncher');
+    const mItem = Array.from(root3.querySelectorAll('.ch-menu-item')).find((b) => txt(b).indexOf('교사 매뉴얼') >= 0);
+    ok('매뉴얼 권한: hub 메뉴에서 없음 회원은 🔒 잠금 표시', !!mItem && mItem.className.indexOf('locked') >= 0 && txt(mItem).indexOf('🔒') >= 0, mItem && txt(mItem));
+    mItem.click(); await tick(80);
+    ok('매뉴얼 권한: 잠긴 메뉴를 누르면 접근 권한 안내만 (화면 이동 안 함)', w3.__alerts.some((x) => x.indexOf('접근 권한이 없습니다') >= 0) && !root3.querySelector('.ch-manual'), w3.__alerts);
+    /* 저장된 탭이 manual 이어도 없음 회원은 부서 선택으로 돌아간다 */
+    w3.sessionStorage.setItem('church_hub_tab', 'manual');
+    w3.eval(read('hub.js')); await tick(80);
+    ok('매뉴얼 권한: 없음 회원은 매뉴얼 탭 상태로 들어와도 차단(홈으로)', !w3.document.getElementById('deptLauncher').querySelector('.ch-manual') && !!w3.document.getElementById('deptLauncher').querySelector('.ch-depts'), null);
+    /* 수정 권한 교사는 메뉴 잠금 없이 매뉴얼 열람·수정 */
+    const db4 = baseDb();
+    db4.church_users.u_km.perms = { elem: 'view', manual: 'edit' };
+    const w4 = makeDom({ db: db4 });
+    ['autocomplete.js', 'modules.js', 'notice.js', 'manual.js'].forEach((f) => w4.eval(read(f)));
+    w4.sessionStorage.setItem('church_user', JSON.stringify({ key: 'u_km', name: '김지훈', role: 'teacher', perms: { elem: 'view', manual: 'edit' }, dept: '초등부' }));
+    w4.sessionStorage.setItem('church_hub_tab', 'manual');
+    w4.eval(read('hub.js')); await tick(120);
+    ok('매뉴얼 권한: 수정 권한 교사는 hub 매뉴얼 탭에서 추가 버튼까지 열린다', !!w4.document.getElementById('deptLauncher').querySelector('.ch-manual') && !!w4.document.getElementById('deptLauncher').querySelector('#chManualAdd'), null);
+  }
+
+  /* --- 14-5) 교사 매뉴얼 분류 추가·이름 변경·삭제 + 항목 연동 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    ['autocomplete.js', 'manual.js'].forEach((f) => w.eval(read(f)));
+    const C = w.CH;
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' };
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    C.manualView(body, owner); await tick(120);
+    /* 기본 분류 6개 + 전체 칩 */
+    const chipNames = () => Array.from(body.querySelectorAll('.ch-manual-cat')).map(txt);
+    ok('매뉴얼 분류: 기본 분류 6개가 필터 칩으로 보인다', ['전체', '예배·출석', '달란트', '회계·영수증', '교사 역할', '안전·행사'].every((x) => chipNames().indexOf(x) >= 0), chipNames());
+    body.querySelector('#chManualSeed').click(); await tick(200);
+    ok('매뉴얼 분류: 기본 예시 6개 저장', Object.keys(w.__db.church_manual || {}).length === 6, Object.keys(w.__db.church_manual || {}).length);
+    /* 분류 관리 열기 */
+    body.querySelector('#chManualCatAdmin').click(); await tick(40);
+    ok('매뉴얼 분류: ⚙ 분류 관리 → 분류별 이름 입력·이름 변경·삭제 버튼', body.querySelectorAll('.ch-manual-catadmin .ch-cat-row').length === 5 && body.querySelectorAll('.ch-cat-rename').length === 5 && body.querySelectorAll('.ch-cat-del').length === 5, body.querySelectorAll('.ch-cat-row').length);
+    /* 분류 추가 */
+    body.querySelector('.ch-cat-new').value = '찬양팀';
+    body.querySelector('.ch-cat-add').click(); await tick(120);
+    const savedCats = Object.values(w.__db.church_manual_cats || {});
+    const newCat = savedCats.find((c) => c.name === '찬양팀');
+    ok('매뉴얼 분류: 새 분류 「찬양팀」 추가 → church_manual_cats 저장 + 필터 칩에 즉시 표시', !!newCat && chipNames().indexOf('찬양팀') >= 0, chipNames());
+    /* 항목 추가 모달(분류 선택)에 새 분류가 나온다 */
+    body.querySelector('#chManualAdd').click(); await tick(40);
+    const opts = Array.from(body.querySelector('.ch-manual-catsel').options).map((o) => o.textContent);
+    ok('매뉴얼 분류: 기준 추가/수정의 분류 선택 칸에 새 분류가 나온다', opts.indexOf('찬양팀') >= 0, opts);
+    body.querySelector('.ch-manual-title').value = '찬양팀 모임';
+    body.querySelector('.ch-manual-body').value = '찬양팀은 주일 9시에 모입니다.';
+    body.querySelector('.ch-manual-catsel').value = newCat.id;
+    body.querySelector('.ch-manual-save').click(); await tick(200);
+    const itemNew = Object.values(w.__db.church_manual || {}).find((x) => x.title === '찬양팀 모임');
+    ok('매뉴얼 분류: 새 분류로 기준 저장 → 그 분류 id 로 저장된다', !!itemNew && itemNew.cat === newCat.id, itemNew);
+    /* 분류 이름 변경 → 기존 항목의 분류 표시도 새 이름으로 바뀐다 */
+    const talRow = body.querySelector('.ch-cat-row[data-cat-id="talent"]');
+    talRow.querySelector('.ch-cat-name').value = '달란트와 상점';
+    talRow.querySelector('.ch-cat-rename').click(); await tick(120);
+    ok('매뉴얼 분류: 분류 이름 변경 → church_manual_cats.name 갱신 + 필터 칩 이름 변경', w.__db.church_manual_cats.talent.name === '달란트와 상점' && chipNames().indexOf('달란트와 상점') >= 0 && chipNames().indexOf('달란트') < 0, chipNames());
+    const cardTal = Array.from(body.querySelectorAll('.ch-mitem')).find((c) => txt(c).indexOf('달란트 지급과 사용') >= 0);
+    ok('매뉴얼 분류: 이름을 바꾼 분류에 속한 기존 항목의 분류 표시도 새 이름으로 바뀐다', !!cardTal && txt(cardTal.querySelector('.ch-mitem-cat')) === '달란트와 상점' && w.__db.church_manual['tpl-talent'].cat === 'talent', cardTal && txt(cardTal.querySelector('.ch-mitem-cat')));
+    /* 분류 삭제(항목이 있는 분류) → 확인 후 「기타」로 안전 이동 */
+    const newRow = Array.from(body.querySelectorAll('.ch-cat-row')).find((r) => r.getAttribute('data-cat-id') === newCat.id);
+    newRow.querySelector('.ch-cat-del').click(); await tick(200);
+    ok('매뉴얼 분류: 항목이 있는 분류 삭제 → 항목이 「기타」 분류로 옮겨지고 분류가 지워진다', !w.__db.church_manual_cats[newCat.id] && w.__db.church_manual_cats.etc && w.__db.church_manual_cats.etc.name === '기타' && w.__db.church_manual[itemNew.id].cat === 'etc' && chipNames().indexOf('찬양팀') < 0 && chipNames().indexOf('기타') >= 0, { cats: Object.values(w.__db.church_manual_cats || {}).map((c) => c.name), item: w.__db.church_manual[itemNew.id] });
+    const cardMoved = Array.from(body.querySelectorAll('.ch-mitem')).find((c) => txt(c).indexOf('찬양팀 모임') >= 0);
+    ok('매뉴얼 분류: 옮겨진 항목 카드의 분류 표시가 「기타」로 보인다', !!cardMoved && txt(cardMoved.querySelector('.ch-mitem-cat')) === '기타', cardMoved && txt(cardMoved.querySelector('.ch-mitem-cat')));
+    ok('매뉴얼 분류: 새 분류 필터에 옮겨진 항목이 보인다', (() => { Array.from(body.querySelectorAll('.ch-manual-cat')).find((b) => txt(b) === '기타').click(); return true; })(), null);
+    await tick(20);
+    ok('매뉴얼 분류: 「기타」 필터에 찬양팀 모임 항목', body.querySelectorAll('.ch-mitem').length === 1 && txt(body.querySelector('.ch-mitem-t')) === '찬양팀 모임', Array.from(body.querySelectorAll('.ch-mitem-t')).map(txt));
+    /* 빈 분류 삭제 */
+    Array.from(body.querySelectorAll('.ch-manual-cat')).find((b) => txt(b) === '전체').click(); await tick(20);
+    const safeRow = body.querySelector('.ch-cat-row[data-cat-id="safety"]');
+    safeRow.querySelector('.ch-cat-del').click(); await tick(160);
+    ok('매뉴얼 분류: 비어 있는 분류는 바로 삭제된다', !w.__db.church_manual_cats.safety && chipNames().indexOf('안전·행사') < 0, chipNames());
+    /* 저장된 분류가 다음 로드에 유지된다 (새 화면 인스턴스) */
+    const body2 = w.document.createElement('div'); w.document.body.appendChild(body2);
+    C.manualView(body2, owner); await tick(140);
+    const chips2 = Array.from(body2.querySelectorAll('.ch-manual-cat')).map(txt);
+    ok('매뉴얼 분류: 저장된 분류(church_manual_cats)가 다시 열어도 유지된다', chips2.indexOf('달란트와 상점') >= 0 && chips2.indexOf('기타') >= 0 && chips2.indexOf('안전·행사') < 0, chips2);
+  }
+
+  /* --- 14-6) 담당자 이름 자동완성: 부서별 교사 명단 (초성·이름) --- */
+  {
+    const db = baseDb();
+    db.church_teachers = clone(TEACHERS);
+    db.church_teachers.tk3 = { dept: 'kinder', grade: '6세반', name: '한우리' };
+    const w = makeDom({ db });
+    ['grid.js', 'scores-data.js', 'masters-data.js', 'masters-admin.js', 'scores.js', 'autocomplete.js', 'weekly.js'].forEach((f) => w.eval(read(f)));
+    await tick(40);
+    const C = w.CH;
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', perms: { elem: 'edit' }, dept: '유초등부' };
+    const acList = () => w.document.querySelector('.ch-ac-list');
+    const acTexts = () => Array.from(acList().querySelectorAll('.ch-ac-item')).map(txt);
+    /* 초등부: 담당자 이름 칸에 초성 ㅇㅎㅇ → 위하영(초등부)만, 김로운(유치부)은 안 나온다 */
+    const bE = w.document.createElement('div'); w.document.body.appendChild(bE);
+    w.sessionStorage.setItem('church_deeplink_applied', JSON.stringify({ tab: 'sunday', div: 'elem', date: '2026-12-20' }));
+    C.weeklyView(bE, owner, 'elem'); await tick(280);
+    btn(bE, '수정하기').click(); await tick(160);
+    const staffBox = () => Array.from(bE.querySelectorAll('.ch-wk')).find((b) => /기능 담당자/.test(txt(b.querySelector('.ch-wk-t'))));
+    const nameInpE = staffBox().querySelectorAll('input')[1];
+    ok('담당자 자동완성: 수정 화면 담당자 이름 칸에 자동완성이 연결돼 있다', !!nameInpE && !!nameInpE.__chAc, nameInpE && nameInpE.value);
+    nameInpE.value = 'ㅇㅎㅇ'; nameInpE.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(40);
+    ok('담당자 자동완성(초등부): 초성 ㅇㅎㅇ → 초등부 교사 위하영만 나온다', !!acList() && acTexts().some((t) => t.indexOf('위하영') >= 0) && !acTexts().some((t) => t.indexOf('김로운') >= 0), acTexts());
+    C.ac.close();
+    nameInpE.value = 'ㄱㄹㅇ'; nameInpE.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(40);
+    ok('담당자 자동완성(초등부): 유치부 교사 김로운은 초등부 후보에 없다', !!acList() && !acTexts().some((t) => t.indexOf('김로운') >= 0), acTexts());
+    C.ac.close();
+    /* 공과표 담당 교사 열에도 연결 */
+    const cur = bE.querySelector('.ch-curform');
+    const tr = cur.querySelector('tbody tr');
+    const 담당칸 = tr.children[3].firstChild;
+    ok('담당자 자동완성: 공과·담당자표 담당 교사 열에도 연결', !!담당칸.__chAc && tr.children[4].firstChild && !!tr.children[4].firstChild.__chAc, null);
+    담당칸.value = 'ㅅㅌㅇ'; 담당칸.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(40);
+    ok('담당자 자동완성(공과표·초등부): ㅅㅌㅇ → 손탁안', !!acList() && acTexts().some((t) => t.indexOf('손탁안') >= 0) && !acTexts().some((t) => t.indexOf('정행아') >= 0), acTexts());
+    C.ac.close();
+    /* 유치부: ㄱㄹㅇ → 김로운(유치부), 위하영(초등부)은 안 나온다 */
+    const bK = w.document.createElement('div'); w.document.body.appendChild(bK);
+    w.sessionStorage.setItem('church_deeplink_applied', JSON.stringify({ tab: 'sunday', div: 'kinder', date: '2027-02-28' }));
+    C.weeklyView(bK, owner, 'kinder'); await tick(280);
+    btn(bK, '수정하기').click(); await tick(160);
+    const staffBoxK = Array.from(bK.querySelectorAll('.ch-wk')).find((b) => /기능 담당자/.test(txt(b.querySelector('.ch-wk-t'))));
+    const nameInpK = staffBoxK.querySelectorAll('input')[1];
+    nameInpK.value = 'ㄱㄹㅇ'; nameInpK.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(40);
+    ok('담당자 자동완성(유치부): 초성 ㄱㄹㅇ → 유치부 교사 김로운만 나온다', !!acList() && acTexts().some((t) => t.indexOf('김로운') >= 0) && !acTexts().some((t) => t.indexOf('위하영') >= 0), acTexts());
+    C.ac.close();
+    nameInpK.value = 'ㅈㅎㅇ'; nameInpK.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(40);
+    ok('담당자 자동완성(유치부): 초등부 교사 정행아는 유치부 후보에 없다', !!acList() && !acTexts().some((t) => t.indexOf('정행아') >= 0), acTexts());
+    C.ac.close();
+    const curK = bK.querySelector('.ch-curform');
+    const trK = curK.querySelector('tbody tr');
+    ok('담당자 자동완성(공과표·유치부): 담당 열에 부서 교사 자동완성 연결', !!trK.children[3].firstChild.__chAc, null);
+    trK.children[3].firstChild.value = 'ㅎㅇㄹ'; trK.children[3].firstChild.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(40);
+    ok('담당자 자동완성(공과표·유치부): ㅎㅇㄹ → 한우리', !!acList() && acTexts().some((t) => t.indexOf('한우리') >= 0), acTexts());
+    C.ac.close();
   }
 
   const pass = results.filter((r) => r.pass).length;

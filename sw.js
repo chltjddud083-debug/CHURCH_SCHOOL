@@ -1,12 +1,12 @@
 /* 네트워크 우선: 항상 최신 화면, 오프라인일 때만 저장본. Firebase 요청은 건드리지 않음
    설치할 때 아래 파일 목록을 미리 받아 두어, 한 번도 안 연 화면(교사 매뉴얼 등)도 오프라인에서 열리게 한다. */
-var CACHE = "church-app-v2";
-var VERSION = "1218-79";
+var CACHE = "church-app-v3";
+var VERSION = "1218-80";
 var ASSETS = [
   "index.html", "manifest.webmanifest", "app.css", "hub.css",
   "inapp.js", "fbauth.js", "session.js", "modal-history.js", "nav.js",
   "hub-core.js", "classes.js", "auth.js", "members.js", "modules.js", "grid.js",
-  "scores-data.js", "masters-data.js", "scores.js", "autocomplete.js", "weekly.js",
+  "scores-data.js", "masters-data.js", "masters-admin.js", "scores.js", "autocomplete.js", "weekly.js",
   "events.js", "students.js", "teachers.js", "notice.js", "manual.js", "hub.js",
   "accounting.js", "page-fit.js", "accounting-extras.js", "portal-bar.js", "scrolltop.js",
   "icon-192.png", "icon-512.png", "og-card.png"
