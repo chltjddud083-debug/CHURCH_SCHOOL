@@ -158,7 +158,7 @@
           filt.appendChild(nav);
         }
         /* 수요일이 먼저, 주일이 다음 (주일 교회학교 화면의 교사모임 순서와 같게) */
-        filt.appendChild(seg('ch-tchr-day', [['wed', '수요일(교사모임)'], ['sun', '일요일(주일)']], day, function (v) { day = v; }));
+        filt.appendChild(seg('ch-tchr-day', [['wed', '수요일(교사모임)'], ['sun', '주일(교사모임)']], day, function (v) { day = v; }));
       }
       filt.appendChild(seg('ch-tchr-dept', [['', '전체'], ['kinder', '🐣 유치부', 'kinder'], ['elem', '🎒 초등부', 'elem']], fDept, function (v) { fDept = v; }));
     }
@@ -172,6 +172,16 @@
         draw();
         req(AP + '/' + d + '/' + tid, 'DELETE').catch(fail);
         req(RP + '/' + d + '/' + tid, 'DELETE').catch(fail);
+        return;
+      }
+      if (st === 'l') {
+        /* 지각도 사유를 남긴다 — 사유는 결석과 같은 자리(church_teacher_absn)에 저장하고, 상태는 att 의 'l' 로 구분 */
+        if (!has(absn[d], tid)) absn[d][tid] = '';
+        var keepWhy = String(absn[d][tid] || '');
+        att[d][tid] = 'l';
+        draw();
+        req(AP + '/' + d + '/' + tid, 'PUT', 'l').catch(fail);
+        req(RP + '/' + d + '/' + tid, 'PUT', keepWhy).catch(function () {});
         return;
       }
       if (st === 'a') {
@@ -249,16 +259,18 @@
             stBox.appendChild(b);
           });
           card.appendChild(stBox);
-          if (st === 'a') {
-            var why = reasonAt(d, id);
+          if (st === 'a' || st === 'l') {
+            var why = reasonAt(d, id), late = st === 'l';
             if (canEdit) {
-              var ri = el('input', '', undefined, 'ch-input ch-tchr-why'); ri.placeholder = '불참 사유 (예: 병원, 출장)'; ri.value = why;
+              var ri = el('input', '', undefined, 'ch-input ch-tchr-why' + (late ? ' l' : ''));
+              ri.placeholder = late ? '지각 사유 (예: 교통, 늦잠)' : '불참 사유 (예: 병원, 출장)';
+              ri.value = why;
               ri.onchange = function () {
                 absn[d] = absn[d] || {}; absn[d][id] = ri.value.trim();
                 req(RP + '/' + d + '/' + id, 'PUT', ri.value.trim()).catch(fail);
               };
               card.appendChild(ri);
-            } else card.appendChild(el('div', 'font-size:12.5px;color:#b91c1c;margin-top:4px;', '불참 사유: ' + (why || '(미입력)')));
+            } else card.appendChild(el('div', 'font-size:12.5px;color:' + (late ? '#b45309' : '#b91c1c') + ';margin-top:4px;', (late ? '지각 사유: ' : '불참 사유: ') + (why || '(미입력)')));
           }
           grid.appendChild(card);
         });
@@ -322,13 +334,13 @@
       });
       g1.appendChild(csvRep);
       var csvRec = csvBtn('⬇ ' + cYear + '년 출석 기록 CSV', function () {
-        var rows = [['날짜', '요일', '모임', '이름', '부서', '담당', '상태', '불참 사유']];
+        var rows = [['날짜', '요일', '모임', '이름', '부서', '담당', '상태', '지각·결석 사유']];
         dates.forEach(function (d) {
           var dow = parse(d).getDay();
           ids.forEach(function (id) {
             var s = statAt(d, id); if (!s) return;
             var t = teachers[id];
-            rows.push([d, DOW[dow], dow === 0 ? '주일' : dow === 3 ? '수요 교사모임' : '기타', t.name, NAMES[t.dept] || '', t.grade || '', s === 'p' ? '참석' : s === 'l' ? '지각' : '결석', s === 'a' ? reasonAt(d, id) : '']);
+            rows.push([d, DOW[dow], dow === 0 ? '주일' : dow === 3 ? '수요 교사모임' : '기타', t.name, NAMES[t.dept] || '', t.grade || '', s === 'p' ? '참석' : s === 'l' ? '지각' : '결석', (s === 'a' || s === 'l') ? reasonAt(d, id) : '']);
           });
         });
         dl('교사출석_기록_' + cYear + '.csv', rows);
@@ -354,17 +366,19 @@
       tw.appendChild(tb); tsec.appendChild(tw);
       main.appendChild(tsec);
 
-      var asec = section('📝 결석(불참) 사유 모아보기 (' + cYear + '년)');
+      var asec = section('📝 지각·결석 사유 모아보기 (' + cYear + '년)');
       var absRows = [];
       dates.slice().reverse().forEach(function (d) {
-        ids.forEach(function (id) { if (statAt(d, id) === 'a') absRows.push({ d: d, id: id, r: reasonAt(d, id) }); });
+        ids.forEach(function (id) { var s0 = statAt(d, id); if (s0 === 'a' || s0 === 'l') absRows.push({ d: d, id: id, s: s0, r: reasonAt(d, id) }); });
       });
-      if (!absRows.length) asec.appendChild(el('div', 'color:#94a3b8;padding:6px;font-size:13px;', '기록된 결석이 없습니다.'));
+      if (!absRows.length) asec.appendChild(el('div', 'color:#94a3b8;padding:6px;font-size:13px;', '기록된 지각·결석이 없습니다.'));
       absRows.forEach(function (x) {
-        var row = el('div', 'display:flex;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid #e2e8f0;font-size:13.5px;');
+        var late = x.s === 'l';
+        var row = el('div', 'display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;padding:5px 0;border-bottom:1px solid #e2e8f0;font-size:13.5px;');
         row.appendChild(el('span', 'flex:0 0 auto;color:#64748b;font-size:12.5px;white-space:nowrap;', short(x.d) + '(' + DOW[parse(x.d).getDay()] + ')'));
+        row.appendChild(el('span', 'flex:0 0 auto;font-size:12px;font-weight:700;white-space:nowrap;color:' + (late ? '#b45309' : '#b91c1c') + ';', late ? '⏰ 지각' : '❌ 결석'));
         row.appendChild(C.nameEl(teachers[x.id].name, '', 'flex:0 0 auto;', 'b'));
-        row.appendChild(el('span', 'flex:1;min-width:0;color:#b91c1c;', x.r || '(사유 미입력)'));
+        row.appendChild(el('span', 'flex:1 1 120px;min-width:0;color:' + (late ? '#92400e' : '#b91c1c') + ';', x.r || '(사유 미입력)'));
         asec.appendChild(row);
       });
       main.appendChild(asec);

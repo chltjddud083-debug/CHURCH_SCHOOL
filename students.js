@@ -275,6 +275,14 @@
       }
       return wrap;
     }
+    /* 보호자 부/모 한 줄: 👪 부 010-0000-0000 (번호를 누르면 바로 전화) */
+    function parLine(label, num) {
+      var d = el('div', '', undefined, 'ch-stu-meta ch-stu-par');
+      d.appendChild(el('span', '', '👪 ' + label, 'lb'));
+      var a = el('a', '', String(num)); a.href = 'tel:' + String(num).replace(/[^0-9+]/g, '');
+      d.appendChild(document.createTextNode(' ')); d.appendChild(a);
+      return d;
+    }
 
     /* ---- 학생 개인 출석 달력 / 연간 통계 ---- */
     function overlay(w) {
@@ -308,7 +316,12 @@
         if (s.grade && s.teacher && !C.blankName(s.teacher)) sub.appendChild(document.createTextNode(' · '));
         if (s.teacher && !C.blankName(s.teacher)) sub.appendChild(C.nameEl(s.teacher));
         bx.appendChild(sub);
-        var ph = s.gphone || s.phone; if (ph) { var pr = el('div', 'margin-bottom:6px;'); pr.appendChild(telLinks(ph)); bx.appendChild(pr); }
+        var pg = el('div', 'margin-bottom:6px;');
+        if (s.fphone) { var pf = el('div'); pf.appendChild(document.createTextNode('👪 부 ')); pf.appendChild(telLinks(s.fphone)); pg.appendChild(pf); }
+        if (s.mphone) { var pm = el('div'); pm.appendChild(document.createTextNode('👪 모 ')); pm.appendChild(telLinks(s.mphone)); pg.appendChild(pm); }
+        if (!s.fphone && !s.mphone && s.gphone) { var pg0 = el('div'); pg0.appendChild(document.createTextNode('👪 보호자 ')); pg0.appendChild(telLinks(s.gphone)); pg.appendChild(pg0); }
+        if (s.phone) { var ps = el('div'); ps.appendChild(document.createTextNode('📞 본인 ')); ps.appendChild(telLinks(s.phone)); pg.appendChild(ps); }
+        if (pg.childNodes.length) bx.appendChild(pg);
         var rw = recWeeks().filter(function (k) { return !away(id, k); }), yr = cm.getFullYear();
         var py = rw.filter(function (k) { return k.slice(0, 4) === String(yr); }), pp = py.filter(function (k) { return att[k][id]; }).length;
         var ab = absentWeeks(id);
@@ -517,7 +530,7 @@
           if (s.grade && s.teacher && !C.blankName(s.teacher)) sub.appendChild(document.createTextNode(' · '));
           if (s.teacher && !C.blankName(s.teacher)) sub.appendChild(C.nameEl(s.teacher));
           c.appendChild(sub);
-          var ph = s.gphone || s.phone;
+          var ph = s.fphone || s.mphone || s.gphone || s.phone;
           if (ph) { var pr = el('div'); pr.appendChild(telLinks(ph)); c.appendChild(pr); }
           og.appendChild(c);
         });
@@ -1145,18 +1158,20 @@
         hd.appendChild(xb); box.appendChild(hd);
         box.appendChild(el('div', 'font-size:12px;color:#64748b;line-height:1.45;margin-bottom:6px;white-space:pre-line;',
           '아래 명단의 학생이 모두 표에 들어 있습니다. 표에서 고치고 「저장」을 누르면 같은 학생이 그대로 수정되고 아래 명단에도 바로 반영됩니다.\n' +
-          '새 학생은 맨 아래 노란 빈 줄에 입력하거나, 엑셀에서 복사해 붙여넣으세요. 기존 학생의 이름을 지우고 저장하면 확인 후 삭제됩니다.'));
-        var cols = ['학년/반', '이름', '담당 교사', '생년월일', '본인 연락처', '보호자 연락처', '장기결석 시작일', '특이사항'];
+          '새 학생은 맨 아래 노란 빈 줄에 입력하거나, 엑셀에서 복사해 붙여넣으세요. 기존 학생의 이름을 지우고 저장하면 확인 후 삭제됩니다.\n' +
+          '보호자 번호는 「부 연락처」·「모 연락처」 두 칸으로 나뉘었습니다. 생년월일은 모르면 비워 두세요.\n' +
+          '예전 「보호자 연락처」 하나로만 적어 둔 학생은 그 번호를 그대로 두고 카드에 「보호자」로 보입니다(부/모 칸에 넣으면 그때부터 부/모로 표시).'));
+        var cols = ['학년/반', '이름', '담당 교사', '생년월일', '본인 연락처', '부 연락처', '모 연락처', '장기결석 시작일', '특이사항'];
         var ids0 = visible();
         var init = ids0.map(function (id) {
           var s = stu[id];
-          return { id: id, values: [s.grade || '', s.name || '', s.teacher || '', s.birth || '', s.phone || '', s.gphone || '', s.lta || '', String(s.note || '').replace(/\r?\n/g, ' ')] };
+          return { id: id, values: [s.grade || '', s.name || '', s.teacher || '', s.birth || '', s.phone || '', s.fphone || '', s.mphone || '', s.lta || '', String(s.note || '').replace(/\r?\n/g, ' ')] };
         });
         var g = C.makeGrid(cols, init.length + 5, init, { freeze: 2 });
         g.el.firstChild.classList.add('stu', 'stu-bulk');
         var blanks = g.trs().filter(function (tr) { return !tr.getAttribute('data-sid'); });
         if (blanks.length) {
-          var ph = ['예: 1학년', '예: 홍길동', '예: 담당 교사', '2018-05-03', '010-0000-0000', '010-0000-0000', 'YYYY-MM-DD', '특이사항'];
+          var ph = ['예: 1학년', '예: 홍길동', '예: 담당 교사', '2018-05-03', '010-0000-0000', '010-0000-0000 (부)', '010-0000-0000 (모)', 'YYYY-MM-DD', '특이사항'];
           [].forEach.call(blanks[0].cells, function (td, i) { if (ph[i]) td.firstChild.placeholder = ph[i]; });
         }
         box.appendChild(g.el);
@@ -1187,12 +1202,12 @@
               var s = stu[id]; if (!s) return;
               var oldKey = (s.grade || '') + '|' + s.name;
               if (!v[1]) { if (dup[oldKey]) delete dup[oldKey]; dels.push({ id: id, name: s.name }); return; }
-              var nb = normDate(v[3]), nl = normDate(v[6]);
+              var nb = normDate(v[3]), nl = normDate(v[7]);
               if (nb !== String(s.birth || '') && nb && !dateOk(nb)) bad.push((ri + 1) + '행 ' + v[1] + ' 생년월일');
               if (nl !== String(s.lta || '') && nl && !dateOk(nl)) bad.push((ri + 1) + '행 ' + v[1] + ' 장기결석 시작일');
-              var nv = { grade: v[0], name: v[1], teacher: v[2], birth: nb, phone: v[4], gphone: v[5], lta: nl, note: v[7] };
+              var nv = { grade: v[0], name: v[1], teacher: v[2], birth: nb, phone: v[4], fphone: v[5], mphone: v[6], lta: nl, note: v[8] };
               var upd = {};
-              ['grade', 'name', 'teacher', 'birth', 'phone', 'gphone', 'lta', 'note'].forEach(function (k) {
+              ['grade', 'name', 'teacher', 'birth', 'phone', 'fphone', 'mphone', 'lta', 'note'].forEach(function (k) {
                 var old = String(s[k] == null ? '' : s[k]).replace(/\r?\n/g, ' ');
                 if (nv[k] !== old) upd[k] = nv[k];
               });
@@ -1210,12 +1225,12 @@
             if (!v[1]) { noname++; return; }
             var key = v[0] + '|' + v[1];
             if (dup[key]) { skipped++; return; }
-            var nb2 = normDate(v[3]), nl2 = normDate(v[6]);
+            var nb2 = normDate(v[3]), nl2 = normDate(v[7]);
             if (nb2 && !dateOk(nb2)) bad.push((ri + 1) + '행 ' + v[1] + ' 생년월일');
             if (nl2 && !dateOk(nl2)) bad.push((ri + 1) + '행 ' + v[1] + ' 장기결석 시작일');
             dup[key] = 1;
             var nid = now.toString(36) + (nn++).toString(36) + Math.random().toString(36).slice(2, 6);
-            var rec = { name: v[1], grade: v[0], teacher: v[2], birth: nb2, phone: v[4], gphone: v[5], note: v[7], hasPhone: !!v[4], updatedBy: user.name, updatedAt: now };
+            var rec = { name: v[1], grade: v[0], teacher: v[2], birth: nb2, phone: v[4], fphone: v[5], mphone: v[6], note: v[8], hasPhone: !!v[4], updatedBy: user.name, updatedAt: now };
             if (nl2) rec.lta = nl2;
             patch[nid] = rec; adds.push({ id: nid, rec: rec });
           });
@@ -1271,7 +1286,9 @@
           if (s.phone) pl.appendChild(telLinks(s.phone)); else pl.appendChild(document.createTextNode('본인 연락처 있음'));
           item.appendChild(pl);
         }
-        if (s.gphone) { var gl = el('div', '', '👪 보호자 ', 'ch-stu-meta'); gl.appendChild(telLinks(s.gphone)); item.appendChild(gl); }
+        if (s.fphone) item.appendChild(parLine('부', s.fphone));
+        if (s.mphone) item.appendChild(parLine('모', s.mphone));
+        if (!s.fphone && !s.mphone && s.gphone) { var gl = el('div', '', '👪 보호자 ', 'ch-stu-meta'); gl.appendChild(telLinks(s.gphone)); item.appendChild(gl); }
         if (s.note) item.appendChild(el('div', '', s.note, 'ch-stu-note'));
         if (s.lta) item.appendChild(el('div', '', '💤 장기 결석 (' + s.lta + '부터 출석·인원 제외)', 'ch-stu-lta'));
         var actsBox = null;
@@ -1296,13 +1313,35 @@
 
       function form(id, rec) {
         formBox.textContent = '';
+        rec = rec || {};
         var box = el('div', '', undefined, 'ch-form'), f = {};
         box.appendChild(el('div', 'font-weight:700;margin-bottom:6px;', id ? '학생 수정' : '학생 추가'));
-        [['name', '이름'], ['grade', '학년/반 (예: 1학년, 햇살반)'], ['teacher', '담당 교사'], ['birth', '생년월일', 'date'], ['phone', '본인 연락처 (있으면)'], ['gphone', '보호자 번호'], ['lta', '장기 결석 시작일 (비우면 정상 출석 대상)', 'date'], ['note', '특이사항', 'ta']].forEach(function (c) {
+        /* 옛 「보호자 번호」 하나로만 저장된 학생: 값을 지우지 않고 부/모 칸으로 옮길 수 있게 안내 */
+        var legacy = String(rec.gphone || '').trim();
+        var legacyHint = !rec.fphone && !rec.mphone && legacy ? legacy : '';
+        [['name', '이름'], ['grade', '학년/반 (예: 1학년, 햇살반)'], ['teacher', '담당 교사'], ['birth', '생년월일 (모르면 비워 두세요 · 선택)', 'date'], ['phone', '본인 연락처 (있으면)', 'tel'], ['fphone', '부 연락처 (아버지)', 'tel'], ['mphone', '모 연락처 (어머니)', 'tel'], ['lta', '장기 결석 시작일 (비우면 정상 출석 대상)', 'date'], ['note', '특이사항', 'ta']].forEach(function (c) {
           box.appendChild(el('label', '', c[1], 'ch-flabel'));
           var i = c[2] === 'ta' ? el('textarea', '', undefined, 'ch-input') : el('input', '', undefined, 'ch-input');
           if (c[2] === 'ta') i.rows = 2; else i.type = c[2] || 'text';
-          i.value = rec[c[0]] || ''; f[c[0]] = i; box.appendChild(i);
+          i.value = rec[c[0]] || ''; f[c[0]] = i;
+          if (c[0] === 'birth') {
+            /* 생일은 선택 — 안드로이드 날짜 선택기는 한 번 고른 날을 지우기 어려워 「비우기」를 둔다 */
+            var bdRow = el('div', 'display:flex;gap:6px;align-items:center;');
+            i.style.flex = '1 1 auto'; i.style.minWidth = '0';
+            var bdClr = el('button', 'flex:0 0 auto;', '비우기', 'ch-btn sm'); bdClr.type = 'button'; bdClr.title = '생일을 모르면 비워 두세요';
+            bdClr.onclick = function () { i.value = ''; };
+            bdRow.appendChild(i); bdRow.appendChild(bdClr); box.appendChild(bdRow);
+          } else box.appendChild(i);
+          if (c[0] === 'mphone' && legacyHint) {
+            var lg = el('div', 'display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 0;font-size:12.5px;color:#64748b;');
+            lg.appendChild(el('span', '', '기존 보호자 번호 ' + legacyHint + ' — 지금은 카드에 「보호자」로 보입니다.'));
+            [['부에 넣기', 'fphone'], ['모에 넣기', 'mphone']].forEach(function (x) {
+              var b = el('button', '', x[0], 'ch-btn sm'); b.type = 'button';
+              b.onclick = function () { f[x[1]].value = legacyHint; };
+              lg.appendChild(b);
+            });
+            box.appendChild(lg);
+          }
         });
         var hl = el('label', 'display:flex;gap:6px;align-items:center;margin-top:8px;'); var hc = el('input'); hc.type = 'checkbox'; hc.checked = !!rec.hasPhone;
         hl.appendChild(hc); hl.appendChild(el('span', '', '본인 연락처 있음')); box.appendChild(hl);
@@ -1312,8 +1351,12 @@
         var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = function () { formBox.textContent = ''; };
         sv.onclick = function () {
           var out = { updatedBy: user.name, updatedAt: Date.now(), hasPhone: hc.checked || !!f.phone.value.trim() };
-          ['name', 'grade', 'teacher', 'birth', 'phone', 'gphone', 'note', 'lta'].forEach(function (k) { out[k] = f[k].value.trim(); });
+          ['name', 'grade', 'teacher', 'birth', 'phone', 'fphone', 'mphone', 'note', 'lta'].forEach(function (k) { out[k] = f[k].value.trim(); });
+          /* 옛 보호자 번호는 지우지 않고 그대로 둔다. 부/모 칸에 같은 번호가 들어갔을 때만 중복 저장을 피한다 */
+          out.gphone = String(rec.gphone || '').trim();
+          if (out.gphone && (out.gphone === out.fphone || out.gphone === out.mphone)) out.gphone = '';
           if (!out.lta) delete out.lta;
+          if (!out.birth) delete out.birth;
           if (!out.name) { alert('이름을 입력하세요.'); return; }
           var nid = id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
           sv.disabled = true;
