@@ -460,8 +460,7 @@
     function showTeacher(id) {
       var t = teachers[id];
       if (!t) return;
-      var o = overlay(600), bx = o.bx, cm = new Date(), pview = '';
-      cm.setDate(1);
+      var o = overlay(600), bx = o.bx, cy = new Date().getFullYear(), pview = '';
       function inPv(d, v) { return !v || typeOf(d) === v; }
       function paint() {
         bx.textContent = '';
@@ -483,67 +482,78 @@
         });
         bx.appendChild(vbox);
         /* 연간 요약: 지금 보고 있는 해 · 선택한 보기 기준 (미진행 날 제외) */
-        var yr = cm.getFullYear(), ys = String(yr);
+        var ys = String(cy);
         var offs = Object.keys(off).filter(function (d) { return d.slice(0, 4) === ys && inPv(d, pview); }).sort();
         var ds = recDates().filter(function (d) { return d.slice(0, 4) === ys && !isOff(d) && inPv(d, pview); });
         var p = 0, l = 0, a = 0, notes = [];
         ds.forEach(function (d) {
           var s = statAt(d, id);
           if (s === 'p') p++;
-          else if (s === 'l') { l++; notes.push({ d: d, t: '△ 지각' + (reasonAt(d, id) ? ' · ' + reasonAt(d, id) : '') }); }
-          else if (s === 'a') { a++; notes.push({ d: d, t: '✕ 결석' + (reasonAt(d, id) ? ' · ' + reasonAt(d, id) : '') }); }
+          else if (s === 'l') { l++; notes.push({ d: d, t: '⏰ 지각' + (reasonAt(d, id) ? ' · ' + reasonAt(d, id) : '') }); }
+          else if (s === 'a') { a++; notes.push({ d: d, t: '❌ 결석' + (reasonAt(d, id) ? ' · ' + reasonAt(d, id) : '') }); }
         });
-        offs.forEach(function (d) { notes.push({ d: d, t: '휴 미진행' + (offWhy(d) ? ' · ' + offWhy(d) : '') }); });
-        var rec = p + l + a;
+        offs.forEach(function (d) { notes.push({ d: d, t: '🚫 미진행' + (offWhy(d) ? ' · ' + offWhy(d) : '') }); });
+        var att = p + l, target = ds.length;
         var sum = el('div', 'background:var(--d-tint,#f8fbff);border:1px solid var(--d-edge,#bfdbfe);border-left:4px solid var(--d-line,#3b82f6);border-radius:10px;padding:8px 10px;margin-bottom:8px;');
-        sum.appendChild(el('div', 'font-size:19px;font-weight:800;color:var(--d-ink2,#1d4ed8);', yr + '년 출석률 ' + (rec ? Math.round((p + l) / rec * 100) + '%' : '-') + (pview === 'wed' ? ' (수요만)' : pview === 'sun' ? ' (주일만)' : '')));
-        sum.appendChild(el('div', 'font-size:12.5px;color:#475569;margin-top:2px;', '대상 ' + ds.length + '회 · 참석 ' + p + ' · 지각 ' + l + ' · 결석 ' + a + (offs.length ? ' · 미진행 ' + offs.length + '회 제외' : '')));
+        sum.appendChild(el('div', 'font-size:19px;font-weight:800;color:var(--d-ink2,#1d4ed8);', cy + '년 출석 ' + att + '/' + target + '회' + (target ? ' (' + Math.round(att / target * 100) + '%)' : '') + (pview === 'wed' ? ' (수요만)' : pview === 'sun' ? ' (주일만)' : '')));
+        sum.appendChild(el('div', 'font-size:12.5px;color:#475569;margin-top:2px;', '참석 ' + p + ' · 지각 ' + l + ' · 결석 ' + a + (offs.length ? ' · 미진행 ' + offs.length + '회 제외' : '')));
         bx.appendChild(sum);
-        /* 달 이동 */
-        var nav = el('div', 'display:flex;align-items:center;justify-content:space-between;gap:6px;margin:2px 0 6px;');
+        /* 연도 선택: ◀ 2026년 ▶ 아래 1~12월 카드 그리드 */
+        var nav = el('div', 'display:flex;align-items:center;justify-content:space-between;gap:6px;margin:2px 0 7px;');
         var pv = el('button', '', '◀', 'ch-btn sm'), nx = el('button', '', '▶', 'ch-btn sm');
         pv.type = nx.type = 'button';
-        pv.onclick = function () { cm.setMonth(cm.getMonth() - 1); paint(); };
-        nx.onclick = function () { cm.setMonth(cm.getMonth() + 1); paint(); };
+        pv.title = '이전 해'; nx.title = '다음 해';
+        pv.onclick = function () { cy--; paint(); };
+        nx.onclick = function () { cy++; paint(); };
         nav.appendChild(pv);
-        nav.appendChild(el('b', 'font-size:15px;', cm.getFullYear() + '년 ' + (cm.getMonth() + 1) + '월'));
+        nav.appendChild(el('b', 'font-size:15px;', cy + '년'));
         nav.appendChild(nx);
         bx.appendChild(nav);
-        /* 달력 (일~토) — 수요일·주일에만 표시: ○ 참석 / △ 지각 / ✕ 결석 / 휴 미진행 */
-        var cal = el('div', 'display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;');
-        ['일', '월', '화', '수', '목', '금', '토'].forEach(function (w, i) {
-          cal.appendChild(el('div', 'text-align:center;font-size:11px;font-weight:700;padding-bottom:2px;color:' + (i === 0 ? '#dc2626' : i === 6 ? '#1d4ed8' : '#64748b') + ';', w));
-        });
-        var first = new Date(cm.getFullYear(), cm.getMonth(), 1).getDay();
-        for (var i0 = 0; i0 < first; i0++) cal.appendChild(el('div', ''));
-        var last = new Date(cm.getFullYear(), cm.getMonth() + 1, 0).getDate(), today = fmt(new Date());
-        for (var dd = 1; dd <= last; dd++) {
-          var dt = new Date(cm.getFullYear(), cm.getMonth(), dd), k = fmt(dt), dow = dt.getDay();
-          var meet = dow === 3 || dow === 0, s2 = meet && !isOff(k) ? statAt(k, id) : '';
-          var cell = el('div', 'min-height:40px;border:1px solid #e2e8f0;border-radius:6px;padding:1px 2px;box-sizing:border-box;text-align:center;overflow:hidden;background:#fff;');
-          var mark = '', fg = '#94a3b8', tip = k;
-          if (isOff(k)) {
-            mark = '휴'; cell.style.background = '#eef2f7'; cell.style.borderColor = '#cbd5e1'; fg = '#475569';
-            tip += ' 교사모임 미진행' + (offWhy(k) ? ' · ' + offWhy(k) : '');
-          } else if (s2 === 'p') { mark = '○'; cell.style.background = '#f0fdf4'; cell.style.borderColor = '#16a34a'; fg = '#15803d'; tip += ' 참석'; }
-          else if (s2 === 'l') { mark = '△'; cell.style.background = '#fffbeb'; cell.style.borderColor = '#f59e0b'; fg = '#b45309'; tip += ' 지각' + (reasonAt(k, id) ? ' · ' + reasonAt(k, id) : ''); }
-          else if (s2 === 'a') { mark = '✕'; cell.style.background = '#fef2f2'; cell.style.borderColor = '#fca5a5'; fg = '#b91c1c'; tip += ' 결석' + (reasonAt(k, id) ? ' · ' + reasonAt(k, id) : ''); }
-          else if (meet && k <= today) { mark = '·'; tip += ' 미체크'; }
-          if ((meet || isOff(k)) && !inPv(k, pview)) cell.style.opacity = '.35';
-          if (k === today) cell.style.boxShadow = 'inset 0 0 0 2px #1d4ed8';
-          cell.title = tip;
-          cell.appendChild(el('div', 'font-size:9.5px;line-height:1.15;color:' + (dow === 0 ? '#dc2626' : dow === 6 ? '#1d4ed8' : '#94a3b8') + ';', String(dd)));
-          cell.appendChild(el('div', 'font-size:15px;line-height:1.15;font-weight:700;color:' + fg + ';', mark));
-          cal.appendChild(cell);
+        /* 1~12월 연간 요약 그리드 (2열) — 각 월 카드에는 그 달의 모임 날짜(수요일·주일)만 */
+        var yg = el('div', '', undefined, 'ch-tchr-ycal');
+        var today = fmt(new Date());
+        var viewDays = pview === 'wed' ? [3] : pview === 'sun' ? [0] : [0, 3];
+        for (var mo = 0; mo < 12; mo++) {
+          var mc = el('div', '', undefined, 'ch-tchr-mo');
+          var mh = el('div', '', undefined, 'ch-tchr-mo-h');
+          mh.appendChild(el('span', '', (mo + 1) + '월'));
+          mc.appendChild(mh);
+          var row = el('div', '', undefined, 'ch-tchr-days');
+          var lastD = new Date(cy, mo + 1, 0).getDate();
+          for (var d = 1; d <= lastD; d++) {
+            var dt = new Date(cy, mo, d), dow = dt.getDay();
+            if (viewDays.indexOf(dow) < 0) continue;
+            var k = fmt(dt), isToday = k === today;
+            var offD = isOff(k), st2 = offD ? '' : statAt(k, id);
+            var cls = 'ch-tchr-dcell', mark = '', tip = k + ' (' + DOW[dow] + ')';
+            if (offD) { cls += ' off'; mark = '🚫'; tip += ' 교사모임 미진행' + (offWhy(k) ? ' · ' + offWhy(k) : '') + ' (집계 제외)'; }
+            else if (st2 === 'p') { cls += ' p'; mark = '✅'; tip += ' 참석'; }
+            else if (st2 === 'l') { cls += ' l'; mark = '⏰'; tip += ' 지각' + (reasonAt(k, id) ? ' · ' + reasonAt(k, id) : ''); }
+            else if (st2 === 'a') { cls += ' a'; mark = '❌'; tip += ' 결석' + (reasonAt(k, id) ? ' · ' + reasonAt(k, id) : ''); }
+            else { tip += ' 미체크'; }
+            if (isToday) cls += ' today';
+            var cell = el('div', '', undefined, cls);
+            cell.title = tip;
+            var dd = el('div', '', undefined, 'dc-date');
+            dd.appendChild(document.createTextNode(String(d)));
+            if (!pview) dd.appendChild(el('span', '', DOW[dow], 'dc-dow ' + (dow === 0 ? 'sun' : 'wed')));
+            cell.appendChild(dd);
+            cell.appendChild(el('div', '', mark, 'dc-mark'));
+            row.appendChild(cell);
+          }
+          mc.appendChild(row);
+          yg.appendChild(mc);
         }
-        bx.appendChild(cal);
-        bx.appendChild(el('div', 'font-size:11px;color:#94a3b8;margin-top:6px;', '○ 참석 · △ 지각 · ✕ 결석 · 휴 미진행(집계 제외) · · 미체크 — 수요일·주일만 표시'));
+        bx.appendChild(yg);
+        bx.appendChild(el('div', 'font-size:11px;color:#94a3b8;margin-top:6px;line-height:1.5;', '✅ 참석 · ⏰ 지각 · ❌ 결석 · 🚫 미진행(집계 제외) · 빈칸 미체크 · 파란 테두리 오늘' + (pview === 'wed' ? ' — 수요일 날짜만' : pview === 'sun' ? ' — 주일 날짜만' : ' — 수요일·주일만')));
         if (notes.length) {
           notes.sort(function (x, y) { return x.d < y.d ? 1 : -1; });
           var nb = el('div', 'margin-top:8px;font-size:12.5px;line-height:1.6;color:#334155;');
-          nb.appendChild(el('div', 'font-weight:700;color:#475569;font-size:12px;margin-bottom:2px;', '지각 · 결석 · 미진행 (' + yr + '년)'));
+          nb.appendChild(el('div', 'font-weight:700;color:#475569;font-size:12px;margin-bottom:2px;', '지각 · 결석 · 미진행 (' + cy + '년)'));
           nb.appendChild(el('div', 'white-space:pre-wrap;', notes.map(function (n) { return short(n.d) + '(' + DOW[parse(n.d).getDay()] + ') ' + n.t; }).join('\n')));
           bx.appendChild(nb);
+        } else {
+          bx.appendChild(el('div', 'margin-top:8px;font-size:12.5px;color:#94a3b8;', '지각 · 결석 · 미진행 (' + cy + '년): 기록된 사유가 없습니다.'));
         }
         bx.appendChild(el('div', 'margin-top:10px;font-size:11.5px;color:#94a3b8;', '출석률 = (참석+지각) ÷ 대상 모임 · 미진행 날은 분모에서도 빠집니다'));
       }

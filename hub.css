@@ -350,6 +350,26 @@
 /* 교사모임 미진행 날: 출석 카드는 흐리게, 찍기는 막힌다 */
 .ch-tchr-card.off { background: #f8fafc; border-style: dashed; border-color: #cbd5e1; }
 .ch-tchr-card.off .nm { color: #64748b; }
+/* 교사 개인 출석 달력 팝업: 1~12월 2열 연간 요약 그리드 */
+.ch-tchr-ycal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.ch-tchr-mo { border: 1px solid #e2e8f0; border-radius: 8px; padding: 4px 5px 5px; background: #fff; min-width: 0; box-sizing: border-box; }
+.ch-tchr-mo-h { font-size: 12px; font-weight: 700; color: #475569; margin-bottom: 3px; line-height: 1.2; }
+.ch-tchr-days { display: flex; flex-wrap: wrap; gap: 3px; }
+.ch-tchr-dcell { flex: 0 0 auto; width: 27px; height: 34px; border: 1px solid #e2e8f0; border-radius: 5px; background: #fff; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; text-align: center; }
+.ch-tchr-dcell .dc-date { font-size: 9.5px; line-height: 1.05; color: #64748b; white-space: nowrap; }
+.ch-tchr-dcell .dc-dow { font-size: 8px; font-weight: 700; margin-left: 1px; }
+.ch-tchr-dcell .dc-dow.sun { color: #dc2626; }
+.ch-tchr-dcell .dc-dow.wed { color: #1d4ed8; }
+.ch-tchr-dcell .dc-mark { font-size: 13px; line-height: 1.15; min-height: 15px; }
+.ch-tchr-dcell.p { background: #f0fdf4; border-color: #16a34a; }
+.ch-tchr-dcell.l { background: #fffbeb; border-color: #f59e0b; }
+.ch-tchr-dcell.a { background: #fef2f2; border-color: #fca5a5; }
+.ch-tchr-dcell.off { background: #f1f5f9; border-color: #cbd5e1; }
+.ch-tchr-dcell.today { box-shadow: inset 0 0 0 2px #1d4ed8; }
+@media (max-width: 420px) {
+  .ch-tchr-ycal { gap: 6px; }
+  .ch-tchr-mo { padding: 4px 4px 5px; }
+}
 @media (max-width: 420px) {
   .ch-wrap .ch-tchr-tabs .ch-btn .ic { display: none; }
 }
