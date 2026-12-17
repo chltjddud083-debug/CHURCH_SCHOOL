@@ -203,6 +203,12 @@
   .ch-menu-item .go { font-size: 24px; }
 }
 @media (min-width: 601px) { .ch-menu { min-height: min(calc(100dvh - 150px), 600px); } }
+/* 유초등부 첫 화면(portal): 머리줄·전체공지 버튼을 뺀 남은 높이를 5개 메뉴가 나눠 채운다
+   → 관리자에게 「📢 전체공지」 버튼이 있어도 화면 높이를 넘지 않아 세로 스크롤이 생기지 않는다 */
+.ch-wrap.ch-portal { display: flex; flex-direction: column; min-height: 100%; }
+.ch-wrap.ch-portal > .ch-menu { flex: 1 1 auto; min-height: 0; }
+@media (max-width: 600px) { .ch-wrap.ch-portal > .ch-menu { max-height: 720px; } }
+@media (min-width: 601px) { .ch-wrap.ch-portal > .ch-menu { max-height: 600px; } }
 
 /* ===== 행사관리: 참가자 체크·수정·복사·삭제 한 줄 + 기간 달력 선택기 ===== */
 .ch-wrap .ch-ev-acts { display: grid; grid-template-columns: 1.75fr 1fr 1fr 1fr; gap: 4px; margin-top: 8px; }
@@ -463,8 +469,9 @@
 .ch-deptscope.dept-kinder .ch-tal .aw.on { border-color: #facc15; background: #fef3c7; color: #422006; }
 
 /* ===== 유초등부 전체공지: 관리자 버튼 · 공지 팝업 · 작성/수정 모달 ===== */
-.ch-notice-admbar { display: flex; margin: 0 0 8px; }
-.ch-notice-admbtn { width: 100%; min-height: 42px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 10px; border-radius: 12px; border: 2px solid #fdba74; background: #fff7ed; color: #9a3412; font-family: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+/* 전체공지 버튼: 자리만 차지하던 꽉 찬 막대 → 오른쪽 정렬된 작은 칩(높이 ~30px) */
+.ch-notice-admbar { display: flex; justify-content: flex-end; margin: 0 0 6px; }
+.ch-notice-admbtn { min-height: 0; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 12px; border-radius: 999px; border: 1px solid #fdba74; background: #fff7ed; color: #9a3412; font-family: inherit; font-size: 13px; font-weight: 700; line-height: 1.4; cursor: pointer; }
 .ch-notice-admbtn:active { transform: scale(.99); }
 .ch-modal-ov { position: fixed; inset: 0; z-index: 100050; background: rgba(15,23,42,.55); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
 .ch-notice-card { width: min(100%, 430px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 18px 50px rgba(15,23,42,.35); border: 1px solid #bfdbfe; font-family: inherit; }

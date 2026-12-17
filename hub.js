@@ -106,6 +106,7 @@
     }
     if (tab === 'portal') {
       /* 5개 메뉴를 1열 세로(1×5)로 크게 나열 — 부서 선택 후 첫 화면 */
+      wrap.className += ' ch-portal'; /* 화면 높이에 맞춰 메뉴가 남은 높이를 채우게(hub.css) */
       var SUB = { sunday: '이번 주 공과 · 찬율 · 암송 · 담당자', event: '행사 일정 · 준비물 체크', student: '출석 · 달란트 · 생일 · 결석', teacher: '주일·수요 출석 · 교사 현황', acct: '지출 · 수입 · 영수증' };
       var bar = el('div', '', undefined, 'ch-menu');
       TABS.forEach(function (t) {
