@@ -375,6 +375,22 @@
 /* 학생 카드 버튼: 2×2 로 고르게 */
 .ch-stu-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .ch-stu-acts .ch-btn { width: 100%; }
+/* 학생 명단 카드 (학생 명단 탭) */
+.ch-stu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 6px; align-items: start; }
+.ch-stu-card { padding: 8px 10px; }
+.ch-stu-nm { font-weight: 700; font-size: 16px; line-height: 1.25; }
+.ch-stu-meta { color: #475569; font-size: 12.5px; line-height: 1.35; }
+.ch-stu-note { white-space: pre-wrap; color: #64748b; font-size: 12.5px; line-height: 1.35; }
+.ch-stu-lta { color: #b45309; font-weight: 700; font-size: 12.5px; line-height: 1.35; }
+@media (max-width: 600px) {
+  /* 학생 카드: 여백을 줄이고 수정·삭제·장기결석·달력 4버튼을 한 줄에 */
+  .ch-stu-grid { gap: 4px; }
+  .ch-stu-card { padding: 4px 8px 5px; border-radius: 8px; }
+  .ch-stu-nm { font-size: 14px; line-height: 1.25; }
+  .ch-stu-meta, .ch-stu-note, .ch-stu-lta { font-size: 11.5px; line-height: 1.3; }
+  .ch-wrap .ch-stu-acts { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin-top: 4px; }
+  .ch-wrap .ch-stu-acts .ch-btn { min-height: 28px; padding: 3px 1px; font-size: 11.5px; line-height: 1.15; border-radius: 6px; white-space: nowrap; overflow: hidden; }
+}
 /* 학생 명단 상단 버튼: 2열 + 긴 버튼은 한 줄 전체 */
 .ch-roster-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
 .ch-roster-bar .wide { grid-column: 1 / -1; }
@@ -402,6 +418,28 @@
 .ch-tal tr.grp td { padding: 2px 6px; background: #e8edfb; color: #3730a3; font-weight: 700; font-size: 12px; text-align: left; }
 .ch-tal td.sf { background: #f1f6ff; font-weight: 800; font-size: 12px; color: #1e3a8a; white-space: nowrap; }
 .ch-tal td.sf.total { color: #b45309; }
+.ch-tal .h-short { display: none; }
+/* ===== 모바일: 달란트 지급 표를 390px 폭에 한눈에 (가로 스크롤 없이) ===== */
+@media (max-width: 480px) {
+  .ch-tal { table-layout: fixed; width: 100%; font-size: 11px; }
+  .ch-tal th { padding: 2px 1px; font-size: 9.5px; white-space: normal; word-break: keep-all; line-height: 1.08; letter-spacing: -0.3px; }
+  .ch-tal .h-full { display: none; }
+  .ch-tal .h-short { display: inline; }
+  .ch-tal th.nmh { width: 46px; }
+  .ch-tal th.cath { width: 26px; }
+  .ch-tal th.svh { width: 24px; }
+  .ch-tal th.nth { width: auto; }
+  .ch-tal td { padding: 2px 1px; font-size: 11px; }
+  .ch-tal td.nm { width: auto; max-width: none; font-size: 11px; padding-left: 2px; }
+  .ch-tal td.c { width: auto; }
+  .ch-tal td.sv { width: auto; font-size: 11px; }
+  .ch-tal td.ntc { width: auto; }
+  .ch-tal .aw { min-width: 0; width: 100%; height: 24px; padding: 0; font-size: 11px; border-radius: 5px; }
+  .ch-tal input.num { width: 100%; height: 24px; padding: 0; font-size: 11px; border-radius: 5px; }
+  .ch-tal input.nt { min-width: 0; width: 100%; height: 22px; padding: 0 2px; font-size: 10.5px; border-radius: 5px; }
+  .ch-tal tr.grp td { padding: 1px 4px; font-size: 10.5px; }
+  .ch-tal td.sf { font-size: 10.5px; }
+}
 /* ===== 모바일: 주일 교회학교·행사관리 버튼 줄을 한 줄씩 깔끔하게 ===== */
 .ch-wknav { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; margin-bottom: 8px; }
 .ch-wknav .ch-btn { flex: 0 0 auto; white-space: nowrap; }
@@ -430,10 +468,9 @@
   .ch-evbar > .ch-btn:only-of-type { grid-column: 1 / -1; }
 }
 @media (max-width: 420px) {
-  .ch-tal td.nm { width: 60px; max-width: 60px; }
-  .ch-tal .aw { min-width: 28px; font-size: 12px; }
-  .ch-tal input.num { width: 40px; }
-  .ch-tal input.nt { min-width: 70px; }
+  .ch-tal th.nmh { width: 42px; }
+  .ch-tal th.cath { width: 25px; }
+  .ch-tal th.svh { width: 22px; }
 }
 
 /* ===== 부서별 색 구별: 🐣 유치부 = 연노랑 · 🎒 초등부 = 파랑 =====

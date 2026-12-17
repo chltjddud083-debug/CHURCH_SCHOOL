@@ -475,9 +475,18 @@ function pwDialog(title, labels) {
   });
 }
 
-let canEdit = permOf(CUR_USER, DEPT) === 'edit';
-// 보기 전용 전환 버튼 없이 권한으로 자동 결정한다: 관리자·수정 권한은 수정 모드, 보기 권한만 있으면 보기 전용
+// 회계 모드는 따로 켜고 끄지 않는다. 수정 권한(관리자 또는 부서 perms.elem/mid='edit')이 있으면
+// 들어올 때부터 항상 수정 모드, 보기(view) 권한만 있으면 보기 전용으로 자동 결정한다.
+function hasEditPerm(u) { return permOf(u, DEPT) === 'edit'; }
+let canEdit = hasEditPerm(CUR_USER);
 let isAdmin = canEdit;
+// 예전 토글 시절의 남은 플래그가 있어도 무시한다(권한자 복귀 불가 버그 재발 방지).
+try { sessionStorage.removeItem('church_admin_off'); sessionStorage.removeItem('church_admin_on'); } catch (e) {}
+function setEditPermission(allow) {
+  canEdit = !!allow;
+  isAdmin = canEdit;
+  applyAdminMode();
+}
 let remoteLoaded = false;
 
 window.guardRestore = async function() {

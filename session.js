@@ -14,6 +14,8 @@ window.logoutUser = function() { try { if (window.FBA && FBA.clear) FBA.clear();
 window.goLogin = function() { sessionStorage.setItem('church_want_login', '1'); sessionStorage.removeItem(DEPT_SESSION_KEY); location.reload(); };
 window.authBtnClick = function() { if (sessionStorage.getItem(USER_KEY)) window.logoutUser(); else window.goLogin(); };
 const DEPT = sessionStorage.getItem(DEPT_SESSION_KEY);
+// 예전 '보기 전용으로 전환' 버튼 시절에 남은 플래그는 권한자도 보기 전용으로 묶어 두었으므로 항상 지운다.
+try { sessionStorage.removeItem('church_admin_off'); sessionStorage.removeItem('church_admin_on'); } catch (e) {}
 let CUR_USER = null;
 try { CUR_USER = JSON.parse(sessionStorage.getItem(USER_KEY)); } catch (e) {}
 if (!CUR_USER || !CUR_USER.key) CUR_USER = null;
