@@ -676,9 +676,6 @@
       var eb = el('button', '', '✏️ 수정하기', 'ch-btn primary'); eb.type = 'button';
       ebBtn = eb; eb.onclick = startEdit;
       ebSlot = el('span', '', undefined, 'eb-slot'); ebSlot.appendChild(eb);
-      var tb = el('button', '', '📋 공과·담당자표', 'ch-btn sm'); tb.type = 'button';
-      tb.onclick = function () { tableForm(parse(addDays(viewKey, 6)).getFullYear()); };
-      wr2.appendChild(tb);
       wr2.appendChild(ebSlot);
 
 
@@ -1012,42 +1009,218 @@
       if (parse(addDays(viewKey, 13)).getMonth() !== sd.getMonth()) { var bd = el('span', 'margin-left:8px;padding:2px 10px;border-radius:999px;background:#f59e0b;color:#fff;font-size:12px;font-weight:700;', '🎤 월암송 발표날'); mb.firstChild.appendChild(bd); }
       if (ed) mb.appendChild(inp(ed.monthVerse, function (v) { ed.monthVerse = v; }, 4)); else val(mb, monthVerseOf(viewKey));
       view.appendChild(mb); }
-      view.appendChild(el('div', 'margin:18px 0 6px;', '👩‍🏫 교사모임', 'ch-h2'));
-      var mg = el('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;');
+      /* 📋 공과·담당자표 — 평소에는 읽기만. 「수정하기」를 누르면 그 자리에 편집 표가 펼쳐진다 */
+      view.appendChild(curricBlock());
+      view.appendChild(el('div', 'margin:12px 0 4px;', '👩‍🏫 교사모임', 'ch-h2'));
+      var mg = el('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:10px;');
       if (meetEd && meetEd.key !== viewKey) meetEd = null;
-      /* 교사모임: 수요 교사모임은 그 주일의 전주 수요일(일요일 4일 전), 주일 교사모임은 그 주일 — 수요가 위, 주일이 아래 */
+      /* 교사모임: 수요 교사모임은 그 주일의 전주 수요일(일요일 4일 전), 주일 교사모임은 그 주일 — 수요가 위, 주일이 아래
+         서기가 쓴 회의록은 접힌 카드로 보이고, 누르면 펼쳐 읽는다. 수정은 서기·관리자만 */
       [['meetWed', 2, '수', '수요 교사모임'], ['meetSun', 6, '일', '주일 교사모임']].forEach(function (m) {
         var md = parse(addDays(viewKey, m[1])), fld = m[0];
         var mbx = box(m[3] + ' · ' + (md.getMonth() + 1) + '/' + md.getDate() + '(' + m[2] + ')');
+        var raw = String(w[fld] || ''), rich = String(w[fld + 'Html'] || ''), clerk = String(w[fld + 'By'] || '');
         var on = meetEd && meetEd.f === fld;
         if (on) {
-          var ti = inp(meetEd.t, function (v) { meetEd.t = v; }, 10); ti.style.minHeight = '220px'; ti.placeholder = '교사모임 내용'; mbx.appendChild(ti);
+          mbx.appendChild(meetEditor(fld, w, raw, rich));
+        } else if (raw || rich) {
+          var sum = String(raw || '').replace(/\n+/g, ' ').trim().slice(0, 48);
+          var hd = el('div', 'display:flex;gap:6px;align-items:baseline;cursor:pointer;padding:2px 0;', undefined, 'ch-meet-hd');
+          hd.appendChild(el('b', 'flex:0 0 auto;font-size:13px;', (md.getMonth() + 1) + '/' + md.getDate()));
+          if (clerk) hd.appendChild(el('span', 'flex:0 0 auto;font-size:11.5px;color:#64748b;', clerk));
+          hd.appendChild(el('span', 'flex:1;min-width:0;font-size:12px;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', sum || '내용 보기'));
+          hd.appendChild(el('span', 'flex:0 0 auto;font-size:12px;color:#1d4ed8;', '▾'));
+          var body = el('div', 'display:none;margin-top:6px;font-size:13.5px;line-height:1.55;color:#1e293b;', undefined, 'ch-meet-body');
+          richBody(body, rich, raw);
+          hd.onclick = function () { body.style.display = body.style.display === 'none' ? 'block' : 'none'; };
+          mbx.appendChild(hd); mbx.appendChild(body);
         } else {
-          var vv = el('div', 'min-height:220px;white-space:pre-wrap;', w[fld] || '미정', 'ch-wk-v' + (w[fld] ? '' : ' empty')); mbx.appendChild(vv);
+          mbx.appendChild(el('div', 'font-size:12.5px;color:#94a3b8;', '아직 없음'));
         }
-        var ar = el('div', 'display:flex;gap:8px;margin-top:10px;', undefined, 'ch-actions');
+        var ar = el('div', 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;', undefined, 'ch-actions');
         if (!canEdit) { mg.appendChild(mbx); return; }
         if (on) {
-          var ok = el('button', '', '수정완료', 'ch-btn primary'), no = el('button', '', '취소', 'ch-btn');
-          ok.type = no.type = 'button';
-          no.onclick = function () { meetEd = null; render(); };
-          ok.onclick = function () {
-            ok.disabled = true;
-            var b = {}, t = meetEd.t.trim(), nowT = Date.now();
-            b[viewKey + '/' + fld] = t || null; b[viewKey + '/sunday'] = addDays(viewKey, 6); b[viewKey + '/updatedAt'] = nowT; b[viewKey + '/updatedBy'] = user.name;
-            fetch(C.FB + '/' + PATH + '.json', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
-              .then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); meetEd = null; load(); })
-              .catch(function (er) { ok.disabled = false; alert('저장 실패: ' + er.message); });
-          };
-          ar.appendChild(ok); ar.appendChild(no);
+          /* 저장·취소는 편집기 안에 있다 */
         } else {
-          var eb = el('button', '', '수정하기', 'ch-btn'); eb.type = 'button';
-          eb.onclick = function () { meetEd = { key: viewKey, f: fld, t: w[fld] || '' }; render(); };
-          ar.appendChild(eb);
+          var mine = !clerk || C.normName(clerk) === C.normName(user.name) || (C.cls && C.cls.canAdmin(user));
+          if (mine) {
+            var eb = el('button', '', '수정하기', 'ch-btn sm'); eb.type = 'button';
+            eb.onclick = function () { meetEd = { key: viewKey, f: fld, t: raw }; render(); };
+            ar.appendChild(eb);
+          } else {
+            ar.appendChild(el('span', 'font-size:12px;color:#94a3b8;', '✍️ ' + clerk));
+          }
         }
         mbx.appendChild(ar); mg.appendChild(mbx);
       });
       view.appendChild(mg);
+    }
+    /* ---------- 공과표(읽기) ---------- */
+    function curricBlock() {
+      var y = parse(addDays(viewKey, 6)).getFullYear();
+      var bx = el('div', '', undefined, 'ch-wk ch-cur');
+      var h = el('div', 'display:flex;align-items:center;gap:6px;margin-bottom:2px;');
+      h.appendChild(el('div', 'flex:1;min-width:0;font-weight:700;font-size:13.5px;', '📋 ' + D.name + ' 공과·담당자표'));
+      if (canEdit) {
+        var eb = el('button', '', '수정하기', 'ch-btn sm'); eb.type = 'button';
+        eb.onclick = function () { tableForm(y); };
+        h.appendChild(eb);
+      }
+      bx.appendChild(h);
+      var wrap = el('div', 'overflow-x:auto;-webkit-overflow-scrolling:touch;');
+      var t = document.createElement('table');
+      t.className = 'ch-curtbl';
+      var hr = document.createElement('tr');
+      ['주일', '과·주제', '담당', '암송'].forEach(function (x) { hr.appendChild(el('th', '', x)); });
+      t.appendChild(hr);
+      var base = addDays(viewKey, 6);
+      [0, 1, 2].forEach(function (i) {
+        var sd = addDays(base, 7 * i), mk = addDays(sd, -6), ww = data[mk] || {}, c = curr[sd] || {}, ls = lessonFor(sd) || {};
+        var no = c.no || ls.no || lessonNoFor(sd);
+        var title = withLessonNo(keepDef(c[div], ls[div]), no);
+        var st = (ww.staff || []).filter(function (x) { return x && x.name; }).map(function (x) { return x.role + ' ' + x.name; }).join(' · ');
+        var vs = ww.verse || (ls.verse || '');
+        var d = parse(sd), tr = document.createElement('tr');
+        if (i === 0) tr.className = 'now';
+        tr.appendChild(el('td', 'white-space:nowrap;font-weight:700;', (d.getMonth() + 1) + '/' + d.getDate()));
+        tr.appendChild(el('td', 'white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis;', title || '–'));
+        tr.appendChild(el('td', 'white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis;', st || '–'));
+        tr.appendChild(el('td', 'white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis;', vs || '–'));
+        t.appendChild(tr);
+      });
+      wrap.appendChild(t);
+      bx.appendChild(wrap);
+      return bx;
+    }
+    /* ---------- 교사모임 서기: 자유 서술 그대로 + 항목 추가 · 교재 참조 · 지난주 불러오기 · 자동 임시 저장 ---------- */
+    var MEET_HEAD = ['일시', '참석', '기도·찬양', '교재 본문', '나눈 내용', '결정·공지사항', '기도제목', '다음 주 준비'];
+    function plain(s) { return String(s == null ? '' : s).replace(/\r/g, ''); }
+    function draftKey(fld) { return 'church_meet_draft_' + div + '_' + viewKey + '_' + fld; }
+    function sanitize(h) {
+      var ok = { B: 1, STRONG: 1, I: 1, EM: 1, BR: 1, DIV: 1, P: 1, UL: 1, OL: 1, LI: 1 };
+      var box = document.createElement('div');
+      function copy(src, dst) {
+        [].forEach.call(src.childNodes, function (n) {
+          if (n.nodeType === 3) { dst.appendChild(document.createTextNode(n.nodeValue)); return; }
+          if (n.nodeType !== 1) return;
+          var tag = String(n.tagName || '').toUpperCase();
+          if (tag === 'SCRIPT' || tag === 'STYLE') return;
+          if (!ok[tag]) { copy(n, dst); return; }
+          var e2 = document.createElement(tag.toLowerCase());
+          copy(n, e2); dst.appendChild(e2);
+        });
+      }
+      box.innerHTML = String(h || '');
+      var out = document.createElement('div'); copy(box, out);
+      return out.innerHTML;
+    }
+    function richBody(box, html, plainText) {
+      if (html && sanitize(html)) { box.innerHTML = sanitize(html); return; }
+      box.style.whiteSpace = 'pre-wrap';
+      box.textContent = plain(plainText) || '미정';
+    }
+    function meetEditor(fld, w, raw, rich) {
+      var boxEl = el('div');
+      /* ① 그 주 교재 참조 (접었다 펼 수 있게) */
+      var sd = addDays(viewKey, 6), c = curr[sd] || {}, ls = lessonFor(sd) || {}, mk = addDays(sd, -6), ww = data[mk] || {};
+      var no = c.no || ls.no || lessonNoFor(sd);
+      var ref = el('details', 'margin-bottom:6px;font-size:12.5px;');
+      var rs = el('summary', 'cursor:pointer;color:#1d4ed8;font-weight:700;', '📖 이번 주 공과 보기');
+      ref.appendChild(rs);
+      var rlist = [
+        ['과', withLessonNo(keepDef(c[div], ls[div]), no) || '–'],
+        ['암송', ww.verse || ls.verse || '–'],
+        ['담당', (ww.staff || []).filter(function (x) { return x && x.name; }).map(function (x) { return x.role + ' ' + x.name; }).join(' · ') || '–']
+      ];
+      rlist.forEach(function (x) { ref.appendChild(el('div', 'margin-top:2px;', '· ' + x[0] + ': ' + x[1])); });
+      boxEl.appendChild(ref);
+
+      /* ② 서식 막대 — 굵게 · 목록 · 항목 추가 */
+      var bar = el('div', 'display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-bottom:4px;');
+      var ed = el('div', 'min-height:170px;max-height:52vh;overflow:auto;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:14px;line-height:1.55;background:#fff;');
+      ed.contentEditable = 'true';
+      ed.setAttribute('role', 'textbox');
+      ed.setAttribute('aria-multiline', 'true');
+      richBody(ed, rich, raw === '미정' ? '' : raw);
+      try {
+        var bb = el('button', '', 'B', 'ch-btn sm'); bb.type = 'button'; bb.title = '굵게';
+        bb.onclick = function () { ed.focus(); try { document.execCommand('bold'); } catch (e) {} };
+        var lu = el('button', '', '• 목록', 'ch-btn sm'); lu.type = 'button';
+        lu.onclick = function () { ed.focus(); try { document.execCommand('insertUnorderedList'); } catch (e) {} };
+        var ad = el('button', '', '＋ 항목', 'ch-btn sm'); ad.type = 'button'; ad.title = '제목 줄 끼워 넣기';
+        ad.onclick = function () {
+          var cur = ed.innerHTML;
+          var pick = prompt('끼워 넣을 항목: ' + MEET_HEAD.join(' / '), MEET_HEAD[4]);
+          if (pick == null) return;
+          var label = String(pick).trim(); if (!label) return;
+          var frag = '<div><b>[' + label.replace(/[<>&]/g, '') + ']</b>&nbsp;</div>';
+          ed.focus();
+          var okIns = false;
+          try { okIns = document.execCommand && document.execCommand('insertHTML', false, frag); } catch (e) {}
+          if (!okIns) {
+            /* execCommand 를 지원하지 않는 환경(테스트·일부 브라우저): 커서 끝에 붙인다 */
+            try { ed.innerHTML = sanitize(cur + frag); } catch (e2) { ed.innerHTML = cur + frag; }
+          }
+        };
+        bar.appendChild(bb); bar.appendChild(lu); bar.appendChild(ad);
+      } catch (e) {}
+      var pv = el('button', '', '지난주 불러오기', 'ch-btn sm'); pv.type = 'button';
+      pv.onclick = function () {
+        var prevKey = addDays(viewKey, -7), pw = data[prevKey] || {}, src = String(pw[fld] || pw[fld + 'Html'] || '');
+        if (!src) { alert('지난주 회의록이 없습니다.'); return; }
+        if (ed.innerText.trim() && !confirm('지금 쓰던 내용 위에 지난주 회의록을 붙여 넣을까요?')) return;
+        try { document.execCommand('insertHTML', false, '<div>' + sanitize(String(pw[fld + 'Html'] || '')).replace(/\n/g, '<br>') + '</div>'); }
+        catch (e) { ed.innerText = ed.innerText + '\n' + src; }
+      };
+      bar.appendChild(pv);
+      boxEl.appendChild(bar);
+      ed.style.marginBottom = '0';
+      boxEl.appendChild(ed);
+
+      /* ③ 임시 저장 (로컬) — 4초마다, 앱을 닫아도 살아남는다 */
+      var notice = el('div', 'font-size:11.5px;color:#64748b;margin-top:3px;', '');
+      boxEl.appendChild(notice);
+      var key = draftKey(fld), restored = false;
+      try {
+        var d0 = JSON.parse(localStorage.getItem(key) || 'null');
+        if (d0 && d0.html && d0.html !== sanitize(ed.innerHTML)) {
+          ed.innerHTML = sanitize(d0.html); restored = true;
+          notice.textContent = '작성 중이던 회의록을 불러왔습니다.';
+        }
+      } catch (e) {}
+      var timer = setInterval(function () {
+        if (!document.body.contains(ed)) { clearInterval(timer); return; }
+        try { localStorage.setItem(key, JSON.stringify({ html: ed.innerHTML, at: Date.now() })); } catch (e) {}
+      }, 4000);
+      ed.addEventListener('input', function () {
+        try { localStorage.setItem(key, JSON.stringify({ html: ed.innerHTML, at: Date.now() })); } catch (e) {}
+      });
+
+      /* ④ 저장 / 취소 */
+      var ar = el('div', 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;', undefined, 'ch-actions');
+      var ok = el('button', '', '저장', 'ch-btn primary'), no2 = el('button', '', '취소', 'ch-btn');
+      ok.type = no2.type = 'button';
+      no2.onclick = function () { clearInterval(timer); meetEd = null; render(); };
+      ok.onclick = function () {
+        ok.disabled = true;
+        var text = ed.innerText.replace(/\n{3,}/g, '\n\n').trim();
+        var html = sanitize(ed.innerHTML);
+        var b = {}, nowT = Date.now();
+        b[viewKey + '/' + fld] = text || null;
+        b[viewKey + '/' + fld + 'Html'] = html && text ? html : null;
+        b[viewKey + '/' + fld + 'By'] = text ? user.name : null;
+        b[viewKey + '/sunday'] = addDays(viewKey, 6); b[viewKey + '/updatedAt'] = nowT; b[viewKey + '/updatedBy'] = user.name;
+        fetch(C.FB + '/' + PATH + '.json', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
+          .then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); })
+          .then(function () {
+            try { localStorage.removeItem(key); } catch (e) {}
+            clearInterval(timer); meetEd = null; load();
+          })
+          .catch(function (er) { ok.disabled = false; alert('저장 실패: ' + er.message); });
+      };
+      ar.appendChild(ok); ar.appendChild(no2);
+      boxEl.appendChild(ar);
+      return boxEl;
     }
     /* ---------- 공유: 실제로 카톡에 쓰는 양식 그대로 (제목 · 이번주 기능 · 찬율곡 · 탭 링크) ----------
        예)

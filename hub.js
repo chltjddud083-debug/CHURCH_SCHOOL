@@ -9,7 +9,7 @@
     root.style.display = 'block';
     root.className = '';
     var u = getUser();
-    var isAdminUser = !!u && u.role === 'admin';
+    var isAdminUser = !!(u && C.cls && C.cls.canAdmin(u));
     var tab = sessionStorage.getItem(C.HUB_TAB_KEY) || 'home';
     if (tab === 'members' && !isAdminUser) tab = 'home';
     /* 딥링크로 들어온 화면을 벗어나면(다른 탭·메뉴로 이동) 부서 고정을 풀어 준다 */
@@ -26,7 +26,7 @@
       var wnm = el('span', '', (isAdminUser ? '👑 ' : '') + u.name); wnm.title = u.name + (/선생(님)?$/.test(u.name) ? '' : ' 선생님') + (isAdminUser ? ' (관리자)' : '');
       who.appendChild(wnm);
       if (isAdminUser) {
-        var mb = el('button', '', '회원', 'ch-btn sm'); mb.type = 'button'; mb.title = '회원관리';
+        var mb = el('button', '', '관리자', 'ch-btn sm'); mb.type = 'button'; mb.title = '관리자 (반 · 회원 · 가입 승인 · 권한)';
         mb.onclick = function () { go('members'); };
         who.appendChild(mb);
       }
@@ -100,12 +100,23 @@
       poster.appendChild(pimg);
       wrap.appendChild(poster);
     } else if (tab === 'members') {
-      wrap.className += ' ch-members'; /* 회원관리: 넓은 표가 잘리지 않게 화면 폭을 더 쓴다(hub.css) */
+      wrap.className += ' ch-members';
       var back = el('button', '', '← 돌아가기', 'ch-btn sm'); back.type = 'button';
       back.onclick = goBack;
       wrap.appendChild(back);
+      /* 관리자 탭: 역할·권한 / 반 관리 (가입 승인은 권한 화면 안) */
+      var atab = sessionStorage.getItem('church_admin_tab') || 'perm';
+      var seg = el('div', '', undefined, 'ch-admintabs');
+      [['perm', '👑 권한'], ['cls', '🏫 반 관리'], ['bak', '💾 백업']].forEach(function (t) {
+        var b = el('button', '', t[1], 'ch-btn sm' + (atab === t[0] ? ' primary' : '')); b.type = 'button';
+        b.onclick = function () { sessionStorage.setItem('church_admin_tab', t[0]); hubView(); };
+        seg.appendChild(b);
+      });
+      wrap.appendChild(seg);
       var mc = el('div', 'margin-top:10px;', undefined, 'ch-card');
-      C.membersView(mc, u);
+      if (atab === 'cls' && C.classesView) C.classesView(mc, u);
+      else if (atab === 'bak' && C.backupSection) C.backupSection(mc);
+      else C.membersView(mc, u);
       wrap.appendChild(mc);
     } else {
       var cur = null;

@@ -1,0 +1,424 @@
+// jsdom 단위 검증: 반 중심 구조(반·교사·학생·회원) + 역할 위계 + 관리자 화면 + 가입 승인 + 주일 회의록
+// usage: node test/unit.js [rootDir]
+const fs = require('fs');
+const path = require('path');
+const { JSDOM } = require('/workspace/jstest/node_modules/jsdom');
+
+const ROOT = process.argv[2] || path.join(__dirname, '..');
+const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const results = [];
+function ok(name, pass, detail) { results.push({ name, pass: !!pass, detail }); }
+const tick = (ms = 60) => new Promise((r) => setTimeout(r, ms));
+const clone = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
+
+/* ---------- 1) 모델(순수) ---------- */
+global.window = undefined;
+require(path.join(ROOT, 'classes.js'));
+const CHM = globalThis.CH;
+
+const TEACHERS = {
+  _init: 1,
+  te3: { dept: 'elem', grade: '3학년', name: '위하영' },
+  te7: { dept: 'elem', grade: '5,6학년(남)', name: '손탁안' },
+  tk2: { dept: 'kinder', grade: '보조교사', name: '김로운' },
+  tmx1: { dept: 'elem', grade: '교무', name: '최성영' }
+};
+const STUDENTS = {
+  elem: {
+    s1: { name: '이예승', grade: '3학년', teacher: '위하영' },
+    s2: { name: '김은후', grade: '5,6학년(남)', teacher: '손탁안' },
+    s3: { name: '이상한', grade: '졸업', teacher: '없는사람' }
+  },
+  kinder: { k1: { name: '최그린', grade: '5세반', teacher: '김로운(보조)' } }
+};
+const USERS = {
+  u_owner: { name: '최성영', role: 'admin', dept: '유초등부' },
+  u_km: { name: '김지훈', role: 'user', dept: '초등부' },
+  u_ly: { name: '김로운', role: 'user', dept: '유치부' }
+};
+
+(function modelTests() {
+  const plan = CHM.planMigration({ teachers: TEACHERS, users: USERS, students: STUDENTS }, { ownerName: '최성영' });
+  ok('모델: 반 3개(초등 2 · 유치 1)', plan.stats.classes === 3 && plan.stats.elem === 2 && plan.stats.kinder === 1, plan.stats);
+  ok('모델: 교사 담당 반 연결(te3·te7)', plan.teacherPatch.te3.cids.length === 1 && plan.teacherPatch.te7.cids.length === 1, plan.teacherPatch.te3);
+  ok('모델: 직책(교무·보조교사)은 반 없음', plan.teacherPatch.tmx1.cids.length === 0 && plan.teacherPatch.tk2.cids.length === 0, plan.teacherPatch);
+  ok('모델: 학생 3명 반 지정(졸업 제외)', Object.keys(plan.studentPatch).length === 3, Object.keys(plan.studentPatch));
+  ok('모델: 반 이름은 부서+학년 그대로', plan.classList.map((c) => c.name).indexOf('초등부 3학년') >= 0 && plan.classList.map((c) => c.name).indexOf('유치부 5세반') >= 0, plan.classList.map((c) => c.name));
+  ok('모델: 불일치는 합치지 않고 보고', plan.mismatches.some((m) => m.kind === 'student-bad-grade') && plan.mismatches.some((m) => m.kind === 'student-teacher-name'), plan.mismatches.map((m) => m.kind));
+  ok('모델: 최성영 admin → owner', plan.rolePlan.u_owner.to === 'owner', plan.rolePlan);
+  ok('모델: 일반 회원 → teacher', plan.rolePlan.u_km.to === 'teacher' && plan.rolePlan.u_ly.to === 'teacher', plan.rolePlan);
+
+  const owner = { name: '최성영', role: 'owner' };
+  const sub = { key: 'u_sub', name: '김지훈', role: 'subadmin' };
+  const teacher = { key: 'u_t', name: '박교사', role: 'teacher' };
+  const ownerRec = { name: '최성영', role: 'admin' }; /* 마이그레이션 전 값 */
+  ok('역할: 최성영 admin 레코드는 owner로 해석', CHM.cls.roleOf(ownerRec) === 'owner', CHM.cls.roleOf(ownerRec));
+  ok('역할: 부관리자 → 오너 계정 수정 불가', CHM.cls.canManageUser(sub, ownerRec) === false && CHM.cls.canSetRole(sub, ownerRec, 'teacher') === false, null);
+  ok('역할: 부관리자가 타인을 부관리자로 임명 불가', CHM.cls.canSetRole(sub, teacher, 'subadmin') === false, null);
+  ok('역할: 오너만 부관리자 임명 가능', CHM.cls.canSetRole(owner, teacher, 'subadmin') === true, null);
+  ok('역할: 오너 계정 강등 불가', CHM.cls.canSetRole(owner, ownerRec, 'teacher') === false && CHM.cls.canSetRole(owner, ownerRec, 'subadmin') === false, null);
+  ok('역할: 부관리자는 일반 교사만 관리', CHM.cls.canManageUser(sub, teacher) === true && CHM.cls.canSetRole(sub, teacher, 'viewer') === true, null);
+  ok('역할: 교사는 관리자 화면 불가', CHM.cls.canAdmin(teacher) === false && CHM.cls.canManageUser(teacher, teacher) === false, null);
+})();
+
+/* ---------- 2) 화면(jsdom) ---------- */
+const CLASSES = {
+  c1: { cid: 'c1', dept: 'elem', name: '초등부 3학년', order: 3, teacherTids: ['te3'] },
+  c2: { cid: 'c2', dept: 'elem', name: '초등부 5,6학년(남)', order: 5, teacherTids: ['te7'] },
+  c3: { cid: 'c3', dept: 'kinder', name: '유치부 5세반', order: 5, teacherTids: ['tk2'] }
+};
+
+function makeDom(opts) {
+  opts = opts || {};
+  const dom = new JSDOM('<!doctype html><html><head></head><body><div id="authGate" style="display:none"></div><div id="deptLauncher"></div></body></html>',
+    { url: 'https://church.example/', runScripts: 'outside-only', pretendToBeVisual: true });
+  const w = dom.window;
+  w.__gateMode = 'hub';
+  w.HTMLElement.prototype.scrollIntoView = function () {};
+  w.EventSource = function () { return { addEventListener() {}, close() {} }; };
+  w.__alerts = [];
+  w.alert = (m) => { w.__alerts.push(String(m)); };
+  w.confirm = () => true;
+  w.prompt = (msg, def) => (opts.promptValue !== undefined ? opts.promptValue : def);
+  w.URL.createObjectURL = () => 'blob:x';
+  w.URL.revokeObjectURL = () => {};
+  w.FBA = opts.fba || { on: false };
+  /* accounting.js 가 정의하는 해시 함수 (앱에서는 index.html 이 먼저 불러온다) */
+  w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  w.sha256 = function (s) { let h = 0; const t = String(s); for (let i = 0; i < t.length; i++) { h = (h * 31 + t.charCodeAt(i)) | 0; } return (h >>> 0).toString(16); };
+
+  const db = clone(opts.db || {});
+  w.__db = db; w.__calls = [];
+  function getPath(p) {
+    const seg = String(p).split('/').filter(Boolean); let cur = db;
+    for (const s of seg) { if (cur == null || typeof cur !== 'object') return null; cur = cur[s]; }
+    return cur === undefined ? null : clone(cur);
+  }
+  function setPath(p, val) {
+    const seg = String(p).split('/').filter(Boolean); let cur = db;
+    for (let i = 0; i < seg.length - 1; i++) { if (cur[seg[i]] == null || typeof cur[seg[i]] !== 'object') cur[seg[i]] = {}; cur = cur[seg[i]]; }
+    if (val === null) delete cur[seg[seg.length - 1]]; else cur[seg[seg.length - 1]] = val;
+  }
+  w.fetch = function (url, opt) {
+    const u = String(url), m = (opt && opt.method) || 'GET';
+    if (u.indexOf('firebaseio.com') < 0) return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) });
+    const p = u.split('.firebaseio.com/')[1].split('.json')[0].split('?')[0];
+    const body = opt && opt.body ? JSON.parse(opt.body) : undefined;
+    w.__calls.push({ m, p, body });
+    let out = null;
+    if (m === 'GET') out = getPath(p);
+    else if (m === 'PUT') { setPath(p, body); out = body; }
+    else if (m === 'PATCH') {
+      const cur = getPath(p) || {};
+      if (body && typeof body === 'object') {
+        Object.keys(body).forEach((k) => {
+          if (k.indexOf('/') >= 0) setPath(p + '/' + k, body[k]); else if (body[k] === null) delete cur[k]; else cur[k] = body[k];
+        });
+      }
+      setPath(p, cur); out = clone(cur);
+    } else if (m === 'DELETE') { setPath(p, null); out = null; }
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(out), text: () => Promise.resolve('') });
+  };
+  ['hub-core.js', 'classes.js', 'members.js', 'auth.js', 'students.js', 'teachers.js'].forEach((f) => w.eval(read(f)));
+  return w;
+}
+
+const btn = (root, txt) => Array.from(root.querySelectorAll('button')).find((b) => b.textContent.replace(/\s+/g, '').indexOf(txt.replace(/\s+/g, '')) >= 0);
+const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
+
+(async () => {
+  const baseDb = () => ({
+    church_teachers: clone(TEACHERS),
+    church_classes: clone(CLASSES),
+    church_stu_elem: clone(STUDENTS.elem),
+    church_stu_kinder: clone(STUDENTS.kinder),
+    church_users: {
+      u_owner: { name: '최성영', role: 'admin', dept: '유초등부', uid: 'uid_owner', perms: { elem: 'edit' } },
+      u_km: { name: '김지훈', role: 'user', dept: '초등부', uid: 'uid_km', perms: { elem: 'view', student: 'edit' } },
+      u_ly: { name: '김로운', role: 'user', dept: '유치부', uid: 'uid_ly', perms: { elem: 'edit' } }
+    },
+    church_ok: { uid_owner: 'admin', uid_km: 'member', uid_ly: 'member' },
+    church_pending: {},
+    church_week_elem: {
+      '2026-12-14': { sunday: '2026-12-20', meetWed: '이번 주 교사모임: 기도하고 나눔', meetWedBy: '위하영', updatedAt: 1 }
+    },
+    church_curriculum: { '2026-12-20': { elem: '새 하늘과 새 땅', no: '51' } },
+    church_log: {}
+  });
+
+  /* --- 2-1) 관리자 화면(회원·권한): 단계적 저장 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const sub = { key: 'u_sub', name: '김지훈', role: 'subadmin', dept: '초등부' };
+    w.CH.membersView(body, sub);
+    await tick(120);
+    ok('관리자: 변경 이력 화면 없음', txt(body).indexOf('변경 이력') < 0, txt(body).slice(0, 80));
+    ok('관리자: 긴 설명 문단 없음', txt(body).indexOf('표를 옆으로 밀면') < 0 && txt(body).indexOf('수정 권한을 주일') < 0, null);
+    ok('관리자: 회원 카드 표시', body.querySelectorAll('.ch-mcard').length === 3, body.querySelectorAll('.ch-mcard').length);
+    /* 오너 줄: 부관리자는 손댈 수 없다 */
+    const ownerCard = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('최성영') >= 0);
+    const ownerChips = Array.from(ownerCard.querySelectorAll('.ch-pchip'));
+    ok('관리자: 부관리자는 오너 역할 칩 비활성', ownerChips.filter((b) => b.textContent.indexOf('교사') >= 0 || b.textContent.indexOf('부관리자') >= 0).every((b) => b.disabled), ownerChips.map((b) => txt(b) + ':' + b.disabled));
+    ok('관리자: 부관리자는 오너 삭제 불가', Array.from(ownerCard.querySelectorAll('button')).filter((b) => txt(b) === '삭제').every((b) => b.disabled), null);
+    /* 일반 교사 역할 변경은 임시 저장 → 저장 버튼을 눌러야 반영 */
+    const kmCard = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('김지훈') >= 0);
+    const viewerChip = Array.from(kmCard.querySelectorAll('.ch-pchip')).find((b) => txt(b) === '보기');
+    viewerChip.click(); await tick(40);
+    ok('관리자: 변경 사항 n건 표시(저장 전)', txt(body).indexOf('변경 사항') >= 0 && w.__db.church_users.u_km.role === 'user', txt(body.querySelector('.ch-savebar')));
+    ok('관리자: 저장 전에는 DB에 쓰지 않음', !w.__calls.some((c) => c.m === 'PATCH' && c.p === 'church_users/u_km'), w.__calls.filter((c) => c.m !== 'GET').map((c) => c.p));
+    btn(body, '저장').click(); await tick(150);
+    ok('관리자: 저장 후 역할 반영', w.__db.church_users.u_km.role === 'viewer', w.__db.church_users.u_km.role);
+    ok('관리자: 저장 후 변경 사항 사라짐', body.querySelector('.ch-savebar').className.indexOf('on') < 0, body.querySelector('.ch-savebar').className);
+  }
+
+  /* --- 2-1b) 탭 권한 빠른 버튼(없음/전체) 단계적 저장 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    w.CH.membersView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' });
+    await tick(120);
+    const km = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('김지훈') >= 0);
+    const offBtn = Array.from(km.querySelectorAll('.ch-pchip')).find((b) => txt(b) === '없음');
+    offBtn.click(); await tick(40);
+    ok('권한: 없음 버튼은 임시 저장만', txt(body.querySelector('.ch-savebar')).indexOf('변경 사항') >= 0 && !w.__db.church_users.u_km.perms.student === false, null);
+    btn(body, '저장').click(); await tick(200);
+    const p2 = w.__db.church_users.u_km.perms || {};
+    ok('권한: 저장 후 모든 탭 숨김', p2.student === 'hide' && p2.elem === 'none', p2);
+    ok('권한: 저장 후 scope none', w.__db.church_users.u_km.scope === 'none', w.__db.church_users.u_km.scope);
+  }
+
+  /* --- 2-2) 반 관리: 반 개설 + 학생 배정 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' };
+    w.CH.classesView(body, owner);
+    await tick(120);
+    ok('반 관리: 기존 반 3개 표시', body.querySelectorAll('.ch-cls-card').length === 3, body.querySelectorAll('.ch-cls-card').length);
+    ok('반 관리: 반별 학생 수', txt(body).indexOf('학생 1명') >= 0, txt(body).slice(0, 120));
+    const addRow = body.querySelector('div');
+    const dsel = Array.from(body.querySelectorAll('select')).find((s2) => Array.from(s2.options).some((o) => o.value === 'elem'));
+    dsel.value = 'elem';
+    const nm = body.querySelector('input[placeholder*="반 이름"]');
+    nm.value = '4학년';
+    btn(body, '＋ 반 개설').click();
+    await tick(150);
+    const created = Object.keys(w.__db.church_classes || {}).filter((k) => w.__db.church_classes[k].name === '초등부 4학년');
+    ok('반 관리: 새 반 개설', created.length === 1, Object.keys(w.__db.church_classes));
+    /* 학생 배정: 3학년 학생을 4학년 반으로 옮긴다 */
+    const c1card = Array.from(body.querySelectorAll('.ch-cls-card')).find((c) => txt(c).indexOf('초등부 3학년') >= 0);
+    Array.from(c1card.querySelectorAll('button')).find((b) => txt(b) === '학생 배정').click();
+    await tick(60);
+    const panel = body.querySelector('.ch-form, div');
+    const cb = Array.from(body.querySelectorAll('input[type=checkbox]')).find((x) => txt(x.parentNode).indexOf('이예승') >= 0);
+    ok('반 관리: 학생 배정 목록에 학생 표시', !!cb && cb.checked, null);
+  }
+
+  /* --- 2-3) 가입 승인: 반 선택 → 교사 연결 --- */
+  {
+    const db = baseDb();
+    db.church_pending = { uid_new: { key: 'u_new', name: '박새로', dept: '초등부', cids: ['c1'], createdAt: 1 } };
+    const w = makeDom({ db });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    w.CH.membersView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' });
+    await tick(120);
+    ok('승인: 신청 카드 + 담당 반 선택', txt(body).indexOf('가입 승인 대기') >= 0 && body.querySelectorAll('select').length > 0, null);
+    btn(body, '승인').click();
+    await tick(200);
+    const users = w.__db.church_users;
+    ok('승인: 계정 생성 + role teacher', users.u_new && users.u_new.role === 'teacher', users.u_new && users.u_new.role);
+    const tid = users.u_new && users.u_new.tid;
+    ok('승인: 교사(tid) 연결', !!tid && !!w.__db.church_teachers[tid], tid);
+    ok('승인: 고른 반으로 교사 담당 반 설정', !!tid && (w.__db.church_teachers[tid].cids || []).indexOf('c1') >= 0, tid && w.__db.church_teachers[tid]);
+    ok('승인: 반 teacherTids 에 교사 추가', tid && w.__db.church_classes.c1.teacherTids.indexOf(tid) >= 0, w.__db.church_classes.c1.teacherTids);
+    ok('승인: church_ok 등록(member)', w.__db.church_ok.uid_new === 'member', w.__db.church_ok.uid_new);
+  }
+
+  /* --- 2-4) 가입 신청서: 담당 반 선택 + pending 에 반 저장 --- */
+  {
+    const fba = {
+      on: true, _u: null,
+      signUp: (key, ver, pw) => { fba._u = { uid: 'uid_new', id: key }; return Promise.resolve(fba._u); },
+      signIn: () => Promise.resolve(fba._u), save: (t) => { fba._u = t; }, clear: () => {}, remove: () => Promise.resolve(), login: () => Promise.resolve(fba._u)
+    };
+    const w = makeDom({ db: baseDb(), fba });
+    const gate = w.document.getElementById('authGate'); gate.style.display = 'block';
+    w.CH.authView('signup');
+    await tick(120);
+    const selects = Array.from(gate.querySelectorAll('select'));
+    const deptSel = selects[0];
+    deptSel.value = '초등부';
+    if (deptSel.onchange) deptSel.onchange();
+    await tick(80);
+    const clsSel = Array.from(gate.querySelectorAll('select')).find((s2) => Array.from(s2.options).some((o) => o.textContent.indexOf('초등부 3학년') >= 0));
+    ok('가입: 담당 반 목록이 보임', !!clsSel, Array.from(gate.querySelectorAll('select')).map((s2) => s2.options.length));
+    const inputs = Array.from(gate.querySelectorAll('input'));
+    const byPh = (t) => inputs.find((i) => (i.placeholder || '').indexOf(t) >= 0);
+    byPh('이름 (로그인').value = '박새로';
+    byPh('비밀번호 (4자').value = '1234';
+    byPh('비밀번호 확인').value = '1234';
+    if (clsSel) clsSel.value = 'c1';
+    btn(gate, '가입하기').click();
+    await tick(200);
+    const pend = Object.values(w.__db.church_pending || {})[0] || {};
+    ok('가입: 신청에 담당 반(cids) 저장', (pend.cids || []).indexOf('c1') >= 0, pend);
+  }
+
+  /* --- 2-5) 교사 계정은 자기 반 학생만 (학생관리) --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const t3 = { key: 'u_t3', name: '위하영', role: 'teacher', scope: 'class', tid: 'te3', dept: '초등부', perms: { elem: 'edit', student: 'edit' } };
+    w.__db.church_users.u_t3 = clone(t3);
+    w.CH.studentsView(body, t3, 'elem');
+    await tick(160);
+    ok('교사: 자기 반 학생은 보인다', txt(body).indexOf('이예승') >= 0, txt(body).slice(0, 160));
+    ok('교사: 다른 반 학생은 안 보인다', txt(body).indexOf('김은후') < 0, null);
+  }
+
+  /* --- 2-5b) 일반 교사: 학생 명단 수정 버튼 없음 / 자기 반 출석은 가능 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const t3 = { key: 'u_t3', name: '위하영', role: 'teacher', scope: 'class', tid: 'te3', dept: '초등부', perms: { elem: 'edit', student: 'edit' } };
+    w.__db.church_users.u_t3 = clone(t3);
+    w.CH.studentsView(body, t3, 'elem');
+    await tick(160);
+    ok('교사: 학생 추가 버튼 없음(관리자 전용)', !btn(body, '+ 학생 추가'), null);
+    ok('교사: 명단에 수정·삭제 아이콘 없음', body.querySelectorAll('.ch-stu-acts').length === 0, body.querySelectorAll('.ch-stu-acts').length);
+    btn(body, '학생 명단').click(); await tick(80);
+    ok('교사: 학생 명단 탭도 보기 전용', body.querySelectorAll('.ch-stu-acts').length === 0, body.querySelectorAll('.ch-stu-acts').length);
+    /* 출석은 담당 반 학생에 대해 가능 (학생 줄을 누르면 출석 체크) */
+    btn(body, '출석체크').click(); await tick(80);
+    const attRow = body.querySelector('[data-sid]');
+    ok('교사: 자기 반 학생 줄 있음', !!attRow, null);
+    if (attRow) { attRow.click(); await tick(180); }
+    const wrote = w.__calls.some((c) => (c.m === 'PUT' || c.m === 'PATCH') && c.p.indexOf('church_att_elem') === 0);
+    ok('교사: 자기 반 출석 기록 저장됨', wrote, w.__calls.filter((c) => c.m !== 'GET').map((c) => c.p));
+  }
+
+  /* --- 2-5c) 관리자: 미가입 교사 배지 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    w.CH.membersView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' });
+    await tick(120);
+    ok('관리자: 교사 명단에 미가입 배지', txt(body).indexOf('교사 명단') >= 0 && txt(body).indexOf('미가입') >= 0, txt(body).slice(-160));
+  }
+
+  /* --- 2-5d) 부관리자는 타인을 부관리자로 임명하는 칩이 비활성 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    w.CH.membersView(body, { key: 'u_sub', name: '김지훈', role: 'subadmin', dept: '초등부' });
+    await tick(120);
+    const km = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('김지훈') >= 0);
+    const chips = Array.from(km.querySelectorAll('.ch-pchip')).filter((b) => txt(b) === '부관리자');
+    ok('부관리자: 부관리자 임명 칩 비활성', chips.length === 1 && chips[0].disabled, chips.map((b) => b.disabled));
+  }
+
+  /* --- 2-5e) 권한표: 관리자 탭 숨김 / 교사 명단 보기 전용 / 교사 달란트 현황 자기 반만 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    w.eval(read('hub.js'));
+    await tick(120);
+    const launcher = w.document.getElementById('deptLauncher');
+    w.sessionStorage.setItem('church_user', JSON.stringify({ key: 'u_t3', name: '위하영', role: 'teacher', tid: 'te3', scope: 'class', dept: '초등부', perms: { elem: 'edit' } }));
+    w.sessionStorage.setItem('church_hub_tab', 'members');
+    w.CH.hubView(); await tick(60);
+    ok('권한표: teacher 에게 관리자 탭 안 보임', txt(launcher).indexOf('관리자') < 0 && txt(launcher).indexOf('반 관리') < 0, txt(launcher).slice(0, 120));
+
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const t3 = { key: 'u_t3', name: '위하영', role: 'teacher', scope: 'class', tid: 'te3', dept: '초등부', perms: { elem: 'edit', teacher: 'edit' } };
+    w.CH.teachersView(body, t3, 'elem');
+    await tick(160);
+    btn(body, '교사 현황').click(); await tick(80);
+    ok('권한표: teacher 는 교사 명단 보기 전용', !btn(body, '+ 교사 추가') && body.querySelectorAll('.ch-tchr-acts').length === 0, null);
+
+    const body2 = w.document.createElement('div'); w.document.body.appendChild(body2);
+    w.CH.studentsView(body2, t3, 'elem');
+    await tick(160);
+    btn(body2, '달란트 현황').click(); await tick(100);
+    const rk = txt(body2);
+    ok('권한표: teacher 달란트 현황은 자기 반만(다른 반 학생 없음)', rk.indexOf('김은후') < 0 && body2.innerHTML.indexOf('김은후') < 0, rk.slice(0, 120));
+
+    const body3 = w.document.createElement('div'); w.document.body.appendChild(body3);
+    w.CH.studentsView(body3, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' }, 'elem');
+    await tick(160);
+    btn(body3, '학생 명단').click(); await tick(80);
+    ok('권한표: owner 는 학생 명단 편집', !!btn(body3, '+ 학생 추가') && body3.querySelectorAll('.ch-stu-acts').length > 0, null);
+  }
+
+  /* --- 2-5f) 회의록: 다른 사람이 쓴 글은 교사가 수정 불가 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    w.eval(read('grid.js')); w.eval(read('weekly.js'));
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const other = { key: 'u_t9', name: '선주향', role: 'teacher', scope: 'class', tid: 'te2', dept: '초등부', perms: { elem: 'edit' } };
+    w.CH.weeklyView(body, other, 'elem');
+    await tick(220);
+    const box = Array.from(body.querySelectorAll('.ch-wk')).find((b) => txt(b).indexOf('수요 교사모임') >= 0);
+    const btns = box ? Array.from(box.querySelectorAll('button')).map(txt) : [];
+    ok('회의록: 다른 사람 글은 교사가 수정 버튼 없음', box && btns.indexOf('수정하기') < 0, btns);
+  }
+
+  /* --- 2-5g) 회의록 편집: 자유 서술 + 항목 추가 + 임시 저장 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    w.prompt = (m, d) => '나눈 내용';
+    w.eval(read('grid.js')); w.eval(read('weekly.js'));
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const clerk = { key: 'u_t3', name: '위하영', role: 'teacher', scope: 'class', tid: 'te3', dept: '초등부', perms: { elem: 'edit' } };
+    w.CH.weeklyView(body, clerk, 'elem');
+    await tick(220);
+    const box = Array.from(body.querySelectorAll('.ch-wk')).find((b) => txt(b).indexOf('수요 교사모임') >= 0);
+    const eb = box && Array.from(box.querySelectorAll('button')).find((b) => txt(b) === '수정하기');
+    ok('회의록: 서기 본인은 수정 버튼 있음', !!eb, box ? Array.from(box.querySelectorAll('button')).map(txt) : null);
+    if (eb) { eb.click(); await tick(120); }
+    const ed = body.querySelector('[role="textbox"]');
+    ok('회의록: 편집칸은 자유 서술(본문 유지)', !!ed && ed.textContent.indexOf('기도하고 나눔') >= 0, ed && ed.textContent.slice(0, 40));
+    ok('회의록: 빈 항목 틀을 미리 깔지 않음', !!ed && ed.textContent.indexOf('[나눈 내용]') < 0, null);
+    const addBtn = Array.from(body.querySelectorAll('button')).find((b) => txt(b) === '＋ 항목');
+    ok('회의록: ＋ 항목 버튼 있음', !!addBtn, null);
+    if (addBtn && ed) { addBtn.click(); await tick(60); }
+    ok('회의록: 항목 추가가 본문에 들어감', !!ed && ed.innerHTML.indexOf('나눈 내용') >= 0, ed && ed.innerHTML.slice(0, 120));
+    ok('회의록: 그 주 공과 참조(접기) 있음', !!body.querySelector('details') && txt(body).indexOf('이번 주 공과 보기') >= 0, null);
+    ok('회의록: 지난주 불러오기 버튼', !!Array.from(body.querySelectorAll('button')).find((b) => txt(b) === '지난주 불러오기'), null);
+    ok('회의록: 저장 버튼(명시적)', !!Array.from(body.querySelectorAll('button')).find((b) => txt(b) === '저장'), null);
+  }
+
+  /* --- 2-6) 주일: 공과표 읽기 + 회의록 접힌 카드 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    w.eval(read('grid.js'));
+    w.eval(read('weekly.js'));
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', dept: '초등부', tid: 'tmx1' };
+    w.CH.weeklyView(body, owner, 'elem');
+    await tick(200);
+    ok('주일: 공과표 읽기 표 있음', !!body.querySelector('.ch-curtbl'), null);
+    ok('주일: 공과표 수정하기 버튼', !!btn(body, '수정하기'), null);
+    ok('주일: 공과표는 처음엔 편집칸 없음', body.querySelectorAll('.ch-cur input').length === 0, body.querySelectorAll('.ch-cur input').length);
+    const cur = body.querySelector('.ch-cur');
+    const curBtn = Array.from(cur.querySelectorAll('button')).find((b) => txt(b) === '수정하기');
+    curBtn.click(); await tick(120);
+    ok('주일: 수정하기 누르면 편집 표가 열린다', body.querySelectorAll('.ch-form input').length > 3, body.querySelectorAll('.ch-form input').length);
+
+    /* 회의록: 접힌 카드 → 누르면 펼침 */
+    const meetTxt = () => Array.from(body.querySelectorAll('.ch-wk')).map(txt).join(' | ');
+    ok('주일: 회의록은 접힌 카드(첫 줄 요약)', meetTxt().indexOf('이번 주 교사모임') >= 0 && meetTxt().indexOf('위하영') >= 0, meetTxt().slice(0, 200));
+    const meetBox = Array.from(body.querySelectorAll('.ch-wk')).find((b) => txt(b).indexOf('수요 교사모임') >= 0);
+    ok('주일: 회의록 카드 있음', !!meetBox, meetBox ? meetBox.innerHTML.slice(0, 600) : txt(body).slice(-120));
+    const headRow = meetBox ? meetBox.querySelector('.ch-meet-hd') : null;
+    const bodyEl = meetBox ? meetBox.querySelector('.ch-meet-body') : null;
+    ok('주일: 회의록 본문은 처음엔 숨김', !!bodyEl && /display:\s*none/.test(bodyEl.getAttribute('style') || ''), bodyEl && bodyEl.getAttribute('style'));
+    if (headRow) { headRow.click(); await tick(40); }
+    ok('주일: 누르면 본문이 펼쳐진다', !!bodyEl && !/display:\s*none/.test(bodyEl.getAttribute('style') || ''), bodyEl && bodyEl.getAttribute('style'));
+  }
+
+  const pass = results.filter((r) => r.pass).length;
+  results.forEach((r) => { if (!r.pass) console.log('FAIL ' + r.name, JSON.stringify(r.detail)); });
+  console.log(`\n${pass}/${results.length} 통과`);
+  process.exit(pass === results.length ? 0 : 1);
+})();

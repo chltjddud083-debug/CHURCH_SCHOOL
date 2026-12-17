@@ -66,7 +66,7 @@
     return e;
   };
   C.setSession = function (key, rec, keep) {
-    var obj = { key: key, name: rec.name, role: rec.role || 'user', perms: rec.perms || {}, dept: rec.dept || '', talentGrades: rec.talentGrades || [] };
+    var obj = { key: key, name: rec.name, role: rec.role || 'teacher', perms: rec.perms || {}, dept: rec.dept || '', talentGrades: rec.talentGrades || [], tid: rec.tid || '', scope: rec.scope || '' };
     sessionStorage.setItem('church_user', JSON.stringify(obj));
     try {
       var old = JSON.parse(localStorage.getItem('church_user_keep'));
@@ -125,7 +125,7 @@
     var name = String(o.newName == null ? (rec.name || u.name || '') : o.newName).trim();
     var dept = String(o.newDept == null ? (rec.dept || '') : o.newDept).trim();
     var newPw = o.newPw ? String(o.newPw) : '';
-    var role = rec.role === 'admin' ? 'admin' : 'user';
+    var role = C.cls ? C.cls.okValue(rec) : (rec.role === 'admin' ? 'admin' : 'member');
     if (!oldKey) return Promise.reject(new Error('로그인 정보가 없습니다. 다시 로그인해 주세요.'));
     if (!name) return Promise.reject(new Error('아이디를 입력하세요.'));
     if (name.length > 20) return Promise.reject(new Error('아이디는 20자 이하로 입력하세요.'));
@@ -208,12 +208,13 @@
       if (renamed) return C.noticeReadMove(oldKey, newKey);
       return null;
     }).then(function () {
-      C.setSession(newKey, { name: name, role: role, perms: out.perms || {}, dept: dept, talentGrades: out.talentGrades || [] }, keep);
+      C.setSession(newKey, { name: name, role: out.role || role, perms: out.perms || {}, dept: dept, talentGrades: out.talentGrades || [], tid: out.tid || '', scope: out.scope || '' }, keep);
       try { if (localStorage.getItem('church_saved_id') === (rec.name || u.name || '')) localStorage.setItem('church_saved_id', name); } catch (e) {}
       return { key: newKey, name: name, dept: dept, renamed: renamed, changedPw: rePw };
     });
   };
   C.FEATS = [['sunday', '주일 교회학교'], ['event', '행사관리'], ['student', '학생관리'], ['teacher', '교사 출석체크']];
+  C.TAB_LABELS = { sunday: '주일', event: '행사', student: '학생', teacher: '교사출석', elem: '회계(유초)', mid: '회계(중고)' };
   // 교사 현황 기본 명단 (church_teachers 가 비어 있을 때 기본으로 보여주고, 저장하면 이 값부터 DB에 기록된다)
   C.TEACHER_DEPTS = { kinder: '유치부', elem: '초등부' };
   C.TEACHER_DEFAULTS = {
@@ -235,7 +236,10 @@
     function add(k, t) {
       if (!t || typeof t !== 'object' || !t.name) return;
       var dk = t.dept === 'elem' || t.dept === '초등부' ? 'elem' : (t.dept === 'kinder' || t.dept === '유치부' ? 'kinder' : (/^te/i.test(k) ? 'elem' : 'kinder'));
-      out[k] = { dept: dk, grade: t.grade || '', name: String(t.name), phone: t.phone || '', note: t.note || '' };
+      out[k] = {
+        tid: k, dept: dk, grade: t.grade || '', name: String(t.name), phone: t.phone || '', note: t.note || '',
+        cids: Array.isArray(t.cids) ? t.cids.map(String).filter(Boolean) : []
+      };
     }
     if (d && typeof d === 'object') {
       if (d._init) {
@@ -251,14 +255,15 @@
   // 기능별 수정 권한. 개별 설정이 없는 기존 회원은 유초등부 수정 권한을 따른다.
   C.featEdit = function (u, f) {
     if (!u) return false;
-    if (u.role === 'admin') return true;
+    if (C.cls && C.cls.canAdmin(u)) return true;
+    if (C.cls && C.cls.roleOf(u) === 'viewer') return false;
     var v = (u.perms || {})[f];
     if (v === 'edit') return true;
     if (v === 'none' || v === 'hide') return false;
     return C.perm(u, '유초등부') === 'edit';
   };
   C.featView = function (u, f) {
-    if (!u || u.role === 'admin') return true;
+    if (!u || (C.cls && C.cls.canAdmin(u))) return true;
     return (u.perms || {})[f] !== 'hide';
   };
   /* 딥링크로 적용된 화면/부서/날짜 (적용 후 그 화면에 머무는 동안 유지) */
@@ -282,7 +287,8 @@
   };
   C.perm = function (u, d) {
     if (!u) return 'none';
-    if (u.role === 'admin') return 'edit';
+    if (C.cls && C.cls.canAdmin(u)) return 'edit';
+    if (C.cls && C.cls.roleOf(u) === 'viewer') return 'view';
     var v = (u.perms || {})[C.PK[d]];
     return v === 'edit' ? 'edit' : v === 'view' ? 'view' : 'none';
   };
@@ -315,7 +321,7 @@
   // 변경 이력: church_* 데이터에 쓰는 모든 요청을 church_log에 기록한다 (값 전체는 저장하지 않음)
   (function () {
     var _f = window.fetch.bind(window);
-    var LAB = [[/^church_week_|^church_elem_week/, '주일 교회학교'], [/^church_curriculum/, '공과·담당자표'], [/^church_teachers/, '교사 현황'], [/^church_teacher_off/, '교사모임 미진행'], [/^church_teacher_att/, '교사 출석'], [/^church_teacher_absn/, '교사 불참 사유'], [/^church_events/, '행사관리'], [/^church_stu_/, '학생'], [/^church_att_/, '출석'], [/^church_absn_/, '불참 사유'], [/^church_off_/, '출석 제외일'], [/^church_evatt/, '행사 참가'], [/^church_talset_/, '달란트 설정'], [/^church_tal_/, '달란트'], [/^church_budget_system/, '회계'], [/^church_notice/, '공지'], [/^church_users/, '회원']];
+    var LAB = [[/^church_week_|^church_elem_week/, '주일 교회학교'], [/^church_curriculum/, '공과·담당자표'], [/^church_classes/, '반'], [/^church_teachers/, '교사 현황'], [/^church_teacher_off/, '교사모임 미진행'], [/^church_teacher_att/, '교사 출석'], [/^church_teacher_absn/, '교사 불참 사유'], [/^church_events/, '행사관리'], [/^church_stu_/, '학생'], [/^church_att_/, '출석'], [/^church_absn_/, '불참 사유'], [/^church_off_/, '출석 제외일'], [/^church_evatt/, '행사 참가'], [/^church_talset_/, '달란트 설정'], [/^church_tal_/, '달란트'], [/^church_budget_system/, '회계'], [/^church_notice/, '공지'], [/^church_users/, '회원']];
     C.logLabel = function (p) {
       var seg = p.split('/'), root = seg[0], lab = '기타';
       LAB.some(function (l) { if (l[0].test(root)) { lab = l[1]; return true; } });

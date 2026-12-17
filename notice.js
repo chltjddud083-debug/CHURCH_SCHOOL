@@ -22,7 +22,7 @@
       return r.json().catch(function () { return null; });
     });
   }
-  function isAdmin(u) { return !!u && u.role === 'admin'; }
+  function isAdmin(u) { return !!u && ((window.CH && window.CH.cls) ? window.CH.cls.canAdmin(u) : u.role === 'admin'); }
   function noticeId(n) { return n && (n.id || (n.updatedAt ? 't' + n.updatedAt : '')) || ''; }
   function pad(x) { return (x < 10 ? '0' : '') + x; }
   function fmtDate(ms) {

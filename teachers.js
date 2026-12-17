@@ -60,11 +60,13 @@
 
   C.teachersView = function (body, user, initDiv) {
     var canEdit = C.featEdit(user, 'teacher');
+    /* 교사 명단(추가·수정·삭제)은 관리자 전용. 교사 출석체크는 지금처럼 권한대로 */
+    var canManage = !!(C.cls && C.cls.canAdmin(user));
     if (C.featView && !C.featView(user, 'teacher')) {
       body.appendChild(el('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 이 메뉴는 접근 권한이 없습니다. 관리자에게 요청하세요.'));
       return;
     }
-    var teachers = C.normTeachers(null), att = {}, absn = {}, off = {};
+    var teachers = C.normTeachers(null), att = {}, absn = {}, off = {}, classes = {};
     /* off = { 'YYYY-MM-DD': true | '사유' } — 교사모임이 없는 날. 출석현황·개인 달력·출석률에서 그 날을 뺀다 */
     /* 교사 출석체크는 부서와 상관없이 항상 '전체'로 시작한다 (학생·주일·행사 화면만 가입 부서를 따른다) */
     /* 처음 들어올 때의 탭: 수요일(교사모임)이 아직 지나지 않았으면(월·화·수) 수요일, 지났으면(목~일) 주일.
@@ -91,8 +93,22 @@
     function fail(e) { alert('저장 실패: ' + (e && e.message ? e.message : e)); load(); }
     /* 수요 교사모임은 그 주일의 전주 수요일(일요일 4일 전) — 주일 화면 교사모임 날짜와 같게 */
     function dateKey() { return day === 'sun' ? wk : addDays(wk, -4); }
+    /* 담당 반 교사(scope='class')는 자기 반 교사만 본다 — 관리자·반 없는 교사는 전체 */
+    function myTids() {
+      if (!user || !C.cls || C.cls.roleOf(user) !== 'teacher' || (user.scope && user.scope === 'all')) return null;
+      var mine = C.cls.myCids(classes, teachers, user);
+      if (!mine.length) return null;
+      var out = {};
+      Object.keys(teachers).forEach(function (k) {
+        var t = teachers[k]; if (!t || !t.name) return;
+        var cs = C.cls.teacherCids(classes, t);
+        if (k === user.tid || cs.some(function (cid) { return mine.indexOf(cid) >= 0; })) out[k] = 1;
+      });
+      return out;
+    }
     function sortedIds() {
-      return Object.keys(teachers).filter(function (k) { return teachers[k] && teachers[k].name && (!fDept || teachers[k].dept === fDept); })
+      var mine = myTids();
+      return Object.keys(teachers).filter(function (k) { return teachers[k] && teachers[k].name && (!mine || mine[k]) && (!fDept || teachers[k].dept === fDept); })
         .sort(function (a, b) {
           var x = teachers[a], y = teachers[b];
           if (x.dept !== y.dept) return x.dept === 'kinder' ? -1 : 1;
@@ -140,8 +156,9 @@
 
     function load() {
       /* 미진행 목록은 없거나 읽기 규칙이 막혀도 출석체크 자체는 열리도록 실패를 삼킨다 */
-      Promise.all([req(TP, 'GET'), req(AP, 'GET'), req(RP, 'GET'), req(OP, 'GET').catch(function () { return {}; })]).then(function (r) {
+      Promise.all([req(TP, 'GET'), req(AP, 'GET'), req(RP, 'GET'), req(OP, 'GET').catch(function () { return {}; }), req('church_classes', 'GET').catch(function () { return null; })]).then(function (r) {
         teachers = C.normTeachers(r[0]); att = r[1] || {}; absn = r[2] || {}; off = r[3] || {};
+        classes = C.cls ? C.cls.norm(r[4]) : {};
         draw();
       }).catch(function (e) { main.textContent = '불러오기 실패: ' + e.message; });
     }
@@ -628,7 +645,7 @@
       var ids = sortedIds();
       var allIds = Object.keys(teachers).filter(function (k) { return teachers[k] && teachers[k].name; });
       var kc = allIds.filter(function (k) { return teachers[k].dept === 'kinder'; }).length, ec = allIds.length - kc;
-      if (canEdit) {
+      if (canManage) {
         var ab = el('button', '', '+ 교사 추가', 'ch-btn primary'); ab.type = 'button'; ab.style.marginBottom = '8px';
         ab.onclick = function () { form(null, { dept: fDept || 'kinder' }); };
         main.appendChild(ab);
@@ -649,16 +666,24 @@
           var meta = el('div', '', undefined, 'ch-tchr-meta');
           meta.appendChild(C.nameEl(t.name, 'ch-tchr-nm'));
           meta.appendChild(el('span', '', NAMES[t.dept] || '미지정', 'ch-dep-badge ' + (t.dept === 'elem' ? 'elem' : 'kinder')));
-          if (t.grade) meta.appendChild(el('span', '', t.grade, 'ch-tchr-gr'));
+          var clsNames = C.cls ? C.cls.teacherCids(classes, t).map(function (cid) { return C.cls.nameOf(classes, cid); }).filter(Boolean) : [];
+          if (clsNames.length) clsNames.forEach(function (n) { meta.appendChild(el('span', '', n, 'ch-tchr-gr')); });
+          else if (t.grade) meta.appendChild(el('span', '', t.grade, 'ch-tchr-gr'));
+          meta.appendChild(el('span', '', id, 'ch-tchr-tid'));
           head.appendChild(meta);
-          if (canEdit) {
+          if (canManage) {
             var act = el('div', '', undefined, 'ch-tchr-acts');
             var eb = el('button', '', '수정', 'ch-btn sm'); eb.type = 'button'; eb.onclick = function () { form(id, t); };
             var db = el('button', '', '삭제', 'ch-btn sm danger'); db.type = 'button';
             db.onclick = function () {
               if (!confirm(t.name + ' 교사를 삭제할까요? (출석 기록은 남지만 표시되지 않습니다)')) return;
               var next = {}; Object.keys(teachers).forEach(function (k) { if (k !== id) next[k] = teachers[k]; });
-              persist(next, function () { draw(); });
+              var cs = C.cls ? C.cls.teacherCids(classes, t) : [];
+              var jobs = cs.map(function (cid) {
+                var tids = ((classes[cid] || {}).teacherTids || []).filter(function (x) { return x !== id; });
+                return req('church_classes/' + cid, 'PATCH', { teacherTids: tids.length ? tids : null }).catch(function () {});
+              });
+              persist(next, function () { Promise.all(jobs).then(function () { draw(); }); });
             };
             act.appendChild(eb); act.appendChild(db); head.appendChild(act);
           }
@@ -683,7 +708,23 @@
         var sel = el('select', '', undefined, 'ch-input');
         [['kinder', '유치부'], ['elem', '초등부']].forEach(function (o) { var op = el('option', '', o[1]); op.value = o[0]; sel.appendChild(op); });
         sel.value = rec.dept === 'elem' ? 'elem' : 'kinder'; fv.dept = sel; box.appendChild(sel);
-        [['grade', '담당 반/학년 (예: 5세반, 1학년)'], ['name', '이름'], ['phone', '연락처'], ['note', '메모 (선택)']].forEach(function (c) {
+        /* 담당 반(복수) — 반을 고르면 권한이 그 반 학생에게 자동으로 붙는다 */
+        var cList = C.cls ? C.cls.list(classes, rec.dept === 'elem' ? 'elem' : 'kinder') : [];
+        var cChecks = [];
+        if (cList.length) {
+          box.appendChild(el('label', '', '담당 반 (여러 개 선택 가능)', 'ch-flabel'));
+          var cw = el('div', 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;');
+          var curCids = id ? C.cls.teacherCids(classes, rec) : [];
+          cList.forEach(function (c) {
+            var lab = el('label', 'display:flex;align-items:center;gap:4px;font-size:13px;border:1px solid #e2e8f0;border-radius:8px;padding:4px 8px;cursor:pointer;');
+            var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = curCids.indexOf(c.cid) >= 0;
+            cb.style.cssText = 'width:15px;height:15px;margin:0;';
+            lab.appendChild(cb); lab.appendChild(el('span', '', c.name));
+            cw.appendChild(lab); cChecks.push({ cid: c.cid, cb: cb });
+          });
+          box.appendChild(cw);
+        }
+        [['grade', '직책·기타 (예: 주임, 교무)'], ['name', '이름'], ['phone', '연락처'], ['note', '메모 (선택)']].forEach(function (c) {
           box.appendChild(el('label', '', c[1], 'ch-flabel'));
           var i = el('input', '', undefined, 'ch-input'); i.type = c[0] === 'phone' ? 'tel' : 'text'; i.value = rec[c[0]] || '';
           fv[c[0]] = i; box.appendChild(i);
@@ -692,7 +733,10 @@
         var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button';
         var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = function () { fb.textContent = ''; };
         sv.onclick = function () {
+          if (!canManage) { alert('교사 명단은 관리자만 수정할 수 있습니다.'); return; }
           var out = { dept: fv.dept.value === 'elem' ? 'elem' : 'kinder', grade: fv.grade.value.trim(), name: fv.name.value.trim(), phone: fv.phone.value.trim(), note: fv.note.value.trim(), updatedBy: user.name, updatedAt: Date.now() };
+          out.cids = cChecks.filter(function (x) { return x.cb.checked; }).map(function (x) { return x.cid; });
+          if (!out.cids.length) delete out.cids;
           if (!out.name) { alert('이름을 입력하세요.'); return; }
           var next = {}; Object.keys(teachers).forEach(function (k) { next[k] = teachers[k]; });
           var nid = id || ('t' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
@@ -708,6 +752,6 @@
     function draw() { body.className = 'ch-card ch-deptscope ' + (fDept === 'kinder' ? 'dept-kinder' : 'dept-elem'); drawTabs(); drawFilter(); main.textContent = ''; if (tab === 'att') drawAtt(); else if (tab === 'stat') drawStat(); else drawRoster(); }
 
     load();
-    C.watch(main, ['church_teachers', 'church_teacher_att', 'church_teacher_absn', 'church_teacher_off'], load, function () { return !!main.querySelector('.ch-form'); });
+    C.watch(main, ['church_teachers', 'church_teacher_att', 'church_teacher_absn', 'church_teacher_off', 'church_classes'], load, function () { return !!main.querySelector('.ch-form'); });
   };
 })();
