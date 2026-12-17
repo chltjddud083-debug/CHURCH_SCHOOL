@@ -471,6 +471,10 @@
 /* ===== 유초등부 전체공지: 관리자 버튼 · 공지 팝업 · 작성/수정 모달 ===== */
 /* 전체공지 버튼: 자리만 차지하던 꽉 찬 막대 → 오른쪽 정렬된 작은 칩(높이 ~30px) */
 .ch-notice-admbar { display: flex; justify-content: flex-end; margin: 0 0 6px; }
+/* 첫 화면(portal) 관리자: 부서줄 오른쪽 끝에 붙여 「로그아웃」 바로 아래에 여백 없이 배치
+   (머리줄 아래 여백 6px를 없애고, 부서줄이 칩 높이(30px)만큼 늘어 메뉴 시작 위치는 그대로) */
+.ch-wrap.ch-portal.has-admbar > .ch-top { margin-bottom: 0; }
+.ch-nav > .ch-notice-admbar { margin: 0 0 0 auto; flex: 0 0 auto; align-self: center; }
 .ch-notice-admbtn { min-height: 0; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 12px; border-radius: 999px; border: 1px solid #fdba74; background: #fff7ed; color: #9a3412; font-family: inherit; font-size: 13px; font-weight: 700; line-height: 1.4; cursor: pointer; }
 .ch-notice-admbtn:active { transform: scale(.99); }
 .ch-modal-ov { position: fixed; inset: 0; z-index: 100050; background: rgba(15,23,42,.55); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
