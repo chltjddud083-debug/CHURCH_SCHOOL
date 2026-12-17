@@ -76,6 +76,11 @@
       return s <= addDays(sundayOf(s), -4) ? 'wed' : 'sun';
     }
     var tab = 'att', day = defaultDay(), fDept = (initDiv === 'kinder' || initDiv === 'elem') ? initDiv : '', wk = sundayOf(fmt(new Date()));
+    /* 부서·화면을 오가도 보던 세부탭(출석체크/출석현황/교사 현황)을 그대로 연다 */
+    var TCH_TAB_KEY = 'church_tchr_tab';
+    try { var st0 = sessionStorage.getItem(TCH_TAB_KEY); if (st0 === 'att' || st0 === 'stat' || st0 === 'roster') tab = st0; } catch (e) {}
+    /* 내 반 먼저 보기: 교사의 담당 반 부서가 하나면 그 부서로 시작 (한 번만) */
+    var myFirstDone = false;
     /* 출석현황 보기: '' 전체(수요+주일) · 'wed' 수요일만 · 'sun' 주일만 */
     var mf = '';
     /* 출석현황 사유 목록·개인 달력에서 날짜를 누르면 그 날 출석체크로 넘어온다
@@ -159,6 +164,13 @@
       Promise.all([req(TP, 'GET'), req(AP, 'GET'), req(RP, 'GET'), req(OP, 'GET').catch(function () { return {}; }), req('church_classes', 'GET').catch(function () { return null; })]).then(function (r) {
         teachers = C.normTeachers(r[0]); att = r[1] || {}; absn = r[2] || {}; off = r[3] || {};
         classes = C.cls ? C.cls.norm(r[4]) : {};
+        if (!fDept && !myFirstDone && user && user.myFirst && C.cls) {
+          myFirstDone = true;
+          var ds = {};
+          C.cls.myCids(classes, teachers, user).forEach(function (cid) { var c = classes[cid]; if (c) ds[c.dept] = 1; });
+          var dk = Object.keys(ds);
+          if (dk.length === 1) fDept = dk[0];   /* 「전체」 버튼으로 언제든 바꿀 수 있다 */
+        }
         draw();
       }).catch(function (e) { main.textContent = '불러오기 실패: ' + e.message; });
     }
@@ -169,13 +181,33 @@
       return req(TP, 'PUT', out).then(function () { teachers = C.normTeachers(out); if (ok) ok(); })
         .catch(function (e) { alert('저장 실패: ' + e.message); if (bad) bad(); });
     }
+    /* 교사 삭제 — 관리자(오너·부관리자)만, 본인 비밀번호를 확인한 뒤에만 지운다 */
+    function deleteTeacher(id, t) {
+      if (!canManage) { alert('교사 삭제는 관리자만 할 수 있습니다.'); return; }
+      if (!t) return;
+      function go() {
+        var next = {}; Object.keys(teachers).forEach(function (k) { if (k !== id) next[k] = teachers[k]; });
+        var cs = C.cls ? C.cls.teacherCids(classes, t) : [];
+        var jobs = cs.map(function (cid) {
+          var tids = ((classes[cid] || {}).teacherTids || []).filter(function (x) { return x !== id; });
+          return req('church_classes/' + cid, 'PATCH', { teacherTids: tids.length ? tids : null }).catch(function () {});
+        });
+        persist(next, function () { Promise.all(jobs).then(function () { draw(); }); });
+      }
+      if (!C.pwConfirm) { if (confirm(t.name + ' 교사를 삭제할까요? (출석 기록은 남지만 표시되지 않습니다)')) go(); return; }
+      C.pwConfirm(user, {
+        title: '교사 삭제',
+        text: (t.name || '') + ' 교사를 교사 명단에서 삭제합니다.\n출석 기록은 남지만 화면에 표시되지 않습니다.\n계속하려면 지금 로그인한 본인 비밀번호를 입력하세요.',
+        okLabel: '확인하고 삭제'
+      }).then(function (ok2) { if (ok2) go(); });
+    }
 
     function drawTabs() {
       tabs.textContent = '';
       [['att', '✅', '출석체크'], ['stat', '📊', '출석현황'], ['roster', '👩‍🏫', '교사 현황']].forEach(function (t) {
         var b = el('button', '', undefined, 'ch-btn' + (tab === t[0] ? ' primary' : '')); b.type = 'button';
         b.appendChild(el('span', '', t[1], 'ic')); b.appendChild(el('span', '', t[2], 'tx'));
-        b.onclick = function () { tab = t[0]; clearJump(); draw(); };
+        b.onclick = function () { tab = t[0]; clearJump(); try { sessionStorage.setItem(TCH_TAB_KEY, tab); } catch (e) {} draw(); };
         tabs.appendChild(b);
       });
     }
@@ -673,16 +705,7 @@
             var act = el('div', '', undefined, 'ch-tchr-acts');
             var eb = el('button', '', '수정', 'ch-btn sm'); eb.type = 'button'; eb.onclick = function () { form(id, t); };
             var db = el('button', '', '삭제', 'ch-btn sm danger'); db.type = 'button';
-            db.onclick = function () {
-              if (!confirm(t.name + ' 교사를 삭제할까요? (출석 기록은 남지만 표시되지 않습니다)')) return;
-              var next = {}; Object.keys(teachers).forEach(function (k) { if (k !== id) next[k] = teachers[k]; });
-              var cs = C.cls ? C.cls.teacherCids(classes, t) : [];
-              var jobs = cs.map(function (cid) {
-                var tids = ((classes[cid] || {}).teacherTids || []).filter(function (x) { return x !== id; });
-                return req('church_classes/' + cid, 'PATCH', { teacherTids: tids.length ? tids : null }).catch(function () {});
-              });
-              persist(next, function () { Promise.all(jobs).then(function () { draw(); }); });
-            };
+            db.onclick = function () { deleteTeacher(id, t); };
             act.appendChild(eb); act.appendChild(db); head.appendChild(act);
           }
           card.appendChild(head);
@@ -733,14 +756,23 @@
         sv.onclick = function () {
           if (!canManage) { alert('교사 명단은 관리자만 수정할 수 있습니다.'); return; }
           var out = { dept: fv.dept.value === 'elem' ? 'elem' : 'kinder', grade: fv.grade.value.trim(), name: fv.name.value.trim(), phone: fv.phone.value.trim(), note: fv.note.value.trim(), updatedBy: user.name, updatedAt: Date.now() };
-          out.cids = cChecks.filter(function (x) { return x.cb.checked; }).map(function (x) { return x.cid; });
-          if (!out.cids.length) delete out.cids;
           if (!out.name) { alert('이름을 입력하세요.'); return; }
+          if (cChecks.length) {
+            out.cids = cChecks.filter(function (x) { return x.cb.checked; }).map(function (x) { return x.cid; });
+            out.cidsSet = true;   /* 담당 반을 직접 골랐으니 예전 grade 글자로 반이 되살아나지 않는다 */
+          } else if (id) {
+            /* 반 목록을 못 불러온 경우: 기존 담당 반을 그대로 둔다 */
+            out.cids = Array.isArray(rec.cids) ? rec.cids.slice() : null;
+            out.cidsSet = rec.cidsSet === true || Array.isArray(rec.cids);
+          }
           var next = {}; Object.keys(teachers).forEach(function (k) { next[k] = teachers[k]; });
           var nid = id || ('t' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
           next[nid] = out;
           sv.disabled = true;
-          persist(next, function () { draw(); }, function () { sv.disabled = false; });
+          persist(next, function () {
+            /* 반의 담당 교사 목록(teacherTids)도 같이 맞춘다 — 체크를 뺀 교사가 반에 남지 않게 */
+            (C.syncClassTeachers ? C.syncClassTeachers() : Promise.resolve([])).then(function () { draw(); }, function () { draw(); });
+          }, function () { sv.disabled = false; });
         };
         act.appendChild(sv); act.appendChild(cn); box.appendChild(act); fb.appendChild(box);
         box.scrollIntoView({ block: 'nearest' });

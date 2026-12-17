@@ -66,7 +66,7 @@
     return e;
   };
   C.setSession = function (key, rec, keep) {
-    var obj = { key: key, name: rec.name, role: rec.role || 'teacher', perms: rec.perms || {}, dept: rec.dept || '', talentGrades: rec.talentGrades || [], tid: rec.tid || '', scope: rec.scope || '' };
+    var obj = { key: key, name: rec.name, role: rec.role || 'teacher', perms: rec.perms || {}, dept: rec.dept || '', talentGrades: rec.talentGrades || [], tid: rec.tid || '', scope: rec.scope || '', myFirst: rec.myFirst === true };
     sessionStorage.setItem('church_user', JSON.stringify(obj));
     try {
       var old = JSON.parse(localStorage.getItem('church_user_keep'));
@@ -252,9 +252,80 @@
       if (renamed) return C.noticeReadMove(oldKey, newKey);
       return null;
     }).then(function () {
-      C.setSession(newKey, { name: name, role: out.role || role, perms: out.perms || {}, dept: dept, talentGrades: out.talentGrades || [], tid: out.tid || '', scope: out.scope || '' }, keep);
+      C.setSession(newKey, { name: name, role: out.role || role, perms: out.perms || {}, dept: dept, talentGrades: out.talentGrades || [], tid: out.tid || '', scope: out.scope || '', myFirst: out.myFirst === true }, keep);
       try { if (localStorage.getItem('church_saved_id') === (rec.name || u.name || '')) localStorage.setItem('church_saved_id', name); } catch (e) {}
       return { key: newKey, name: name, dept: dept, renamed: renamed, changedPw: rePw };
+    });
+  };
+  /* ================= 지우기 전 본인 비밀번호 확인 =================
+     교사·학생·회원 삭제처럼 되돌리기 어려운 일은 지금 로그인한 본인 계정의 비밀번호를 한 번 더 받는다.
+     C.pwConfirm(user, { title, text }) → Promise<true|false> (맞으면 true, 취소·오류면 false) */
+  C.pwConfirm = function (u, o) {
+    o = o || {};
+    return new Promise(function (resolve) {
+      if (!u || !u.key) { resolve(false); return; }
+      var ov = C.el('div', '', undefined, 'ch-modal-ov');
+      ov.id = 'chPwOverlay';
+      ov.setAttribute('role', 'dialog');
+      ov.setAttribute('aria-modal', 'true');
+      var card = C.el('div', 'background:#fff;border-radius:14px;max-width:360px;width:100%;padding:14px;box-sizing:border-box;box-shadow:0 18px 40px rgba(15,23,42,.28);');
+      ov.appendChild(card);
+      card.appendChild(C.el('div', 'font-weight:800;font-size:16px;color:#b91c1c;margin-bottom:4px;', o.title || '본인 확인'));
+      if (o.text) card.appendChild(C.el('div', 'font-size:12.5px;color:#475569;line-height:1.45;white-space:pre-line;margin-bottom:8px;', o.text));
+      card.appendChild(C.el('label', 'display:block;font-size:12.5px;font-weight:700;color:#334155;margin-bottom:3px;', (u.name || '') + ' 님의 비밀번호'));
+      var pw = C.el('input', '', undefined, 'ch-input');
+      pw.type = 'password'; pw.autocomplete = 'current-password'; pw.placeholder = '비밀번호';
+      card.appendChild(pw);
+      var msg = C.el('div', 'min-height:16px;font-size:12.5px;color:#b91c1c;margin:4px 0 2px;');
+      card.appendChild(msg);
+      var acts = C.el('div', 'display:flex;gap:6px;justify-content:flex-end;margin-top:6px;');
+      var cn = C.el('button', '', '취소', 'ch-btn'); cn.type = 'button';
+      var ok = C.el('button', '', o.okLabel || '확인하고 삭제', 'ch-btn danger'); ok.type = 'button';
+      acts.appendChild(cn); acts.appendChild(ok); card.appendChild(acts);
+      function done(v) {
+        if (window.MH) window.MH.close(ov);
+        if (ov.parentNode) ov.parentNode.removeChild(ov);
+        resolve(v);
+      }
+      cn.onclick = function () { done(false); };
+      ov.onclick = function (e) { if (e.target === ov) done(false); };
+      function submit() {
+        var v = pw.value;
+        if (!v) { msg.textContent = '비밀번호를 입력하세요.'; try { pw.focus(); } catch (e) {} return; }
+        ok.disabled = true; cn.disabled = true; msg.style.color = '#64748b'; msg.textContent = '확인 중...';
+        C.api('/' + u.key, 'GET').then(function (rec) {
+          if (!rec) throw new Error('회원 정보를 불러오지 못했습니다. 다시 로그인해 주세요.');
+          return C.verifyPw(u.key, rec, v);
+        }).then(function () { done(true); }).catch(function (e) {
+          ok.disabled = false; cn.disabled = false;
+          msg.style.color = '#b91c1c';
+          msg.textContent = e && e.message ? e.message : '비밀번호 확인에 실패했습니다.';
+          try { pw.select(); } catch (err) {}
+        });
+      }
+      ok.onclick = submit;
+      pw.onkeydown = function (e) { if (e.key === 'Enter') submit(); };
+      document.body.appendChild(ov);
+      if (window.MH) window.MH.open(ov, function () { done(false); });
+      setTimeout(function () { try { pw.focus(); } catch (e) {} }, 60);
+    });
+  };
+  /* 교사의 담당 반(cids)이 바뀐 뒤 반의 teacherTids 를 서버 값 기준으로 다시 맞춘다 (옛 교사가 반에 남지 않게) */
+  C.syncClassTeachers = function () {
+    if (!C.cls) return Promise.resolve([]);
+    function get(p) { return fetch(C.FB + '/' + p + '.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }); }
+    return Promise.all([get('church_teachers'), get('church_classes')]).then(function (rs) {
+      var ts = C.normTeachers(rs[0]), cs = C.cls.norm(rs[1]), jobs = [];
+      Object.keys(cs).forEach(function (cid) {
+        var tids = C.cls.classTids(cs, ts, cid).sort();
+        var cur = (cs[cid].teacherTids || []).slice().sort();
+        if (cur.join(',') === tids.join(',')) return;
+        jobs.push(fetch(C.FB + '/church_classes/' + cid + '.json', {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ teacherTids: tids.length ? tids : null })
+        }));
+      });
+      return Promise.all(jobs);
     });
   };
   C.FEATS = [['sunday', '주일 교회학교'], ['event', '행사관리'], ['student', '학생관리'], ['teacher', '교사 출석체크']];
@@ -282,7 +353,8 @@
       var dk = t.dept === 'elem' || t.dept === '초등부' ? 'elem' : (t.dept === 'kinder' || t.dept === '유치부' ? 'kinder' : (/^te/i.test(k) ? 'elem' : 'kinder'));
       out[k] = {
         tid: k, dept: dk, grade: t.grade || '', name: String(t.name), phone: t.phone || '', note: t.note || '',
-        cids: Array.isArray(t.cids) ? t.cids.map(String).filter(Boolean) : []
+        cids: Array.isArray(t.cids) ? t.cids.map(String).filter(Boolean) : null,
+        cidsSet: t.cidsSet === true || Array.isArray(t.cids)
       };
     }
     if (d && typeof d === 'object') {

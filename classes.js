@@ -97,14 +97,28 @@
     var d = dept || deptOf(s.dept);
     return matchGrade(map, d, s.grade);
   }
-  /* 교사의 담당 반들: cids → (없으면) 담당 글자 */
+  /* 교사의 담당 반들: cids → (없으면) 담당 글자.
+     담당 반을 명시적으로 관리한 교사(cids 배열이 있거나 cidsSet)는 cids 가 비면 그대로 '담당 반 없음'이다.
+     예전 데이터(grade 글자만 있는 교사)만 grade 글자로 반을 찾는다 — 담당을 바꿔도 옛 반이 되살아나지 않게. */
   function teacherCids(map, t) {
     if (!t) return [];
-    var out = [];
+    var out = [], explicit = Array.isArray(t.cids) || t.cidsSet === true;
     (Array.isArray(t.cids) ? t.cids : []).forEach(function (cid) { if ((map || {})[cid] && out.indexOf(cid) < 0) out.push(cid); });
     if (out.length) return out;
+    if (explicit) return [];
     var cid = matchGrade(map, deptOf(t.dept), t.grade);
     return cid ? [cid] : [];
+  }
+  /* 반의 담당 교사 tid 목록 (교사의 담당 반을 기준으로 다시 계산) — 반의 teacherTids 를 맞출 때 쓴다 */
+  function classTids(map, teachers, cid) {
+    var out = [];
+    Object.keys(teachers || {}).forEach(function (tid) {
+      if (tid === '_init') return;
+      var t = teachers[tid];
+      if (!t || !t.name) return;
+      if (teacherCids(map, t).indexOf(cid) >= 0 && out.indexOf(tid) < 0) out.push(tid);
+    });
+    return out;
   }
   /* 반의 담당 교사들 (반의 teacherTids 와 교사의 cids 어느 쪽으로 묶여 있어도 인정) */
   function teachersOf(map, teachers, cid) {
@@ -181,7 +195,7 @@
     LABEL: LABEL, deptOf: deptOf, cidOf: cidOf, baseGrade: baseGrade, classLike: classLike, normName: normName,
     orderOf: orderOf, stripDept: stripDept, sortClasses: sortClasses,
     norm: norm, list: list, nameOf: nameOf, matchGrade: matchGrade,
-    ofStudent: ofStudent, teacherCids: teacherCids, teachersOf: teachersOf, teacherNames: teacherNames,
+    ofStudent: ofStudent, teacherCids: teacherCids, classTids: classTids, teachersOf: teachersOf, teacherNames: teacherNames,
     myCids: myCids, teaches: teaches,
     roleOf: roleOf, isOwnerRec: isOwnerRec, canAdmin: canAdmin, canSetRole: canSetRole,
     canManageUser: canManageUser, roleValue: roleValue, okValue: okValue

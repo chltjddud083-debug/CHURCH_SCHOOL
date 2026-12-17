@@ -1103,6 +1103,10 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-wrap .ch-wknav .ch-wkmid { min-width: 0; padding: 0; border: 0; text-align: center; }
 .ch-wrap .ch-wknav .ch-wkdate { font-size: 15px; white-space: nowrap; }
 .ch-wrap .ch-wkbar .ch-wkdate-in { width: 100%; min-width: 0; margin: 0; height: 33px; }
+/* 주일: 날짜는 위 줄(◀ 이전 주 · 날짜 · 다음 주 ▶) 한 곳에만 — 같은 모양으로 날짜 선택이 열린다 */
+.ch-wrap .ch-wknav .ch-wkdate-in { width: 100%; min-width: 0; margin: 0; height: 33px; }
+.ch-wrap .ch-wknav .ch-wkdate-in .tb-date { position: absolute; left: 0; top: 0; width: 100% !important; max-width: none !important; min-width: 0 !important; height: 100% !important; margin: 0 !important; padding: 0 !important; border: 0 !important; opacity: 0; cursor: pointer; }
+.ch-wrap .ch-wknav .ch-wkdate-in .ch-drow-lab { font-size: 14px; }
 .ch-wrap .ch-wkbar .ch-wkdate-in .tb-date { position: absolute; left: 0; top: 0; width: 100% !important; max-width: none !important; min-width: 0 !important; height: 100% !important; margin: 0 !important; padding: 0 !important; border: 0 !important; opacity: 0; cursor: pointer; }
 .ch-wrap .ch-wkbar .eb-slot { display: flex; gap: 4px; min-width: 0; width: 100%; }
 .ch-wrap .ch-wkbar .eb-slot .ch-btn { flex: 1 1 0; width: auto !important; min-width: 0; }
@@ -1111,4 +1115,5 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   .ch-wrap .ch-wknav > .ch-btn, .ch-wrap .ch-wkbar > .ch-btn { padding: 4px 2px !important; font-size: 12px !important; }
   .ch-wrap .ch-wknav .ch-wkdate { font-size: 13.5px; }
   .ch-wrap .ch-wkbar .ch-wkdate-in .ch-drow-lab { font-size: 12.5px; }
+  .ch-wrap .ch-wknav .ch-wkdate-in .ch-drow-lab { font-size: 12.5px; }
 }

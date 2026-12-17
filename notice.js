@@ -139,31 +139,50 @@
     card.appendChild(bw);
 
     var ft = el('div', '', undefined, 'ch-notice-foot');
-    /* 앞으로 이 공지는 보지 않기 — 체크하고 확인을 눌렀을 때만 확인 기록을 남긴다 */
-    var lab = el('label', '', undefined, 'ch-notice-dont');
-    var cb = document.createElement('input');
-    cb.type = 'checkbox'; cb.id = 'chNoticeDontAgain'; cb.className = 'ch-notice-dont-cb';
-    lab.appendChild(cb);
-    lab.appendChild(el('span', '', '앞으로 이 공지는 보지 않기'));
-    ft.appendChild(lab);
-    ft.appendChild(el('div', '', '체크하고 확인을 누르면 이 공지가 다시 뜨지 않아요.', 'ch-notice-hint'));
-    var ok = el('button', '', '확인', 'ch-notice-ok');
+    /* 읽음 확인: 「✅ 확인했어요」를 누르면 확인한 교사로 기록되고(church_notice_read) 이 기기에서는 다시 뜨지 않는다.
+       서버 저장이 실패해도 기기에는 남기고 팝업은 닫는다(안전 처리). */
+    ft.appendChild(el('div', '', '「✅ 확인했어요」를 누르면 읽음으로 기록되고 다시 뜨지 않아요.', 'ch-notice-hint'));
+    var acts = el('div', 'display:flex;gap:6px;align-items:stretch;');
+    var ok = el('button', '', '✅ 확인했어요', 'ch-notice-ok');
     ok.id = 'chNoticeConfirm'; ok.type = 'button';
+    ok.style.flex = '1 1 auto';
     ok.onclick = function () {
       if (ok.disabled) return;
       ok.disabled = true;
-      if (cb.checked) {
-        setSeen(u, id);
-        remoteSeen[id] = Date.now();
-        /* 다른 기기에서 로그인해도 다시 뜨지 않도록 계정별 확인 기록을 Firebase에 남긴다 */
-        req(READ + '/' + encodeURIComponent(u.key), 'PUT', { id: id, ids: remoteSeen, at: Date.now(), name: u.name || '' }).catch(function () {});
-      }
-      closeOv();
-      setTimeout(function () { nextNotice(u); }, 0);
+      markRead(u, id, function () { closeOv(); setTimeout(function () { nextNotice(u); }, 0); });
     };
-    ft.appendChild(ok);
+    var later = el('button', '', '나중에', 'ch-btn sm'); later.type = 'button';
+    later.title = '읽음 확인을 남기지 않고 닫기 (다음에 다시 보여요)';
+    later.style.flex = '0 0 auto';
+    later.onclick = function () { closeOv(); setTimeout(function () { nextNotice(u); }, 0); };
+    acts.appendChild(ok); acts.appendChild(later);
+    ft.appendChild(acts);
     card.appendChild(ft);
     showOverlay('n:' + id, 'notice-popup', card);
+  }
+  /* 읽음 확인 기록: church_notice_read/<ukey> = { id, ids: {공지id: 시각}, at, name } */
+  function markRead(u, id, cb) {
+    var ids = {};
+    Object.keys(remoteSeen || {}).forEach(function (k) { ids[k] = remoteSeen[k]; });
+    ids[id] = Date.now();
+    remoteSeen = ids;
+    setSeen(u, id);
+    req(READ + '/' + encodeURIComponent(u.key), 'PUT', { id: id, ids: ids, at: Date.now(), name: u.name || '' })
+      .then(function () { if (cb) cb(); })
+      .catch(function () { toast('확인을 서버에 저장하지 못했습니다(이 기기에는 저장됨)'); if (cb) cb(); });
+  }
+  /* 어떤 공지를 누가 확인했는지 — reads(church_notice_read 전체)에서 names 를 모은다 */
+  function readNames(reads, nid) {
+    var out = [];
+    Object.keys(reads || {}).forEach(function (k) {
+      var r = reads[k];
+      if (!r) return;
+      var m = seenIds(r);
+      if (!m[nid]) return;
+      out.push({ name: r.name || k, at: Number(m[nid]) || 0 });
+    });
+    out.sort(function (a, b) { return a.at - b.at; });
+    return out;
   }
 
   function nextNotice(u) {
@@ -220,13 +239,17 @@
   function openAdmin(u) {
     if (!isAdmin(u)) return;
     req(NOTICE, 'GET').then(function (data) {
-      renderAdmin(u, parseNotices(data), '');
+      var map = parseNotices(data);
+      /* 확인 명단(church_notice_read)은 규칙에 따라 못 읽을 수 있으니 실패는 null 로 넘긴다 */
+      return req(READ, 'GET').catch(function () { return null; }).then(function (reads) {
+        renderAdmin(u, map, '', reads);
+      });
     }).catch(function (e) {
-      renderAdmin(u, {}, '공지를 불러오지 못했습니다: ' + e.message);
+      renderAdmin(u, {}, '공지를 불러오지 못했습니다: ' + e.message, {});
     });
   }
 
-  function renderAdmin(u, map, loadErr) {
+  function renderAdmin(u, map, loadErr, reads) {
     var card = el('div', '', undefined, 'ch-notice-card ch-notice-admin-card');
     var hd = el('div', '', undefined, 'ch-notice-hd');
     var tag = el('div', '', undefined, 'ch-notice-tag');
@@ -258,6 +281,9 @@
     bw.appendChild(sel);
     var status = el('div', '', '', 'ch-notice-status'); status.id = 'chNoticeStatus';
     bw.appendChild(status);
+    /* 확인한 교사 수·명단 — 공지를 고를 때마다 그 공지 기준으로 새로 그린다 */
+    var readBox = el('div', 'font-size:12.5px;color:#0f766e;font-weight:700;margin:2px 0 6px;line-height:1.45;');
+    bw.appendChild(readBox);
     bw.appendChild(el('label', '', '제목', 'ch-notice-lb'));
     var ti = el('input', '', undefined, 'ch-input');
     ti.id = 'chNoticeTitle'; ti.type = 'text'; ti.maxLength = 80; ti.placeholder = '예: 12월 20일 주일 예배 시간 안내';
@@ -287,6 +313,13 @@
       cur = t;
       var n = map[t] || null;
       status.textContent = n ? '✅ ' + TLABEL[t] + ' 공지 게시 중 · ' + fmtDate(n.updatedAt) : TLABEL[t] + ' · 게시된 공지가 없습니다.';
+      readBox.textContent = '';
+      readBox.style.color = '#0f766e';
+      if (n) {
+        var nid = noticeId(n), list = readNames(reads, nid);
+        if (reads === null) { readBox.style.color = '#b45309'; readBox.textContent = '✅ 확인 명단을 불러오지 못했습니다 (규칙에서 목록 읽기가 막혀 있을 수 있습니다).'; }
+        else readBox.textContent = '✅ 확인한 교사 ' + list.length + '명' + (list.length ? ' — ' + list.map(function (x) { return x.name; }).join(', ') : ' (아직 없음)');
+      }
       ti.value = n ? (n.title || '') : '';
       bo.value = n ? (n.body || '') : '';
       save.textContent = n ? '수정해서 다시 게시' : '📢 ' + TLABEL[t] + ' 공지 게시';

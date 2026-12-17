@@ -49,7 +49,7 @@ const STU = {
   s4: { name: '김관유', grade: '2학년', cid: 'c2', birth: '2017-09-09' }
 };
 const USERS = {
-  u_owner: { name: '최성영', role: 'owner', dept: '유초등부', uid: 'uido', tid: 'tmx1', scope: 'all', perms: { elem: 'edit', mid: 'edit', sunday: 'edit', event: 'edit', student: 'edit', teacher: 'edit' }, createdAt: 1 },
+  u_owner: { name: '최성영', role: 'owner', dept: '유초등부', uid: 'uido', tid: 'tmx1', scope: 'all', talentGrades: ['*'], perms: { elem: 'edit', mid: 'edit', sunday: 'edit', event: 'edit', student: 'edit', teacher: 'edit' }, createdAt: 1 },
   u_sub: { name: '김로운', role: 'subadmin', dept: '유치부', uid: 'uids', tid: 'tk2', scope: 'all', createdAt: 2 },
   u_t3: { name: '위하영', role: 'teacher', dept: '초등부', uid: 'uid3', tid: 'te3', scope: 'class', perms: { elem: 'edit', student: 'edit', sunday: 'edit', event: 'edit', teacher: 'edit' }, createdAt: 3 }
 };
@@ -68,7 +68,9 @@ const DATA = {
   church_week_kinder: {},
   church_curriculum: { '2026-12-20': { elem: '새 하늘과 새 땅', no: '51' } },
   church_teacher_att: {}, church_teacher_absn: {}, church_teacher_off: {},
-  church_events: {}, church_evatt: {}, church_log: {}, church_notice: {}, church_backup: {}, church_ok: {}
+  church_events: {}, church_evatt: {}, church_log: {}, church_notice: {}, church_backup: {}, church_ok: {},
+  church_taluse_elem: { s1: { u1: { d: '2026-12-01', n: '달란트 시장', v: 4, by: '최성영', at: 1 } } }, church_taluse_kinder: {},
+  church_talper_elem: null, church_talper_kinder: null
 };
 
 const stubPage = (data) => {
@@ -165,17 +167,33 @@ const MEASURE = `(() => {
   process.env.LD_LIBRARY_PATH = '/workspace/.apt/root/usr/lib/x86_64-linux-gnu:/workspace/libdl/root/usr/lib/x86_64-linux-gnu';
   process.env.FONTCONFIG_PATH = process.env.FONTCONFIG_PATH || '/workspace/.apt/root/etc/fonts';
   const browser = await puppeteer.launch({ headless: 'new', executablePath: CHROME, protocolTimeout: 180000, args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--hide-scrollbars', '--font-render-hinting=none', '--single-process', '--no-zygote'] });
-  const report = { root: ROOT, sizes: {}, shots: [] };
+  const report = { root: ROOT, sizes: {}, shots: [], errors: [] };
 
-  async function open(w, h, seedFn, wait) {
+  async function open(w, h, seedFn, wait, label, data) {
     const page = await browser.newPage();
+    page.on('console', (m) => { if (m.type() === 'error') report.errors.push({ at: label || '', size: w + 'x' + h, kind: 'console', text: m.text().slice(0, 300) }); });
+    page.on('pageerror', (e) => report.errors.push({ at: label || '', size: w + 'x' + h, kind: 'pageerror', text: String(e && e.message || e).slice(0, 300) }));
     await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
-    await page.evaluateOnNewDocument(stubPage, DATA);
+    await page.evaluateOnNewDocument(stubPage, data || DATA);
     await page.evaluateOnNewDocument(seedFn);
     await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => {});
     await sleep(wait || 900);
     return page;
   }
+  const CLICK_TAB = (name) => `(() => { const b = Array.from(document.querySelectorAll('.ch-stu-tabs .ch-btn')).find((x) => x.textContent.indexOf(${JSON.stringify(name)}) >= 0); if (b) b.click(); return !!b; })()`;
+  const PROBE = `(() => {
+    const t = (document.body.innerText || '').replace(/\\s+/g, ' ');
+    const root = document.querySelector('#deptLauncher') || document.body;
+    return JSON.stringify({
+      overflowX: root.scrollWidth > root.clientWidth + 1,
+      dateMarks: (t.match(/📅/g) || []).length,
+      missBar: (t.match(/미입력 (\\d+)반/) || [])[1] || '',
+      allAttBtn: t.indexOf('전체 출석') >= 0,
+      bank: (t.match(/적립 -?\\d+ · 사용 -?\\d+ · 잔액 -?\\d+/) || [])[0] || '',
+      noticeBtn: t.indexOf('확인했어요') >= 0,
+      h2: (document.querySelector('.ch-h2') || {}).textContent || ''
+    });
+  })()`;
 
   for (const [w, h] of SIZES) {
     const key = w + 'x' + h;
@@ -236,6 +254,56 @@ const MEASURE = `(() => {
     report.sizes[key].weekly = JSON.parse(await page.evaluate(MEASURE));
     if (w === 390) { await page.screenshot({ path: path.join(OUT, TAG + '_weekly_390.png'), fullPage: false }); report.shots.push(path.join(OUT, TAG + '_weekly_390.png')); }
     await page.close();
+
+    const SEED_STU = (tabName) => `(() => {
+      sessionStorage.setItem('church_user', JSON.stringify({ key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', tid: 'tmx1', scope: 'all', talentGrades: ['*'], myFirst: false, perms: { elem: 'edit', student: 'edit', sunday: 'edit', event: 'edit', teacher: 'edit' } }));
+      sessionStorage.setItem('church_hub_tab', 'student');
+      sessionStorage.setItem('church_div', 'elem');
+      sessionStorage.setItem('church_stu_tab_elem', ${JSON.stringify(tabName)});
+      sessionStorage.setItem('church_fb', JSON.stringify({ id: 't', rt: 'rt', uid: 'uid', exp: Date.now() + 86400000 }));
+    })()`;
+
+    /* 6) 학생관리 → 출석현황: 미입력 반 표시 */
+    page = await open(w, h, new Function(SEED_STU('stat')), 1200, 'stat');
+    report.sizes[key].stat = JSON.parse(await page.evaluate(PROBE));
+    if (w === 390) { await page.screenshot({ path: path.join(OUT, TAG + '_stat_390.png'), fullPage: false }); report.shots.push(path.join(OUT, TAG + '_stat_390.png')); }
+    await page.close();
+
+    /* 7) 학생관리 → 출석체크: 전체 출석 버튼 */
+    page = await open(w, h, new Function(SEED_STU('att')), 1200, 'att');
+    report.sizes[key].att = JSON.parse(await page.evaluate(PROBE));
+    await page.close();
+
+    /* 8) 학생관리 → 달란트 현황: 적립·사용·잔액 */
+    page = await open(w, h, new Function(SEED_STU('rank')), 1200, 'rank');
+    report.sizes[key].rank = JSON.parse(await page.evaluate(PROBE));
+    if (w === 1280) { await page.screenshot({ path: path.join(OUT, TAG + '_rank_1280.png'), fullPage: false }); report.shots.push(path.join(OUT, TAG + '_rank_1280.png')); }
+    if (w === 390) {
+      /* 학생 줄을 눌러 달란트 통장 팝업 확인 */
+      await page.evaluate(() => { const r = Array.from(document.querySelectorAll('.ch-rk-row')).find((x) => x.textContent.indexOf('이예승') >= 0) || document.querySelector('.ch-rk-row'); if (r) r.click(); });
+      await sleep(600);
+      report.sizes[key].rankPopup = JSON.parse(await page.evaluate(PROBE));
+      await page.screenshot({ path: path.join(OUT, TAG + '_talbank_390.png'), fullPage: false }); report.shots.push(path.join(OUT, TAG + '_talbank_390.png'));
+    }
+    await page.close();
+
+    /* 9) 주일 화면: 날짜가 한 곳에만 (중복 제거 확인) */
+    page = await open(w, h, () => {
+      sessionStorage.setItem('church_user', JSON.stringify({ key: 'u_owner', name: '최성영', role: 'owner', dept: '초등부', tid: 'tmx1', scope: 'all', perms: { elem: 'edit', sunday: 'edit' } }));
+      sessionStorage.setItem('church_hub_tab', 'sunday');
+      sessionStorage.setItem('church_div', 'elem');
+      sessionStorage.setItem('church_fb', JSON.stringify({ id: 't', rt: 'rt', uid: 'uid', exp: Date.now() + 86400000 }));
+    }, 1100, 'weekly-date');
+    report.sizes[key].weeklyDate = JSON.parse(await page.evaluate(PROBE));
+    await page.close();
+
+    /* 10) 공지 팝업: ✅ 확인했어요 버튼 */
+    const NOTICE_DATA = JSON.parse(JSON.stringify(DATA));
+    NOTICE_DATA.church_notice = { all: { id: 'n1', title: '12월 20일 예배 안내', body: '이번 주일 예배는 오전 9시입니다.\n찬양팀은 8시 30분까지 와 주세요.', target: 'all', updatedAt: 1, updatedBy: '최성영' } };
+    page = await open(w, h, new Function(SEED_STU('att')), 1200, 'notice', NOTICE_DATA);
+    report.sizes[key].notice = JSON.parse(await page.evaluate(PROBE));
+    if (w === 390) { await page.screenshot({ path: path.join(OUT, TAG + '_notice_390.png'), fullPage: false }); report.shots.push(path.join(OUT, TAG + '_notice_390.png')); }
+    await page.close();
   }
 
   /* 6) before(main) / after: 주일 첫 화면 세로 스크롤 */
@@ -267,13 +335,32 @@ const MEASURE = `(() => {
   Object.keys(report.sizes).forEach((k) => {
     Object.keys(report.sizes[k]).forEach((v) => {
       const m = report.sizes[k][v];
-      if (m.overflowX) bad.push(k + '/' + v + ' 가로 넘침 ' + m.docSW);
+      if (m.overflowX) bad.push(k + '/' + v + ' 가로 넘침');
+      if (v === 'weeklyDate' && m.dateMarks !== 1) bad.push(k + '/주일 날짜 ' + m.dateMarks + '곳(1곳이어야 함)');
+      if (v === 'stat' && !m.missBar) bad.push(k + '/미입력 반 표시 없음');
+      if (v === 'att' && !m.allAttBtn) bad.push(k + '/전체 출석 버튼 없음');
+      if (v === 'rank' && !m.bank) bad.push(k + '/달란트 적립·사용·잔액 없음: ' + m.bank);
+      if (v === 'notice' && !m.noticeBtn) bad.push(k + '/공지 확인했어요 버튼 없음');
     });
   });
+  /* session.js 는 부서 미선택(허브 화면)일 때 '부서 선택 대기' 를 일부러 throw 해 회계 스크립트를 멈춘다는 설계다.
+     이 예전부터 있던 의도된 throw 만 걸러 내고, 그 밖의 콘솔 에러·페이지 에러는 0 이어야 한다. */
+  const INTENTIONAL = /^부서 선택 대기$/;
+  const realErrors = report.errors.filter((e) => !/Failed to load resource/.test(e.text) && !INTENTIONAL.test(e.text));
   console.log(JSON.stringify({
-    ok: bad.length === 0,
+    ok: bad.length === 0 && realErrors.length === 0,
     overflow: bad,
+    consoleErrors: realErrors,
+    consoleErrorsCount: report.errors.length,
     widths: Object.keys(report.sizes),
+    checks: {
+      dateMarks390: report.sizes['390x844'] && report.sizes['390x844'].weeklyDate && report.sizes['390x844'].weeklyDate.dateMarks,
+      missBar390: report.sizes['390x844'] && report.sizes['390x844'].stat && report.sizes['390x844'].stat.missBar,
+      allAtt390: report.sizes['390x844'] && report.sizes['390x844'].att && report.sizes['390x844'].att.allAttBtn,
+      bank390: report.sizes['390x844'] && report.sizes['390x844'].rank && report.sizes['390x844'].rank.bank,
+      notice390: report.sizes['390x844'] && report.sizes['390x844'].notice && report.sizes['390x844'].notice.noticeBtn,
+      bank1280: report.sizes['1280x900'] && report.sizes['1280x900'].rank && report.sizes['1280x900'].rank.bank
+    },
     before: report.beforeWeekly && { scrollH: report.beforeWeekly.scrollH },
     after: report.sizes['390x844'].weekly.scrollH,
     shots: report.shots
