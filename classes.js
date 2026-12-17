@@ -29,6 +29,9 @@
   }
   function cidOf(dept, name) { return 'c' + (dept === 'elem' ? 'e' : 'k') + '_' + hash(dept + '|' + str(name)).slice(0, 7); }
   function stripDept(name) { return str(name).replace(/^(유치부|초등부|유치|초등)\s*/, ''); }
+  /* 화면에 보이는 반 이름 — 부서 탭(초등부/유치부)이 이미 있으므로 부서 이름은 빼고 학년만 ('초등부 3학년' → '3학년') */
+  function shortLabel(name) { return stripDept(name) || str(name); }
+  function shortName(c) { return c ? shortLabel(c.name) : ''; }
   /* '7세반(정)' · '5학년(여)' 의 괄호 표기만 뗀 값 */
   function baseGrade(g) { return str(g).replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+/g, ''); }
   function classLike(g) {
@@ -193,7 +196,7 @@
 
   C.cls = {
     LABEL: LABEL, deptOf: deptOf, cidOf: cidOf, baseGrade: baseGrade, classLike: classLike, normName: normName,
-    orderOf: orderOf, stripDept: stripDept, sortClasses: sortClasses,
+    orderOf: orderOf, stripDept: stripDept, shortLabel: shortLabel, shortName: shortName, sortClasses: sortClasses,
     norm: norm, list: list, nameOf: nameOf, matchGrade: matchGrade,
     ofStudent: ofStudent, teacherCids: teacherCids, classTids: classTids, teachersOf: teachersOf, teacherNames: teacherNames,
     myCids: myCids, teaches: teaches,
