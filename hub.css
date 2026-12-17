@@ -425,18 +425,20 @@
   .ch-tal th { padding: 2px 1px; font-size: 9.5px; white-space: normal; word-break: keep-all; line-height: 1.08; letter-spacing: -0.3px; }
   .ch-tal .h-full { display: none; }
   .ch-tal .h-short { display: inline; }
-  .ch-tal th.nmh { width: 46px; }
-  .ch-tal th.cath { width: 26px; }
-  .ch-tal th.svh { width: 24px; }
-  .ch-tal th.nth { width: auto; }
-  .ch-tal td { padding: 2px 1px; font-size: 11px; }
+  /* 비고 열은 확 줄이고(44px) 남는 폭은 달란트 항목 칸들이 똑같이 나눠 가진다 */
+  .ch-tal th.nmh { width: 40px; }
+  .ch-tal th.cath { width: auto; }
+  .ch-tal th.svh { width: 20px; }
+  .ch-tal th.nth { width: 44px; }
+  /* 위아래 여백은 없애고 버튼이 칸 높이를 꽉 채운다 (손가락 터치용) */
+  .ch-tal td { padding: 0 1px; font-size: 11px; }
   .ch-tal td.nm { width: auto; max-width: none; font-size: 11px; padding-left: 2px; }
   .ch-tal td.c { width: auto; }
   .ch-tal td.sv { width: auto; font-size: 11px; }
   .ch-tal td.ntc { width: auto; }
-  .ch-tal .aw { min-width: 0; width: 100%; height: 24px; padding: 0; font-size: 11px; border-radius: 5px; }
-  .ch-tal input.num { width: 100%; height: 24px; padding: 0; font-size: 11px; border-radius: 5px; }
-  .ch-tal input.nt { min-width: 0; width: 100%; height: 22px; padding: 0 2px; font-size: 10.5px; border-radius: 5px; }
+  .ch-tal .aw { min-width: 0; width: 100%; height: 38px; padding: 0; font-size: 12px; font-weight: 700; border-radius: 6px; }
+  .ch-tal input.num { width: 100%; height: 38px; padding: 0; font-size: 12px; border-radius: 6px; }
+  .ch-tal input.nt { min-width: 0; width: 100%; height: 38px; padding: 0 3px; font-size: 11px; border-radius: 6px; }
   .ch-tal tr.grp td { padding: 1px 4px; font-size: 10.5px; }
   .ch-tal td.sf { font-size: 10.5px; }
 }
@@ -468,9 +470,9 @@
   .ch-evbar > .ch-btn:only-of-type { grid-column: 1 / -1; }
 }
 @media (max-width: 420px) {
-  .ch-tal th.nmh { width: 42px; }
-  .ch-tal th.cath { width: 25px; }
-  .ch-tal th.svh { width: 22px; }
+  .ch-tal th.nmh { width: 38px; }
+  .ch-tal th.svh { width: 18px; }
+  .ch-tal th.nth { width: 40px; }
 }
 
 /* ===== 부서별 색 구별: 🐣 유치부 = 연노랑 · 🎒 초등부 = 파랑 =====
