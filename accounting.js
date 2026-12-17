@@ -456,7 +456,7 @@ function pwDialog(title, labels) {
     });
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;gap:6px;justify-content:flex-end;margin-top:12px;';
-    const done = v => { ov.remove(); resolve(v); };
+    const done = v => { if (window.MH) window.MH.close(ov); ov.remove(); resolve(v); };
     const cancel = document.createElement('button');
     cancel.type = 'button'; cancel.className = 'btn-backup'; cancel.textContent = '취소';
     cancel.onclick = () => done(null);
@@ -470,6 +470,7 @@ function pwDialog(title, labels) {
       if (e.key === 'Escape') cancel.click();
     });
     document.body.appendChild(ov);
+    if (window.MH) window.MH.open(ov, function () { cancel.click(); });  /* 뒤로가기 → 취소와 같다 */
     inputs[0].focus();
   });
 }
@@ -1251,12 +1252,16 @@ function updateBackupCountBadge() {
 
 window.openRestoreModal = function() {
   renderSnapshotList();
-  document.getElementById('backupModal').classList.add('active');
+  const m = document.getElementById('backupModal');
+  m.classList.add('active');
+  if (window.MH) window.MH.open(m, function () { window.closeRestoreModal(); });  /* 뒤로가기 → 이 창만 닫힘 */
 };
 
 window.closeRestoreModal = function(e) {
   if (e && e.target !== e.currentTarget && e.target.tagName !== 'BUTTON') return;
-  document.getElementById('backupModal').classList.remove('active');
+  const m = document.getElementById('backupModal');
+  m.classList.remove('active');
+  if (window.MH) window.MH.close(m);
 };
 
 function renderSnapshotList() {
@@ -1728,13 +1733,17 @@ window.openDatePicker = function() {
   const current = (input && input.value) || '';
   dpSelectedDate = /^\d{4}-\d{2}-\d{2}$/.test(current) ? current : `${state.selectedYearMonth}-01`;
   dpViewYM = dpSelectedDate.slice(0, 7);
-  document.getElementById('datePickerModal').classList.add('active');
+  const m = document.getElementById('datePickerModal');
+  m.classList.add('active');
+  if (window.MH) window.MH.open(m, function () { window.closeDatePicker(); });  /* 뒤로가기 → 달력만 닫힘 */
   renderDatePickerGrid();
 };
 
 window.closeDatePicker = function(ev) {
   if (ev && ev.target !== ev.currentTarget) return;
-  document.getElementById('datePickerModal').classList.remove('active');
+  const m = document.getElementById('datePickerModal');
+  m.classList.remove('active');
+  if (window.MH) window.MH.close(m);
 };
 
 window.dpShiftMonth = function(delta) {
@@ -1756,7 +1765,7 @@ window.applyDatePicker = function() {
     input.value = dpSelectedDate;
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }
-  document.getElementById('datePickerModal').classList.remove('active');
+  window.closeDatePicker();
 };
 
 function renderDatePickerGrid() {
@@ -3642,12 +3651,16 @@ window.downloadReceiptsExcelXml = async function() {
 window.openModal = function(imgSrc, title) {
   document.getElementById('modalReceiptImg').src = imgSrc;
   document.getElementById('modalReceiptTitle').innerText = `${title} - 영수증 확인`;
-  document.getElementById('receiptModal').classList.add('active');
+  const m = document.getElementById('receiptModal');
+  m.classList.add('active');
+  if (window.MH) window.MH.open(m, function () { window.closeModal(); });  /* 뒤로가기 → 영수증 창만 닫힘 */
 };
 
 window.closeModal = function(e) {
   if (e && e.target !== e.currentTarget && e.target.tagName !== 'BUTTON') return;
-  document.getElementById('receiptModal').classList.remove('active');
+  const m = document.getElementById('receiptModal');
+  m.classList.remove('active');
+  if (window.MH) window.MH.close(m);
 };
 
 loadFromLocalStorage();

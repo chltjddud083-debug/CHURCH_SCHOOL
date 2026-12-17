@@ -5,7 +5,7 @@
   var stamp = function(ts){ var d = new Date(ts); return d.getFullYear() + '.' + pad(d.getMonth()+1) + '.' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 
   /* ---------- 공용 팝업 ---------- */
-  function closePanel(){ var o = document.getElementById('featPanel'); if (o) o.remove(); }
+  function closePanel(){ var o = document.getElementById('featPanel'); if (!o) return; if (window.MH) window.MH.close(o); o.remove(); }
   function openPanel(title, bodyHtml){
     closePanel();
     var ov = document.createElement('div');
@@ -17,6 +17,7 @@
       '<div id="featBody" style="padding:14px 16px;overflow:auto;font-size:13px;">' + bodyHtml + '</div></div>';
     ov.addEventListener('click', function(e){ if (e.target === ov) closePanel(); });
     document.body.appendChild(ov);
+    if (window.MH) window.MH.open(ov, closePanel);   /* 뒤로가기 → 이 팝업만 닫힘 */
     document.getElementById('featClose').onclick = closePanel;
     return document.getElementById('featBody');
   }

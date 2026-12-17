@@ -226,9 +226,11 @@
       var ov = el('div', 'position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:100001;display:flex;align-items:center;justify-content:center;padding:10px;');
       var bx = el('div', 'background:#fff;border-radius:14px;max-width:' + w + 'px;width:100%;max-height:92vh;overflow:auto;padding:14px;box-sizing:border-box;');
       ov.appendChild(bx);
-      ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+      var api = { ov: ov, bx: bx, close: function () { if (window.MH) window.MH.close(ov); if (ov.parentNode) ov.remove(); } };
+      ov.onclick = function (e) { if (e.target === ov) api.close(); };
       document.body.appendChild(ov);
-      return { ov: ov, bx: bx };
+      if (window.MH) window.MH.open(ov, api.close);   /* 뒤로가기 → 이 창만 닫힘 */
+      return api;
     }
     function recWeeks() { return Object.keys(att).filter(function (s) { return !off[s] && att[s] && Object.keys(att[s]).length; }).sort(); }
     // 올해 출석 기록이 있는 (제외일 아닌) 주를 한 번도 빠지지 않았으면 개근 중인 주 수, 아니면 0
@@ -244,7 +246,7 @@
         bx.textContent = '';
         var hd = el('div', 'display:flex;align-items:center;gap:8px;');
         hd.appendChild(el('b', 'flex:1;font-size:18px;', s.name + (ageOf(s.birth) !== '' ? ' (만 ' + ageOf(s.birth) + '세)' : '')));
-        var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { o.ov.remove(); }; hd.appendChild(cl);
+        var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { o.close(); }; hd.appendChild(cl);
         bx.appendChild(hd);
         var sub = el('div', 'font-size:13px;color:#64748b;margin:2px 0 6px;');
         if (s.grade) sub.appendChild(document.createTextNode(s.grade));
@@ -297,7 +299,7 @@
       });
       var hd = el('div', 'display:flex;align-items:center;gap:8px;margin-bottom:8px;');
       hd.appendChild(el('b', 'flex:1;font-size:18px;', '📊 ' + year + '년 ' + NAMES[div] + ' 통계 리포트'));
-      var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { o.ov.remove(); }; hd.appendChild(cl); bx.appendChild(hd);
+      var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { o.close(); }; hd.appendChild(cl); bx.appendChild(hd);
       if (!wks.length) { bx.appendChild(el('div', 'color:#94a3b8;padding:10px;', '이 해의 출석 기록이 없습니다.')); return; }
       var sums = wks.map(function (k) { return ids.filter(function (id) { return att[k][id] && !away(id, k); }).length; });
       var tot = sums.reduce(function (a, b) { return a + b; }, 0), mxI = sums.indexOf(Math.max.apply(null, sums)), mnI = sums.indexOf(Math.min.apply(null, sums));
