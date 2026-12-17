@@ -294,9 +294,9 @@
     });
 
     var classList = Object.keys(classes).map(function (k) { return classes[k]; }).sort(sortClasses);
-    /* 보기 좋게: 반마다 담당 교사 이름도 붙여 준다 */
+    /* 보기 좋게: 반마다 담당 교사 이름도 붙여 준다 (고유번호(tid)는 화면에 쓰지 않으므로 이름이 없으면 빈 값) */
     classList.forEach(function (c) {
-      c.teacherNames = c.teacherTids.map(function (tid) { var t = teachers[tid]; return t && t.name ? String(t.name) : tid; });
+      c.teacherNames = c.teacherTids.map(function (tid) { var t = teachers[tid]; return t && t.name ? String(t.name) : ''; }).filter(Boolean);
     });
     return {
       classes: classes, classList: classList,
