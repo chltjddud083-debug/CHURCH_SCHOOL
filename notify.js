@@ -1,7 +1,9 @@
-/* 주일 담당자 선정 알림 (앱 안 알림)
-   - 저장 경로: church_notify/<수신자키>/<알림id> = { type:'staff', date, role, dept, name, createdAt, read, by }
-   - 수신자키: 연결된 회원이 있으면 회원 key, 없으면 't_' + 교사 tid
-   - 푸시(FCM)는 서버가 필요해 범위 밖이다. 수신자가 앱에 들어올 때 팝업으로 보여준다. */
+/* 주일 담당자 알림 (앱 안 알림)
+   - 담당자는 미리 정해져 있으므로 저장 시점이 아니라, 다가오는 주일 직전 월요일부터
+     그 주일 당일까지 앱에 들어올 때 본인 담당 여부를 확인해 팝업으로 보여준다.
+   - 읽음 기록: church_notify/<회원key>/staff_<월요일>_<부서>_<역할> = { ..., read:true }
+     역할이 바뀌면 키가 달라져 다시 알린다.
+   - 푸시(FCM)는 서버가 필요해 범위 밖이다. */
 (function () {
   if (!window.__gateMode) return;
   var C = window.CH, el = C.el;
@@ -19,56 +21,38 @@
     });
   }
   function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, ''); }
-  function deptCode(name) { return name === '유치부' ? 'kinder' : name === '초등부' ? 'elem' : ''; }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function fmt(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function parse(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  /* 다가오는 주일이 속한 주의 월요일. 오늘이 일요일이면 6일 전 월요일, 월요일이면 오늘. */
+  function mondayKey(today) {
+    var x = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+    return fmt(x);
+  }
+  function addDays(key, n) { var d = parse(key); d.setDate(d.getDate() + n); return fmt(d); }
+  C.notifyDates = { mondayKey: mondayKey, addDays: addDays };
 
-  /* 새로 선정된 담당자에게만 알림 생성. 이름으로 교사를 특정할 수 없으면 만들지 않는다. */
-  C.notifyStaff = function (deptName, sunday, newStaff, oldStaff) {
-    var old = {};
-    (oldStaff || []).forEach(function (s) { if (s) old[norm(s.role) + '|' + norm(s.name)] = 1; });
-    var added = (newStaff || []).filter(function (s) {
-      return s && s.name && !old[norm(s.role) + '|' + norm(s.name)];
-    });
-    if (!added.length) return Promise.resolve(0);
-    return Promise.all([
-      req('church_teachers', 'GET').catch(function () { return null; }),
-      req('church_users', 'GET').catch(function () { return null; })
-    ]).then(function (vals) {
-      var teachers = vals[0] || {}, users = vals[1] || {};
-      var div = deptCode(deptName);
-      var jobs = [];
-      added.forEach(function (s) {
-        var matches = Object.keys(teachers).filter(function (tid) {
-          var t = teachers[tid];
-          return t && norm(t.name) === norm(s.name);
-        });
-        /* 같은 부서 교사가 있으면 그쪽으로 좁힌다 */
-        var inDept = matches.filter(function (tid) { return teachers[tid].dept === div; });
-        if (inDept.length) matches = inDept;
-        if (matches.length !== 1) return; /* 없거나 동명이인으로 특정 불가 → 알림 없음 */
-        var tid = matches[0];
-        var memberKeys = Object.keys(users).filter(function (k) { return users[k] && users[k].tid === tid; });
-        var rkey = memberKeys.length === 1 ? memberKeys[0] : 't_' + tid;
-        var id = 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-        var me = C.getUser ? C.getUser() : null;
-        jobs.push(req(PATH + '/' + encodeURIComponent(rkey) + '/' + id, 'PUT', {
-          type: 'staff', date: sunday, role: s.role, dept: deptName, name: s.name,
-          createdAt: Date.now(), read: false, by: me ? (me.name || '') : ''
-        }).catch(function () { return null; }));
-      });
-      return Promise.all(jobs).then(function (r) { return r.filter(Boolean).length; });
-    }).catch(function () { return 0; });
-  };
+  var DIVS = { kinder: '유치부', elem: '초등부' };
+  function divsFor(u) {
+    if (u.dept === '유치부') return ['kinder'];
+    if (u.dept === '초등부') return ['elem'];
+    return ['kinder', 'elem']; /* 유초등부·중고등부·미지정: 양쪽 모두 확인 */
+  }
+  function readId(monday, div, role) {
+    return 'staff_' + monday + '_' + div + '_' + encodeURIComponent(norm(role)).replace(/%/g, '_');
+  }
 
-  /* ---------- 수신자 팝업 ---------- */
-  var showing = false;
+  /* ---------- 팝업 ---------- */
+  var showing = false, checking = false;
   function fmtDate(s) {
     var p = String(s || '').split('-');
     if (p.length !== 3) return s || '';
-    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    var d = parse(s);
     var dow = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()];
     return (+p[1]) + '월 ' + (+p[2]) + '일(' + dow + ')';
   }
-  function showOne(item, rest) {
+  function showOne(u, item, rest) {
     var ov = el('div', '', undefined, 'ch-modal-ov');
     ov.id = 'chNotifyOverlay';
     ov.setAttribute('role', 'dialog');
@@ -80,8 +64,8 @@
     hd.appendChild(tag);
     card.appendChild(hd);
     var bw = el('div', '', undefined, 'ch-notice-bodywrap');
-    bw.appendChild(el('h2', '', item.n.dept + ' ' + item.n.role + ' 담당으로 선정되셨어요', 'ch-notice-title'));
-    bw.appendChild(el('div', '', fmtDate(item.n.date) + ' 주일 ' + item.n.dept + ' ' + item.n.role + ' 담당입니다. 확인 부탁드려요.', 'ch-notice-content'));
+    bw.appendChild(el('h2', '', '이번 주일 ' + item.dept + ' ' + item.role + ' 담당입니다', 'ch-notice-title'));
+    bw.appendChild(el('div', '', '이번 주일(' + fmtDate(item.date) + ') ' + item.dept + ' ' + item.role + ' 담당입니다. 확인 부탁드려요.', 'ch-notice-content'));
     card.appendChild(bw);
     var ft = el('div', '', undefined, 'ch-notice-foot');
     var acts = el('div', 'display:flex;gap:6px;align-items:stretch;');
@@ -90,15 +74,15 @@
     ok.onclick = function () {
       if (ok.disabled) return;
       ok.disabled = true;
-      req(PATH + '/' + encodeURIComponent(item.rkey) + '/' + encodeURIComponent(item.id), 'PATCH',
-        { read: true, readAt: Date.now() })
-        .catch(function () { return null; })
-        .then(function () {
-          if (window.MH) window.MH.close(ov);
-          if (ov.parentNode) ov.parentNode.removeChild(ov);
-          if (rest.length) showOne(rest[0], rest.slice(1));
-          else showing = false;
-        });
+      req(PATH + '/' + encodeURIComponent(u.key) + '/' + encodeURIComponent(item.id), 'PUT', {
+        type: 'staff-week', monday: item.monday, date: item.date, role: item.role,
+        dept: item.dept, name: item.name, read: true, readAt: Date.now()
+      }).catch(function () { return null; }).then(function () {
+        if (window.MH) window.MH.close(ov);
+        if (ov.parentNode) ov.parentNode.removeChild(ov);
+        if (rest.length) showOne(u, rest[0], rest.slice(1));
+        else showing = false;
+      });
     };
     var later = el('button', '', '나중에', 'ch-btn sm');
     later.type = 'button'; later.style.flex = '0 0 auto';
@@ -116,30 +100,50 @@
   }
 
   C.notifyCheck = function (u, tries) {
-    if (!u || !u.key || showing) return;
+    if (!u || !u.key || showing || checking) return;
     /* 공지 팝업이 떠 있으면 겹치지 않게 잠시 뒤 다시 시도한다 */
     if (document.getElementById('chNoticeOverlay')) {
       if ((tries || 0) < 10) setTimeout(function () { C.notifyCheck(u, (tries || 0) + 1); }, 1500);
       return;
     }
-    var keys = [u.key];
-    if (u.tid) keys.push('t_' + u.tid);
-    Promise.all(keys.map(function (k) {
-      return req(PATH + '/' + encodeURIComponent(k), 'GET')
-        .then(function (data) { return { rkey: k, data: data || {} }; })
-        .catch(function () { return { rkey: k, data: {} }; });
-    })).then(function (res) {
+    var monday = mondayKey(new Date());
+    var sunday = addDays(monday, 6);
+    var divs = divsFor(u);
+    checking = true;
+    var jobs = divs.map(function (div) {
+      return req('church_week_' + div + '/' + monday + '/staff', 'GET')
+        .then(function (staff) { return { div: div, staff: Array.isArray(staff) ? staff : [] }; })
+        .catch(function () { return { div: div, staff: [] }; });
+    });
+    jobs.push(req('church_teachers', 'GET').catch(function () { return null; }));
+    jobs.push(req(PATH + '/' + encodeURIComponent(u.key), 'GET').catch(function () { return null; }));
+    Promise.all(jobs).then(function (res) {
+      checking = false;
+      var teachers = res[divs.length] || {};
+      var reads = res[divs.length + 1] || {};
+      var myTeacher = u.tid ? teachers[u.tid] : null;
+      var myNames = {};
+      if (u.name) myNames[norm(u.name)] = 1;
+      if (myTeacher && myTeacher.name) myNames[norm(myTeacher.name)] = 1;
       var items = [];
-      res.forEach(function (r) {
-        Object.keys(r.data).forEach(function (id) {
-          var n = r.data[id];
-          if (n && !n.read) items.push({ rkey: r.rkey, id: id, n: n });
+      divs.forEach(function (div, i) {
+        (res[i].staff || []).forEach(function (s) {
+          if (!s || !s.name || !s.role || !myNames[norm(s.name)]) return;
+          /* 교사 레코드가 연결돼 있으면 그 교사의 부서와 맞는 담당만 본인 것으로 본다(동명이인 방지).
+             부서를 특정할 수 없는 사용자는 양쪽을 모두 확인하므로, 교사 부서가 있으면 그쪽으로 좁힌다. */
+          if (myTeacher && myTeacher.dept && myTeacher.dept !== div) return;
+          var id = readId(monday, div, s.role);
+          if (reads[id] && reads[id].read) return;
+          items.push({ id: id, monday: monday, date: sunday, div: div, dept: DIVS[div], role: s.role, name: s.name });
         });
       });
       if (!items.length || showing) return;
-      items.sort(function (a, b) { return (a.n.createdAt || 0) - (b.n.createdAt || 0); });
+      if (document.getElementById('chNoticeOverlay')) {
+        if ((tries || 0) < 10) setTimeout(function () { C.notifyCheck(u, (tries || 0) + 1); }, 1500);
+        return;
+      }
       showing = true;
-      showOne(items[0], items.slice(1));
-    }).catch(function () {});
+      showOne(u, items[0], items.slice(1));
+    }).catch(function () { checking = false; });
   };
 })();
