@@ -1,7 +1,7 @@
 /* 네트워크 우선: 항상 최신 화면, 오프라인일 때만 저장본. Firebase 요청은 건드리지 않음
    설치할 때 아래 파일 목록을 미리 받아 두어, 한 번도 안 연 화면(교사 매뉴얼 등)도 오프라인에서 열리게 한다. */
 var CACHE = "church-app-v4";
-var VERSION = "1218-81";
+var VERSION = "1218-82";
 var ASSETS = [
   "index.html", "manifest.webmanifest", "app.css", "hub.css",
   "inapp.js", "fbauth.js", "session.js", "modal-history.js", "nav.js",

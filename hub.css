@@ -1318,3 +1318,64 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   .ch-reset-btn { width: 34px; height: 34px; }
   .ch-reset-all { width: 32px; height: 32px; }
 }
+
+/* ===== 1218-82 학생관리: 공백 축소 · 버튼 정리 · 접기/펼치기 ===== */
+/* (8) 상단 필터 줄과 본문 첫 카드 사이 여백 축소 */
+.ch-stu-filt { gap: 4px !important; margin-bottom: 3px !important; }
+.ch-stu-filt .ch-drow { margin-bottom: 0; }
+.ch-stu-main > div:first-child { margin-top: 0; }
+
+/* (1) 출석현황 요약 카드 버튼 3개 한 줄 */
+.ch-wrap .ch-stat-acts { margin-top: 6px; display: flex; flex-wrap: nowrap; gap: 4px; }
+.ch-wrap .ch-stat-acts .ch-btn { flex: 1 1 0; min-width: 0; min-height: 32px; padding: 5px 4px; font-size: 12.5px; white-space: nowrap; }
+@media (max-width: 380px) {
+  .ch-wrap .ch-stat-acts .ch-btn { padding: 5px 2px; font-size: 12px; }
+}
+
+/* (2) 출석 입력 미입력반 카드 접기/펼치기 */
+.ch-miss-hd { cursor: pointer; user-select: none; }
+.ch-wrap .ch-miss-tg { min-height: 26px; padding: 0 7px; font-size: 12px; line-height: 1; }
+.ch-miss-card > div:first-child { margin-bottom: 0 !important; }
+.ch-miss-card.open > div:first-child { margin-bottom: 4px !important; }
+
+/* (3) 출석현황 기간 단위 연·반·분·월 — 날짜 줄 좌측에 한 줄로 */
+.ch-drow-stat .ch-stat-seg { display: flex; align-items: center; gap: 3px; width: 100%; min-width: 0; max-width: 176px; }
+.ch-wrap .ch-drow-stat .ch-stat-seg .ch-btn { flex: 1 1 0; min-width: 0; min-height: 30px; padding: 0 2px; font-size: 12px; white-space: nowrap; }
+@media (max-width: 430px) {
+  .ch-wrap .ch-drow-stat .ch-stat-seg { gap: 2px; }
+  .ch-wrap .ch-drow-stat .ch-stat-seg .ch-btn { font-size: 11.5px; padding: 0 1px; min-height: 30px; }
+  .ch-wrap .ch-drow-stat .ch-drow-mid .ch-drow-prev, .ch-wrap .ch-drow-stat .ch-drow-mid .ch-drow-next { min-width: 24px; padding: 0 3px; font-size: 12px; }
+  .ch-wrap .ch-drow-stat .ch-drow-date { padding: 0 4px; }
+  .ch-drow-stat .ch-drow-lab { font-size: 11.5px; }
+}
+
+/* (4) 학생 명단: 📋 일괄 · + 학생 추가 · 전체 반 한 줄 */
+.ch-drow.ch-drow-roster { grid-template-columns: minmax(0, 1fr); }
+.ch-drow-roster > .ch-drow-l, .ch-drow-roster > .ch-drow-mid { display: none; }
+.ch-drow-roster .ch-drow-r { width: 100%; max-width: none; }
+.ch-drow-roster .ch-drow-add { justify-content: flex-end; }
+@media (max-width: 420px) {
+  .ch-drow-roster .ch-drow-add > .ch-btn { padding: 4px 5px; font-size: 11.5px; }
+  .ch-drow-roster .ch-drow-add > select.ch-input { padding: 0 3px; font-size: 11.5px; }
+}
+
+/* (5) 달란트 현황 상단 합산 기간 버튼 + 펼침 패널 */
+.ch-wrap .ch-drow-l > .ch-rk-topbtn { max-width: 240px; padding: 5px 8px; font-size: 12.5px; }
+@media (max-width: 420px) {
+  .ch-wrap .ch-drow-l > .ch-rk-topbtn { font-size: 12px; padding: 5px 5px; }
+}
+.ch-wrap .ch-rk-perbox { padding: 7px 9px !important; margin-bottom: 6px !important; }
+.ch-rk-perbox > div:first-child { margin-bottom: 3px !important; }
+
+/* (6) 출석·달란트 요약 카드 여백 · 한 줄 캡션 */
+.ch-wrap .ch-sum-card { padding: 7px 9px !important; margin-bottom: 6px !important; }
+.ch-sum-card > div:first-child { margin-bottom: 3px !important; }
+.ch-sum-cap { font-size: 11px !important; color: #94a3b8; line-height: 1.25; margin-top: 1px !important; }
+
+/* (7) 달란트 학생별 기간 총합: 정렬 버튼 · ⬇ 받기 · 안내 줄 간격 축소 */
+.ch-wrap .ch-rk-total { padding: 7px 8px !important; margin-bottom: 6px !important; }
+.ch-rk-total > div:first-child { margin-bottom: 3px !important; }
+.ch-rk-total .ch-rk-sorts { margin: 0 0 2px; }
+.ch-wrap .ch-rk-total .ch-rk-sorts .ch-btn { min-height: 30px; padding: 0 4px; font-size: 12px; }
+.ch-rk-hint { font-size: 11px !important; color: #64748b; margin: 0 0 2px !important; line-height: 1.25; }
+.ch-rk-total .ch-rk-row:first-of-type { padding-top: 5px; }
