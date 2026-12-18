@@ -1226,9 +1226,28 @@
         return Object.keys(b).length ? fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
           .then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); }) : Promise.resolve();
       }
+      /* 새로 선정된 담당자 알림용: 저장 전 staff 를 들고 있다가 성공 뒤 비교한다 */
+      var staffChanges = [];
+      if (body[k + '/staff'] !== undefined) {
+        staffChanges.push({ sunday: sk, next: staff, prev: (w.staff || []) });
+      }
+      if (tb) Object.keys(tb.wp).forEach(function (key) {
+        var m = key.match(/^(\d{4}-\d{2}-\d{2})\/staff$/);
+        if (!m || m[1] === k) return;
+        staffChanges.push({
+          sunday: addDays(m[1], 6),
+          next: tb.wp[key] || [],
+          prev: ((data[m[1]] || {}).staff || [])
+        });
+      });
       ok.disabled = true;
       Promise.all([patch(C.FB + '/' + PATH + '.json', bodyAll), patch(C.FB + '/church_curriculum.json', tb ? tb.cp : {})])
-        .then(function () { editing = null; curCollect = null; setEditBar(false); load(); if (tb) alert(tb.n + '주 저장 완료'); })
+        .then(function () {
+          editing = null; curCollect = null; setEditBar(false); load(); if (tb) alert(tb.n + '주 저장 완료');
+          if (C.notifyStaff) staffChanges.forEach(function (ch) {
+            C.notifyStaff(D.name, ch.sunday, ch.next, ch.prev);
+          });
+        })
         .catch(function (er) { ok.disabled = false; alert('저장 실패: ' + er.message); });
     }
     function inp(v, set, multi, big) {

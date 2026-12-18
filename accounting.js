@@ -691,7 +691,7 @@ async function removeUnusedImages(base, usedKeys, serverKeys) {
   }
 }
 
-async function putToServer() {
+async function putToServer(claimEtag) {
   const ts = Date.now();
   const sendVersion = dirtyVersion;
   const prevRemoteTs = lastRemoteUpdatedAt;
@@ -728,6 +728,25 @@ async function putToServer() {
     //      (업로드가 끝나기 전에 바꾸면 사진을 잃을 수 있으므로 반드시 성공 뒤에 한다)
     compactLocalImageRefs();
     const packedNow = packForServer();
+
+    // 1-c) 저장 자리 선점: 충돌 확인 시점에 읽은 saveClaim 의 ETag 와 지금 값이 같을 때만 선점이 성공한다.
+    //      확인과 저장 사이에 다른 PC가 먼저 선점·저장했으면 412 가 되어, 그쪽 내용을 덮지 않고 중단한다.
+    if (claimEtag) {
+      stage = '저장 선점';
+      const claimRes = await fetch(`${base}/saveClaim.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'if-match': claimEtag },
+        body: JSON.stringify({ clientId: CLIENT_ID, ts: ts })
+      });
+      if (claimRes.status === 412) {
+        lastRemoteUpdatedAt = prevRemoteTs;
+        lastOwnSaveTs = prevOwnTs;
+        pendingConflict = { updatedAt: Date.now() };
+        showSyncNotice('다른 PC에서 먼저 저장한 내용이 있습니다. 이 화면의 수정 내용은 아직 서버에 저장되지 않았습니다. [지금 불러오기]를 누르면 다른 PC의 내용으로 바뀝니다.');
+        return;
+      }
+      if (!claimRes.ok) throw new Error('saveClaim');
+    }
 
     // 2) 회계 데이터·백업 기록 교체 (imageTable 은 보내지 않는다)
     stage = '회계 데이터';
@@ -787,9 +806,20 @@ async function saveToFirebase(options) {
   pendingSaves++;
   try {
     const base = `${FIREBASE_DB_URL}/church_budget_system${DB_SUFFIX}`;
-    const [remoteTs, remoteClient] = await Promise.all([
-      jget(`${base}/updatedAt.json`),
-      jget(`${base}/clientId.json`)
+    // 충돌 확인용 조회는 실패를 null 로 뭉개지 않는다. 확인이 안 되면 저장하지 않고 재시도에 맡긴다.
+    const jgetStrict = u => fetch(u + '?_=' + Date.now(), { cache: 'no-store' })
+      .then(r => { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); return r.json(); });
+    const claimEtagPromise = fetch(`${base}/saveClaim.json`, {
+      cache: 'no-store',
+      headers: { 'X-Firebase-ETag': 'true' }
+    }).then(r => {
+      if (!r.ok) throw new Error('서버 오류 (' + r.status + ')');
+      return r.headers.get('ETag');
+    });
+    const [remoteTs, remoteClient, claimEtag] = await Promise.all([
+      jgetStrict(`${base}/updatedAt.json`),
+      jgetStrict(`${base}/clientId.json`),
+      claimEtagPromise
     ]);
     const newerOnOtherPc = typeof remoteTs === 'number' && remoteTs > lastRemoteUpdatedAt && !!remoteClient && remoteClient !== CLIENT_ID;
     if (newerOnOtherPc) {
@@ -809,9 +839,12 @@ async function saveToFirebase(options) {
       pendingConflict = null;
       hideSyncNotice();
     }
-    await putToServer();
+    await putToServer(claimEtag);
   } catch (e) {
-    await putToServer();
+    // 충돌 확인 자체가 실패하면 다른 PC의 최신 내용을 덮을 수 있으므로 저장하지 않는다.
+    // saveFailed 를 켜 두면 10초 주기 자동 재시도가 확인부터 다시 한다.
+    saveFailed = true;
+    updBanner();
   } finally {
     pendingSaves = Math.max(0, pendingSaves - 1);
     conflictChecking = false;
@@ -1067,13 +1100,56 @@ function loadFromLocalStorage() {
   loadFromFirebase();
 }
 
-function showToast(msg) {
+let toastTimer = null;
+function showToast(msg, actionLabel, actionFn) {
   const toast = document.getElementById('toast');
-  toast.innerText = msg;
+  toast.textContent = '';
+  toast.appendChild(document.createTextNode(msg));
+  if (actionLabel && actionFn) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = actionLabel;
+    btn.style.cssText = 'margin-left:12px;padding:4px 12px;border:1px solid #fff;border-radius:14px;background:transparent;color:#fff;font-weight:800;cursor:pointer;';
+    btn.onclick = () => { clearTimeout(toastTimer); toast.style.display = 'none'; actionFn(); };
+    toast.appendChild(btn);
+  }
   toast.style.display = 'block';
-  setTimeout(() => {
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
     toast.style.display = 'none';
-  }, 2600);
+  }, actionLabel ? 8000 : 2600);
+}
+
+/* 삭제 되돌리기: 삭제 직전 categories/expenses 깊은 복사를 보관했다가 복원한다 */
+function snapshotForUndo() {
+  return JSON.parse(JSON.stringify({
+    categories: state.categories,
+    expenses: state.expenses,
+    openCategoryIds: state.openCategoryIds
+  }));
+}
+function undoDelete(snap) {
+  state.categories = snap.categories;
+  state.expenses = snap.expenses;
+  state.openCategoryIds = snap.openCategoryIds;
+  renderCategoryListView();
+  if (state.currentSubCategoryId !== null) renderSubExpenseList();
+  triggerAutoSave();
+  showToast('삭제를 되돌렸습니다.');
+}
+
+/* 지출 입력 기본값: 이번 달을 보고 있으면 오늘 날짜, 다른 달이면 그 달 1일 */
+function defaultExpenseDate() {
+  const now = new Date();
+  const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  if (state.selectedYearMonth === ym) {
+    return `${ym}-${String(now.getDate()).padStart(2, '0')}`;
+  }
+  return `${state.selectedYearMonth}-01`;
+}
+const LAST_BUYER_KEY = 'church_acct_last_buyer';
+function lastBuyer() {
+  try { return localStorage.getItem(LAST_BUYER_KEY) || ''; } catch (e) { return ''; }
 }
 
 function triggerAutoSave() {
@@ -1665,7 +1741,7 @@ function setYearMonth(ym) {
   renderCategoryListView();
 
   if (state.currentSubCategoryId !== null) {
-    document.getElementById('subExpDate').value = `${ym}-01`;
+    document.getElementById('subExpDate').value = defaultExpenseDate();
     renderSubExpenseList();
   }
 
@@ -2024,7 +2100,7 @@ window.openDetailView = function(catId) {
   document.getElementById('viewManageArea').style.display = 'none';
   document.getElementById('viewDetailInputArea').style.display = 'block';
   document.getElementById('detailViewNavTitle').innerText = `[${cat.name}] ${formatYearMonthText(state.selectedYearMonth)} 세부 내역 기입`;
-  document.getElementById('subExpDate').value = `${state.selectedYearMonth}-01`;
+  document.getElementById('subExpDate').value = defaultExpenseDate();
 
   cancelSubExpenseEdit();
   renderSubExpenseList();
@@ -2245,6 +2321,7 @@ window.handleSaveSubExpense = function() {
     state.expenses.unshift(newExpense);
   }
 
+  try { localStorage.setItem(LAST_BUYER_KEY, buyer); } catch (e) {}
   cancelSubExpenseEdit();
   renderSubExpenseList();
   triggerAutoSave();
@@ -2275,7 +2352,8 @@ window.cancelSubExpenseEdit = function() {
   state.editingExpenseId = null;
   document.getElementById('subExpDesc').value = '';
   document.getElementById('subExpAmount').value = '';
-  document.getElementById('subExpBuyer').value = '';
+  document.getElementById('subExpDate').value = defaultExpenseDate();
+  document.getElementById('subExpBuyer').value = lastBuyer();
   document.getElementById('subExpStatus').value = 'pending';
   document.getElementById('subExpErrorMsg').style.display = 'none';
   document.getElementById('expFormTitle').innerText = '+ 세부 지출 내역 등록';
@@ -2318,9 +2396,14 @@ window.toggleExpenseStatus = function(expId, ev) {
 };
 
 window.deleteSubExpenseItem = function(id) {
-  state.expenses = state.expenses.filter(exp => exp.id !== id);
+  const exp = state.expenses.find(e => e.id === id);
+  if (!exp) return;
+  if (!confirm(`지출 내역 '${exp.desc}' (${formatNum(exp.amount)}원)을 삭제할까요?`)) return;
+  const snap = snapshotForUndo();
+  state.expenses = state.expenses.filter(e => e.id !== id);
   renderSubExpenseList();
   triggerAutoSave();
+  showToast('지출 내역을 삭제했습니다.', '되돌리기', () => undoDelete(snap));
 };
 
 window.handleSaveCategory = function() {
@@ -2397,12 +2480,18 @@ window.cancelCategoryEdit = function() {
 };
 
 window.deleteCategory = function(id) {
+  const cat = state.categories.find(c => c.id === id);
+  if (!cat) return;
+  const linked = state.expenses.filter(e => e.categoryId === id).length;
+  if (!confirm(`예산 항목 '${cat.name}'을 삭제할까요?\n연결된 지출 내역 ${linked}건도 함께 삭제됩니다.`)) return;
+  const snap = snapshotForUndo();
   state.categories = state.categories.filter(c => c.id !== id);
   state.expenses = state.expenses.filter(e => e.categoryId !== id);
   state.openCategoryIds = state.openCategoryIds.filter(openId => openId !== id);
   if (state.editingCategoryId === id) cancelCategoryEdit();
   renderCategoryListView();
   triggerAutoSave();
+  showToast(`예산 항목 '${cat.name}'과 지출 ${linked}건을 삭제했습니다.`, '되돌리기', () => undoDelete(snap));
 };
 
 function getReportData() {

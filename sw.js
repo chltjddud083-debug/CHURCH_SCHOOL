@@ -7,7 +7,7 @@ var ASSETS = [
   "inapp.js", "fbauth.js", "session.js", "modal-history.js", "nav.js",
   "hub-core.js", "classes.js", "auth.js", "members.js", "modules.js", "grid.js",
   "scores-data.js", "masters-data.js", "masters-admin.js", "scores.js", "autocomplete.js", "weekly.js",
-  "events.js", "students.js", "teachers.js", "notice.js", "feedback.js", "manual.js", "hub.js",
+  "events.js", "students.js", "teachers.js", "notice.js", "notify.js", "feedback.js", "manual.js", "hub.js",
   "accounting.js", "page-fit.js", "accounting-extras.js", "portal-bar.js", "scrolltop.js",
   "icon-192.png", "icon-512.png", "og-card.png",
   "assets/fonts/NanumSquareRound.woff", "assets/fonts/NanumSquareRoundB.woff", "assets/fonts/NanumSquareRoundEB.woff"
