@@ -690,3 +690,19 @@
       return _f(u, o);
     };
   })();})();
+
+/* 버튼을 누르면 살짝 진동 (안드로이드 등 지원 기기만, iOS 사파리는 미지원) */
+(function () {
+  var last = 0;
+  document.addEventListener('pointerdown', function (e) {
+    try {
+      if (!navigator.vibrate) return;
+      var t = e.target && e.target.closest ? e.target.closest('button, a, [role="button"], .ch-menu-item, .ch-btn') : null;
+      if (!t || t.disabled) return;
+      var now = Date.now();
+      if (now - last < 80) return;
+      last = now;
+      navigator.vibrate(8);
+    } catch (err) {}
+  }, true);
+})();

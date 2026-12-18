@@ -57,6 +57,7 @@
     return (+p[1]) + '월 ' + (+p[2]) + '일(' + dow + ')';
   }
   function showOne(u, item, rest) {
+    try { if (navigator.vibrate) navigator.vibrate([70, 50, 70]); } catch (e) {}
     var ov = el('div', '', undefined, 'ch-modal-ov');
     ov.id = 'chNotifyOverlay';
     ov.setAttribute('role', 'dialog');
