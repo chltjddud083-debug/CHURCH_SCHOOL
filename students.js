@@ -81,27 +81,31 @@
       if (myKey && !C.blankName(t) && t.split(/[,·\/&、]+/).some(function (x) { return nmNorm(x) === myKey; })) return true;
       return false;
     }
-    /* 회원 정보를 다시 읽어 이름·권한·달란트 학년을 최신으로 (관리자가 방금 준 권한도 다음 새로고침에 반영) */
+    /* 회원 정보를 다시 읽어 이름·권한·달란트 학년을 최신으로 (관리자가 방금 준 권한도 다음 새로고침에 반영)
+       실제 재조회·세션 갱신은 공통 도우미 C.refreshMe 가 맡는다 ( 다른 탭도 hub.js 에서 같은 일을 한다 ) */
     function loadMe() {
       if (!user || !user.key) return Promise.resolve('');
+      if (!C.refreshMe) return Promise.resolve('');
       var before = JSON.stringify([user.role, user.perms || {}, tGrades, user.permAdmin === true]);
-      return req('church_users/' + user.key, 'GET').then(function (rec) {
-        if (!rec) return '';
-        user.name = rec.name || user.name;
-        user.role = rec.role || user.role;
-        if (rec.perms) user.perms = rec.perms;
-        user.dept = rec.dept || user.dept;
-        tGrades = rec.talentGrades || [];
+      return C.refreshMe(user.key).then(function (ch) {
+        if (!ch) return '';
+        var nu = C.getUser();
+        if (!nu) return '';
+        user.name = nu.name || user.name;
+        user.role = nu.role || user.role;
+        if (nu.perms) user.perms = nu.perms;
+        user.dept = nu.dept || user.dept;
+        tGrades = nu.talentGrades || [];
         user.talentGrades = tGrades;
-        user.permAdmin = rec.permAdmin === true;
-        myFirst = rec.myFirst === true;
-        user.tid = rec.tid || user.tid || '';
-        user.scope = rec.scope || user.scope || '';
+        user.permAdmin = nu.permAdmin === true;
+        myFirst = nu.myFirst === true;
+        user.tid = nu.tid || user.tid || '';
+        user.scope = nu.scope || user.scope || '';
         myKey = nmNorm(user.name);
         canEdit = C.featEdit(user, 'student');
+        canManage = !!(C.cls && C.cls.canAdmin(user));
         refreshScope();
         if (JSON.stringify([user.role, user.perms || {}, tGrades, user.permAdmin === true]) === before) return '';
-        if (C.setSession) C.setSession(user.key, rec);   /* 바뀐 것만 세션에도 반영 */
         return 'me';
       }).catch(function () { return ''; });
     }

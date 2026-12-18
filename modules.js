@@ -47,7 +47,8 @@
       addBtn.onclick = function () { form(null, {}); };
       bar.appendChild(addBtn);
     } else {
-      var lb = el('button', '', user ? '🔒 수정 권한 없음' : '✏️ 수정하려면 로그인', 'ch-btn'); lb.type = 'button';
+      var lb = el('button', '', user ? '🔒 수정' : '✏️ 로그인', 'ch-btn'); lb.type = 'button';
+      lb.title = user ? '수정 권한이 없습니다' : '수정하려면 로그인';
       lb.onclick = function () {
         if (!user) C.authView('login');
         else alert('수정 권한이 없습니다. 관리자에게 유초등부 수정 권한을 요청하세요.');

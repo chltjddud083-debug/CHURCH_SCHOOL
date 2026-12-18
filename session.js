@@ -96,7 +96,9 @@ if (!CUR_USER || !CUR_USER.key) CUR_USER = null;
 CH_DL.apply(CUR_USER);
 function permOf(u, d) {
   if (!u) return 'none';
-  if (u.role === 'admin' || u.role === 'owner' || u.role === 'subadmin') return 'edit';
+  /* 관리자(오너·부관리자)도 본인이 탭 권한(permAdmin)을 정했으면 그 설정을 따른다 — hub-core 의 C.perm 과 같은 규칙 */
+  var admin = u.role === 'admin' || u.role === 'owner' || u.role === 'subadmin';
+  if (admin && u.permAdmin !== true) return 'edit';
   var v = (u.perms || {})[d === '중고등부' ? 'mid' : 'elem'];
   return v === 'edit' ? 'edit' : v === 'view' ? 'view' : 'none';
 }

@@ -1459,3 +1459,16 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   .ch-drow-roster .ch-drow-add > select.ch-input { flex: 0 1 auto; width: auto; min-width: 86px; max-width: 120px; }
   .ch-drow-roster .ch-drow-add > .ch-btn { flex: 0 0 auto; }
 }
+
+/* 1218-86) 관리자 알림 배지 — 미확인 개선 건의 · 가입 승인 대기 인원 */
+.ch-cnt-btn { position: relative; overflow: visible; }
+.ch-cnt-badge { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; box-sizing: border-box; padding: 0 4px; border-radius: 999px; background: #ef4444; color: #fff; font-size: 10px; font-weight: 800; line-height: 16px; letter-spacing: 0; text-align: center; box-shadow: 0 0 0 1.5px #fff; pointer-events: none; white-space: nowrap; }
+/* 1218-86) 주일 화면 상단 알림 칩 — 다가오는 행사(공통 파랑·초등 초록·유치 노랑) · 이번 주 생일 */
+.ch-wk-alerts { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; }
+.ch-wk-alert { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; box-sizing: border-box; padding: 3px 8px; border-radius: 999px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; font-family: inherit; font-size: 11.5px; font-weight: 700; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.ch-wk-alert.ev-common { background: #dbeafe; border-color: #93c5fd; color: #1e3a8a; }
+.ch-wk-alert.ev-elem { background: #dcfce7; border-color: #86efac; color: #14532d; }
+.ch-wk-alert.ev-kinder { background: #fde68a; border-color: #facc15; color: #422006; }
+.ch-wk-alert.bday { background: #fce7f3; border-color: #f9a8d4; color: #9d174d; }
+.ch-wk-alert:active { transform: scale(.98); }
+@media (max-width: 420px) { .ch-wk-alert { font-size: 11px; padding: 2px 7px; } }

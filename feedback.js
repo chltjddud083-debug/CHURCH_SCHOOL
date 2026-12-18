@@ -34,6 +34,30 @@
     return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
   }
   function statusOf(r) { return STATUS[(r && r.status) || 'new'] || STATUS.new; }
+  /* 아직 확인하지 않은(접수 = status 가 없거나 'new') 건의 수 — 메인 화면 버튼 배지에 쓴다 */
+  C.feedbackNewCount = function (data) {
+    if (Array.isArray(data)) {
+      return data.filter(function (r) { return r && typeof r === 'object' && (r.at || r.title) && (r.status || 'new') === 'new'; }).length;
+    }
+    var n = 0;
+    Object.keys(data || {}).forEach(function (k) {
+      var r = data[k];
+      if (!r || typeof r !== 'object') return;
+      if (!r.at && !r.title) return;
+      if ((r.status || 'new') === 'new') n++;
+    });
+    return n;
+  };
+  function paintBadge(n) {
+    var b = document.getElementById('chFbBadge');
+    if (!b) return;
+    if (n > 0) { b.textContent = n > 99 ? '99+' : String(n); b.style.display = ''; b.title = '미확인 개선 건의 ' + n + '건'; }
+    else { b.textContent = ''; b.style.display = 'none'; b.title = ''; }
+  }
+  function refreshBadge() {
+    if (!C.loadPaths) return;
+    C.loadPaths([FB], function (vals) { paintBadge(C.feedbackNewCount(vals[0])); }, function () {});
+  }
   function divLabel(u) {
     var d = C.divOf ? C.divOf(u) : '';
     if (!d) { try { d = sessionStorage.getItem('church_div') || ''; } catch (e) {} }
@@ -59,14 +83,18 @@
   /* ---------- 메인 화면 버튼 (📢 전체공지 옆) ---------- */
   C.feedbackBar = function (wrap, u) {
     var bar = el('div', '', undefined, 'ch-fb-bar');
-    var b = el('button', '', undefined, 'ch-fb-btn');
+    var b = el('button', '', undefined, 'ch-fb-btn ch-cnt-btn');
     b.id = 'chFbBtn'; b.type = 'button';
     b.appendChild(el('span', '', '💡 개선 건의'));
+    var bd = el('span', '', '', 'ch-cnt-badge'); bd.id = 'chFbBadge'; bd.style.display = 'none';
+    b.appendChild(bd);
     b.title = isAdmin(u) ? '개선 건의 보내기 · 받은 건의 보기' : '프로그램 개선 의견을 관리자에게 보냅니다';
     b.onclick = function () { open(u); };
     bar.appendChild(b);
     var nav = wrap.querySelector('.ch-nav');
     if (nav) nav.appendChild(bar); else wrap.appendChild(bar);
+    /* 버튼을 문서에 붙인 뒤에 배지를 칠한다 (캐시로 곧바로 그릴 때도 배지 요소를 찾을 수 있게) */
+    if (isAdmin(u)) refreshBadge();
   };
 
   function open(u) {
@@ -164,6 +192,7 @@
       req(FB + '/' + id, 'PUT', rec).then(function () {
         closeOv();
         toast('💡 개선 건의를 보냈습니다. 고쳐야 할 때 참고하겠습니다.');
+        if (isAdmin(u)) refreshBadge();
       }).catch(function (e) {
         send.disabled = false;
         msg.textContent = '보내지 못했습니다: ' + e.message;
@@ -199,6 +228,7 @@
 
     function paint(rows) {
       box.textContent = '';
+      paintBadge(C.feedbackNewCount(rows));
       var open_ = rows.filter(function (r) { return (r.status || 'new') !== 'done'; }).length;
       box.appendChild(el('div', '', '받은 건의 ' + rows.length + '건 · 처리 전 ' + open_ + '건', 'ch-notice-status'));
       if (!rows.length) {

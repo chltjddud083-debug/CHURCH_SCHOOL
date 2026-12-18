@@ -3,13 +3,59 @@
   if (!window.__gateMode) return;
   var C = window.CH, el = C.el, getUser = C.getUser;
   var TABS = [['sunday', '⛪', '주일 교회학교'], ['event', '🎉', '행사관리'], ['student', '🧑‍🎓', '학생관리'], ['teacher', '👩‍🏫', '교사 출석체크'], ['manual', '📘', '교사 매뉴얼'], ['acct', '💰', '교회학교 회계']];
+  var bootKey = (getUser() || {}).key || '';
+  var softNext = false, meBusy = false, meRetry = null;
+
+  /* 입력 중이거나 팝업·자동완성 창이 열려 있으면 화면을 갈아 끼우지 않고 잠시 뒤로 미룬다 */
+  function uxBusy() {
+    try {
+      if (document.querySelector('.ch-modal-ov, .ch-ev-sheet, #chPwOverlay, .ch-ac-list')) return true;
+      var a = document.activeElement;
+      if (a && (/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) || a.contentEditable === 'true')) return true;
+    } catch (e) {}
+    return false;
+  }
+  /* 최신 권한을 백그라운드로 확인해 세션을 갱신하고, 바뀌었으면 지금 화면·메뉴를 부드럽게 다시 그린다 */
+  function queueMeRefresh() {
+    var u = getUser();
+    if (!u || !u.key || !C.refreshMe || meBusy) return;
+    meBusy = true;
+    C.refreshMe(u.key).then(function (ch) {
+      meBusy = false;
+      if (ch === 'gone') {
+        /* 처음 들어온 계정의 기록이 사라졌으면 예전처럼 로그아웃 (화면 이동 중에는 건드리지 않는다) */
+        var cur = getUser();
+        if (bootKey && cur && cur.key === bootKey) { try { window.logoutUser(); } catch (e) {} }
+        return;
+      }
+      if (ch !== 'me') return;
+      scheduleSoftRerender();
+    });
+  }
+  function scheduleSoftRerender() {
+    if (uxBusy()) { clearTimeout(meRetry); meRetry = setTimeout(scheduleSoftRerender, 1200); return; }
+    softNext = true;
+    hubView();
+  }
+  /* 가입 승인 대기 인원을 회원 관리(관리자) 버튼 배지에 표시 */
+  function paintPendingBadge() {
+    if (!C.loadPaths) return;
+    C.loadPaths(['church_pending'], function (vals) {
+      var bb = document.getElementById('chAdminBadge'); if (!bb) return;
+      var n = C.pendingCount ? C.pendingCount(vals[0]) : 0;
+      if (n > 0) { bb.textContent = n > 99 ? '99+' : String(n); bb.style.display = ''; bb.title = '가입 승인 대기 ' + n + '명'; }
+      else { bb.textContent = ''; bb.style.display = 'none'; bb.title = ''; }
+    }, function () {});
+  }
 
   function hubView() {
     var root = document.getElementById('deptLauncher');
     if (!root) return;
+    var soft = softNext; softNext = false;
+    if (!soft) clearTimeout(meRetry);
     /* 화면을 갈아 끼우기 전에: 남아 있는 팝업·자동완성 목록을 걷어내고 맨 위에서 시작한다 (이전 탭 잔상 방지) */
     if (C.clearFloats) C.clearFloats();
-    try { window.scrollTo(0, 0); } catch (e) {}
+    if (!soft) { try { window.scrollTo(0, 0); } catch (e) {} }
     root.style.display = 'block';
     root.className = '';
     var u = getUser();
@@ -40,7 +86,10 @@
       var wnm = el('span', '', (isAdminUser ? '👑 ' : '') + u.name); wnm.title = u.name + (/선생(님)?$/.test(u.name) ? '' : ' 선생님') + (isAdminUser ? ' (관리자)' : '');
       who.appendChild(wnm);
       if (isAdminUser) {
-        var mb = el('button', '', '관리자', 'ch-btn sm'); mb.type = 'button'; mb.title = '관리자 (반 · 회원 · 가입 승인 · 권한)';
+        var mb = el('button', '', '관리자', 'ch-btn sm ch-cnt-btn'); mb.type = 'button'; mb.id = 'chAdminBtn';
+        mb.title = '회원 관리 (반 · 회원 · 가입 승인 · 권한)';
+        var mbd = el('span', '', '', 'ch-cnt-badge'); mbd.id = 'chAdminBadge'; mbd.style.display = 'none';
+        mb.appendChild(mbd);
         mb.onclick = function () { go('members'); };
         who.appendChild(mb);
       }
@@ -197,6 +246,9 @@
     }
     /* 유초등부 화면에 들어오면 아직 확인하지 않은 전체공지를 팝업으로 보여준다 */
     if (u && tab !== 'home' && tab !== 'members' && C.noticeCheck) C.noticeCheck(u);
+    if (isAdminUser) paintPendingBadge();
+    /* 화면 전환·초기 진입 때마다 최신 권한을 조용히 확인한다 (바뀌었으면 위 화면을 다시 그림) */
+    if (!soft) queueMeRefresh();
   }
   C.hubView = hubView;
 
@@ -233,10 +285,4 @@
   var u0 = getUser();
   if (!u0) return;
   prefetchMain(u0);
-  C.api('/' + u0.key, 'GET').then(function (rec) {
-    if (!rec) { window.logoutUser(); return; }
-    var before = JSON.stringify([u0.role, u0.perms, u0.dept]);
-    C.setSession(u0.key, rec);
-    if (JSON.stringify([rec.role || 'user', rec.perms || {}, rec.dept || '']) !== before) hubView();
-  }).catch(function () {});
 })();

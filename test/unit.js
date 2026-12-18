@@ -2553,7 +2553,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1218-83 (7) 행사 상단은 좁은 화면에서도 한 줄(3칸 격자 + nowrap)', /\.ch-evbar \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto auto;/.test(read('hub.css')) && /\.ch-evbar > \.ch-btn \{ width: auto; white-space: nowrap;/.test(read('hub.css')), null);
       const lock = (() => { const b2 = w.document.createElement('div'); w.document.body.appendChild(b2); w.CH.eventsView(b2, { key: 'u_t3', name: '위하영', role: 'teacher', perms: { event: 'view' } }, 'elem'); return b2; })();
       await tick(180);
-      ok('1218-83 (7) 권한이 없으면 「🔒 권한없음」 버튼', Array.from(lock.querySelectorAll('.ch-evbar button')).map(txt).indexOf('🔒 권한없음') >= 0, Array.from(lock.querySelectorAll('.ch-evbar button')).map(txt));
+      ok('1218-83 (7) 권한이 없으면 「🔒 수정」 버튼', Array.from(lock.querySelectorAll('.ch-evbar button')).map(txt).indexOf('🔒 수정') >= 0, Array.from(lock.querySelectorAll('.ch-evbar button')).map(txt));
     }
 
     /* 8) 교사 매뉴얼 상단 안내 문구 제거 */
@@ -2613,8 +2613,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1218-84 (2) 보통 파일 하나에 400~800 을 걸던 규칙은 없어졌다', !/font-weight: 400 800/.test(css), null);
       ok('1218-84 (3) 암송 본문·수정 입력칸은 font-weight: 700', /\.ch-wk-verses \.ch-wk-v,\s*\n\.ch-wk-verses textarea,\s*\n\.ch-wk-verses input \{\s*font-weight: 700;/.test(css), null);
       ok('1218-84 (4) 「미정」 자리표시는 400 으로 가볍게', /\.ch-wk-verses \.ch-wk-v\.empty/.test(css) && /\.ch-wk-verses \.ch-wk-v\.empty,[\s\S]{0,80}font-weight: 400/.test(css), null);
-      ok('1218-84 (5) index.html 이 Bold 파일을 미리 받고 캐시 버전은 1218-85', /<link rel="preload" href="assets\/fonts\/NanumSquareRoundB\.woff" as="font"/.test(html) && /\?v=1218-84/.test(html) === false && /\?v=1218-85/.test(html), null);
-      ok('1218-84 (6) sw.js 가 굵은 폰트 3개를 모두 캐시하고 버전 1218-85', /"assets\/fonts\/NanumSquareRound\.woff",\s*"assets\/fonts\/NanumSquareRoundB\.woff",\s*"assets\/fonts\/NanumSquareRoundEB\.woff"/.test(sw) && /var VERSION = \"1218-85\"/.test(sw), null);
+      ok('1218-84 (5) index.html 이 Bold 파일을 미리 받고 캐시 버전은 1218-86', /<link rel="preload" href="assets\/fonts\/NanumSquareRoundB\.woff" as="font"/.test(html) && /\?v=1218-84/.test(html) === false && /\?v=1218-86/.test(html), null);
+      ok('1218-84 (6) sw.js 가 굵은 폰트 3개를 모두 캐시하고 버전 1218-86', /"assets\/fonts\/NanumSquareRound\.woff",\s*"assets\/fonts\/NanumSquareRoundB\.woff",\s*"assets\/fonts\/NanumSquareRoundEB\.woff"/.test(sw) && /var VERSION = \"1218-86\"/.test(sw), null);
       ok('1218-84 (7) 폰트 파일이 저장소에 실제로 있다', ['NanumSquareRound.woff', 'NanumSquareRoundB.woff', 'NanumSquareRoundEB.woff'].every((f) => { try { return fs.existsSync(path.join(ROOT, 'assets/fonts', f)) && fs.statSync(path.join(ROOT, 'assets/fonts', f)).size > 100000; } catch (e) { return false; } }), null);
       const w = makeDom({ db: db0() });
       w.eval(read('grid.js')); w.eval(read('weekly.js'));
@@ -2857,6 +2857,285 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
         ['church_teachers', 'church_classes', 'church_curriculum', 'church_week_elem', 'church_week_kinder', 'church_stu_elem', 'church_stu_kinder', 'church_att_elem', 'church_events', 'church_evatt', 'church_manual'].every((p) => cacheNames.indexOf(p) >= 0), cacheNames);
       ok('1218-85 (13b) 프리페치가 회원 목록(church_users)까지 미리 받지는 않는다', w11.CH.cacheGet('church_users') === undefined, null);
       ok('1218-85 (13c) 프리페치한 값도 기기 저장소에 남아 새로고침 뒤 바로 쓴다', lsCacheKeys(w11).some((k) => k === 'ch_cache_u_owner_church_stu_elem'), lsCacheKeys(w11).slice(0, 6));
+    }
+  }
+
+  /* --- 16) 1218-86: 자물쇠 축약 · 전 탭 권한 즉시 반영 · 회계 permAdmin · 주일 행사·생일 · 관리자 배지 --- */
+  {
+    const pad2 = (n) => (n < 10 ? '0' : '') + n;
+    const fmtD = (d) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    const addD = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; };
+    const nowD = new Date();
+    const monD = addD(nowD, -((nowD.getDay() + 6) % 7));
+    const ownerU = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' };
+    const db86 = () => {
+      const d = baseDb();
+      d.church_users.u_owner = { name: '최성영', role: 'owner', dept: '유초등부', uid: 'uid_owner', perms: { elem: 'edit' } };
+      d.church_events = {};
+      d.church_feedback = {};
+      d.church_pending = {};
+      return d;
+    };
+
+    /* 16-1) 수정 불가 버튼 문구: 로그인·권한없음 → 🔒 수정 / 비로그인 → ✏️ 로그인 */
+    {
+      const w = makeDom({ db: db86() });
+      w.eval(read('modules.js')); w.eval(read('events.js')); w.eval(read('grid.js')); w.eval(read('weekly.js'));
+      const viewOnly = { key: 'u_km', name: '김지훈', role: 'teacher', dept: '초등부', perms: { elem: 'view' } };
+      const be = w.document.createElement('div'); w.document.body.appendChild(be);
+      w.CH.eventsView(be, viewOnly, 'elem'); await tick(180);
+      const evBtns = Array.from(be.querySelectorAll('.ch-evbar button')).map(txt);
+      ok('1218-86 (1-1) 행사관리: 권한만 있는 로그인 회원은 「🔒 수정」 버튼', evBtns.indexOf('🔒 수정') >= 0 && evBtns.indexOf('🔒 권한없음') < 0, evBtns);
+      be.querySelector('#chEvLock').click();
+      ok('1218-86 (1-1b) 「🔒 수정」 클릭 → 기존처럼 권한 안내 알림', w.__alerts.some((x) => x.indexOf('수정 권한이 없습니다') >= 0), w.__alerts);
+      const ben = w.document.createElement('div'); w.document.body.appendChild(ben);
+      w.CH.eventsView(ben, null, 'elem'); await tick(160);
+      const evBtnsN = Array.from(ben.querySelectorAll('.ch-evbar button')).map(txt);
+      ok('1218-86 (1-2) 행사관리: 비로그인 버튼은 「✏️ 로그인」', evBtnsN.indexOf('✏️ 로그인') >= 0 && evBtnsN.indexOf('✏️ 수정하려면 로그인') < 0 && evBtnsN.indexOf('수정 권한 없음') < 0, evBtnsN);
+
+      const bw = w.document.createElement('div'); w.document.body.appendChild(bw);
+      w.CH.weeklyView(bw, viewOnly, 'elem'); await tick(220);
+      const wkBtns = Array.from(bw.querySelectorAll('.ch-wkbar button')).map(txt);
+      ok('1218-86 (1-3) 주일 화면: 수정 권한 없으면 「🔒 수정」', wkBtns.indexOf('🔒 수정') >= 0 && wkBtns.indexOf('🔒 수정 권한 없음') < 0, wkBtns);
+      const wkn = w.document.createElement('div'); w.document.body.appendChild(wkn);
+      w.CH.weeklyView(wkn, null, 'elem'); await tick(200);
+      const wkBtnsN = Array.from(wkn.querySelectorAll('.ch-wkbar button')).map(txt);
+      ok('1218-86 (1-4) 주일 화면: 비로그인 버튼은 「✏️ 로그인」', wkBtnsN.indexOf('✏️ 로그인') >= 0 && wkBtnsN.indexOf('✏️ 수정하려면 로그인') < 0, wkBtnsN);
+
+      const bm = w.document.createElement('div'); w.document.body.appendChild(bm);
+      /* weekly.js 를 잠시 내려 modules.js 자체 목록 화면(폴백)의 버튼을 본다 */
+      const wv = w.CH.weeklyView; w.CH.weeklyView = null;
+      w.CH.moduleView(bm, 'sunday', viewOnly); await tick(180);
+      const mBtns = Array.from(bm.querySelectorAll('.ch-toolbar ~ *, .ch-toolbar button')).map(txt).filter(Boolean);
+      const mLock = Array.from(bm.querySelectorAll('button')).filter((b) => b.textContent.indexOf('🔒 수정') >= 0);
+      ok('1218-86 (1-5) 모듈 목록 화면: 로그인·권한없음은 「🔒 수정」', mLock.length === 1 && txt(bm).indexOf('🔒 수정 권한 없음') < 0, mBtns.slice(0, 6));
+      w.CH.weeklyView = wv;
+      const bm2 = w.document.createElement('div'); w.document.body.appendChild(bm2);
+      w.CH.weeklyView = null;
+      w.CH.moduleView(bm2, 'sunday', null); await tick(160);
+      const mBtn2 = Array.from(bm2.querySelectorAll('button')).find((b) => txt(b) === '✏️ 로그인');
+      ok('1218-86 (1-6) 모듈 목록 화면: 비로그인 버튼은 「✏️ 로그인」', !!mBtn2 && txt(bm2).indexOf('수정하려면 로그인') < 0, Array.from(bm2.querySelectorAll('button')).map(txt));
+      w.CH.weeklyView = wv;
+    }
+
+    /* 16-2) C.refreshMe 공통 권한 재조회 + hubView 화면 전환 시 백그라운드 갱신 */
+    {
+      const w = makeDom({ db: db86() });
+      w.eval(read('modules.js')); w.eval(read('grid.js')); w.eval(read('weekly.js'));
+      const u0 = { key: 'u_km', name: '김지훈', role: 'teacher', dept: '초등부', perms: { elem: 'edit', sunday: 'edit' } };
+      w.__db.church_users.u_km = { name: '김지훈', role: 'teacher', dept: '초등부', perms: { elem: 'edit', sunday: 'edit' } };
+      w.sessionStorage.setItem('church_user', JSON.stringify(u0));
+      ok('1218-86 (2-1) C.refreshMe·C.meSig 공통 도우미가 hub-core 에 있다', typeof w.CH.refreshMe === 'function' && typeof w.CH.meSig === 'function', null);
+      const r0 = await w.CH.refreshMe('u_km');
+      ok('1218-86 (2-2) 바뀐 것이 없으면 refreshMe 는 빈 문자열', r0 === '', r0);
+      w.__db.church_users.u_km.perms = { elem: 'view', sunday: 'view' };
+      const r1 = await w.CH.refreshMe('u_km');
+      const sess = JSON.parse(w.sessionStorage.getItem('church_user'));
+      ok('1218-86 (2-3) 권한이 바뀌면 refreshMe 가 세션(C.setSession)을 갱신하고 me 를 돌려준다', r1 === 'me' && sess.perms.elem === 'view' && sess.perms.sunday === 'view', { r1, sess });
+
+      /* hubView: 화면 전환 때 최신 권한을 확인해 열린 화면(주일 화면)을 부드럽게 다시 그린다 */
+      const w2 = makeDom({ db: db86() });
+      w2.eval(read('modules.js')); w2.eval(read('grid.js')); w2.eval(read('weekly.js'));
+      w2.__db.church_users.u_km = { name: '김지훈', role: 'teacher', dept: '초등부', perms: { elem: 'edit', sunday: 'edit' } };
+      w2.sessionStorage.setItem('church_user', JSON.stringify({ key: 'u_km', name: '김지훈', role: 'teacher', dept: '초등부', perms: { elem: 'edit', sunday: 'edit' } }));
+      w2.sessionStorage.setItem('church_hub_tab', 'sunday');
+      w2.sessionStorage.setItem('church_div', 'elem');
+      w2.eval(read('hub.js'));
+      await tick(320);
+      const root2 = w2.document.getElementById('deptLauncher');
+      ok('1218-86 (2-4) 처음엔 주일 수정하기 버튼이 보인다', txt(root2).indexOf('✏️ 수정하기') >= 0, txt(root2).slice(0, 120));
+      /* 관리자가 권한을 빼면: 다음 화면 전환(hubView)에서 세션·화면이 바뀐다 */
+      w2.__db.church_users.u_km.perms = { elem: 'view', sunday: 'view' };
+      w2.CH.hubView();
+      await tick(420);
+      const sess2 = JSON.parse(w2.sessionStorage.getItem('church_user'));
+      const wkBtns2 = Array.from(root2.querySelectorAll('.ch-wkbar button')).map(txt);
+      ok('1218-86 (2-5) hubView 마다 최신 church_users 를 확인해 세션을 갱신한다', sess2.perms.sunday === 'view' && sess2.perms.elem === 'view', sess2.perms);
+      ok('1218-86 (2-6) 권한이 바뀌면 열려 있던 주일 화면도 다시 그려 수정 버튼이 「🔒 수정」으로 바뀐다', wkBtns2.indexOf('🔒 수정') >= 0 && wkBtns2.indexOf('✏️ 수정하기') < 0, wkBtns2);
+      /* 메뉴(portal)도 권한 변경을 반영: 회계 접근 권한을 빼면 메뉴가 잠긴다 */
+      w2.__db.church_users.u_km.perms = { elem: 'none', sunday: 'view' };
+      w2.sessionStorage.setItem('church_hub_tab', 'portal');
+      w2.CH.hubView(); await tick(420);
+      const acctItem = Array.from(root2.querySelectorAll('.ch-menu-item')).find((b) => txt(b).indexOf('교회학교 회계') >= 0);
+      ok('1218-86 (2-7) 역할·권한이 바뀌면 메뉴도 부드럽게 다시 그린다(회계 메뉴 잠금)', !!acctItem && acctItem.className.indexOf('locked') >= 0, acctItem && acctItem.className);
+      /* 입력 중(포커스된 입력칸)에는 화면을 갈아 끼우지 않고 미룬다:
+         응답이 조금 늦게 오는 동안 입력칸에 포커스를 두면, 응답이 와도 화면을 바로 갈아 끼우지 않는다 */
+      const w3 = makeDom({ db: db86() });
+      w3.__db.church_users.u_km = { name: '김지훈', role: 'teacher', dept: '초등부', perms: { elem: 'edit', sunday: 'edit' } };
+      w3.sessionStorage.setItem('church_user', JSON.stringify({ key: 'u_km', name: '김지훈', role: 'teacher', dept: '초등부', perms: { elem: 'edit', sunday: 'edit' } }));
+      w3.sessionStorage.setItem('church_hub_tab', 'portal');
+      ['modules.js', 'grid.js', 'weekly.js', 'hub.js'].forEach((f) => w3.eval(read(f)));
+      await tick(320);
+      const root3 = w3.document.getElementById('deptLauncher');
+      const origFetch = w3.fetch;
+      let slowMe = false;
+      w3.fetch = function (url, opt) {
+        if (slowMe && String(url).indexOf('church_users/u_km') >= 0) {
+          return new Promise(function (res) { setTimeout(function () { res(origFetch(url, opt)); }, 140); });
+        }
+        return origFetch(url, opt);
+      };
+      w3.__db.church_users.u_km.perms = { elem: 'view', sunday: 'view' };
+      slowMe = true;
+      w3.CH.hubView();                       /* 이 순간 화면을 한 번 그리고, 권한 확인은 140ms 뒤에 돌아온다 */
+      slowMe = false;
+      const node0 = root3.querySelector('.ch-top');
+      const inp = w3.document.createElement('input'); root3.appendChild(inp); inp.focus();
+      await tick(280);                       /* 권한 응답이 왔지만 입력칸에 포커스가 있어 화면 교체를 미룬다 */
+      ok('1218-86 (2-8) 입력칸에 포커스가 있으면 권한 갱신 화면 교체를 미룬다', root3.querySelector('.ch-top') === node0 && JSON.parse(w3.sessionStorage.getItem('church_user')).perms.elem === 'view', null);
+      inp.blur();
+      await tick(1450);                      /* 미뤄 둔 재그리기(1.2초 뒤)가 실행된다 */
+      ok('1218-86 (2-9) 입력이 끝나면 미뤄 둔 갱신이 반영된다', root3.querySelector('.ch-top') !== node0, null);
+    }
+
+    /* 16-3) session.js permOf: 관리자도 permAdmin=true 면 perms 를 따른다 */
+    {
+      const ws = makeDom({ db: db86() });
+      ws.document.body.insertAdjacentHTML('beforeend', '<div id="deptBadge"></div>');
+      ws.sessionStorage.setItem('church_program_dept', '유초등부');
+      ws.sessionStorage.setItem('church_user', JSON.stringify({ key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', permAdmin: true, perms: { elem: 'view' } }));
+      let sessErr = null;
+      try { ws.eval(read('session.js')); } catch (e) { sessErr = e; }
+      const permOf = ws.permOf;
+      ok('1218-86 (3-1) session.js permOf 를 불러온다', typeof permOf === 'function', sessErr && sessErr.message);
+      if (typeof permOf === 'function') {
+        const subSet = { role: 'subadmin', permAdmin: true, perms: { elem: 'view', mid: 'none' } };
+        const ownSet = { role: 'owner', permAdmin: true, perms: { elem: 'none', mid: 'edit' } };
+        const adminSet = { role: 'admin', permAdmin: true, perms: { elem: 'view' } };
+        ok('1218-86 (3-2) 부관리자 permAdmin=true 는 perms.elem view / mid none 을 따른다', permOf(subSet, '유초등부') === 'view' && permOf(subSet, '중고등부') === 'none', [permOf(subSet, '유초등부'), permOf(subSet, '중고등부')]);
+        ok('1218-86 (3-3) 오너 permAdmin=true + perms.elem none 이면 회계 접근 불가', permOf(ownSet, '유초등부') === 'none' && permOf(ownSet, '중고등부') === 'edit', [permOf(ownSet, '유초등부'), permOf(ownSet, '중고등부')]);
+        ok('1218-86 (3-4) admin permAdmin=true 는 perms 를 따르고, perms 에 없으면 none', permOf(adminSet, '유초등부') === 'view' && permOf(adminSet, '중고등부') === 'none', [permOf(adminSet, '유초등부'), permOf(adminSet, '중고등부')]);
+        const subNo = { role: 'subadmin', perms: { elem: 'none' } };
+        const ownNo = { role: 'owner' };
+        ok('1218-86 (3-5) permAdmin 이 없으면 관리자는 예전처럼 edit', permOf(subNo, '유초등부') === 'edit' && permOf(ownNo, '유초등부') === 'edit' && permOf(ownNo, '중고등부') === 'edit', [permOf(subNo, '유초등부'), permOf(ownNo, '유초등부')]);
+        const tea = { role: 'teacher', perms: { elem: 'view' } };
+        ok('1218-86 (3-6) 일반 교사는 그대로 perms 를 따른다', permOf(tea, '유초등부') === 'view' && permOf(tea, '중고등부') === 'none' && permOf(null, '유초등부') === 'none', [permOf(tea, '유초등부'), permOf(null, '유초등부')]);
+      }
+      /* hub-core C.perm 과 같은 결과인지 비교 (permAdmin=true 관리자) */
+      const wc = makeDom({ db: db86() });
+      const uSet = { role: 'owner', permAdmin: true, perms: { elem: 'view', mid: 'none' } };
+      ok('1218-86 (3-7) C.perm 과 같은 규칙이다', wc.CH.perm(uSet, '유초등부') === 'view' && wc.CH.perm(uSet, '중고등부') === 'none' && wc.CH.perm({ role: 'owner', perms: { elem: 'none' } }, '유초등부') === 'edit', null);
+    }
+
+    /* 16-4) 주일 화면 ↔ 행사·생일 연동 */
+    {
+      const w = makeDom({ db: db86() });
+      const wkKey = fmtD(monD);
+      w.__db.church_week_elem = { [wkKey]: { sunday: fmtD(addD(monD, 6)), topic: '51과 새 하늘과 새 땅', updatedAt: 1 } };
+      w.__db.church_curriculum = { [fmtD(addD(monD, 6))]: { elem: '새 하늘과 새 땅', no: '51' } };
+      const evIn = fmtD(addD(monD, 6));              /* 이번 주 주일 */
+      const evNext = fmtD(addD(monD, 8));            /* 다음 주 화요일 */
+      const evOld = fmtD(addD(monD, -7));            /* 지난주 (범위 밖) */
+      const evFar = fmtD(addD(monD, 20));            /* 3주 뒤 (범위 밖) */
+      w.__db.church_events = {
+        e1: { title: '겨울 수련회', start: evIn, end: fmtD(addD(monD, 7)), place: '광양수련원', divs: { elem: 1 } },
+        e2: { title: '다음 주 행사', start: evNext, divs: { elem: 1, kinder: 1 } },
+        e3: { title: '지난 행사', start: evOld, divs: { elem: 1 } },
+        e4: { title: '먼 행사', start: evFar, divs: { elem: 1 } },
+        e5: { title: '유치부만', start: evIn, divs: { kinder: 1 } }
+      };
+      const bA = addD(monD, 1), bB = addD(monD, 10);
+      const bdIn = '2016-' + pad2(bA.getMonth() + 1) + '-' + pad2(bA.getDate());
+      const bdOut = '2015-' + pad2(bB.getMonth() + 1) + '-' + pad2(bB.getDate());
+      w.__db.church_stu_elem = {
+        s1: { name: '정생일', grade: '3학년', birth: bdIn },
+        s2: { name: '박밖', grade: '3학년', birth: bdOut },
+        s3: { name: '최없음', grade: '2학년' }
+      };
+      w.eval(read('grid.js')); w.eval(read('weekly.js'));
+      ok('1218-86 (4-1) weekly.js 가 church_events·church_stu_<부서> 를 soft 경로로 함께 읽는다', /'church_events',\s*STU_PATH\]\)/.test(read('weekly.js')) && /SHARE_FMT_PATH,\s*'church_teacher_att',\s*'church_teachers',\s*'church_events',\s*STU_PATH\]\)/.test(read('weekly.js')), null);
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.weeklyView(body, ownerU, 'elem'); await tick(280);
+      const row = body.querySelector('.ch-wk-alerts');
+      const chips = row ? Array.from(row.querySelectorAll('.ch-wk-alert')).map(txt) : [];
+      ok('1218-86 (4-2) 주일 상단에 다가오는 행사·이번 주 생일 칩이 뜬다', !!row && chips.some((x) => x.indexOf('겨울 수련회') >= 0 && x.indexOf('🎉') >= 0), chips);
+      ok('1218-86 (4-3) 다음 주(14일 이내) 행사도 보인다', chips.some((x) => x.indexOf('다음 주 행사') >= 0), chips);
+      ok('1218-86 (4-4) 범위 밖(지난주·3주 뒤)·다른 부서 행사는 나오지 않는다', chips.every((x) => x.indexOf('지난 행사') < 0 && x.indexOf('먼 행사') < 0 && x.indexOf('유치부만') < 0), chips);
+      ok('1218-86 (4-5) 해당 주간(월~일) 생일 학생 칩이 뜬다', chips.some((x) => x.indexOf('정생일') >= 0 && x.indexOf('🎂') >= 0), chips);
+      ok('1218-86 (4-6) 주간 밖 생일·생일 없는 학생은 나오지 않는다', chips.every((x) => x.indexOf('박밖') < 0 && x.indexOf('최없음') < 0), chips);
+      /* 칩을 누르면 행사관리 탭 / 학생 명단으로 이동 */
+      const calls = [];
+      w.CH.hubView = function () { calls.push(w.sessionStorage.getItem('church_hub_tab')); };
+      const evChip = row.querySelector('.ch-wk-alert[data-ev-id="e1"]');
+      evChip.click();
+      ok('1218-86 (4-7) 행사 칩을 누르면 행사관리 탭으로 이동하고 그 행사를 강조하도록 표시', calls[calls.length - 1] === 'event' && w.sessionStorage.getItem('church_ev_focus') === 'e1' && w.sessionStorage.getItem('church_div') === 'elem', { calls, focus: w.sessionStorage.getItem('church_ev_focus') });
+      const bChip = row.querySelector('.ch-wk-alert[data-bday-id="s1"]');
+      bChip.click();
+      ok('1218-86 (4-8) 생일 칩을 누르면 학생관리 명단 탭으로 이동', calls[calls.length - 1] === 'student' && w.sessionStorage.getItem('church_stu_tab') === 'roster', { calls, st: w.sessionStorage.getItem('church_stu_tab') });
+      /* 없으면 표시하지 않는다 */
+      w.__db.church_events = {}; w.__db.church_stu_elem = { s3: { name: '최없음' } };
+      w.CH.cacheDrop('church_events'); w.CH.cacheDrop('church_stu_elem');
+      const body2 = w.document.createElement('div'); w.document.body.appendChild(body2);
+      w.CH.weeklyView(body2, ownerU, 'elem'); await tick(280);
+      ok('1218-86 (4-9) 행사·생일이 없으면 알림 줄을 아예 표시하지 않는다', !body2.querySelector('.ch-wk-alerts'), body2.querySelector('.ch-wk-alerts') && txt(body2.querySelector('.ch-wk-alerts')));
+      /* 행사관리가 강조 표시를 받아 달력 펼침 + 카드 강조 */
+      w.sessionStorage.setItem('church_ev_focus', 'e1');
+      w.__db.church_events = { e1: { title: '겨울 수련회', start: evIn, divs: { elem: 1 } } };
+      w.CH.cacheDrop('church_events');
+      w.eval(read('events.js'));
+      const body3 = w.document.createElement('div'); w.document.body.appendChild(body3);
+      w.CH.eventsView(body3, ownerU, 'elem'); await tick(260);
+      ok('1218-86 (4-10) 주일 칩에서 넘어온 행사관리는 달력을 펼치고 그 행사 카드로 안내한다', !!body3.querySelector('.ch-ev-cell') && w.sessionStorage.getItem('church_ev_focus') === null && !!body3.querySelector('#ev-card-e1'), null);
+    }
+
+    /* 16-5) 관리자 알림 배지: 미확인 개선 건의 · 가입 승인 대기 */
+    {
+      const mk = () => {
+        const w = makeDom({ db: db86() });
+        w.__db.church_feedback = {
+          f1: { id: 'f1', title: '미확인1', body: '내용', at: 1 },
+          f2: { id: 'f2', title: '미확인2', body: '내용', at: 2, status: 'new' },
+          f3: { id: 'f3', title: '확인됨', body: '내용', at: 3, status: 'check' },
+          f4: { id: 'f4', title: '완료됨', body: '내용', at: 4, status: 'done' }
+        };
+        w.__db.church_pending = {
+          uid1: { key: 'u_new1', name: '박새로', dept: '초등부', createdAt: 1 },
+          uid2: { key: 'u_new2', name: '김신청', dept: '유치부', createdAt: 2 }
+        };
+        ['notice.js', 'feedback.js', 'hub.js'].forEach((f) => w.eval(read(f)));
+        return w;
+      };
+      const w = mk();
+      w.sessionStorage.setItem('church_user', JSON.stringify(ownerU));
+      w.sessionStorage.setItem('church_hub_tab', 'portal');
+      w.sessionStorage.setItem('church_div', 'elem');
+      w.CH.hubView();
+      await tick(320);
+      const fbB = w.document.getElementById('chFbBadge');
+      const adB = w.document.getElementById('chAdminBadge');
+      ok('1218-86 (5-1) 💡 개선 건의 버튼에 미확인(status 없음·new) 건의 수 배지', !!fbB && fbB.textContent === '2' && fbB.style.display !== 'none', fbB && (fbB.textContent + ':' + fbB.style.display));
+      ok('1218-86 (5-2) 확인(check)·완료(done) 건의는 배지에서 뺀다', w.CH.feedbackNewCount(w.__db.church_feedback) === 2, w.CH.feedbackNewCount(w.__db.church_feedback));
+      ok('1218-86 (5-3) 관리자 버튼(회원 관리)에 가입 승인 대기 인원 배지', !!adB && adB.textContent === '2' && adB.style.display !== 'none' && !!w.document.getElementById('chAdminBtn'), adB && (adB.textContent + ':' + adB.style.display));
+      ok('1218-86 (5-4) pendingCount 는 church_pending 의 사람 수를 센다', w.CH.pendingCount(w.__db.church_pending) === 2 && w.CH.pendingCount(null) === 0 && w.CH.pendingCount({}) === 0, [w.CH.pendingCount(w.__db.church_pending), w.CH.pendingCount(null), w.CH.pendingCount({})]);
+      /* 배지가 부서줄(.ch-nav) 버튼 안에 들어가고 CSS 로 작게 띄운다 */
+      ok('1218-86 (5-5) 배지 CSS(.ch-cnt-badge) 와 버튼 기준 위치(.ch-cnt-btn) 스타일', /\.ch-cnt-badge\s*\{[^}]*position:\s*absolute[^}]*background:\s*#ef4444/.test(read('hub.css')) && /\.ch-cnt-btn\s*\{[^}]*position:\s*relative/.test(read('hub.css')), null);
+      /* 받은 건의에서 상태를 바꾸면 배지 수도 줄어든다 */
+      w.document.getElementById('chFbBtn').click(); await tick(60);
+      w.document.getElementById('chFbTab-list').click(); await tick(240);
+      const ov = w.document.getElementById('chFbOverlay');
+      const item1 = Array.from(ov.querySelectorAll('.ch-fb-item')).find((i) => txt(i.querySelector('.ch-fb-title')) === '미확인1');
+      const btnDone = Array.from(item1.querySelectorAll('button')).find((b) => txt(b) === '완료');
+      btnDone.click(); await tick(240);
+      const fbB2 = w.document.getElementById('chFbBadge');
+      ok('1218-86 (5-6) 건의를 완료 처리하면 배지 수가 1로 줄어든다', !!fbB2 && fbB2.textContent === '1' && fbB2.style.display !== 'none', fbB2 && fbB2.textContent);
+      /* 승인 대기가 없어지면 배지가 사라진다 */
+      w.__db.church_pending = {};
+      w.CH.cacheDrop('church_pending');
+      w.CH.hubView(); await tick(300);
+      const adB2 = w.document.getElementById('chAdminBadge');
+      ok('1218-86 (5-7) 가입 승인 대기가 없으면 배지를 숨긴다', !!adB2 && adB2.textContent === '' && adB2.style.display === 'none', adB2 && (adB2.textContent + ':' + adB2.style.display));
+      /* 일반 교사에게는 배지가 뜨지 않는다 */
+      const wt = makeDom({ db: db86() });
+      wt.__db.church_users.u_km = { name: '김지훈', role: 'teacher', dept: '초등부', perms: { elem: 'edit' } };
+      wt.__db.church_feedback = { f1: { id: 'f1', title: '미확인', body: '내용', at: 1 } };
+      wt.__db.church_pending = { uid1: { key: 'u_new1', name: '박새로', dept: '초등부' } };
+      ['notice.js', 'feedback.js', 'hub.js'].forEach((f) => wt.eval(read(f)));
+      wt.sessionStorage.setItem('church_user', JSON.stringify({ key: 'u_km', name: '김지훈', role: 'teacher', dept: '초등부', perms: { elem: 'edit' } }));
+      wt.sessionStorage.setItem('church_hub_tab', 'portal');
+      wt.sessionStorage.setItem('church_div', 'elem');
+      wt.CH.hubView(); await tick(300);
+      const fbT = wt.document.getElementById('chFbBadge');
+      ok('1218-86 (5-8) 일반 교사에게는 개선 건의 배지·관리자 버튼이 뜨지 않는다', !!fbT && fbT.style.display === 'none' && !wt.document.getElementById('chAdminBtn'), fbT && fbT.style.display);
     }
   }
 
