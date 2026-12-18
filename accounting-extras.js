@@ -240,7 +240,7 @@
     if (!CUR_USER) return;
     fetch(FIREBASE_DB_URL + '/church_users/' + CUR_USER.key + '.json?_=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(rec){
       if (!rec) { window.logoutUser(); return; }
-      var np = permOf({ role: rec.role || 'user', perms: rec.perms || {} }, DEPT);
+      var np = permOf({ role: rec.role || 'user', perms: rec.perms || {}, permAdmin: rec.permAdmin === true }, DEPT);
       if (np === 'none') { window.changeProgramDept(); return; }
       var ne = np === 'edit';
       if (ne !== canEdit || isAdmin !== ne) {
@@ -249,7 +249,7 @@
         setEditPermission(ne);
         if (ne !== was) showToast(ne ? '수정 권한이 부여되어 수정 모드로 전환되었습니다.' : '수정 권한이 해제되어 보기 전용으로 전환되었습니다.');
       }
-      CUR_USER.role = rec.role || 'user'; CUR_USER.perms = rec.perms || {};
+      CUR_USER.role = rec.role || 'user'; CUR_USER.perms = rec.perms || {}; CUR_USER.permAdmin = rec.permAdmin === true;
       try { sessionStorage.setItem('church_user', JSON.stringify(CUR_USER)); } catch (e) {}
     }).catch(function(){});
   }

@@ -769,11 +769,9 @@
   C.readWeekFile = readFile;
   C.parseWeekText = parseText;
   C.weeklyView = function (body, user, div) {
-    var DIVKEY = DIVS[div] ? div : 'elem';
-    var D = DIVS[div] || DIVS.elem, PATH = 'church_week_' + DIVKEY;
-    var STU_PATH = 'church_stu_' + DIVKEY;
+    var D = DIVS[div] || DIVS.elem, PATH = 'church_week_' + (DIVS[div] ? div : 'elem');
     var canEdit = C.featEdit(user, 'sunday');
-    var data = {}, curr = {}, shareFmt = {}, evData = {}, stuData = {};
+    var data = {}, curr = {}, shareFmt = {};
     var todayKey = fmt(monday(new Date()));
     var viewKey = todayKey;
     /* 딥링크로 들어온 주일이면 그 주(일요일 날짜 기준)를 바로 연다 */
@@ -983,90 +981,17 @@
       tAtt = (vals[2] && typeof vals[2] === 'object') ? vals[2] : {};
       tNames = (vals[3] && typeof vals[3] === 'object') ? vals[3] : {};
       data = vals[4] || {};
-      evData = (vals[5] && typeof vals[5] === 'object') ? vals[5] : {};
-      stuData = (vals[6] && typeof vals[6] === 'object') ? vals[6] : {};
     }
     function load() {
-      /* 받아 둔 값이 있으면 「불러오는 중...」 없이 바로 그리고, 서버 응답이 오면 달라졌을 때만 다시 그린다.
-         church_events·church_stu_<부서> 는 soft 경로 — 못 읽어도 주일 화면은 그대로 그린다. */
-      C.loadPaths(['church_curriculum', SHARE_FMT_PATH, 'church_teacher_att', 'church_teachers', PATH, 'church_events', STU_PATH], function (vals, fromCache) {
+      /* 받아 둔 값이 있으면 「불러오는 중...」 없이 바로 그리고, 서버 응답이 오면 달라졌을 때만 다시 그린다 */
+      C.loadPaths(['church_curriculum', SHARE_FMT_PATH, 'church_teacher_att', 'church_teachers', PATH], function (vals, fromCache) {
         if (!C.alive(view)) return;
         applyWeek(vals);
         render();
       }, function (e) {
         if (!C.alive(view)) return;
         if (C.cacheGet(PATH) === undefined) C.retryBox(view, e, function () { view.textContent = '불러오는 중...'; load(); });
-      }, [SHARE_FMT_PATH, 'church_teacher_att', 'church_teachers', 'church_events', STU_PATH]);
-    }
-    /* 주일 화면 상단 알림 칩: 보고 있는 주일 기준 이번 주·다음 주(14일) 안에 다가오는 행사와 그 주간(월~일) 생일 */
-    function gotoEventsTab(evId) {
-      try {
-        sessionStorage.setItem(C.HUB_TAB_KEY, 'event');
-        sessionStorage.setItem('church_div', DIVKEY);
-        if (evId) sessionStorage.setItem('church_ev_focus', evId);
-      } catch (e) {}
-      if (window.NAV) window.NAV.push('event');
-      if (C.hubView) C.hubView();
-    }
-    function gotoStudentsTab() {
-      try {
-        sessionStorage.setItem(C.HUB_TAB_KEY, 'student');
-        sessionStorage.setItem('church_div', DIVKEY);
-        sessionStorage.setItem('church_stu_tab', 'roster');
-      } catch (e) {}
-      if (window.NAV) window.NAV.push('student');
-      if (C.hubView) C.hubView();
-    }
-    function alertsRow() {
-      var row = el('div', '', undefined, 'ch-wk-alerts');
-      var todayS = fmt(new Date());
-      var winEnd = addDays(viewKey, 13);   /* 이번 주 월요일 ~ 다음 주 일요일 */
-      var evs = [];
-      Object.keys(evData || {}).forEach(function (id) {
-        var e = evData[id];
-        if (!e || typeof e !== 'object' || !e.start) return;
-        if (!e.divs || !e.divs[DIVKEY]) return;
-        var st = String(e.start), en = String(e.end || e.start);
-        if (st > winEnd || en < viewKey) return;   /* 이번 주·다음 주 밖 */
-        if (en < todayS) return;                    /* 이미 지난 행사는 다가오는 행사가 아니다 */
-        evs.push({ id: id, e: e, st: st, en: en });
-      });
-      evs.sort(function (a, b) { return a.st < b.st ? -1 : a.st > b.st ? 1 : 0; });
-      evs.forEach(function (x) {
-        var e = x.e;
-        var kind = (e.divs && e.divs.kinder && e.divs.elem) ? 'common' : (e.divs && e.divs.kinder ? 'kinder' : 'elem');
-        var d1 = parse(x.st), d2 = parse(x.en);
-        var day = (d1.getMonth() + 1) + '/' + d1.getDate();
-        if (x.en !== x.st && !isNaN(d2.getTime())) day += '~' + (d2.getMonth() + 1) + '/' + d2.getDate();
-        var b = el('button', '', '🎉 ' + day + ' ' + (e.title || '행사'), 'ch-wk-alert ev-' + kind);
-        b.type = 'button';
-        b.title = '행사관리로 이동' + (e.place ? ' · ' + e.place : '');
-        b.setAttribute('data-ev-id', x.id);
-        b.onclick = function () { gotoEventsTab(x.id); };
-        row.appendChild(b);
-      });
-      var bds = [];
-      Object.keys(stuData || {}).forEach(function (id) {
-        var s = stuData[id];
-        if (!s || typeof s !== 'object' || !s.name) return;
-        var p = String(s.birth || '').split('-');
-        if (p.length < 3) return;
-        var mo = +p[1], da = +p[2]; if (!mo || !da) return;
-        for (var i = 0; i < 7; i++) {
-          var dk = addDays(viewKey, i), dd = parse(dk);
-          if (dd.getMonth() + 1 === mo && dd.getDate() === da) { bds.push({ id: id, name: s.name, k: dk, mo: mo, da: da }); break; }
-        }
-      });
-      bds.sort(function (a, b) { return a.k < b.k ? -1 : a.k > b.k ? 1 : 0; });
-      bds.forEach(function (x) {
-        var b = el('button', '', '🎂 ' + x.mo + '/' + x.da + ' ' + x.name, 'ch-wk-alert bday');
-        b.type = 'button';
-        b.title = '이번 주 생일 · 학생 명단으로 이동';
-        b.setAttribute('data-bday-id', x.id);
-        b.onclick = function () { gotoStudentsTab(); };
-        row.appendChild(b);
-      });
-      return row.childNodes.length ? row : null;
+      }, [SHARE_FMT_PATH, 'church_teacher_att', 'church_teachers']);
     }
     /* 박스 헤더 줄: 제목 + (있으면) 바로가기 배지 */
     function box(title, cls, badge) {
@@ -1331,7 +1256,6 @@
       mid.appendChild(jumpBox);
       wkSub.textContent = diff === 0 ? '이번 주' : diff > 0 ? diff + '주 후' : (-diff) + '주 전';
       view.textContent = '';
-      if (!ed) { var alRow = alertsRow(); if (alRow) view.appendChild(alRow); }
       var w = data[viewKey] || {};
       var grid = el('div', '', undefined, 'ch-wk-grid');
       var skNow = addDays(viewKey, 6);
