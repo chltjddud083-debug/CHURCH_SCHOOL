@@ -79,8 +79,37 @@
        화면이 아직 붙기 전이라 그리기를 건너뛰는(C.alive) 일이 없도록. */
     root.appendChild(wrap);
 
-    var top = el('div', '', undefined, 'ch-top');
-    top.appendChild(el('h1', '', '광양교회 교회학교'));
+    function go(t) {
+      if (t === 'acct' && u && C.perm(u, '유초등부') !== 'none') { root.innerHTML = ''; root.style.display = 'none'; window.chooseProgramDept('유초등부'); return; }
+      sessionStorage.setItem(C.HUB_TAB_KEY, t);
+      if (window.NAV) window.NAV.push(t);
+      hubView();
+    }
+    function goBack() {
+      if (history.state && history.state.ch === 1 && history.state.tab !== 'home') history.back(); else go('home');
+    }
+
+    /* 상단 한 줄 통합: 홈(부서 선택)만 제목 줄을 쓰고, 나머지 화면은
+       [← 뒤로가기][화면명][사용자·로그아웃]을 한 줄에 둔다 (기존 ch-top + ch-nav 두 줄 → 한 줄) */
+    var curTab = null;
+    TABS.forEach(function (t) { if (t[0] === tab) curTab = t; });
+    var mergedTop = tab !== 'home';
+    var top = el('div', '', undefined, 'ch-top' + (mergedTop ? ' ch-merged' : ''));
+    if (!mergedTop) {
+      top.appendChild(el('h1', '', '광양교회 교회학교'));
+    } else {
+      var bk = el('button', '', tab === 'members' ? '← 돌아가기' : (curTab ? '← 메뉴' : '← 부서'), 'ch-btn sm ch-back'); bk.type = 'button';
+      bk.title = tab === 'members' ? '돌아가기' : (curTab ? '유초등부 메뉴로' : '부서 선택으로');
+      bk.onclick = goBack;
+      top.appendChild(bk);
+      top.appendChild(el('strong', '', tab === 'members' ? '회원 관리' : (curTab ? curTab[1] + ' ' + curTab[2] : '유초등부'), 'ch-screen'));
+      if (tab === 'sunday') {
+        var sh = el('button', '', '🔗', 'ch-btn sm ch-share-btn');
+        sh.type = 'button'; sh.title = '이번 주 주일 교회학교 안내 공유'; sh.setAttribute('aria-label', '주일 교회학교 공유');
+        sh.onclick = function () { if (C.weeklyShare) C.weeklyShare(); };
+        top.appendChild(sh);
+      }
+    }
     var who = el('div', '', undefined, 'ch-who');
     if (u) {
       var wnm = el('span', '', (isAdminUser ? '👑 ' : '') + u.name); wnm.title = u.name + (/선생(님)?$/.test(u.name) ? '' : ' 선생님') + (isAdminUser ? ' (관리자)' : '');
@@ -121,16 +150,6 @@
     who.style.marginLeft = 'auto';
     top.appendChild(who);
 
-    function go(t) {
-      if (t === 'acct' && u && C.perm(u, '유초등부') !== 'none') { root.innerHTML = ''; root.style.display = 'none'; window.chooseProgramDept('유초등부'); return; }
-      sessionStorage.setItem(C.HUB_TAB_KEY, t);
-      if (window.NAV) window.NAV.push(t);
-      hubView();
-    }
-    function goBack() {
-      if (history.state && history.state.ch === 1 && history.state.tab !== 'home') history.back(); else go('home');
-    }
-
     if (tab === 'home') {
       /* 부서 선택 화면에서만: 화면 높이를 flex 로 나눠 카드 아래 남는 높이를 교육목표 포스터가 채운다(hub.css) */
       wrap.className += ' ch-home';
@@ -164,9 +183,6 @@
       wrap.appendChild(poster);
     } else if (tab === 'members') {
       wrap.className += ' ch-members';
-      var back = el('button', '', '← 돌아가기', 'ch-btn sm'); back.type = 'button';
-      back.onclick = goBack;
-      wrap.appendChild(back);
       /* 관리자 탭: 권한 · 반 관리 · 기본 목록 · 백업 (가입 승인은 권한 화면 안) */
       var atab = sessionStorage.getItem('church_admin_tab') || 'perm';
       var seg = el('div', '', undefined, 'ch-admintabs');
@@ -182,21 +198,10 @@
       else if (atab === 'mst' && C.mastersAdminView) C.mastersAdminView(mc, u);
       else if (atab === 'bak' && C.backupSection) C.backupSection(mc);
       else C.membersView(mc, u);
-    } else {
-      var cur = null;
-      TABS.forEach(function (t) { if (t[0] === tab) cur = t; });
-      var nav = el('div', '', undefined, 'ch-nav');
-      var bk = el('button', '', cur ? '← 유초등부 메뉴' : '← 부서 선택', 'ch-btn sm'); bk.type = 'button';
-      bk.onclick = goBack;
-      nav.appendChild(bk);
-      nav.appendChild(el('strong', '', cur ? cur[1] + ' ' + cur[2] : '유초등부'));
-      if (tab === 'sunday') {
-        var sh = el('button', '', '🔗 공유', 'ch-btn sm ch-share-btn');
-        sh.type = 'button'; sh.title = '이번 주 주일 교회학교 안내 공유'; sh.setAttribute('aria-label', '주일 교회학교 공유');
-        sh.onclick = function () { if (C.weeklyShare) C.weeklyShare(); };
-        nav.appendChild(sh);
-      }
-      wrap.appendChild(nav);
+    } else if (tab === 'portal') {
+      /* 포털만 공지·건의 버튼이 들어갈 줄을 남긴다 (noticeAdminBar/feedbackBar가 .ch-nav에 붙인다).
+         뒤로가기·화면명은 위 통합 상단으로 옮겼으므로 이 줄은 오른쪽 버튼 전용이다. */
+      wrap.appendChild(el('div', '', undefined, 'ch-nav ch-nav-tools'));
     }
     if (tab === 'portal') {
       /* 5개 메뉴를 1열 세로(1×5)로 크게 나열 — 부서 선택 후 첫 화면 */

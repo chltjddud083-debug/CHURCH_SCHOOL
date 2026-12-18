@@ -259,6 +259,7 @@
       var box = el('div', '', undefined, cls);
       items.forEach(function (it) {
         var b = el('button', '', it[1], 'ch-btn' + (it[2] ? ' db-' + it[2] : '') + (cur === it[0] ? ' primary' : '')); b.type = 'button';
+        if (it[3]) b.title = it[3];
         b.onclick = function () { set(it[0]); draw(); };
         box.appendChild(b);
       });
@@ -277,8 +278,11 @@
           onNext: function () { wk = addDays(wk, 7); clearJump(); draw(); },
           onPick: function (v) { wk = sundayOf(addDays(v, day === 'sun' ? 0 : 4)); clearJump(); draw(); }
         }));
-        /* 수요일이 먼저, 주일이 다음 (주일 교회학교 화면의 교사모임 순서와 같게) */
-        filt.appendChild(seg('ch-tchr-day', [['wed', '수요일(교사모임)'], ['sun', '주일(교사모임)']], day, function (v) { day = v; clearJump(); }));
+        /* 요일(수요일 먼저, 주일 다음)과 부서 선택을 한 줄로 합친다 */
+        var frow = el('div', '', undefined, 'ch-tchr-filtrow');
+        frow.appendChild(seg('ch-tchr-day', [['wed', '수요일', '', '수요일 교사모임'], ['sun', '주일', '', '주일 교사모임']], day, function (v) { day = v; clearJump(); }));
+        frow.appendChild(seg('ch-tchr-dept', [['', '전체'], ['kinder', '유치부', 'kinder'], ['elem', '초등부', 'elem']], fDept, function (v) { fDept = v; clearJump(); }));
+        filt.appendChild(frow);
       } else if (tab === 'stat') {
         /* 출석현황: 전체(수요+주일) / 수요일만 / 주일만 — 고르면 아래 수치·출석률·표가 바로 다시 계산된다 */
         filt.appendChild(seg('ch-tchr-mf', [['', '전체 (수요+주일)'], ['wed', '수요일만'], ['sun', '주일만']], mf, function (v) {
@@ -286,7 +290,7 @@
           if (v === 'wed' || v === 'sun') day = v;
         }));
       }
-      filt.appendChild(seg('ch-tchr-dept', [['', '전체'], ['kinder', '🐣 유치부', 'kinder'], ['elem', '🎒 초등부', 'elem']], fDept, function (v) { fDept = v; clearJump(); }));
+      if (tab !== 'att') filt.appendChild(seg('ch-tchr-dept', [['', '전체'], ['kinder', '🐣 유치부', 'kinder'], ['elem', '🎒 초등부', 'elem']], fDept, function (v) { fDept = v; clearJump(); }));
     }
 
     function setStat(tid, st) {
@@ -405,7 +409,7 @@
         var gids = ids.filter(function (id) { return teachers[id].dept === dk; });
         if (!gids.length) return;
         if (!fDept) main.appendChild(el('div', '', '🏫 ' + NAMES[dk] + ' 교사 (' + gids.length + '명)', 'ch-dep-head ' + dk));
-        var grid = el('div', '', undefined, 'ch-tchr-grid');
+        var grid = el('div', '', undefined, 'ch-tchr-grid ch-tchr-grid-att');
         gids.forEach(function (id) {
           var t = teachers[id], st = statAt(d, id);
           var card = el('div', '', undefined, 'ch-tchr-card' + (st ? ' ' + st : '') + (skip ? ' off' : ''));

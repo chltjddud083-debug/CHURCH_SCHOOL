@@ -532,7 +532,7 @@
 .ch-tal .aw { box-sizing: border-box; min-width: 32px; height: 26px; padding: 0 3px; border-radius: 6px; font-size: 12.5px; font-weight: 700; line-height: 1; cursor: pointer; border: 1px solid #cbd5e1; background: #fff; color: #94a3b8; }
 .ch-tal .aw.on { border-color: #f59e0b; background: #fef3c7; color: #b45309; }
 .ch-tal .aw:disabled { opacity: .55; cursor: default; }
-.ch-tal input.num { width: 44px; height: 26px; margin: 0; padding: 0 2px; font-size: 12.5px; text-align: center; border-radius: 6px; }
+.ch-tal input.num { width: 32px; height: 26px; margin: 0; padding: 0 2px; font-size: 12.5px; text-align: center; border-radius: 6px; }
 .ch-tal input.nt { width: 100%; min-width: 84px; height: 24px; margin: 0; padding: 0 4px; font-size: 12px; border-radius: 6px; }
 .ch-tal td.sv { width: 40px; font-weight: 800; color: #b45309; white-space: nowrap; }
 .ch-tal tr.grp td { padding: 2px 6px; background: #e8edfb; color: #3730a3; font-weight: 700; font-size: 12px; text-align: left; }
@@ -541,7 +541,7 @@
 .ch-tal .h-short { display: none; }
 /* ===== 모바일: 달란트 지급 표 — 글자를 키우고, 좁으면 가로 스크롤(이름 열은 sticky로 고정) ===== */
 @media (max-width: 480px) {
-  .ch-tal { table-layout: auto; width: 100%; min-width: 560px; font-size: 12.5px; }
+  .ch-tal { table-layout: auto; width: 100%; min-width: 552px; font-size: 12.5px; }
   .ch-tal th { padding: 6px 3px; font-size: 11.5px; white-space: normal; word-break: keep-all; line-height: 1.2; }
   .ch-tal .h-full { display: none; }
   .ch-tal .h-short { display: inline; }
@@ -557,7 +557,7 @@
   .ch-tal td.sv { width: auto; font-size: 12.5px; }
   .ch-tal td.ntc { width: auto; }
   .ch-tal .aw { min-width: 40px; width: 100%; height: 42px; padding: 0; font-size: 13px; font-weight: 700; border-radius: 6px; }
-  .ch-tal input.num { width: 100%; min-width: 48px; height: 42px; padding: 0; font-size: 13px; border-radius: 6px; }
+  .ch-tal input.num { width: 100%; min-width: 40px; height: 42px; padding: 0; font-size: 13px; border-radius: 6px; }
   .ch-tal input.nt { min-width: 0; width: 100%; height: 42px; padding: 0 4px; font-size: 12.5px; border-radius: 6px; }
   .ch-tal tr.grp td { padding: 5px 6px; font-size: 12px; }
   .ch-tal td.sf { font-size: 12px; }
@@ -1467,3 +1467,36 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 /* 1218-86) 관리자 알림 배지 — 미확인 개선 건의 · 가입 승인 대기 인원 */
 .ch-cnt-btn { position: relative; overflow: visible; }
 .ch-cnt-badge { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; box-sizing: border-box; padding: 0 4px; border-radius: 999px; background: #ef4444; color: #fff; font-size: 10px; font-weight: 800; line-height: 16px; letter-spacing: 0; text-align: center; box-shadow: 0 0 0 1.5px #fff; pointer-events: none; white-space: nowrap; }
+
+/* ===== 공간 효율: 공통 상단 한 줄 통합 + 교사 출석 상단 통합·카드 2열 ===== */
+/* 통합 상단: [← 뒤로가기][화면명][공유·설치][사용자·로그아웃] 한 줄 (홈은 기존 제목 줄 유지) */
+.ch-wrap .ch-top.ch-merged { flex-wrap: nowrap; gap: 6px; margin-bottom: 6px; }
+.ch-top.ch-merged .ch-screen { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 800; color: #1d4ed8; }
+.ch-wrap .ch-top.ch-merged .ch-btn.sm { flex: 0 0 auto; min-height: 28px; padding: 3px 8px; font-size: 13px; white-space: nowrap; }
+.ch-top.ch-merged .ch-who { flex: 0 1 auto; min-width: 0; }
+.ch-top.ch-merged .ch-who > span { max-width: 5.5em; }
+.ch-top.ch-merged .ch-share-btn { margin-left: 0; }
+/* 포털 공지·건의 버튼 전용 줄: 오른쪽 정렬, 버튼만 차지 */
+.ch-nav.ch-nav-tools { justify-content: flex-end; margin-bottom: 5px; }
+.ch-nav.ch-nav-tools:empty { display: none; }
+@media (max-width: 430px) {
+  .ch-wrap .ch-top.ch-merged { gap: 4px; }
+  .ch-top.ch-merged .ch-screen { font-size: 14px; }
+  .ch-wrap .ch-top.ch-merged .ch-btn.sm { padding: 3px 6px; font-size: 12.5px; }
+  .ch-top.ch-merged .ch-who > span { max-width: 4.2em; }
+}
+/* 교사 출석: 요일+부서 한 줄, 버튼 높이 36→40px */
+.ch-tchr-filtrow { display: grid; grid-template-columns: 2fr 3fr; gap: 8px; margin-bottom: 8px; }
+.ch-tchr-filtrow .ch-tchr-day, .ch-tchr-filtrow .ch-tchr-dept { margin-bottom: 0; gap: 4px; }
+.ch-wrap .ch-tchr-filtrow .ch-btn { min-height: 40px; font-size: 13px; padding: 4px 1px; }
+.ch-wrap .ch-tchr-tabs .ch-btn, .ch-wrap .ch-tchr-mf .ch-btn,
+.ch-wrap .ch-tchr-dept .ch-btn, .ch-wrap .ch-tchr-st .ch-btn { min-height: 40px; }
+/* 교사 출석 카드: 모바일 2열 (넓은 화면은 auto-fill로 자연스럽게 다열) */
+.ch-tchr-grid-att { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 6px; }
+@media (max-width: 600px) {
+  .ch-tchr-grid-att .ch-tchr-card { padding: 7px; }
+  /* 부서는 머리줄·필터로 이미 보이므로 카드 안 부서 배지는 숨겨 이름·담당 반을 한 줄에 */
+  .ch-tchr-grid-att .ch-dep-badge { display: none; }
+  .ch-tchr-grid-att .ch-tchr-card .gr { font-size: 12px; }
+  .ch-wrap .ch-tchr-grid-att .ch-tchr-st .ch-btn { font-size: 12.5px; padding: 4px 0; }
+}
