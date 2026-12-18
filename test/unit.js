@@ -2605,8 +2605,17 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     /* 11) 암송 글꼴 + 월암송 표기 */
     {
       const html = read('index.html'), css = read('hub.css');
-      ok('1218-83 (11) index.html 이 나눔스퀘어라운드 글꼴을 미리 받는다', /<link rel="preload" href="assets\/fonts\/NanumSquareRound\.woff" as="font"/.test(html), null);
+      ok('1218-83 (11) index.html 이 나눔스퀘어라운드 글꼴을 미리 받는다', /<link rel="preload" href="assets\/fonts\/NanumSquareRoundB?\.woff" as="font"/.test(html), null);
       ok('1218-83 (11) hub.css 에 @font-face(저장소 파일 + CDN 폴백) + 암송 칸 글꼴', /@font-face \{[^}]*NanumSquareRound[^}]*assets\/fonts\/NanumSquareRound\.woff[^}]*cdn\.jsdelivr\.net/.test(css) && /\.ch-wk-verses \.ch-wk-v,[\s\S]{0,200}font-family: 'NanumSquareRound'/.test(css), null);
+      /* 1218-84) 암송 글꼴이 얇던 문제: 굵기별 진짜 폰트 파일 + font-weight 700 */
+      const sw = read('sw.js');
+      ok('1218-84 (1) hub.css @font-face(400/700/800) 굵기별 파일 — 700 은 NanumSquareRoundB.woff', /@font-face \{[^}]*font-weight: 400;[^}]*assets\/fonts\/NanumSquareRound\.woff/.test(css) && /@font-face \{[^}]*font-weight: 700;[^}]*assets\/fonts\/NanumSquareRoundB\.woff/.test(css) && /@font-face \{[^}]*font-weight: 800;[^}]*assets\/fonts\/NanumSquareRoundEB\.woff/.test(css), null);
+      ok('1218-84 (2) 보통 파일 하나에 400~800 을 걸던 규칙은 없어졌다', !/font-weight: 400 800/.test(css), null);
+      ok('1218-84 (3) 암송 본문·수정 입력칸은 font-weight: 700', /\.ch-wk-verses \.ch-wk-v,\s*\n\.ch-wk-verses textarea,\s*\n\.ch-wk-verses input \{\s*font-weight: 700;/.test(css), null);
+      ok('1218-84 (4) 「미정」 자리표시는 400 으로 가볍게', /\.ch-wk-verses \.ch-wk-v\.empty/.test(css) && /\.ch-wk-verses \.ch-wk-v\.empty,[\s\S]{0,80}font-weight: 400/.test(css), null);
+      ok('1218-84 (5) index.html 이 Bold 파일을 미리 받고 캐시 버전은 1218-84', /<link rel="preload" href="assets\/fonts\/NanumSquareRoundB\.woff" as="font"/.test(html) && /1218-83/.test(html) === false && /\?v=1218-84/.test(html), null);
+      ok('1218-84 (6) sw.js 가 굵은 폰트 3개를 모두 캐시하고 버전 1218-84', /"assets\/fonts\/NanumSquareRound\.woff",\s*"assets\/fonts\/NanumSquareRoundB\.woff",\s*"assets\/fonts\/NanumSquareRoundEB\.woff"/.test(sw) && /var VERSION = \"1218-84\"/.test(sw), null);
+      ok('1218-84 (7) 폰트 파일이 저장소에 실제로 있다', ['NanumSquareRound.woff', 'NanumSquareRoundB.woff', 'NanumSquareRoundEB.woff'].every((f) => { try { return fs.existsSync(path.join(ROOT, 'assets/fonts', f)) && fs.statSync(path.join(ROOT, 'assets/fonts', f)).size > 100000; } catch (e) { return false; } }), null);
       const w = makeDom({ db: db0() });
       w.eval(read('grid.js')); w.eval(read('weekly.js'));
       const body = w.document.createElement('div'); w.document.body.appendChild(body);
