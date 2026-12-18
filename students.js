@@ -317,11 +317,12 @@
       Object.keys(gs).sort(function (a, b) { return a.localeCompare(b, 'ko', { numeric: true }); }).forEach(function (g) { out.push({ v: 'g:' + g, t: g }); });
       return out;
     }
-    /* 반 고르는 셀렉트 — 기능 줄(서브탭 바로 밑)의 오른쪽 끝에 놓는다 */
-    function classSel() {
+    /* 반 고르는 셀렉트 — 기능 줄(서브탭 바로 밑)의 오른쪽 끝에 놓는다.
+       plain=true(학생 명단)면 인라인 크기를 비우고 hub.css 의 3칸 균등 배치 규칙을 따른다 */
+    function classSel(plain) {
       var opts = clsOptions();
       if (fPick && !opts.some(function (o) { return o.v === fPick; })) fPick = '';
-      var s = el('select', 'height:32px;margin:0;padding:0 6px;font-size:12.5px;', undefined, 'ch-input ch-stu-pick');
+      var s = el('select', plain ? '' : 'height:32px;margin:0;padding:0 6px;font-size:12.5px;', undefined, 'ch-input ch-stu-pick');
       var o0 = el('option', '', '전체 반'); o0.value = ''; s.appendChild(o0);
       opts.forEach(function (o) { var x = el('option', '', o.t); x.value = o.v; s.appendChild(x); });
       s.value = fPick; s.title = '반(학년) 골라 보기';
@@ -330,7 +331,7 @@
     }
     function drawFilter() {
       filt.textContent = '';
-      var cs = classSel();
+      var cs = classSel(tab === 'roster');
       /* 출석체크 · 달란트 지급: 왼쪽 버튼 / 가운데 주일 날짜(요일까지) / 오른쪽 반 고르기 */
       if (tab === 'att' || tab === 'tal') {
         var left = null;
@@ -384,7 +385,7 @@
           bk.className += ' ch-bulk-btn'; bk.id = 'chStuBulk';
           bk.title = '엑셀 일괄 등록 (아래 학생 명단 전체가 표에 들어가고, 표에서 고친 내용이 명단과 바로 연동됩니다)';
           grp.appendChild(bk);
-          var addB = el('button', 'flex:0 0 auto;', '+ 학생 추가', 'ch-btn sm primary'); addB.type = 'button';
+          var addB = el('button', '', '+ 학생 추가', 'ch-btn sm primary'); addB.type = 'button';
           addB.id = 'chStuAdd'; addB.title = '새 학생 등록 (관리자만 · 지금 고른 반이 기본으로 들어갑니다)';
           addB.onclick = function () { stuForm(null, { grade: /^g:/.test(fPick) ? fPick.slice(2) : '', teacher: fTeacher, cid: /^c:/.test(fPick) ? fPick.slice(2) : '' }); };
           grp.appendChild(addB);
