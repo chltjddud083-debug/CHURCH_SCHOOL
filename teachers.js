@@ -113,13 +113,47 @@
       });
       return out;
     }
+    /* 담당 반 표시값: 실제 담당 반(church_classes)이 있으면 그 반 이름으로 보여준다.
+       교사 cids 와 반의 teacherTids 어느 쪽으로 묶여 있어도 담당으로 인정한다(classes.js teachersOf 와 같은 기준).
+       옛 grade 글자(예: '5세반')는 담당 반 연결이 없을 때만 fallback 으로 쓰고,
+       직책(주임·교무·보조 등)이면 담당 반 뒤에 병기한다. 데이터(grade 값) 자체는 바꾸지 않는다. */
+    function classNamesOf(t, tid) {
+      if (!t || !C.cls) return [];
+      var cids = C.cls.teacherCids(classes, t).slice();
+      if (tid) Object.keys(classes).forEach(function (cid) {
+        var c = classes[cid];
+        if (c && (c.teacherTids || []).indexOf(String(tid)) >= 0 && cids.indexOf(cid) < 0) cids.push(cid);
+      });
+      if (C.cls.sortClasses) cids.sort(function (a, b) { return C.cls.sortClasses(classes[a], classes[b]); });
+      var out = [];
+      cids.forEach(function (cid) {
+        var n = C.cls.shortNameOf(classes, cid);
+        if (n && out.indexOf(n) < 0) out.push(n);
+      });
+      return out;
+    }
+    function roleLabelOf(t) {
+      var g = String((t && t.grade) || '').trim();
+      if (!g) return '';
+      if (!C.cls || !C.cls.classLike(g)) return g;   /* 주임·교무 같은 직책 글자 */
+      if (/보조/.test(g)) return '보조';             /* '5세반 보조' → 반 이름은 실제 담당 반으로, 보조만 병기 */
+      var m = /\((정|부)\)/.exec(g);                /* '7세반(정)' → 정 */
+      return m ? m[1] : '';
+    }
+    function labelOf(t, tid) {
+      var names = classNamesOf(t, tid);
+      if (!names.length) return String((t && t.grade) || '');
+      var role = roleLabelOf(t);
+      if (role && names.indexOf(role) < 0) names.push(role);
+      return names.join(' · ');
+    }
     function sortedIds() {
       var mine = myTids();
       return Object.keys(teachers).filter(function (k) { return teachers[k] && teachers[k].name && (!mine || mine[k]) && (!fDept || teachers[k].dept === fDept); })
         .sort(function (a, b) {
           var x = teachers[a], y = teachers[b];
           if (x.dept !== y.dept) return x.dept === 'kinder' ? -1 : 1;
-          var g = String(x.grade || '').localeCompare(String(y.grade || ''), 'ko', { numeric: true });
+          var g = labelOf(x, a).localeCompare(labelOf(y, b), 'ko', { numeric: true });
           return g || String(x.name).localeCompare(String(y.name), 'ko');
         });
     }
@@ -379,7 +413,8 @@
           var top = el('div', 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;');
           top.appendChild(C.nameEl(t.name, 'nm'));
           top.appendChild(el('span', '', NAMES[t.dept] || '미지정', 'ch-dep-badge ' + (t.dept === 'elem' ? 'elem' : 'kinder')));
-          if (t.grade) top.appendChild(el('span', '', t.grade, 'gr'));
+          var attLab = labelOf(t, id);
+          if (attLab) top.appendChild(el('span', '', attLab, 'gr'));
           card.appendChild(top);
           var stBox = el('div', '', undefined, 'ch-tchr-st');
           [['p', '✅ 참석'], ['l', '⏰ 지각'], ['a', '❌ 결석']].forEach(function (x) {
@@ -519,7 +554,7 @@
       var csvRep = csvBtn('⬇ ' + cYear + '년 통계 CSV', function () {
         dl('교사출석_통계_' + cYear + vlab + '.csv', [['이름', '부서', '담당', '참석', '지각', '결석', '출석률(%)']].concat(ids.map(function (id) {
           var r = rowsFor(id), t = teachers[id];
-          return [t.name, NAMES[t.dept] || '', t.grade || '', r.p, r.l, r.a, r.rate];
+          return [t.name, NAMES[t.dept] || '', labelOf(t, id), r.p, r.l, r.a, r.rate];
         })));
       });
       g1.appendChild(csvRep);
@@ -530,7 +565,7 @@
           ids.forEach(function (id) {
             var s = statAt(d, id); if (!s) return;
             var t = teachers[id];
-            rows.push([d, DOW[dow], dow === 0 ? '주일' : dow === 3 ? '수요 교사모임' : '기타', t.name, NAMES[t.dept] || '', t.grade || '', s === 'p' ? '참석' : s === 'l' ? '지각' : '결석', (s === 'a' || s === 'l') ? reasonAt(d, id) : '']);
+            rows.push([d, DOW[dow], dow === 0 ? '주일' : dow === 3 ? '수요 교사모임' : '기타', t.name, NAMES[t.dept] || '', labelOf(t, id), s === 'p' ? '참석' : s === 'l' ? '지각' : '결석', (s === 'a' || s === 'l') ? reasonAt(d, id) : '']);
           });
         });
         dl('교사출석_기록_' + cYear + '.csv', rows);
@@ -551,7 +586,7 @@
         ntd.style.color = '#1d4ed8';
         tr.appendChild(ntd);
         tr.appendChild(el('td', '', NAMES[t.dept] || ''));
-        tr.appendChild(el('td', '', t.grade || ''));
+        tr.appendChild(el('td', '', labelOf(t, id)));
         tr.appendChild(el('td', 'color:#15803d;font-weight:700;', String(r.p)));
         tr.appendChild(el('td', 'color:#b45309;font-weight:700;', String(r.l)));
         tr.appendChild(el('td', 'color:#b91c1c;font-weight:700;', String(r.a)));
@@ -614,7 +649,8 @@
         hd.appendChild(cl); bx.appendChild(hd);
         var sub = el('div', 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;color:#64748b;margin:3px 0 8px;');
         sub.appendChild(el('span', '', NAMES[t.dept] || '미지정', 'ch-dep-badge ' + (t.dept === 'elem' ? 'elem' : 'kinder')));
-        if (t.grade) sub.appendChild(el('span', '', t.grade, 'ch-tchr-gr'));
+        var subLab = labelOf(t, id);
+        if (subLab) sub.appendChild(el('span', '', subLab, 'ch-tchr-gr'));
         if (t.phone) sub.appendChild(telLinks(t.phone));
         bx.appendChild(sub);
         /* 보기 전환: 전체 / 수요만 / 주일만 */
@@ -748,8 +784,12 @@
           meta.appendChild(C.nameEl(t.name, 'ch-tchr-nm'));
           meta.appendChild(el('span', '', NAMES[t.dept] || '미지정', 'ch-dep-badge ' + (t.dept === 'elem' ? 'elem' : 'kinder')));
           /* 담당 반: 부서 배지(유치부/초등부)가 바로 앞에 있으니 반 이름은 학년만 ('유치부 3세반' → '3세반') */
-          var clsNames = C.cls ? C.cls.teacherCids(classes, t).map(function (cid) { return C.cls.shortNameOf(classes, cid); }).filter(Boolean) : [];
-          if (clsNames.length) clsNames.forEach(function (n) { meta.appendChild(el('span', '', n, 'ch-tchr-gr')); });
+          var clsNames = classNamesOf(t, id);
+          if (clsNames.length) {
+            clsNames.forEach(function (n) { meta.appendChild(el('span', '', n, 'ch-tchr-gr')); });
+            var roleLab = roleLabelOf(t);
+            if (roleLab && clsNames.indexOf(roleLab) < 0) meta.appendChild(el('span', '', roleLab, 'ch-tchr-gr'));
+          }
           else if (t.grade) meta.appendChild(el('span', '', t.grade, 'ch-tchr-gr'));
           /* 고유번호(tk1·te3)는 화면에 쓰지 않는다 — 내부 데이터 키·연결 관리용 */
           head.appendChild(meta);
@@ -788,7 +828,8 @@
         box.appendChild(el('div', 'font-size:12px;color:#64748b;line-height:1.45;margin-bottom:6px;', '이름·부서·직책·담당 반은 관리자만 바꿀 수 있습니다. 연락처와 특이사항을 고쳐 주세요.'));
         var info = el('div', 'font-size:13.5px;color:#334155;margin-bottom:6px;');
         info.appendChild(C.nameEl(rec.name, 'ch-tchr-nm'));
-        info.appendChild(document.createTextNode(' · ' + (NAMES[rec.dept] || '미지정') + (rec.grade ? ' · ' + rec.grade : '')));
+        var infoLab = labelOf(rec, id);
+        info.appendChild(document.createTextNode(' · ' + (NAMES[rec.dept] || '미지정') + (infoLab ? ' · ' + infoLab : '')));
         box.appendChild(info);
         box.appendChild(el('label', '', '연락처', 'ch-flabel'));
         var ph = el('input', '', undefined, 'ch-input'); ph.type = 'tel'; ph.value = rec.phone || ''; ph.placeholder = '예: 010-1234-5678';
