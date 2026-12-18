@@ -6,6 +6,10 @@
 
   function hubView() {
     var root = document.getElementById('deptLauncher');
+    if (!root) return;
+    /* 화면을 갈아 끼우기 전에: 남아 있는 팝업·자동완성 목록을 걷어내고 맨 위에서 시작한다 (이전 탭 잔상 방지) */
+    if (C.clearFloats) C.clearFloats();
+    try { window.scrollTo(0, 0); } catch (e) {}
     root.style.display = 'block';
     root.className = '';
     var u = getUser();
@@ -17,7 +21,12 @@
     /* 딥링크로 들어온 화면을 벗어나면(다른 탭·메뉴로 이동) 부서 고정을 풀어 준다 */
     var dap = C.deeplinkApplied ? C.deeplinkApplied() : null;
     if (dap && dap.tab !== tab && C.clearDeeplinkApplied) C.clearDeeplinkApplied();
-    if (tab === 'acct' && u && C.perm(u, '유초등부') !== 'none') { if (C.clearDeeplinkApplied) C.clearDeeplinkApplied(); window.chooseProgramDept('유초등부'); return; }
+    if (tab === 'acct' && u && C.perm(u, '유초등부') !== 'none') {
+      if (C.clearDeeplinkApplied) C.clearDeeplinkApplied();
+      /* 회계 화면으로 넘기는 동안 이 화면은 곧바로 비운다 (이전 탭이 비쳐 보이지 않게) */
+      root.innerHTML = ''; root.style.display = 'none';
+      window.chooseProgramDept('유초등부'); return;
+    }
     root.innerHTML = '';
     var wrap = el('div', '', undefined, 'ch-wrap');
 
@@ -61,7 +70,7 @@
     top.appendChild(who);
 
     function go(t) {
-      if (t === 'acct' && u && C.perm(u, '유초등부') !== 'none') { window.chooseProgramDept('유초등부'); return; }
+      if (t === 'acct' && u && C.perm(u, '유초등부') !== 'none') { root.innerHTML = ''; root.style.display = 'none'; window.chooseProgramDept('유초등부'); return; }
       sessionStorage.setItem(C.HUB_TAB_KEY, t);
       if (window.NAV) window.NAV.push(t);
       hubView();

@@ -127,8 +127,7 @@
     }
     function hasCat(id) { for (var i = 0; i < cats.length; i++) if (cats[i].id === id) return true; return false; }
 
-    /* 머리말 */
-    root.appendChild(el('div', '', '유초등부 운영 기준을 한곳에 모아 둡니다. 교사라면 누구나 읽을 수 있고, 수정은 관리자·부관리자(또는 수정 권한을 받은 교사)만 할 수 있어요.', 'ch-manual-intro'));
+    /* 머리말 안내 문구는 두지 않는다 — 화면 위쪽을 비워 기준 목록이 바로 보이게 */
 
     /* 검색 + 카테고리 */
     var bar = el('div', '', undefined, 'ch-manual-bar');
@@ -463,18 +462,18 @@
     }
 
     function load() {
-      Promise.all([
-        fb(PATH, 'GET'),
-        fb(CATS_PATH, 'GET').catch(function () { return null; })
-      ]).then(function (rs) {
-        cats = normCats(rs[1]);
-        items = normalize(rs[0], cats);
+      /* 받아 둔 값이 있으면 먼저 그리고(다시 열 때 「불러오는 중」 없이), 서버 응답이 오면 달라졌을 때만 다시 그린다 */
+      C.loadPaths([PATH, CATS_PATH], function (vals, fromCache) {
+        if (!C.alive(listBox)) return;
+        cats = normCats(vals[1]);
+        items = normalize(vals[0], cats);
         loaded = true; loadErr = '';
         paintCats(); paintCatAdmin(); paintList();
-      }).catch(function (e) {
+      }, function (e) {
+        if (!C.alive(listBox)) return;
         loaded = true; loadErr = e.message; items = [];
         paintCats(); paintCatAdmin(); paintList();
-      });
+      }, [CATS_PATH]);
     }
     paintCats();
     paintList();

@@ -69,6 +69,18 @@
       if (myKey && !C.blankName(t) && t.split(/[,·\/&、]+/).some(function (x) { return nmNorm(x) === myKey; })) return true;
       return gradeAllowed(s.grade);
     }
+    /* 달란트 「사용(차감)」·사용 내역 삭제 권한 — 관리자(오너·부관리자) 또는 본인 담당 반·본인 담당 학생만.
+       전체 보기 권한(scope='all')이나 달란트 학년 권한만으로는 다른 반 학생의 달란트를 쓰거나 지울 수 없다 */
+    function usePerm(id) {
+      if (!canEdit) return false;
+      if (C.cls && C.cls.canAdmin(user)) return true;
+      var s = stu[id] || {};
+      var cid = C.cls ? C.cls.ofStudent(classes, s, div) : '';
+      if (cid && ownCids.indexOf(cid) >= 0) return true;   /* 내가 맡은 반 학생 */
+      var t = String(s.teacher || '').trim();
+      if (myKey && !C.blankName(t) && t.split(/[,·\/&、]+/).some(function (x) { return nmNorm(x) === myKey; })) return true;
+      return false;
+    }
     /* 회원 정보를 다시 읽어 이름·권한·달란트 학년을 최신으로 (관리자가 방금 준 권한도 다음 새로고침에 반영) */
     function loadMe() {
       if (!user || !user.key) return Promise.resolve('');
@@ -120,21 +132,29 @@
     var main = el('div', '', '불러오는 중...');
     body.appendChild(tabs); body.appendChild(filt); body.appendChild(main);
 
-    /* 반기 기간 설정: 읽기 권한이 없어도 화면이 멈추지 않게 실패는 null(기본값)로 넘긴다 */
-    function loadPer() { return req(PP, 'GET').catch(function () { return null; }); }
+    function applyAll(r) {
+      stu = r[0] || {}; att = r[1] || {}; tal = r[2] || {}; rsn = r[4] || {}; off = r[5] || {};
+      teachers = C.normTeachers(r[8]); classes = C.cls ? C.cls.norm(r[9]) : {};
+      uses = r[7] || {};
+      cats = parseCats(r[3]);
+      perCfg = parsePer(r[6]);
+      refreshScope();
+      applyMyFirst();
+      draw();
+    }
+    /* 읽는 경로: 화면(탭)을 다시 열 때 이 캐시로 곧바로 그린다 (hub-core 의 C.loadPaths) */
+    var PATHS = [SP, AP, TP, TS, RP, OP, PP, UP, 'church_teachers', 'church_classes'];
     function load() {
-      Promise.all([req(SP, 'GET'), req(AP, 'GET'), req(TP, 'GET'), req(TS, 'GET'), req(RP, 'GET'), req(OP, 'GET'), loadPer(), loadMe(),
-        req('church_teachers', 'GET').catch(function () { return null; }), req('church_classes', 'GET').catch(function () { return null; }),
-        req(UP, 'GET').catch(function () { return null; })]).then(function (r) {
-        stu = r[0] || {}; att = r[1] || {}; tal = r[2] || {}; rsn = r[4] || {}; off = r[5] || {}; snapSet = JSON.stringify([r[3] || null, r[4] || null, r[5] || null, r[6] || null]);
-        teachers = C.normTeachers(r[8]); classes = C.cls ? C.cls.norm(r[9]) : {};
-        uses = r[10] || {};
-        cats = parseCats(r[3]);
-        perCfg = parsePer(r[6]);
-        refreshScope();
-        applyMyFirst();
-        draw();
-      }).catch(function (e) { main.textContent = '불러오기 실패: ' + e.message; });
+      /* 받아 둔 값이 있으면 「불러오는 중...」 없이 바로 그리고, 서버 응답이 오면 달라졌을 때만 다시 그린다 */
+      C.loadPaths(PATHS, function (vals, fromCache) {
+        if (!C.alive(main)) return;
+        applyAll(vals);
+        /* 내 권한은 서버에서 한 번 더 확인한다 (관리자가 방금 준 권한도 바로 반영) */
+        loadMe().then(function (ch) { if (ch === 'me' && C.alive(main)) { refreshScope(); draw(); } });
+      }, function (e) {
+        if (!C.alive(main)) return;
+        if (C.cacheGet(SP) === undefined) main.textContent = '불러오기 실패: ' + e.message;
+      }, [TP, TS, RP, OP, PP, UP, 'church_teachers', 'church_classes']);
     }
     /* 내 반 먼저 보기: 켜져 있고 이 부서에 내가 맡은 반이 있으면 그 반을 기본 필터로 고른다 (한 번만).
        관리자·전체 권한 교사도 담당 반(회원 관리에서 받은 반)이 있으면 먼저 그 반을 보여 준다 — 「전체 반」으로 바꿀 수 있다 */
@@ -313,8 +333,8 @@
         if (tab === 'att') {
           left = el('button', '', '이번 주로', 'ch-btn sm'); left.type = 'button';
           left.onclick = function () { wk = sundayOf(fmt(new Date())); draw(); };
-        } else if (canEdit) {
-          left = el('button', '', '⚙ 항목 설정', 'ch-btn sm'); left.type = 'button'; left.title = '달란트 기준·항목 설정';
+        } else if (canManage) {
+          left = el('button', '', '⚙ 항목 설정', 'ch-btn sm'); left.type = 'button'; left.title = '달란트 기준·항목 설정 (관리자만)';
           left.onclick = function () { showSet = !showSet; draw(); };
         }
         filt.appendChild(C.dateRow({
@@ -351,23 +371,19 @@
         pbtn.onclick = function () { perOpen = !perOpen; draw(); };
         filt.appendChild(C.dateRow({ left: pbtn, right: cs, noCenter: true }));
       }
-      /* 학생 명단: 「📋 일괄」(관리자) · 「+ 학생 추가」 · 반 고르기를 한 줄에 */
+      /* 학생 명단: 「📋 일괄」·「+ 학생 추가」는 관리자(오너·부관리자)만, 반 고르기는 모두 한 줄에 */
       if (tab === 'roster') {
         var right = cs;
-        if (canEdit || canManage) {
+        if (canManage) {
           var grp = el('div', '', undefined, 'ch-drow-add');
-          if (canManage) {
-            var bk = csvBtn('📋 일괄', function () { bulkOpen = true; draw(); });
-            bk.className += ' ch-bulk-btn'; bk.id = 'chStuBulk';
-            bk.title = '엑셀 일괄 등록 (아래 학생 명단 전체가 표에 들어가고, 표에서 고친 내용이 명단과 바로 연동됩니다)';
-            grp.appendChild(bk);
-          }
-          if (canEdit) {
-            var addB = el('button', 'flex:0 0 auto;', '+ 학생 추가', 'ch-btn sm' + (canManage ? ' primary' : '')); addB.type = 'button';
-            addB.id = 'chStuAdd'; addB.title = '새 학생 등록 (지금 고른 반이 기본으로 들어갑니다)';
-            addB.onclick = function () { stuForm(null, { grade: /^g:/.test(fPick) ? fPick.slice(2) : '', teacher: fTeacher, cid: /^c:/.test(fPick) ? fPick.slice(2) : '' }); };
-            grp.appendChild(addB);
-          }
+          var bk = csvBtn('📋 일괄', function () { bulkOpen = true; draw(); });
+          bk.className += ' ch-bulk-btn'; bk.id = 'chStuBulk';
+          bk.title = '엑셀 일괄 등록 (아래 학생 명단 전체가 표에 들어가고, 표에서 고친 내용이 명단과 바로 연동됩니다)';
+          grp.appendChild(bk);
+          var addB = el('button', 'flex:0 0 auto;', '+ 학생 추가', 'ch-btn sm primary'); addB.type = 'button';
+          addB.id = 'chStuAdd'; addB.title = '새 학생 등록 (관리자만 · 지금 고른 반이 기본으로 들어갑니다)';
+          addB.onclick = function () { stuForm(null, { grade: /^g:/.test(fPick) ? fPick.slice(2) : '', teacher: fTeacher, cid: /^c:/.test(fPick) ? fPick.slice(2) : '' }); };
+          grp.appendChild(addB);
           grp.appendChild(cs);
           right = grp;
         }
@@ -384,7 +400,7 @@
       else t = fy === ty ? fy + ' ' + mdy(rkFrom) + '~' + mdy(rkTo) : rkFrom + '~' + rkTo;
       return '📅 ' + t + (perOpen ? ' ▴' : ' ▾');
     }
-    function draw() { bdMap = allIds().length ? weekBirthdays() : {}; drawTabs(); drawFilter(); main.textContent = ''; ({ att: drawAtt, stat: drawStat, tal: drawTal, rank: drawRank, roster: drawRoster })[tab](); }
+    function draw() { if (!C.alive(main)) return; bdMap = allIds().length ? weekBirthdays() : {}; drawTabs(); drawFilter(); main.textContent = ''; ({ att: drawAtt, stat: drawStat, tal: drawTal, rank: drawRank, roster: drawRoster })[tab](); }
 
     function bars(items, max, color, onclick, h) {
       var wrap = el('div', 'display:flex;align-items:flex-end;gap:4px;height:' + (h || 110) + 'px;padding:6px 0;overflow-x:auto;');
@@ -543,18 +559,24 @@
             else if (rec) { mark = '❌'; bg = '#fef2f2'; bd = '#fca5a5'; var r = (rsn[k] || {})[id]; if (r) notes.push(short(k) + ' ' + r); }
             var c = el('div', 'width:26px;height:36px;border:1px solid ' + bd + ';background:' + bg + ';border-radius:5px;font-size:10px;color:#64748b;text-align:center;box-sizing:border-box;padding-top:1px;');
             c.appendChild(el('div', '', String(d))); c.appendChild(el('div', 'font-size:13px;line-height:1.1;', mark));
-            /* 날짜를 누르면 그 주일 출석체크로 이동 (수정 권한이 있을 때만) */
+            /* 날짜를 누르면 그 주일 출석체크로 이동 (수정 권한이 있을 때만 · 확인을 받은 뒤에) */
             if (canEdit) {
               c.style.cursor = 'pointer';
               c.title = nice(k) + ' 출석체크 수정';
-              c.onclick = (function (day) { return function () { o.close(); hitId = id; jumpAtt(day); }; })(k);
+              c.onclick = (function (day) {
+                return function () {
+                  var dd = parse(day);
+                  if (!confirm((dd.getMonth() + 1) + '월 ' + dd.getDate() + '일 출석체크로 이동하시겠습니까?')) return;
+                  o.close(); hitId = id; jumpAtt(day);
+                };
+              })(k);
             }
             mr.appendChild(c);
           }
           mc.appendChild(mr); yg.appendChild(mc);
         }
         bx.appendChild(yg);
-        bx.appendChild(el('div', 'font-size:11px;color:#94a3b8;margin-top:6px;', '✅ 출석 · ❌ 불참 · 💤 장기결석 · 🚫 제외' + (canEdit ? ' — 날짜를 누르면 그 날 출석체크로 이동합니다' : '')));
+        bx.appendChild(el('div', 'font-size:11px;color:#94a3b8;margin-top:6px;', '✅ 출석 · ❌ 불참 · 💤 장기결석 · 🚫 제외' + (canEdit ? ' — 날짜를 누르면 확인 후 그 날 출석체크로 이동합니다' : '')));
         if (notes.length) bx.appendChild(el('div', 'margin-top:6px;font-size:12px;color:#b45309;white-space:pre-wrap;', '불참/제외 사유\n' + notes.join('\n')));
       }
       paint();
@@ -930,11 +952,16 @@
       if (off[wk]) sum.appendChild(el('div', 'margin-top:6px;padding:6px 10px;background:#f1f5f9;border-radius:8px;font-size:13px;color:#475569;', '🚫 출석 제외일' + (off[wk] !== true ? ' · ' + off[wk] : '') + ' (개근·결석 계산에서 제외됩니다)'));
       top.appendChild(sum);
 
-      var grades = uniq('grade');
-      if (grades.length) {
-        var g2 = section('🏫 반(학년)별 출석률 · ' + short(wk));
-        grades.forEach(function (g) {
-          var m = allIds().filter(function (id) { return stu[id].grade === g && !away(id, wk); }), p = m.filter(function (id) { return cur[id]; }).length;
+      /* 반(학년)별 출석률: 지금 화면에 보이는 학생(상단 반 고르기·담당 교사 필터 반영)만 집계한다.
+         「전체 반」을 고르면 권한 범위 안의 모든 반이 나오고, 특정 반을 고르면 그 반만 나온다 */
+      var shownForGrades = allV.filter(function (id) { return stu[id].grade; });
+      var gradeList = [], gradeSeen = {};
+      shownForGrades.forEach(function (id) { var g = stu[id].grade; if (!gradeSeen[g]) { gradeSeen[g] = 1; gradeList.push(g); } });
+      gradeList.sort(function (a, b) { return a.localeCompare(b, 'ko', { numeric: true }); });
+      if (gradeList.length) {
+        var g2 = section('🏫 반별 출석률 · ' + short(wk) + (fLabel() ? ' · ' + fLabel() : ''));
+        gradeList.forEach(function (g) {
+          var m = shownForGrades.filter(function (id) { return stu[id].grade === g && !away(id, wk); }), p = m.filter(function (id) { return cur[id]; }).length;
           g2.appendChild(hbar(g, p, m.length, p + '/' + m.length + ' (' + (m.length ? Math.round(p / m.length * 100) : 0) + '%)'));
         });
         top.appendChild(g2);
@@ -1009,6 +1036,7 @@
       return req(TS, 'PUT', list.map(function (c) { return { k: c.k, n: c.n, v: c.v == null ? '' : c.v }; }));
     }
     function drawSettings(box) {
+      if (!canManage) return;   /* 달란트 항목 설정은 관리자(오너·부관리자)만 */
       var wrap = el('div', 'background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:8px;margin-bottom:8px;');
       wrap.appendChild(el('div', 'font-weight:700;margin-bottom:6px;font-size:13px;', '⚙ 달란트 항목 설정'));
       var rows = cats.map(function (c) { return { k: c.k, n: c.n, v: c.v }; }), list = el('div');
@@ -1052,7 +1080,7 @@
         jb.appendChild(jx);
         main.appendChild(jb);
       }
-      if (showSet && canEdit) drawSettings(box);
+      if (showSet && canManage) drawSettings(box);
       if (!ids.length) box.appendChild(el('div', 'color:#94a3b8;padding:10px;', '표시할 학생이 없습니다.'));
       else {
         var wrap = el('div', 'overflow-x:auto;');
@@ -1283,7 +1311,7 @@
 
     /* ⚙ 반기 기간 설정 팝업 — 달란트 시장 일정에 맞춰 상반기·하반기 시작·종료일을 저장(church_talper_*) */
     function showPerSet(curH) {
-      if (!canEdit) { alert('기간 설정은 수정 권한이 있는 사람만 바꿀 수 있습니다.'); return; }
+      if (!canManage) { alert('기간 설정은 관리자(오너·부관리자)만 바꿀 수 있습니다.'); return; }
       var y = +rkFrom.slice(0, 4), r1 = halfRange(y, 1), r2 = halfRange(y, 2);
       var o = overlay(520), bx = o.bx;
       var hd = el('div', 'display:flex;align-items:center;gap:8px;');
@@ -1369,7 +1397,7 @@
 
       function paintBank() {
         bankBox.textContent = '';
-        var b = talBank(r.id), can = talPerm(r.id);
+        var b = talBank(r.id), can = usePerm(r.id);   /* 사용 차감·삭제는 관리자 또는 본인 담당 반 학생만 */
         var bb = section('🪙 달란트 통장');
         var line = el('div', 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:2px 0 6px;');
         [['총 적립', b.earned, '#b45309'], ['사용', b.used, '#b91c1c'], ['잔액', b.bal, '#0f766e']].forEach(function (x) {
@@ -1543,10 +1571,13 @@
           b.onclick = function () { var r = halfRange(+rkFrom.slice(0, 4), h[0]); rkFrom = r[0]; rkTo = r[1]; draw(); };
           l1.appendChild(b);
         });
-        var gb = el('button', '', '⚙ 기간', 'ch-btn sm'); gb.type = 'button';
-        gb.title = canEdit ? '상반기·하반기 기간 설정 (달란트 시장 일정에 맞게)' : '기간 설정 보기 (수정 권한 필요)';
-        gb.onclick = function () { showPerSet(hNow); };
-        l1.appendChild(gb);
+        /* ⚙ 기간(상·하반기 전체 기간 저장)은 관리자만 — 일반 교사는 위의 기간 고르기로 자기 화면만 바꾼다 */
+        if (canManage) {
+          var gb = el('button', '', '⚙ 기간', 'ch-btn sm'); gb.type = 'button';
+          gb.title = '상반기·하반기 기간 설정 (달란트 시장 일정에 맞게 · 관리자만)';
+          gb.onclick = function () { showPerSet(hNow); };
+          l1.appendChild(gb);
+        }
         var perBody = el('div', '', undefined, 'ch-rk-perbody');
         perBody.appendChild(l1);
         var l2 = el('div', '', undefined, 'ch-rk-line ch-rk-dates');
@@ -1569,7 +1600,7 @@
         perBody.appendChild(l3);
         perBody.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin-top:4px;white-space:pre-line;',
           '상반기 ' + mdy(halfRange(cy, 1)[0]) + '~' + mdy(halfRange(cy, 1)[1]) + ' · 하반기 ' + mdy(halfRange(cy, 2)[0]) + '~' + mdy(halfRange(cy, 2)[1]) +
-          (perCfg ? '  (⚙ 기간에서 정한 날짜)' : '  (기본값 — ⚙ 기간에서 달란트 시장 일정에 맞게 바꿀 수 있습니다)') + '\n날짜를 직접 바꾸면 그 기간으로 다시 계산됩니다.'));
+          (perCfg ? '  (⚙ 기간에서 정한 날짜)' : '  (기본값' + (canManage ? ' — ⚙ 기간에서 달란트 시장 일정에 맞게 바꿀 수 있습니다' : '') + ')') + '\n날짜를 직접 바꾸면 그 기간으로 다시 계산됩니다.'));
         perBox.appendChild(perBody);
         main.appendChild(perBox);
       }
@@ -1643,6 +1674,8 @@
 
     function stuForm(id, rec) {
       rec = rec || {};
+      /* 학생 추가는 관리자(오너·부관리자)만 — 담당 교사는 자기 반 학생 인적사항만 고칠 수 있다 */
+      if (!id && !canManage) { alert('학생 추가는 관리자(오너·부관리자)만 할 수 있습니다.\n인적사항 수정은 담당 반 학생 카드에서 할 수 있습니다.'); return; }
       /* 수정·추가 화면은 명단 위에 끼어들지 않고 팝업(모달)으로 뜨게 한다 */
       var o = overlay(520);
       var hd = el('div', 'display:flex;align-items:center;gap:8px;margin-bottom:8px;');
@@ -1918,25 +1951,19 @@
     }
 
     load();
-    // 다른 기기에서 입력한 출석·달란트를 자동 반영 (입력 중이 아닐 때만)
-    var snapSet = 'null';
+    // 다른 기기에서 입력한 출석·달란트를 자동 반영 (입력 중이 아닐 때만 · 받아 둔 값과 달라졌을 때만 다시 그린다)
     var poll = setInterval(function () {
       if (!document.body.contains(main)) { clearInterval(poll); return; }
       if (document.hidden || showSet || (tab === 'roster' && main.querySelector('input,textarea,select')) || document.querySelector('div[style*="100001"]')) return;
       var a = document.activeElement;
       if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && main.contains(a)) return;
-      Promise.all([req(SP, 'GET'), req(AP, 'GET'), req(TP, 'GET'), req(TS, 'GET'), req(RP, 'GET'), req(OP, 'GET'), loadPer(), loadMe(), req(UP, 'GET').catch(function () { return null; })]).then(function (r) {
+      C.loadPaths(PATHS, function (vals, fromCache) {
+        if (fromCache) return;                 /* 폴링은 서버 응답만 본다 */
+        if (!C.alive(main)) return;
         var a2 = document.activeElement;
-        var meChanged = r[7] === 'me';
         if (a2 && /^(INPUT|SELECT|TEXTAREA)$/.test(a2.tagName) && main.contains(a2)) return;
-        var ns = r[0] || {}, na = r[1] || {}, nt = r[2] || {}, nu = r[8] || {};
-        if (!meChanged && JSON.stringify([ns, na, nt, nu]) === JSON.stringify([stu, att, tal, uses]) && JSON.stringify([r[3] || null, r[4] || null, r[5] || null, r[6] || null]) === snapSet) return;
-        snapSet = JSON.stringify([r[3] || null, r[4] || null, r[5] || null, r[6] || null]);
-        stu = ns; att = na; tal = nt; rsn = r[4] || {}; off = r[5] || {}; uses = nu;
-        cats = parseCats(r[3]);
-        perCfg = parsePer(r[6]);
-        draw();
-      }).catch(function () {});
+        applyAll(vals);
+      }, function () {}, [TP, TS, RP, OP, PP, UP, 'church_teachers', 'church_classes']);
     }, 8000);
   };
 })();

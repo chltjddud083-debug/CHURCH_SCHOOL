@@ -66,6 +66,7 @@
     }
 
     function render() {
+      if (!C.alive(body)) return;
       list.textContent = '';
       var q = search.value.trim().toLowerCase();
       var ids = Object.keys(data).filter(function (id) {
@@ -147,7 +148,7 @@
     var dl = C.deeplinkApplied ? C.deeplinkApplied(key) : null;
     var myDiv = (dl && (dl.div === 'kinder' || dl.div === 'elem')) ? dl.div : (C.divOf ? C.divOf(user) : '');
     if (myDiv) sessionStorage.setItem('church_div', myDiv);
-    var wrap = el('div', 'border-radius:12px;padding:6px;transition:background .2s;', undefined, 'ch-deptscope');
+    var wrap = el('div', 'border-radius:12px;padding:6px;', undefined, 'ch-deptscope');
     var box = el('div');
     var sw = el('div', '', undefined, 'ch-div');
     function draw() {
@@ -164,6 +165,8 @@
           var ap = C.deeplinkApplied ? C.deeplinkApplied(key) : null;
           if (ap) { ap.div = d[0]; try { sessionStorage.setItem('church_deeplink_applied', JSON.stringify(ap)); } catch (e) {} }
           draw();
+          /* 부서를 바꾸면 맨 위(부서 버튼이 있는 자리)에서부터 보여 준다 */
+          try { window.scrollTo(0, 0); } catch (e) {}
         };
         sw.appendChild(b);
       });
