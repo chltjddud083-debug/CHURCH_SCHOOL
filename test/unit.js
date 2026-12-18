@@ -2438,12 +2438,40 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1218-83 (1) 확인하면 달력을 닫고 그 날 출석체크로 이동', !ov.parentNode && !!body.querySelector('.ch-att-jump'), { closed: !ov.parentNode, jump: !!body.querySelector('.ch-att-jump') });
     }
 
-    /* 2) 학생 명단: 전체 반 고르기 폭을 좁혀 세 컨트롤 균형 */
+    /* 2) 1218-88) 학생 명단: 📋 일괄 · + 학생 추가 · 전체 반 — 서브탭처럼 한 줄을 1:1:1로 꽉 채운다 */
     {
       const css = read('hub.css');
-      ok('1218-83 (2) 명단 반 고르기 폭 제한(max-width) + 좁은 화면에서 세 칸 고르게 배치',
-        /\.ch-drow-roster \.ch-drow-add > select\.ch-input \{[^}]*max-width: 160px/.test(css) &&
-        /@media \(max-width: 600px\) \{\s*\.ch-drow-roster \.ch-drow-add \{ justify-content: space-between; \}/.test(css), null);
+      const src = read('students.js');
+      ok('1218-88 (2-1) 명단 3개 컨트롤은 flex: 1 1 0; min-width: 0; max-width: none; 로 균등 배치',
+        /\.ch-drow-roster \.ch-drow-add > \.ch-btn,[\s\S]{0,120}\.ch-drow-roster \.ch-drow-r > select\.ch-input \{[^}]*flex: 1 1 0;[^}]*min-width: 0;[^}]*max-width: none;/.test(css), null);
+      ok('1218-88 (2-2) 높이·글자 크기·한 줄 고정(34px · nowrap · ellipsis)을 셋 다 같게',
+        /\.ch-drow-roster \.ch-drow-add > \.ch-btn,[\s\S]{0,200}select\.ch-input \{[^}]*min-height: 34px; height: 34px;[^}]*font-size: 12\.5px;[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis;/.test(css), null);
+      ok('1218-88 (2-3) 옛 max-width 160px / space-between / flex:0 0 auto 규칙은 사라졌다',
+        !/max-width: 160px/.test(css) && !/ch-drow-add \{ justify-content: space-between/.test(css), null);
+      ok('1218-88 (2-4) students.js 의 「+ 학생 추가」 인라인 flex:0 0 auto 제거, 반 셀렉트는 명단에서 인라인 크기 없이',
+        !/flex:0 0 auto;', '\+ 학생 추가'/.test(src) && /el\('select', plain \? '' :/.test(src) && /classSel\(tab === 'roster'\)/.test(src), null);
+
+      const dbA = db0();
+      const own = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', scope: 'all', perms: { elem: 'edit', student: 'edit', teacher: 'edit' } };
+      const wA = makeDom({ db: dbA });
+      const bA = wA.document.createElement('div'); wA.document.body.appendChild(bA);
+      wA.CH.studentsView(bA, own, 'elem'); await tick(200);
+      btn(bA, '학생 명단').click(); await tick(160);
+      const gA = bA.querySelector('.ch-drow-roster .ch-drow-add');
+      const kidsA = gA ? Array.from(gA.children) : [];
+      const pickA = bA.querySelector('.ch-drow-roster .ch-stu-pick');
+      ok('1218-88 (2-5) 관리자 명단 줄: 📋 일괄 · + 학생 추가 · 전체 반 이 같은 그룹에 3개',
+        !!gA && kidsA.length === 3 && kidsA[0].id === 'chStuBulk' && kidsA[1].id === 'chStuAdd' && kidsA[2] === pickA && !/flex/.test(kidsA[1].getAttribute('style') || ''), kidsA.map((x) => x.id || x.className));
+
+      const tch = { key: 'u_t3', name: '위하영', role: 'teacher', dept: '초등부', tid: 'te3', scope: 'all', perms: { elem: 'edit', student: 'edit' } };
+      const wT = makeDom({ db: db0() });
+      const bT = wT.document.createElement('div'); wT.document.body.appendChild(bT);
+      wT.CH.studentsView(bT, tch, 'elem'); await tick(200);
+      btn(bT, '학생 명단').click(); await tick(160);
+      const rT = bT.querySelector('.ch-drow-r');
+      const pickT = rT ? rT.querySelector(':scope > select.ch-stu-pick') : null;
+      ok('1218-88 (2-6) 비관리자 명단 줄: .ch-drow-add 없이 반 선택 셀렉트만 단독으로 남는다',
+        !!rT && !bT.querySelector('.ch-drow-add') && !!pickT && !bT.querySelector('#chStuAdd') && !bT.querySelector('#chStuBulk'), rT && rT.children.length);
     }
 
     /* 3) 교사 출석현황: 분기 라벨을 짧게 + 한 줄 고정 */
@@ -2613,8 +2641,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1218-84 (2) 보통 파일 하나에 400~800 을 걸던 규칙은 없어졌다', !/font-weight: 400 800/.test(css), null);
       ok('1218-84 (3) 암송 본문·수정 입력칸은 font-weight: 700', /\.ch-wk-verses \.ch-wk-v,\s*\n\.ch-wk-verses textarea,\s*\n\.ch-wk-verses input \{\s*font-weight: 700;/.test(css), null);
       ok('1218-84 (4) 「미정」 자리표시는 400 으로 가볍게', /\.ch-wk-verses \.ch-wk-v\.empty/.test(css) && /\.ch-wk-verses \.ch-wk-v\.empty,[\s\S]{0,80}font-weight: 400/.test(css), null);
-      ok('1218-84 (5) index.html 이 Bold 파일을 미리 받고 캐시 버전은 1218-87', /<link rel="preload" href="assets\/fonts\/NanumSquareRoundB\.woff" as="font"/.test(html) && /\?v=1218-84/.test(html) === false && /\?v=1218-87/.test(html), null);
-      ok('1218-84 (6) sw.js 가 굵은 폰트 3개를 모두 캐시하고 버전 1218-87', /"assets\/fonts\/NanumSquareRound\.woff",\s*"assets\/fonts\/NanumSquareRoundB\.woff",\s*"assets\/fonts\/NanumSquareRoundEB\.woff"/.test(sw) && /var VERSION = \"1218-87\"/.test(sw), null);
+      ok('1218-84 (5) index.html 이 Bold 파일을 미리 받고 캐시 버전은 1218-88', /<link rel="preload" href="assets\/fonts\/NanumSquareRoundB\.woff" as="font"/.test(html) && /\?v=1218-84/.test(html) === false && /\?v=1218-88/.test(html), null);
+      ok('1218-84 (6) sw.js 가 굵은 폰트 3개를 모두 캐시하고 버전 1218-88', /"assets\/fonts\/NanumSquareRound\.woff",\s*"assets\/fonts\/NanumSquareRoundB\.woff",\s*"assets\/fonts\/NanumSquareRoundEB\.woff"/.test(sw) && /var VERSION = \"1218-88\"/.test(sw), null);
       ok('1218-84 (7) 폰트 파일이 저장소에 실제로 있다', ['NanumSquareRound.woff', 'NanumSquareRoundB.woff', 'NanumSquareRoundEB.woff'].every((f) => { try { return fs.existsSync(path.join(ROOT, 'assets/fonts', f)) && fs.statSync(path.join(ROOT, 'assets/fonts', f)).size > 100000; } catch (e) { return false; } }), null);
       const w = makeDom({ db: db0() });
       w.eval(read('grid.js')); w.eval(read('weekly.js'));
