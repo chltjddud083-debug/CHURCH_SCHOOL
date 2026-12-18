@@ -2613,8 +2613,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1218-84 (2) 보통 파일 하나에 400~800 을 걸던 규칙은 없어졌다', !/font-weight: 400 800/.test(css), null);
       ok('1218-84 (3) 암송 본문·수정 입력칸은 font-weight: 700', /\.ch-wk-verses \.ch-wk-v,\s*\n\.ch-wk-verses textarea,\s*\n\.ch-wk-verses input \{\s*font-weight: 700;/.test(css), null);
       ok('1218-84 (4) 「미정」 자리표시는 400 으로 가볍게', /\.ch-wk-verses \.ch-wk-v\.empty/.test(css) && /\.ch-wk-verses \.ch-wk-v\.empty,[\s\S]{0,80}font-weight: 400/.test(css), null);
-      ok('1218-84 (5) index.html 이 Bold 파일을 미리 받고 캐시 버전은 1218-86', /<link rel="preload" href="assets\/fonts\/NanumSquareRoundB\.woff" as="font"/.test(html) && /\?v=1218-84/.test(html) === false && /\?v=1218-86/.test(html), null);
-      ok('1218-84 (6) sw.js 가 굵은 폰트 3개를 모두 캐시하고 버전 1218-86', /"assets\/fonts\/NanumSquareRound\.woff",\s*"assets\/fonts\/NanumSquareRoundB\.woff",\s*"assets\/fonts\/NanumSquareRoundEB\.woff"/.test(sw) && /var VERSION = \"1218-86\"/.test(sw), null);
+      ok('1218-84 (5) index.html 이 Bold 파일을 미리 받고 캐시 버전은 1218-87', /<link rel="preload" href="assets\/fonts\/NanumSquareRoundB\.woff" as="font"/.test(html) && /\?v=1218-84/.test(html) === false && /\?v=1218-87/.test(html), null);
+      ok('1218-84 (6) sw.js 가 굵은 폰트 3개를 모두 캐시하고 버전 1218-87', /"assets\/fonts\/NanumSquareRound\.woff",\s*"assets\/fonts\/NanumSquareRoundB\.woff",\s*"assets\/fonts\/NanumSquareRoundEB\.woff"/.test(sw) && /var VERSION = \"1218-87\"/.test(sw), null);
       ok('1218-84 (7) 폰트 파일이 저장소에 실제로 있다', ['NanumSquareRound.woff', 'NanumSquareRoundB.woff', 'NanumSquareRoundEB.woff'].every((f) => { try { return fs.existsSync(path.join(ROOT, 'assets/fonts', f)) && fs.statSync(path.join(ROOT, 'assets/fonts', f)).size > 100000; } catch (e) { return false; } }), null);
       const w = makeDom({ db: db0() });
       w.eval(read('grid.js')); w.eval(read('weekly.js'));
@@ -3017,65 +3017,25 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1218-86 (3-7) C.perm 과 같은 규칙이다', wc.CH.perm(uSet, '유초등부') === 'view' && wc.CH.perm(uSet, '중고등부') === 'none' && wc.CH.perm({ role: 'owner', perms: { elem: 'none' } }, '유초등부') === 'edit', null);
     }
 
-    /* 16-4) 주일 화면 ↔ 행사·생일 연동 */
+    /* 16-4) 1218-87: PR #83 4번(주일 화면 ↔ 행사·생일 연동) 원복 */
     {
       const w = makeDom({ db: db86() });
       const wkKey = fmtD(monD);
       w.__db.church_week_elem = { [wkKey]: { sunday: fmtD(addD(monD, 6)), topic: '51과 새 하늘과 새 땅', updatedAt: 1 } };
       w.__db.church_curriculum = { [fmtD(addD(monD, 6))]: { elem: '새 하늘과 새 땅', no: '51' } };
-      const evIn = fmtD(addD(monD, 6));              /* 이번 주 주일 */
-      const evNext = fmtD(addD(monD, 8));            /* 다음 주 화요일 */
-      const evOld = fmtD(addD(monD, -7));            /* 지난주 (범위 밖) */
-      const evFar = fmtD(addD(monD, 20));            /* 3주 뒤 (범위 밖) */
-      w.__db.church_events = {
-        e1: { title: '겨울 수련회', start: evIn, end: fmtD(addD(monD, 7)), place: '광양수련원', divs: { elem: 1 } },
-        e2: { title: '다음 주 행사', start: evNext, divs: { elem: 1, kinder: 1 } },
-        e3: { title: '지난 행사', start: evOld, divs: { elem: 1 } },
-        e4: { title: '먼 행사', start: evFar, divs: { elem: 1 } },
-        e5: { title: '유치부만', start: evIn, divs: { kinder: 1 } }
-      };
-      const bA = addD(monD, 1), bB = addD(monD, 10);
-      const bdIn = '2016-' + pad2(bA.getMonth() + 1) + '-' + pad2(bA.getDate());
-      const bdOut = '2015-' + pad2(bB.getMonth() + 1) + '-' + pad2(bB.getDate());
-      w.__db.church_stu_elem = {
-        s1: { name: '정생일', grade: '3학년', birth: bdIn },
-        s2: { name: '박밖', grade: '3학년', birth: bdOut },
-        s3: { name: '최없음', grade: '2학년' }
-      };
+      w.__db.church_events = { e1: { title: '겨울 수련회', start: fmtD(addD(monD, 6)), divs: { elem: 1 } } };
+      const bA = addD(monD, 1);
+      w.__db.church_stu_elem = { s1: { name: '정생일', grade: '3학년', birth: '2016-' + pad2(bA.getMonth() + 1) + '-' + pad2(bA.getDate()) } };
       w.eval(read('grid.js')); w.eval(read('weekly.js'));
-      ok('1218-86 (4-1) weekly.js 가 church_events·church_stu_<부서> 를 soft 경로로 함께 읽는다', /'church_events',\s*STU_PATH\]\)/.test(read('weekly.js')) && /SHARE_FMT_PATH,\s*'church_teacher_att',\s*'church_teachers',\s*'church_events',\s*STU_PATH\]\)/.test(read('weekly.js')), null);
+      const wkSrc = read('weekly.js'), evSrc = read('events.js'), cssSrc = read('hub.css');
+      ok('1218-87 (4-1) weekly.js 에서 행사·생일 칩(soft 경로 church_events·church_stu_·alertsRow) 제거됨', !/church_events/.test(wkSrc) && !/church_stu_/.test(wkSrc) && !/alertsRow/.test(wkSrc) && !/ch-wk-alert/.test(wkSrc), null);
+      ok('1218-87 (4-2) events.js 에서 칩 진입 처리(church_ev_focus·evFocus) 제거됨', !/church_ev_focus/.test(evSrc) && !/evFocus/.test(evSrc), null);
+      ok('1218-87 (4-3) hub.css 에서 주일 칩 스타일(.ch-wk-alert) 제거, 관리자 배지(.ch-cnt-badge)는 유지', !/ch-wk-alert/.test(cssSrc) && /\.ch-cnt-badge\s*\{[^}]*background:\s*#ef4444/.test(cssSrc), null);
       const body = w.document.createElement('div'); w.document.body.appendChild(body);
       w.CH.weeklyView(body, ownerU, 'elem'); await tick(280);
-      const row = body.querySelector('.ch-wk-alerts');
-      const chips = row ? Array.from(row.querySelectorAll('.ch-wk-alert')).map(txt) : [];
-      ok('1218-86 (4-2) 주일 상단에 다가오는 행사·이번 주 생일 칩이 뜬다', !!row && chips.some((x) => x.indexOf('겨울 수련회') >= 0 && x.indexOf('🎉') >= 0), chips);
-      ok('1218-86 (4-3) 다음 주(14일 이내) 행사도 보인다', chips.some((x) => x.indexOf('다음 주 행사') >= 0), chips);
-      ok('1218-86 (4-4) 범위 밖(지난주·3주 뒤)·다른 부서 행사는 나오지 않는다', chips.every((x) => x.indexOf('지난 행사') < 0 && x.indexOf('먼 행사') < 0 && x.indexOf('유치부만') < 0), chips);
-      ok('1218-86 (4-5) 해당 주간(월~일) 생일 학생 칩이 뜬다', chips.some((x) => x.indexOf('정생일') >= 0 && x.indexOf('🎂') >= 0), chips);
-      ok('1218-86 (4-6) 주간 밖 생일·생일 없는 학생은 나오지 않는다', chips.every((x) => x.indexOf('박밖') < 0 && x.indexOf('최없음') < 0), chips);
-      /* 칩을 누르면 행사관리 탭 / 학생 명단으로 이동 */
-      const calls = [];
-      w.CH.hubView = function () { calls.push(w.sessionStorage.getItem('church_hub_tab')); };
-      const evChip = row.querySelector('.ch-wk-alert[data-ev-id="e1"]');
-      evChip.click();
-      ok('1218-86 (4-7) 행사 칩을 누르면 행사관리 탭으로 이동하고 그 행사를 강조하도록 표시', calls[calls.length - 1] === 'event' && w.sessionStorage.getItem('church_ev_focus') === 'e1' && w.sessionStorage.getItem('church_div') === 'elem', { calls, focus: w.sessionStorage.getItem('church_ev_focus') });
-      const bChip = row.querySelector('.ch-wk-alert[data-bday-id="s1"]');
-      bChip.click();
-      ok('1218-86 (4-8) 생일 칩을 누르면 학생관리 명단 탭으로 이동', calls[calls.length - 1] === 'student' && w.sessionStorage.getItem('church_stu_tab') === 'roster', { calls, st: w.sessionStorage.getItem('church_stu_tab') });
-      /* 없으면 표시하지 않는다 */
-      w.__db.church_events = {}; w.__db.church_stu_elem = { s3: { name: '최없음' } };
-      w.CH.cacheDrop('church_events'); w.CH.cacheDrop('church_stu_elem');
-      const body2 = w.document.createElement('div'); w.document.body.appendChild(body2);
-      w.CH.weeklyView(body2, ownerU, 'elem'); await tick(280);
-      ok('1218-86 (4-9) 행사·생일이 없으면 알림 줄을 아예 표시하지 않는다', !body2.querySelector('.ch-wk-alerts'), body2.querySelector('.ch-wk-alerts') && txt(body2.querySelector('.ch-wk-alerts')));
-      /* 행사관리가 강조 표시를 받아 달력 펼침 + 카드 강조 */
-      w.sessionStorage.setItem('church_ev_focus', 'e1');
-      w.__db.church_events = { e1: { title: '겨울 수련회', start: evIn, divs: { elem: 1 } } };
-      w.CH.cacheDrop('church_events');
-      w.eval(read('events.js'));
-      const body3 = w.document.createElement('div'); w.document.body.appendChild(body3);
-      w.CH.eventsView(body3, ownerU, 'elem'); await tick(260);
-      ok('1218-86 (4-10) 주일 칩에서 넘어온 행사관리는 달력을 펼치고 그 행사 카드로 안내한다', !!body3.querySelector('.ch-ev-cell') && w.sessionStorage.getItem('church_ev_focus') === null && !!body3.querySelector('#ev-card-e1'), null);
+      const called = w.__calls.filter((c) => c.m === 'GET').map((c) => c.p);
+      ok('1218-87 (4-4) 주일 화면이 행사·학생 경로를 함께 읽지 않는다', called.indexOf('church_events') < 0 && called.indexOf('church_stu_elem') < 0, called);
+      ok('1218-87 (4-5) 주일 화면에 행사·생일 칩이 뜨지 않는다', !body.querySelector('.ch-wk-alerts') && !body.querySelector('.ch-wk-alert') && txt(body).indexOf('🎉') < 0 && txt(body).indexOf('🎂') < 0 && txt(body).indexOf('겨울 수련회') < 0, txt(body).slice(0, 120));
     }
 
     /* 16-5) 관리자 알림 배지: 미확인 개선 건의 · 가입 승인 대기 */
@@ -3137,6 +3097,64 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const fbT = wt.document.getElementById('chFbBadge');
       ok('1218-86 (5-8) 일반 교사에게는 개선 건의 배지·관리자 버튼이 뜨지 않는다', !!fbT && fbT.style.display === 'none' && !wt.document.getElementById('chAdminBtn'), fbT && fbT.style.display);
     }
+
+    /* 16-6) 1218-87: 회계 실시간 권한 확인(checkPerm)이 permAdmin 을 반영해 보기 전용으로 잠근다 */
+    {
+      const sessionSrc = read('session.js');
+      const p0 = sessionSrc.indexOf('function permOf(u, d) {');
+      const p1 = sessionSrc.indexOf('if ((DEPT ===', p0);
+      const permOfSrc = sessionSrc.slice(p0, p1);
+      const mkAcct = (role, rec, startEdit) => {
+        const w = makeDom({ db: db86() });
+        w.__db.church_users.u_x = rec;
+        w.__acctOn = true;
+        w.DEPT = '유초등부';
+        w.FIREBASE_DB_URL = 'https://church-test.firebaseio.com';
+        w.CUR_USER = { key: 'u_x', name: '최성영', role: role, dept: '유초등부', permAdmin: rec.permAdmin === true, perms: rec.perms };
+        w.state = { categories: [], expenses: [], activeView: 'manage', selectedYearMonth: '2026-12', currentSubCategoryId: null, openCategoryIds: [] };
+        w.applyLoadedDataToUI = function () {};
+        w.changeLog = [];
+        w.CHANGELOG_KEY = 'church_changelog_test';
+        w.backupSnapshots = [];
+        w.remoteLoaded = false; w.lastRemoteUpdatedAt = 0;
+        w.saveFailed = false; w.conflictChecking = false; w.pendingSaves = 0;
+        w.toasts = [];
+        w.updBanner = function () {}; w.showToast = function (m) { w.toasts.push(m); };
+        w.saveToLocalStorage = function () {}; w.updateBackupCountBadge = function () {};
+        w.saveToFirebase = function () {}; w.hasUnsavedChanges = function () { return false; };
+        w.logoutCalls = 0; w.deptCalls = 0;
+        w.logoutUser = function () { w.logoutCalls++; };
+        w.changeProgramDept = function () { w.deptCalls++; };
+        w.eval(permOfSrc);
+        w.setEditPermission = function (allow) { w.canEdit = !!allow; w.isAdmin = !!allow; w.document.body.classList.toggle('viewer-mode', !allow); };
+        w.canEdit = !!startEdit; w.isAdmin = !!startEdit;
+        w.document.body.classList.toggle('viewer-mode', !startEdit);
+        w.eval(read('accounting-extras.js'));
+        return w;
+      };
+      const exSrc = read('accounting-extras.js');
+      ok('1218-87 (6-0) checkPerm 이 permAdmin 을 permOf 에 넘기고 CUR_USER.permAdmin 도 갱신한다', /permOf\(\{ role: rec\.role \|\| 'user', perms: rec\.perms \|\| \{\}, permAdmin: rec\.permAdmin === true \}, DEPT\)/.test(exSrc) && /CUR_USER\.permAdmin = rec\.permAdmin === true/.test(exSrc), null);
+      for (const role of ['owner', 'admin', 'subadmin']) {
+        const w = mkAcct(role, { name: '최성영', role: role, dept: '유초등부', permAdmin: true, perms: { elem: 'view' } }, true);
+        await tick(60);
+        const sess = JSON.parse(w.sessionStorage.getItem('church_user') || '{}');
+        ok('1218-87 (6-' + role + ') ' + role + ' permAdmin=true + perms.elem view → checkPerm 뒤 보기 전용(viewer-mode)으로 잠긴다',
+          w.isAdmin === false && w.canEdit === false && w.document.body.classList.contains('viewer-mode') === true && sess.permAdmin === true && (sess.perms || {}).elem === 'view' && w.logoutCalls === 0 && w.deptCalls === 0 && w.toasts.some((t) => t.indexOf('보기 전용') >= 0),
+          { isAdmin: w.isAdmin, canEdit: w.canEdit, viewer: w.document.body.classList.contains('viewer-mode'), sess, toasts: w.toasts });
+        /* 처음부터 보기 전용이어도 checkPerm 뒤 그대로 보기 전용 */
+        const w2 = mkAcct(role, { name: '최성영', role: role, dept: '유초등부', permAdmin: true, perms: { elem: 'view' } }, false);
+        await tick(60);
+        ok('1218-87 (6-' + role + '-b) ' + role + ' 보기 전용 상태에서 checkPerm 이 수정 모드로 덮어쓰지 않는다', w2.isAdmin === false && w2.canEdit === false && w2.document.body.classList.contains('viewer-mode') === true && w2.toasts.length === 0, { isAdmin: w2.isAdmin, toasts: w2.toasts });
+      }
+      /* 대조: permAdmin=true + perms.elem edit 이면 수정 모드 유지, permAdmin 없는 관리자는 예전처럼 수정 모드 */
+      const we = mkAcct('owner', { name: '최성영', role: 'owner', dept: '유초등부', permAdmin: true, perms: { elem: 'edit' } }, false);
+      await tick(60);
+      ok('1218-87 (6-edit) owner permAdmin=true + perms.elem edit 이면 수정 모드', we.isAdmin === true && we.canEdit === true && !we.document.body.classList.contains('viewer-mode') && we.toasts.some((t) => t.indexOf('수정 권한') >= 0), { isAdmin: we.isAdmin, toasts: we.toasts });
+      const wn = mkAcct('owner', { name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'none' } }, true);
+      await tick(60);
+      ok('1218-87 (6-legacy) permAdmin 이 없는 관리자는 예전처럼 수정 모드', wn.isAdmin === true && wn.canEdit === true && !wn.document.body.classList.contains('viewer-mode') && wn.toasts.length === 0, { isAdmin: wn.isAdmin, toasts: wn.toasts });
+    }
+
   }
 
   const pass = results.filter((r) => r.pass).length;

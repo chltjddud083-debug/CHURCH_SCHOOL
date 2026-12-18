@@ -58,9 +58,6 @@
     body.appendChild(lg);
     var formBox = el('div'), list = el('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;align-items:start;', '불러오는 중...', 'ch-list');
     var calBox = el('div'), showCal = false, cm = new Date(); cm.setDate(1);
-    /* 주일 화면의 행사 칩을 눌러 들어오면 그 행사 달의 달력을 펼치고 카드로 이동한다 */
-    var evFocus = '';
-    try { evFocus = sessionStorage.getItem('church_ev_focus') || ''; sessionStorage.removeItem('church_ev_focus'); } catch (e) {}
     var cb0 = el('button', '', '📆 달력', 'ch-btn sm'); cb0.type = 'button'; cb0.id = 'chEvCal';
     cb0.title = '달력으로 보기';
     cb0.onclick = function () {
@@ -166,19 +163,6 @@
       C.loadPaths([P, 'church_evatt'], function (vals, fromCache) {
         if (!C.alive(list)) return;
         data = vals[0] || {}; evatt = vals[1] || {};
-        if (evFocus) {
-          var fid = data[evFocus] ? evFocus : '';
-          evFocus = '';
-          if (fid) {
-            showCal = true;
-            cb0.className = 'ch-btn sm primary'; cb0.title = '달력 접기';
-            var fd = parse(data[fid].start || fmt(new Date()));
-            if (!isNaN(fd.getTime())) cm = new Date(fd.getFullYear(), fd.getMonth(), 1);
-            render();
-            goToCard(fid);
-            return;
-          }
-        }
         render();
       }, function (e) {
         if (!C.alive(list)) return;
