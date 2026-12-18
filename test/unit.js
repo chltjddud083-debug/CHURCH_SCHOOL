@@ -285,7 +285,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('교사: 다른 반 학생은 안 보인다', txt(body).indexOf('김은후') < 0, null);
   }
 
-  /* --- 2-5b) 일반 교사: 학생 명단 수정 버튼 없음 / 자기 반 출석은 가능 --- */
+  /* --- 2-5b) 일반 교사: 자기 반 학생 인적사항은 수정 가능·삭제는 관리자만 / 자기 반 출석도 가능 --- */
   {
     const w = makeDom({ db: baseDb() });
     const body = w.document.createElement('div'); w.document.body.appendChild(body);
@@ -293,12 +293,28 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     w.__db.church_users.u_t3 = clone(t3);
     w.CH.studentsView(body, t3, 'elem');
     await tick(160);
-    ok('교사: 학생 추가 버튼 없음(관리자 전용)', !btn(body, '+ 학생 추가'), null);
-    ok('교사: 명단에 수정·삭제 아이콘 없음', body.querySelectorAll('.ch-stu-acts').length === 0, body.querySelectorAll('.ch-stu-acts').length);
-    btn(body, '학생 명단').click(); await tick(80);
-    ok('교사: 학생 명단 탭도 보기 전용', body.querySelectorAll('.ch-stu-acts').length === 0, body.querySelectorAll('.ch-stu-acts').length);
+    btn(body, '학생 명단').click(); await tick(140);
+    const ownCard = Array.from(body.querySelectorAll('.ch-stu-card')).find((c) => txt(c).indexOf('이예승') >= 0);
+    const ownBtns = ownCard ? Array.from(ownCard.querySelectorAll('.ch-stu-acts button')) : [];
+    ok('교사: 자기 반 학생 카드에 수정 버튼 있음', ownBtns.some((b) => b.title === '수정'), ownBtns.map(txt));
+    ok('교사: 자기 반 학생 카드에 장기결석 버튼 있음', ownBtns.some((b) => (b.title || '').indexOf('장기결석') >= 0), ownBtns.map(txt));
+    ok('교사: 삭제 버튼은 없음(관리자 전용)', !ownBtns.some((b) => b.title === '삭제'), ownBtns.map(txt));
+    ok('교사: 다른 반 학생 카드는 없음', txt(body).indexOf('김은후') < 0, txt(body).slice(0, 120));
+    const addB = body.querySelector('#chStuAdd');
+    ok('교사: 「+ 학생 추가」가 「전체 반」 줄 바로 옆에 있음', !!addB && !!addB.parentNode && addB.parentNode.className === 'ch-drow-add' && !!addB.parentNode.querySelector('.ch-stu-pick'), addB && addB.parentNode.className);
+    /* 수정 팝업: 반 고르기는 내 반만, 저장하면 그 학생만 바뀌다 */
+    Array.from(ownCard.querySelectorAll('button')).find((b) => b.title === '수정').click();
+    await tick(160);
+    const ovA = w.document.body.lastChild;
+    const cselA = ovA.querySelector('select');
+    ok('교사 수정 팝업: 반 고르기에 내 반만', !!cselA && Array.from(cselA.options).map((o) => o.textContent.trim()).join(',') === '반 없음,3학년', cselA ? Array.from(cselA.options).map((o) => o.textContent) : null);
+    ovA.querySelector('input[type=date]').value = '2016-03-04';
+    btn(ovA, '저장').click();
+    await tick(260);
+    ok('교사: 자기 반 학생 인적사항 저장됨', (w.__db.church_stu_elem.s1 || {}).birth === '2016-03-04', w.__db.church_stu_elem.s1);
+    ok('교사: 저장 후 팝업이 닫힌다', !ovA.parentNode, !!ovA.parentNode);
     /* 출석은 담당 반 학생에 대해 가능 (학생 줄을 누르면 출석 체크) */
-    btn(body, '출석체크').click(); await tick(80);
+    btn(body, '출석체크').click(); await tick(120);
     const attRow = body.querySelector('[data-sid]');
     ok('교사: 자기 반 학생 줄 있음', !!attRow, null);
     if (attRow) { attRow.click(); await tick(180); }
@@ -2098,6 +2114,169 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     trK.children[3].firstChild.value = 'ㅎㅇㄹ'; trK.children[3].firstChild.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(40);
     ok('담당자 자동완성(공과표·유치부): ㅎㅇㄹ → 한우리', !!acList() && acTexts().some((t) => t.indexOf('한우리') >= 0), acTexts());
     C.ac.close();
+  }
+
+  /* --- 15-1) 장기결석 학생은 달란트 지급에서 제외·잠금 --- */
+  {
+    const db = baseDb();
+    db.church_stu_elem.s2.lta = '2020-01-01';   /* 장기결석 지정 */
+    db.church_tal_elem = {};
+    const w = makeDom({ db });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    w.CH.studentsView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', scope: 'all', perms: { elem: 'edit', student: 'edit' } }, 'elem');
+    await tick(260);
+    btn(body, '달란트 지급').click(); await tick(220);
+    const rowOf = (id) => body.querySelector('tr[data-sid="' + id + '"]');
+    const r2 = rowOf('s2');
+    ok('장기결석 달란트: 표에서 잠금(💤) 표시', !!r2 && r2.className.indexOf('tal-abs') >= 0 && txt(r2).indexOf('💤') >= 0, r2 && r2.className);
+    const btns2 = r2 ? Array.from(r2.querySelectorAll('button.aw')) : [];
+    ok('장기결석 달란트: 지급 버튼 모두 비활성', btns2.length > 0 && btns2.every((b) => b.disabled), btns2.map((b) => b.disabled));
+    const inputs2 = r2 ? Array.from(r2.querySelectorAll('input')) : [];
+    ok('장기결석 달란트: 입력칸도 모두 비활성', inputs2.length > 0 && inputs2.every((i) => i.disabled), inputs2.map((i) => i.disabled));
+    const before = JSON.stringify(w.__db.church_tal_elem || {});
+    if (btns2[1]) { btns2[1].click(); await tick(160); }
+    ok('장기결석 달란트: 눌러도 지급되지 않음', JSON.stringify(w.__db.church_tal_elem || {}) === before, w.__db.church_tal_elem);
+    const r1 = rowOf('s1');
+    ok('장기결석 달란트: 정상 학생은 그대로 지급 가능', !!r1 && r1.className.indexOf('tal-abs') < 0 && Array.from(r1.querySelectorAll('button.aw')).filter((b) => !b.disabled).length > 0, r1 && r1.className);
+    ok('장기결석 달란트: 잠금 안내 줄', txt(body).indexOf('장기 결석 1명') >= 0, txt(body).slice(-140));
+    /* 출석 연동 자동 지급(전체 출석)에서도 장기결석 학생은 빠진다 */
+    btn(body, '출석체크').click(); await tick(180);
+    const allAtt = Array.from(body.querySelectorAll('button')).find((b) => txt(b).indexOf('전체 출석') >= 0);
+    ok('장기결석 달란트: 출석체크에 전체 출석 버튼', !!allAtt, Array.from(body.querySelectorAll('button')).map(txt).slice(0, 12));
+    if (allAtt) { allAtt.click(); await tick(320); }
+    const talWeeks = Object.keys(w.__db.church_tal_elem || {});
+    const talWeekRec = talWeeks.length ? (w.__db.church_tal_elem[talWeeks[0]] || {}) : {};
+    ok('장기결석 달란트: 출석 연동 지급에서 장기결석 학생은 빠짐', !!talWeekRec.s1 && !talWeekRec.s2, talWeekRec);
+  }
+
+  /* --- 15-2) 출석현황 그래프·출석률도 「자기 반만」 기준 --- */
+  {
+    const db = baseDb();
+    db.church_att_elem = { '2026-12-06': { s1: true, s2: true }, '2026-12-13': { s1: true }, '2026-12-20': { s1: true } };
+    const w = makeDom({ db });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    /* 보기(viewer) 회원도 「내 반만」이면 자기 반만 */
+    const vw = { key: 'u_v', name: '한보기', role: 'viewer', scope: 'class', tid: 'te3', dept: '초등부', perms: { elem: 'view', student: 'view' } };
+    w.__db.church_users.u_v = clone(vw);
+    w.CH.studentsView(body, vw, 'elem');
+    await tick(260);
+    btn(body, '출석현황').click(); await tick(220);
+    const t = txt(body);
+    ok('출석현황 그래프: 보기 회원도 자기 반만 (다른 반 학생 없음)', t.indexOf('김은후') < 0 && body.innerHTML.indexOf('김은후') < 0, t.slice(0, 140));
+    ok('출석현황 그래프: 출석률·요약도 자기 반 기준(학생 1명)', t.indexOf('학생 1명') >= 0 && t.indexOf('출석률 100%') >= 0, t.slice(0, 240));
+    const pickS = body.querySelector('.ch-stu-pick');
+    ok('출석현황 그래프: 반 고르기에 다른 반이 없음', !!pickS && !Array.from(pickS.options).some((o) => o.textContent.indexOf('5,6학년') >= 0), pickS ? Array.from(pickS.options).map((o) => o.textContent) : null);
+    const barTitles = Array.from(body.querySelectorAll('div[title]')).map((d) => d.getAttribute('title')).filter((x) => x && x.indexOf('출석 ') >= 0);
+    const barSum = barTitles.reduce((a, x) => a + (Number((/출석 (\d+)명/.exec(x) || [0, 0])[1]) || 0), 0);
+    ok('출석현황 그래프: 추이 막대도 자기 반 인원만 합산(연간 3회)', barTitles.length > 0 && barSum === 3, { barSum, barTitles: barTitles.slice(-3) });
+    /* 담당 교사도 같은 기준 */
+    const body2 = w.document.createElement('div'); w.document.body.appendChild(body2);
+    const t3 = { key: 'u_t3', name: '위하영', role: 'teacher', scope: 'class', tid: 'te3', dept: '초등부', perms: { elem: 'edit', student: 'edit' } };
+    w.__db.church_users.u_t3 = clone(t3);
+    w.CH.studentsView(body2, t3, 'elem');
+    await tick(260);
+    btn(body2, '출석현황').click(); await tick(220);
+    ok('출석현황 그래프: 담당 교사도 자기 반만', txt(body2).indexOf('김은후') < 0 && txt(body2).indexOf('학생 1명') >= 0, txt(body2).slice(0, 200));
+  }
+
+  /* --- 15-3) 개선 건의: 익명/실명 저장 + 관리자 확인·상태·삭제 --- */
+  {
+    const db = baseDb();
+    const w = makeDom({ db });
+    w.eval(read('feedback.js'));
+    const wrapEl = w.document.createElement('div');
+    const navEl = w.document.createElement('div'); navEl.className = 'ch-nav';
+    wrapEl.appendChild(navEl); w.document.body.appendChild(wrapEl);
+    const t3 = { key: 'u_t3', name: '위하영', role: 'teacher', scope: 'class', tid: 'te3', dept: '초등부', perms: { elem: 'edit', student: 'edit' } };
+    w.CH.feedbackBar(wrapEl, t3);
+    const fbBtn = w.document.getElementById('chFbBtn');
+    ok('개선 건의: 버튼이 부서줄(.ch-nav)에 들어감', !!fbBtn && fbBtn.parentNode.parentNode === navEl && txt(fbBtn).indexOf('개선 건의') >= 0, fbBtn && txt(fbBtn));
+    fbBtn.click(); await tick(120);
+    const ov1 = w.document.getElementById('chFbOverlay');
+    ok('개선 건의: 누구나 쓰는 팝업(제목·내용·익명 체크)', !!ov1 && !!ov1.querySelector('#chFbTitle') && !!ov1.querySelector('#chFbBody') && !!ov1.querySelector('#chFbAnon'), null);
+    ok('개선 건의: 일반 교사에게는 받은 건의 탭이 없다', !!ov1 && !ov1.querySelector('#chFbTab-list'), null);
+    ov1.querySelector('#chFbTitle').value = '달란트 표 글씨가 작아요';
+    ov1.querySelector('#chFbBody').value = '휴대폰에서 달란트 표 글씨가 작아서 잘 안 보입니다.';
+    ov1.querySelector('#chFbAnon').checked = true;
+    btn(ov1, '보내기').click(); await tick(260);
+    const recs = Object.values(w.__db.church_feedback || {});
+    ok('개선 건의: 익명 저장(이름 익명 · 작성자 키 없음)', recs.length === 1 && recs[0].name === '익명' && recs[0].anon === true && !recs[0].by, recs);
+    ok('개선 건의: 보내면 팝업이 닫힌다', !w.document.getElementById('chFbOverlay'), null);
+    ok('개선 건의: 익명은 변경 이력(church_log)에도 이름을 남기지 않음', !w.__calls.some((c) => c.m === 'POST' && String(c.p).indexOf('church_log') === 0), w.__calls.filter((c) => c.m === 'POST').map((c) => c.p));
+    /* 실명으로 보내기 */
+    fbBtn.click(); await tick(120);
+    const ov2 = w.document.getElementById('chFbOverlay');
+    ov2.querySelector('#chFbTitle').value = '출석체크 반 순서';
+    ov2.querySelector('#chFbBody').value = '반 순서를 바꿀 수 있으면 좋겠습니다.';
+    btn(ov2, '보내기').click(); await tick(260);
+    const recs2 = Object.values(w.__db.church_feedback || {});
+    const real = recs2.find((r) => r.title === '출석체크 반 순서') || {};
+    ok('개선 건의: 익명을 풀면 로그인한 이름으로 저장', real.name === '위하영' && real.anon === false, real);
+    ok('개선 건의: 두 건이 모두 저장됨', recs2.length === 2, recs2.length);
+    ok('개선 건의: 변경 이력 라벨 church_feedback → 개선 건의', (() => { const L = w.CH.logLabel('church_feedback/f1'); return L && L.cat === '개선 건의'; })(), w.CH.logLabel('church_feedback/f1'));
+    /* 관리자: 받은 건의 보기 → 확인 → 완료 → 삭제 */
+    const w2 = makeDom({ db: clone(w.__db) });
+    w2.eval(read('feedback.js'));
+    const wrap2 = w2.document.createElement('div'); const nav2 = w2.document.createElement('div'); nav2.className = 'ch-nav';
+    wrap2.appendChild(nav2); w2.document.body.appendChild(wrap2);
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit' } };
+    w2.CH.feedbackBar(wrap2, owner);
+    w2.document.getElementById('chFbBtn').click(); await tick(120);
+    const ovA = w2.document.getElementById('chFbOverlay');
+    ok('개선 건의(관리자): 받은 건의 탭이 있다', !!ovA && !!ovA.querySelector('#chFbTab-list'), null);
+    ovA.querySelector('#chFbTab-list').click(); await tick(260);
+    const listTxt = txt(ovA);
+    ok('개선 건의(관리자): 받은 건의 2건 표시', listTxt.indexOf('받은 건의 2건') >= 0, listTxt.slice(0, 160));
+    ok('개선 건의(관리자): 익명 건의는 「익명」으로 보임', listTxt.indexOf('익명') >= 0 && listTxt.indexOf('위하영') >= 0, listTxt.slice(0, 200));
+    const itemOf = (title) => Array.from(ovA.querySelectorAll('.ch-fb-item')).find((i) => txt(i.querySelector('.ch-fb-title')) === title);
+    const itAnon = itemOf('달란트 표 글씨가 작아요');
+    ok('개선 건의(관리자): 건의 내용이 보인다', !!itAnon && txt(itAnon).indexOf('휴대폰에서 달란트 표 글씨가 작아서') >= 0, itAnon && txt(itAnon));
+    const stBtn = (it, label) => Array.from(it.querySelectorAll('button')).find((b) => txt(b) === label);
+    stBtn(itAnon, '확인').click(); await tick(260);
+    const anonId = itAnon.getAttribute('data-fbid');
+    ok('개선 건의(관리자): 「확인」 상태 저장', (w2.__db.church_feedback[anonId] || {}).status === 'check', w2.__db.church_feedback[anonId]);
+    stBtn(itemOf('달란트 표 글씨가 작아요'), '완료').click(); await tick(260);
+    ok('개선 건의(관리자): 「완료」 상태 저장', (w2.__db.church_feedback[anonId] || {}).status === 'done', w2.__db.church_feedback[anonId]);
+    ok('개선 건의(관리자): 완료 뒤에도 익명 이름 그대로', txt(itemOf('달란트 표 글씨가 작아요')).indexOf('익명') >= 0, txt(itemOf('달란트 표 글씨가 작아요')));
+    stBtn(itemOf('출석체크 반 순서'), '삭제').click(); await tick(260);
+    ok('개선 건의(관리자): 「삭제」하면 목록·DB에서 지워짐', !Object.values(w2.__db.church_feedback || {}).some((r) => r.title === '출석체크 반 순서') && txt(ovA).indexOf('받은 건의 1건') >= 0, Object.keys(w2.__db.church_feedback || {}));
+    /* 메인(유초등부 메뉴) 화면: 📢 전체공지 바로 옆 */
+    const w3 = makeDom({ db: baseDb() });
+    w3.sessionStorage.setItem('church_user', JSON.stringify({ key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' }));
+    w3.sessionStorage.setItem('church_hub_tab', 'portal');
+    ['notice.js', 'feedback.js', 'hub.js'].forEach((f) => w3.eval(read(f)));
+    await tick(200);
+    const nav3 = w3.document.querySelector('.ch-nav');
+    const nk = nav3 ? Array.from(nav3.children).map((c) => txt(c)) : [];
+    const iNotice = nk.findIndex((x) => x.indexOf('전체공지') >= 0);
+    const iFb = nk.findIndex((x) => x.indexOf('개선 건의') >= 0);
+    ok('개선 건의: 메인 화면에서 📢 전체공지 바로 옆에 놓임', iNotice >= 0 && iFb === iNotice + 1, nk);
+    const iFbEl = nav3 ? w3.document.getElementById('chFbBtn') : null;
+    ok('개선 건의: 메인 화면 버튼이 부서줄 안에 있음', !!iFbEl && nav3.contains(iFbEl), !!iFbEl);
+  }
+
+  /* --- 15-4) 학생 명단: 학년 올리기 제거 · 관리자 삭제/전체 수정 · 추가 버튼 위치 --- */
+  {
+    const w = makeDom({ db: baseDb() });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    w.CH.studentsView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', scope: 'all', perms: { elem: 'edit', student: 'edit' } }, 'elem');
+    await tick(240);
+    btn(body, '학생 명단').click(); await tick(180);
+    ok('학생 명단: 「학년 올리기」 버튼이 없다', !btn(body, '학년 올리기') && read('students.js').indexOf('학년 올리기') < 0, null);
+    const addB = body.querySelector('#chStuAdd');
+    ok('학생 명단(관리자): 「+ 학생 추가」가 「전체 반」 줄 옆에 있음', !!addB && !!addB.parentNode && addB.parentNode.className === 'ch-drow-add' && !!addB.parentNode.querySelector('.ch-stu-pick'), addB && addB.parentNode.className);
+    ok('학생 명단(관리자): 반 머리글마다 붙던 추가 버튼은 없음', !Array.from(body.querySelectorAll('div')).some((d) => (d.getAttribute('style') || '').indexOf('--d-head') >= 0 && txt(d).indexOf('+ 학생 추가') >= 0), null);
+    ok('학생 명단(관리자): 일괄 등록은 그대로', !!btn(body, '엑셀 일괄 등록'), null);
+    const cardOwner = Array.from(body.querySelectorAll('.ch-stu-card')).find((c) => txt(c).indexOf('이예승') >= 0);
+    const oBtns = cardOwner ? Array.from(cardOwner.querySelectorAll('.ch-stu-acts button')).map((b) => b.title || txt(b)) : [];
+    ok('학생 명단(관리자): 전 학생 수정·삭제·장기결석 가능', oBtns.indexOf('수정') >= 0 && oBtns.indexOf('삭제') >= 0 && oBtns.some((x) => x.indexOf('장기결석') >= 0), oBtns);
+    const otherCard = Array.from(body.querySelectorAll('.ch-stu-card')).find((c) => txt(c).indexOf('김은후') >= 0);
+    ok('학생 명단(관리자): 다른 반 학생도 수정 가능', !!otherCard && Array.from(otherCard.querySelectorAll('.ch-stu-acts button')).some((b) => b.title === '수정'), otherCard ? Array.from(otherCard.querySelectorAll('.ch-stu-acts button')).map((b) => b.title) : null);
+    /* + 학생 추가 → 팝업이 뜨고 지금 고른 반이 기본 */
+    addB.click(); await tick(140);
+    const ov = w.document.body.lastChild;
+    ok('학생 추가: 팝업이 뜨고 반 고르기(관리자는 전체)', !!ov && txt(ov).indexOf('학생 추가') >= 0 && ov.querySelectorAll('select option').length === 3, ov ? txt(ov).slice(0, 40) : null);
+    btn(ov, '취소').click(); await tick(80);
   }
 
   const pass = results.filter((r) => r.pass).length;
