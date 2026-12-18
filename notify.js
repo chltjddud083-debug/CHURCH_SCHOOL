@@ -39,8 +39,12 @@
     if (u.dept === '초등부') return ['elem'];
     return ['kinder', 'elem']; /* 유초등부·중고등부·미지정: 양쪽 모두 확인 */
   }
-  function readId(monday, div, role) {
-    return 'staff_' + monday + '_' + div + '_' + encodeURIComponent(norm(role)).replace(/%/g, '_');
+  /* 월요일에 한 번, 수요일에 한 번 더 알린다. 월·화는 'mon', 수~일은 'wed' 기록을 쓴다. */
+  function checkpoint(today) {
+    return ((today.getDay() + 6) % 7) >= 2 ? 'wed' : 'mon';
+  }
+  function readId(monday, div, role, cp) {
+    return 'staff_' + monday + '_' + cp + '_' + div + '_' + encodeURIComponent(norm(role)).replace(/%/g, '_');
   }
 
   /* ---------- 팝업 ---------- */
@@ -132,7 +136,7 @@
           /* 교사 레코드가 연결돼 있으면 그 교사의 부서와 맞는 담당만 본인 것으로 본다(동명이인 방지).
              부서를 특정할 수 없는 사용자는 양쪽을 모두 확인하므로, 교사 부서가 있으면 그쪽으로 좁힌다. */
           if (myTeacher && myTeacher.dept && myTeacher.dept !== div) return;
-          var id = readId(monday, div, s.role);
+          var id = readId(monday, div, s.role, checkpoint(new Date()));
           if (reads[id] && reads[id].read) return;
           items.push({ id: id, monday: monday, date: sunday, div: div, dept: DIVS[div], role: s.role, name: s.name });
         });
