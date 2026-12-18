@@ -176,21 +176,26 @@
   function renderList(bw, u, rerender) {
     var box = el('div', '', '불러오는 중...', 'ch-fb-list');
     bw.appendChild(box);
-    req(FB, 'GET').then(function (data) {
-      var rows = [];
-      Object.keys(data || {}).forEach(function (k) {
-        var r = data[k];
-        if (!r || typeof r !== 'object') return;
-        r = Object.assign({}, r, { id: r.id || k });
-        if (!r.at && !r.title) return;
-        rows.push(r);
+    function loadList() {
+      /* 받아 둔 값이 있으면 먼저 그리고, 서버 응답이 오면 달라졌을 때만 다시 그린다 */
+      C.loadPaths([FB], function (vals) {
+        if (!C.alive(box)) return;
+        var rows = [];
+        Object.keys(vals[0] || {}).forEach(function (k) {
+          var r = vals[0][k];
+          if (!r || typeof r !== 'object') return;
+          r = Object.assign({}, r, { id: r.id || k });
+          if (!r.at && !r.title) return;
+          rows.push(r);
+        });
+        rows.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+        paint(rows);
+      }, function (e) {
+        if (!C.alive(box)) return;
+        if (C.cacheGet(FB) === undefined) C.retryBox(box, e, loadList);
       });
-      rows.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
-      paint(rows);
-    }).catch(function (e) {
-      box.textContent = '';
-      box.appendChild(el('div', '', '건의를 불러오지 못했습니다: ' + e.message, 'ch-notice-msg'));
-    });
+    }
+    loadList();
 
     function paint(rows) {
       box.textContent = '';

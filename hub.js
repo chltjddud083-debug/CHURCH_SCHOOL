@@ -29,6 +29,9 @@
     }
     root.innerHTML = '';
     var wrap = el('div', '', undefined, 'ch-wrap');
+    /* 화면 조각을 만들기 전에 먼저 문서에 붙인다 — 캐시로 곧바로 그릴 때(0.1초 선표시)에도
+       화면이 아직 붙기 전이라 그리기를 건너뛰는(C.alive) 일이 없도록. */
+    root.appendChild(wrap);
 
     var top = el('div', '', undefined, 'ch-top');
     top.appendChild(el('h1', '', '광양교회 교회학교'));
@@ -125,11 +128,11 @@
       });
       wrap.appendChild(seg);
       var mc = el('div', 'margin-top:10px;', undefined, 'ch-card');
+      wrap.appendChild(mc);
       if (atab === 'cls' && C.classesView) C.classesView(mc, u);
       else if (atab === 'mst' && C.mastersAdminView) C.mastersAdminView(mc, u);
       else if (atab === 'bak' && C.backupSection) C.backupSection(mc);
       else C.membersView(mc, u);
-      wrap.appendChild(mc);
     } else {
       var cur = null;
       TABS.forEach(function (t) { if (t[0] === tab) cur = t; });
@@ -174,6 +177,7 @@
       wrap.appendChild(bar);
     } else if (tab !== 'home' && tab !== 'members') {
       var body = el('div', '', undefined, 'ch-card');
+      wrap.appendChild(body);
       if (tab === 'acct') {
         body.appendChild(el('div', '', u ? '🔒 교회학교 회계 접근 권한이 없습니다. 관리자에게 권한을 요청하세요.' : '🔒 교회학교 회계는 권한이 있는 회원만 이용할 수 있습니다. 로그인하세요.', 'ch-h2'));
         if (!u) {
@@ -190,13 +194,34 @@
       } else {
         C.moduleView(body, tab, u);
       }
-      wrap.appendChild(body);
     }
-    root.appendChild(wrap);
     /* 유초등부 화면에 들어오면 아직 확인하지 않은 전체공지를 팝업으로 보여준다 */
     if (u && tab !== 'home' && tab !== 'members' && C.noticeCheck) C.noticeCheck(u);
   }
   C.hubView = hubView;
+
+  /* 로그인 뒤 메인 화면(부서 선택·유초등부 메뉴)이 열리면 사용자가 탭을 누르기 전에 주요 데이터를
+     조용히 미리 받아 캐시에 채워 둔다. 화면 전환과 충돌하지 않게 잠시 뒤 작은 묶음으로 나눠 받는다. */
+  var prefetched = false;
+  function prefetchMain(u) {
+    if (prefetched || !u || !C.loadPaths) return;
+    var tab = sessionStorage.getItem(C.HUB_TAB_KEY) || 'home';
+    if (tab !== 'home' && tab !== 'portal') return;
+    prefetched = true;
+    var paths = ['church_teachers', 'church_classes', 'church_curriculum', 'church_sharefmt', 'church_teacher_att', 'church_teacher_absn', 'church_teacher_off', 'church_events', 'church_evatt', 'church_manual', 'church_manual_cats'];
+    ['elem', 'kinder'].forEach(function (d) {
+      paths.push('church_week_' + d, 'church_stu_' + d, 'church_att_' + d, 'church_tal_' + d, 'church_talset_' + d, 'church_absn_' + d, 'church_off_' + d, 'church_talper_' + d, 'church_taluse_' + d);
+    });
+    /* 이미 캐시에 있는 경로는 건너뛴다 (탭을 먼저 눌러 받아 둔 값은 다시 받지 않음) */
+    var queue = paths.filter(function (p) { try { return C.cacheGet(p) === undefined; } catch (e) { return true; } });
+    function next() {
+      if (!queue.length) return;
+      var chunk = queue.splice(0, 4);
+      C.loadPaths(chunk, function () {}, function () {});
+      setTimeout(next, 150);
+    }
+    setTimeout(next, 350);
+  }
 
   hubView();
   if ((C.secure || sessionStorage.getItem('church_want_login')) && !getUser()) C.authView('login');
@@ -207,6 +232,7 @@
   }
   var u0 = getUser();
   if (!u0) return;
+  prefetchMain(u0);
   C.api('/' + u0.key, 'GET').then(function (rec) {
     if (!rec) { window.logoutUser(); return; }
     var before = JSON.stringify([u0.role, u0.perms, u0.dept]);

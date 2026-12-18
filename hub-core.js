@@ -34,30 +34,134 @@
       return r.json();
     });
   };
-  /* ================= 탭 메모리 캐시 =================
+  /* ================= 탭 캐시 (메모리 + localStorage) =================
      탭을 오갈 때 같은 경로를 다시 받지 않고, 받아 둔 값으로 먼저 화면을 그린 뒤 백그라운드에서 최신값을 확인한다.
-     · 메모리에만 두므로 새로고침(F5)하면 사라지고 항상 서버에서 새로 받는다.
+     · 메모리(MEM)와 기기 저장소(localStorage, ch_cache_<회원key>_<경로>)에 함께 둔다.
+       새로고침(F5)하거나 앱을 다시 열어도 마지막으로 받아 둔 값이 있으면 곧바로(0.1초 안에) 먼저 그린다.
+     · 회원 key 별로 네임스페이스를 나눠 다른 계정의 데이터가 섞이지 않게 한다. 로그아웃하면 캐시를 모두 비운다.
+     · 기기 저장소가 꽉 찼거나(QuotaExceededError) 저장된 값이 깨졌으면 조용히 넘어가고 서버에서 다시 받는다.
      · 화면은 받아 둔 값을 그대로 들고 고치므로(예: 출석 체크 후 저장) 저장이 끝난 값이 캐시에도 그대로 남는다.
      · 저장이 실패하면 화면이 load() 로 서버 값을 다시 받아 캐시도 서버 값으로 되돌아간다. */
-  var MEM = {};
-  C.cacheGet = function (p) { return Object.prototype.hasOwnProperty.call(MEM, p) ? MEM[p] : undefined; };
-  C.cacheSet = function (p, v) { MEM[p] = v; return v; };
-  C.cacheDrop = function (p) { delete MEM[p]; };
-  C.cacheClear = function () { MEM = {}; };
+  var MEM = {}, MEM_NS = null, CH_PREFIX = 'ch_cache_';
+  function store() { try { return window.localStorage || null; } catch (e) { return null; } }
+  function cacheNs() {
+    try { var u = C.getUser ? C.getUser() : null; if (u && u.key) return String(u.key); } catch (e) {}
+    return 'guest';
+  }
+  function syncNs() {
+    var n = cacheNs();
+    if (n !== MEM_NS) { MEM = {}; MEM_NS = n; }
+    return n;
+  }
+  function lsKey(ns, p) { return CH_PREFIX + ns + '_' + encodeURIComponent(p); }
+  function lsPurge(filter) {
+    var s = store(); if (!s) return;
+    try {
+      var dead = [];
+      for (var i = 0; i < s.length; i++) { var k = s.key(i); if (k && k.indexOf(CH_PREFIX) === 0 && filter(k)) dead.push(k); }
+      dead.forEach(function (k) { try { s.removeItem(k); } catch (e) {} });
+    } catch (e) {}
+  }
+  C.cacheGet = function (p) {
+    var ns = syncNs();
+    if (Object.prototype.hasOwnProperty.call(MEM, p)) return MEM[p];
+    var s = store(); if (!s) return undefined;
+    var key = lsKey(ns, p), raw = null;
+    try { raw = s.getItem(key); } catch (e) { return undefined; }
+    if (raw == null) return undefined;
+    try { var v = JSON.parse(raw); MEM[p] = v; return v; }
+    catch (e) { try { s.removeItem(key); } catch (e2) {} return undefined; }
+  };
+  C.cacheSet = function (p, v) {
+    var ns = syncNs();
+    if (v === undefined) { C.cacheDrop(p); return v; }
+    MEM[p] = v;
+    var s = store(); if (!s) return v;
+    var key = lsKey(ns, p), raw;
+    try { raw = JSON.stringify(v); } catch (e) { return v; }
+    try { s.setItem(key, raw); }
+    catch (e) {
+      /* 기기 저장소가 꽉 찼을 때: 이 회원의 캐시를 비우고 지금 값만 다시 저장해 본다 (실패해도 메모리 캐시는 유지) */
+      try {
+        lsPurge(function (k) { return k.indexOf(CH_PREFIX + ns + '_') === 0; });
+        s.setItem(key, raw);
+      } catch (e2) {}
+    }
+    return v;
+  };
+  C.cacheDrop = function (p) {
+    var ns = syncNs();
+    delete MEM[p];
+    var s = store(); if (!s) return;
+    try { s.removeItem(lsKey(ns, p)); } catch (e) {}
+  };
+  /* 캐시를 모두 비운다 (로그아웃·계정 전환 시). 다른 회원 네임스페이스에 남은 값까지 지운다 */
+  C.cacheClear = function () {
+    MEM = {}; MEM_NS = null;
+    lsPurge(function () { return true; });
+  };
   C.cacheKeys = function () { return Object.keys(MEM); };
+  /* 응답이 오지 않을 때 무한정 「불러오는 중...」에 갇히지 않도록 8초 타임아웃을 건다 */
+  C.TIMEOUT_MS = 8000;
+  C.fetchTimeout = function (url, opt, ms) {
+    ms = ms || C.TIMEOUT_MS || 8000;
+    opt = opt || {};
+    var ctrl = null;
+    try { if (typeof AbortController !== 'undefined') ctrl = new AbortController(); } catch (e) {}
+    var o = {};
+    Object.keys(opt).forEach(function (k) { o[k] = opt[k]; });
+    if (ctrl) o.signal = ctrl.signal;
+    var timer = null;
+    var timeout = new Promise(function (_, reject) {
+      timer = setTimeout(function () {
+        var err = new Error('응답 시간 초과 (' + (ms >= 1000 ? Math.round(ms / 1000) + '초' : ms + 'ms') + ')');
+        err.code = 'TIMEOUT';
+        try { if (ctrl) ctrl.abort(); } catch (e) {}
+        reject(err);
+      }, ms);
+    });
+    return Promise.race([fetch(url, o), timeout]).then(function (r) { clearTimeout(timer); return r; }, function (e) { clearTimeout(timer); throw e; });
+  };
+  /* 불러오기 실패 안내 + 「🔄 다시 시도」 버튼 */
+  C.retryBox = function (node, err, retryFn) {
+    if (!node) return;
+    node.textContent = '';
+    var box = C.el('div', 'padding:16px 10px;text-align:center;color:#b91c1c;font-weight:700;line-height:1.5;', undefined, 'ch-load-err');
+    box.appendChild(C.el('div', 'margin-bottom:10px;word-break:keep-all;', '불러오기 실패: ' + (err && err.message ? err.message : String(err == null ? '' : err)), 'ch-load-err-msg'));
+    var b = C.el('button', 'min-height:42px;padding:9px 18px;font-size:15px;', '🔄 다시 시도', 'ch-btn primary ch-retry-btn');
+    b.type = 'button';
+    b.onclick = function () {
+      if (b.disabled) return;
+      b.disabled = true; b.textContent = '불러오는 중...';
+      try { if (retryFn) retryFn(); } catch (e) { C.retryBox(node, e, retryFn); }
+    };
+    box.appendChild(b);
+    node.appendChild(box);
+    return box;
+  };
   /* 여러 경로를 한 번에 읽는다.
-     캐시가 모두 있으면 onData(vals, true) 로 곧바로 한 번, 서버 응답이 오면 값이 달라졌을 때만 onData(vals, false) 로 한 번 더. */
+     캐시가 모두 있으면 onData(vals, true) 로 곧바로 한 번, 서버 응답이 오면 값이 달라졌을 때만 onData(vals, false) 로 한 번 더.
+     각 요청에 타임아웃을 걸고, onData(렌더링)가 던진 오류도 onError 로 넘겨 화면이 멈추지 않게 한다. */
   C.loadPaths = function (paths, onData, onError, soft) {
     var got = [], allHit = paths.length > 0, i, softMap = {};
     (soft || []).forEach(function (p) { softMap[p] = 1; });
+    function fail(e) { try { if (onError) onError(e); } catch (e2) {} }
     for (i = 0; i < paths.length; i++) {
       var v = C.cacheGet(paths[i]);
       if (v === undefined) { allHit = false; break; }
       got.push(v);
     }
-    if (allHit) { try { onData(got, true); } catch (e) {} }
+    if (allHit) {
+      try { onData(got, true); }
+      catch (e) {
+        /* 캐시 값이 깨져 그리지 못했으면 그 캐시를 버리고 서버 값으로 다시 그린다 */
+        allHit = false;
+        paths.forEach(function (p) { C.cacheDrop(p); });
+        fail(e);
+      }
+    }
     return Promise.all(paths.map(function (p) {
-      return fetch(C.FB + '/' + p + '.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      return C.fetchTimeout(C.FB + '/' + p + '.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) {
         if (!r.ok) throw new Error('서버 오류 (' + r.status + ')');
         return r.json();
       }).catch(function (e) { if (softMap[p]) return null; throw e; });
@@ -65,9 +169,12 @@
       var out = vals.map(function (x) { return x == null ? null : x; });
       var changed = !allHit || JSON.stringify(out) !== JSON.stringify(got);
       out.forEach(function (x, k) { C.cacheSet(paths[k], x); });
-      if (changed) onData(out, false);
+      if (changed) {
+        try { onData(out, false); }
+        catch (e) { fail(e); }
+      }
       return out;
-    }).catch(function (e) { if (onError) onError(e); });
+    }).catch(function (e) { fail(e); });
   };
   /* 화면이 아직 문서에 붙어 있는지 — 떨어져 나간 예전 탭·부서의 늦은 응답이 새 화면을 덮지 않게 한다 */
   C.alive = function (node) { return !!node && node.isConnected !== false; };
@@ -109,6 +216,8 @@
     return e;
   };
   C.setSession = function (key, rec, keep) {
+    var prevS = null; try { prevS = C.getUser(); } catch (e) {}
+    if (prevS && prevS.key && prevS.key !== key && C.cacheClear) C.cacheClear();   /* 계정이 바뀌면 이전 계정 캐시를 비운다 */
     var obj = { key: key, name: rec.name, role: rec.role || 'teacher', perms: rec.perms || {}, permAdmin: rec.permAdmin === true, dept: rec.dept || '', talentGrades: rec.talentGrades || [], tid: rec.tid || '', scope: rec.scope || '', myFirst: rec.myFirst === true };
     sessionStorage.setItem('church_user', JSON.stringify(obj));
     try {
@@ -505,9 +614,20 @@
   /* 저장(PUT·PATCH·DELETE)이 끝나면 그 경로의 메모리 캐시를 버린다 — 저장 직후 옛 값으로 덮어쓰지 않게.
      (화면은 저장한 값을 이미 들고 그리므로 사용자는 그대로 보고, 다음에 탭을 다시 열 때 서버 값을 새로 받는다) */
   function cacheDropPath(p) {
-    Object.keys(MEM).forEach(function (k) {
-      if (p === k || p.indexOf(k + '/') === 0 || k.indexOf(p + '/') === 0) delete MEM[k];
-    });
+    var ns = syncNs();
+    function match(k) { return p === k || p.indexOf(k + '/') === 0 || k.indexOf(p + '/') === 0; }
+    Object.keys(MEM).forEach(function (k) { if (match(k)) delete MEM[k]; });
+    var s = store(); if (!s) return;
+    var pr = CH_PREFIX + ns + '_', dead = [];
+    try {
+      for (var i = 0; i < s.length; i++) {
+        var key = s.key(i);
+        if (!key || key.indexOf(pr) !== 0) continue;
+        var k; try { k = decodeURIComponent(key.slice(pr.length)); } catch (e) { k = key.slice(pr.length); }
+        if (match(k)) dead.push(key);
+      }
+      dead.forEach(function (k) { try { s.removeItem(k); } catch (e) {} });
+    } catch (e) {}
   }
   C.cacheDropPath = cacheDropPath;
   /* 변경 이력: church_* 데이터에 쓰는 모든 요청을 church_log에 기록한다 (값 전체는 저장하지 않음) */

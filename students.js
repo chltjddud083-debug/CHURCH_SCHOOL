@@ -153,7 +153,7 @@
         loadMe().then(function (ch) { if (ch === 'me' && C.alive(main)) { refreshScope(); draw(); } });
       }, function (e) {
         if (!C.alive(main)) return;
-        if (C.cacheGet(SP) === undefined) main.textContent = '불러오기 실패: ' + e.message;
+        if (C.cacheGet(SP) === undefined) C.retryBox(main, e, function () { main.textContent = '불러오는 중...'; load(); });
       }, [TP, TS, RP, OP, PP, UP, 'church_teachers', 'church_classes']);
     }
     /* 내 반 먼저 보기: 켜져 있고 이 부서에 내가 맡은 반이 있으면 그 반을 기본 필터로 고른다 (한 번만).
