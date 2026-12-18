@@ -21,13 +21,40 @@
       else if (localStorage.getItem(LK)) localStorage.setItem(LK, s);
     } catch (e) {}
   }
-  A.clear = function () { sessionStorage.removeItem(SK); try { localStorage.removeItem(LK); } catch (e) {} };
+  /* 로그아웃·계정 초기화 때 기기에 남은 데이터 캐시(ch_cache_*)도 함께 비운다 */
+  function purgeCache() {
+    try { if (window.CH && window.CH.cacheClear) { window.CH.cacheClear(); return; } } catch (e) {}
+    try {
+      var s = window.localStorage, dead = [];
+      for (var i = 0; i < s.length; i++) { var k = s.key(i); if (k && k.indexOf('ch_cache_') === 0) dead.push(k); }
+      dead.forEach(function (k) { s.removeItem(k); });
+    } catch (e) {}
+  }
+  A.clear = function () { sessionStorage.removeItem(SK); try { localStorage.removeItem(LK); } catch (e) {} purgeCache(); };
   A.save = function (t, keep) { wr(t, keep); };
   A.me = rd;
   // 토큰이 없으면 이전 방식으로 저장된 로그인 정보도 무효로 한다
-  if (!rd()) { try { sessionStorage.removeItem('church_user'); localStorage.removeItem('church_user_keep'); } catch (e) {} }
+  if (!rd()) { try { sessionStorage.removeItem('church_user'); localStorage.removeItem('church_user_keep'); } catch (e) {} purgeCache(); }
 
   var raw = window.fetch.bind(window), refreshing = null;
+  A.TIMEOUT_MS = 8000;   /* 토큰 갱신 응답을 기다리는 최대 시간 (무한 대기 방지) */
+  function timedRaw(url, opt, ms) {
+    ms = ms || A.TIMEOUT_MS || 8000;
+    var ctrl = null;
+    try { if (typeof AbortController !== 'undefined') ctrl = new AbortController(); } catch (e) {}
+    var o = {}; if (opt) Object.keys(opt).forEach(function (k) { o[k] = opt[k]; });
+    if (ctrl) o.signal = ctrl.signal;
+    var timer = null;
+    var timeout = new Promise(function (_, reject) {
+      timer = setTimeout(function () {
+        var err = new Error('토큰 갱신 시간 초과 (' + (ms >= 1000 ? Math.round(ms / 1000) + '초' : ms + 'ms') + ')');
+        err.code = 'TIMEOUT';
+        try { if (ctrl) ctrl.abort(); } catch (e) {}
+        reject(err);
+      }, ms);
+    });
+    return Promise.race([raw(url, o), timeout]).then(function (r) { clearTimeout(timer); return r; }, function (e) { clearTimeout(timer); throw e; });
+  }
   function dead() {
     A.clear();
     try { localStorage.removeItem('church_user_keep'); sessionStorage.removeItem('church_user'); } catch (e) {}
@@ -38,7 +65,7 @@
     if (!t) return Promise.resolve(null);
     if (t.exp - Date.now() > (margin || 60000)) return Promise.resolve(t.id);
     if (refreshing) return refreshing;
-    refreshing = raw('https://securetoken.googleapis.com/v1/token?key=' + KEY, {
+    refreshing = timedRaw('https://securetoken.googleapis.com/v1/token?key=' + KEY, {
       method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(t.rt)
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (x) {

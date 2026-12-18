@@ -200,15 +200,24 @@
     function paintList() {
       listBox.textContent = '';
       var shown = visibleItems();
-      if (loaded && !items.length) {
+      if (loadErr) {
+        noteBox.style.display = '';
+        var rbox = C.retryBox(noteBox, new Error('기준을 불러오지 못했습니다: ' + loadErr), function () {
+          loadErr = ''; loaded = false;
+          noteBox.textContent = ''; noteBox.style.display = 'none';
+          listBox.textContent = '';
+          listBox.appendChild(el('div', '', '불러오는 중...', 'ch-manual-loading'));
+          load();
+        });
+        if (rbox && !admin) rbox.appendChild(el('div', 'font-size:12.5px;color:#475569;font-weight:500;margin-top:6px;', '(기본 예시를 보여 줍니다)'));
+      } else if (loaded && !items.length) {
         noteBox.style.display = '';
         noteBox.textContent = '아직 등록된 운영 기준이 없어 기본 예시를 보여 주고 있어요. ' + (admin ? '관리자·부관리자·수정 권한이 있는 교사는 「기본 예시 채우기」로 저장하거나, 각 항목을 바로 수정해 다듬을 수 있습니다.' : '관리자가 기준을 등록하면 여기에 표시됩니다.');
       } else {
-        noteBox.style.display = loadErr ? '' : 'none';
-        noteBox.textContent = loadErr ? ('기준을 불러오지 못했습니다: ' + loadErr + (admin ? '' : ' (기본 예시를 보여 줍니다)')) : '';
-        if (!noteBox.textContent) noteBox.style.display = 'none';
+        noteBox.style.display = 'none';
+        noteBox.textContent = '';
       }
-      if (admin && loaded && !items.length) {
+      if (admin && loaded && !items.length && !loadErr) {
         var seed = el('button', '', '📋 기본 예시 채우기', 'ch-btn ch-manual-seed');
         seed.type = 'button'; seed.id = 'chManualSeed';
         seed.onclick = seedDefaults;
@@ -471,7 +480,8 @@
         paintCats(); paintCatAdmin(); paintList();
       }, function (e) {
         if (!C.alive(listBox)) return;
-        loaded = true; loadErr = e.message; items = [];
+        loaded = true; loadErr = e.message;
+        if (C.cacheGet(PATH) === undefined) items = [];   /* 캐시도 없을 때만 기본 예시로 */
         paintCats(); paintCatAdmin(); paintList();
       }, [CATS_PATH]);
     }

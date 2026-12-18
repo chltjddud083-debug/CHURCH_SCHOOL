@@ -166,7 +166,7 @@
         render();
       }, function (e) {
         if (!C.alive(list)) return;
-        if (C.cacheGet(P) === undefined) list.textContent = '불러오기 실패: ' + e.message;
+        if (C.cacheGet(P) === undefined) C.retryBox(list, e, function () { list.textContent = '불러오는 중...'; load(); });
       }, ['church_evatt']);
     }
 

@@ -284,11 +284,15 @@
       return Promise.resolve([]);
     }
     function load() {
-      Promise.all([api('', 'GET'), req('church_classes', 'GET').catch(function () { return null; }), req('church_teachers', 'GET').catch(function () { return null; })])
-        .then(function (r) {
-          all = r[0] || {}; classes = CLS.norm(r[1]); teachers = C.normTeachers(r[2]);
-          draw();
-        }).catch(function (e) { listBox.textContent = '불러오기 실패: ' + e.message; });
+      /* 받아 둔 값이 있으면 먼저 그리고, 서버 응답이 오면 달라졌을 때만 다시 그린다 */
+      C.loadPaths(['church_users', 'church_classes', 'church_teachers'], function (vals) {
+        if (!C.alive(listBox)) return;
+        all = vals[0] || {}; classes = CLS.norm(vals[1]); teachers = C.normTeachers(vals[2]);
+        draw();
+      }, function (e) {
+        if (!C.alive(listBox)) return;
+        if (C.cacheGet('church_users') === undefined) C.retryBox(listBox, e, function () { listBox.textContent = '불러오는 중...'; load(); });
+      }, ['church_classes', 'church_teachers']);
     }
 
     function chip(label, on, disabled, onclick, title) {
@@ -540,12 +544,15 @@
     var panel = el('div');
 
     function load() {
-      Promise.all([req('church_classes', 'GET'), req('church_teachers', 'GET'), req('church_stu_kinder', 'GET'), req('church_stu_elem', 'GET'), api('', 'GET')])
-        .then(function (r) {
-          classes = CLS.norm(r[0]); teachers = C.normTeachers(r[1]);
-          stu.kinder = r[2] || {}; stu.elem = r[3] || {};
-          draw();
-        }).catch(function (e) { main.textContent = '불러오기 실패: ' + e.message; });
+      C.loadPaths(['church_classes', 'church_teachers', 'church_stu_kinder', 'church_stu_elem', 'church_users'], function (vals) {
+        if (!C.alive(main)) return;
+        classes = CLS.norm(vals[0]); teachers = C.normTeachers(vals[1]);
+        stu.kinder = vals[2] || {}; stu.elem = vals[3] || {};
+        draw();
+      }, function (e) {
+        if (!C.alive(main)) return;
+        if (C.cacheGet('church_classes') === undefined) C.retryBox(main, e, function () { main.textContent = '불러오는 중...'; load(); });
+      });
     }
 
     function studentsIn(div, cid) {

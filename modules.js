@@ -61,8 +61,15 @@
     body.appendChild(list);
 
     function load() {
-      req(url(def), 'GET').then(function (d) { data = d || {}; render(); })
-        .catch(function (e) { list.textContent = '불러오기 실패: ' + e.message; });
+      /* 받아 둔 값이 있으면 먼저 그리고, 서버 응답이 오면 달라졌을 때만 다시 그린다 */
+      C.loadPaths([def.path], function (vals) {
+        if (!C.alive(list)) return;
+        data = vals[0] || {};
+        render();
+      }, function (e) {
+        if (!C.alive(list)) return;
+        if (C.cacheGet(def.path) === undefined) C.retryBox(list, e, function () { list.textContent = '불러오는 중...'; load(); });
+      });
     }
 
     function render() {

@@ -2613,8 +2613,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1218-84 (2) 보통 파일 하나에 400~800 을 걸던 규칙은 없어졌다', !/font-weight: 400 800/.test(css), null);
       ok('1218-84 (3) 암송 본문·수정 입력칸은 font-weight: 700', /\.ch-wk-verses \.ch-wk-v,\s*\n\.ch-wk-verses textarea,\s*\n\.ch-wk-verses input \{\s*font-weight: 700;/.test(css), null);
       ok('1218-84 (4) 「미정」 자리표시는 400 으로 가볍게', /\.ch-wk-verses \.ch-wk-v\.empty/.test(css) && /\.ch-wk-verses \.ch-wk-v\.empty,[\s\S]{0,80}font-weight: 400/.test(css), null);
-      ok('1218-84 (5) index.html 이 Bold 파일을 미리 받고 캐시 버전은 1218-84', /<link rel="preload" href="assets\/fonts\/NanumSquareRoundB\.woff" as="font"/.test(html) && /1218-83/.test(html) === false && /\?v=1218-84/.test(html), null);
-      ok('1218-84 (6) sw.js 가 굵은 폰트 3개를 모두 캐시하고 버전 1218-84', /"assets\/fonts\/NanumSquareRound\.woff",\s*"assets\/fonts\/NanumSquareRoundB\.woff",\s*"assets\/fonts\/NanumSquareRoundEB\.woff"/.test(sw) && /var VERSION = \"1218-84\"/.test(sw), null);
+      ok('1218-84 (5) index.html 이 Bold 파일을 미리 받고 캐시 버전은 1218-85', /<link rel="preload" href="assets\/fonts\/NanumSquareRoundB\.woff" as="font"/.test(html) && /\?v=1218-84/.test(html) === false && /\?v=1218-85/.test(html), null);
+      ok('1218-84 (6) sw.js 가 굵은 폰트 3개를 모두 캐시하고 버전 1218-85', /"assets\/fonts\/NanumSquareRound\.woff",\s*"assets\/fonts\/NanumSquareRoundB\.woff",\s*"assets\/fonts\/NanumSquareRoundEB\.woff"/.test(sw) && /var VERSION = \"1218-85\"/.test(sw), null);
       ok('1218-84 (7) 폰트 파일이 저장소에 실제로 있다', ['NanumSquareRound.woff', 'NanumSquareRoundB.woff', 'NanumSquareRoundEB.woff'].every((f) => { try { return fs.existsSync(path.join(ROOT, 'assets/fonts', f)) && fs.statSync(path.join(ROOT, 'assets/fonts', f)).size > 100000; } catch (e) { return false; } }), null);
       const w = makeDom({ db: db0() });
       w.eval(read('grid.js')); w.eval(read('weekly.js'));
@@ -2675,7 +2675,188 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       w.CH.studentsView(body3, owner, 'elem'); await tick(220);
       const cachedAtt = w.CH.cacheGet('church_att_elem');
       ok('1218-83 (14) 다시 열면 서버 값으로 캐시를 새로 채운다(저장값 유지)', !!cachedAtt && Object.keys(cachedAtt).length > 0, cachedAtt && Object.keys(cachedAtt));
-      ok('1218-83 (14) 캐시는 새로고침하면 사라진다(메모리에만)', typeof w.CH.cacheClear === 'function' && (function () { w.CH.cacheClear(); return w.CH.cacheKeys().length === 0; })(), null);
+      ok('1218-83 (14) 캐시를 비우면(cacheClear) 메모리에서도 사라진다(기기 저장소까지 함께 비움)', typeof w.CH.cacheClear === 'function' && (function () { w.CH.cacheClear(); return w.CH.cacheKeys().length === 0; })(), null);
+    }
+
+    /* 15) 1218-85: 기기 영구 캐시(localStorage) · 8초 타임아웃 · 다시 시도 · 로그아웃 정리 · 프리페치 */
+    {
+      const PAGE_MODS = ['autocomplete.js', 'weekly.js', 'events.js', 'students.js', 'teachers.js', 'manual.js', 'feedback.js', 'modules.js'];
+      const lsCacheKeys = (w) => { const a = []; try { for (let i = 0; i < w.localStorage.length; i++) { const k = w.localStorage.key(i); if (k && k.indexOf('ch_cache_') === 0) a.push(k); } } catch (e) {} return a; };
+
+      /* 15-1) localStorage 에 회원 key 별로 저장 → 새 창(새로고침)에서 서버 응답 없이도 곧바로 그린다 */
+      const w1 = makeDom({ db: db0() });
+      w1.sessionStorage.setItem('church_user', JSON.stringify(owner));
+      PAGE_MODS.forEach((f) => w1.eval(read(f)));
+      const body1 = w1.document.createElement('div'); w1.document.body.appendChild(body1);
+      w1.CH.studentsView(body1, owner, 'elem'); await tick(220);
+      const keys1 = lsCacheKeys(w1);
+      ok('1218-85 (1) 받아 둔 값을 기기 저장소(ch_cache_<회원key>_<경로>)에 함께 저장한다',
+        keys1.indexOf('ch_cache_u_owner_church_stu_elem') >= 0 && keys1.indexOf('ch_cache_u_owner_church_teachers') >= 0 && keys1.indexOf('ch_cache_u_owner_church_classes') >= 0, keys1.slice(0, 8));
+      const snapshot = {};
+      keys1.forEach((k) => { snapshot[k] = w1.localStorage.getItem(k); });
+      const w2 = makeDom({ db: db0() });
+      w2.sessionStorage.setItem('church_user', JSON.stringify(owner));
+      Object.keys(snapshot).forEach((k) => w2.localStorage.setItem(k, snapshot[k]));
+      PAGE_MODS.forEach((f) => w2.eval(read(f)));
+      let pendingFetches = 0;
+      w2.fetch = function () { pendingFetches++; return new Promise(function () {}); };   /* 서버가 응답하지 않는 상태 */
+      const body2 = w2.document.createElement('div'); w2.document.body.appendChild(body2);
+      const t0 = Date.now();
+      w2.CH.studentsView(body2, owner, 'elem');
+      const dt = Date.now() - t0;
+      const instant = txt(body2);
+      ok('1218-85 (2) 새로고침(새 창) 직후 기기 캐시로 0.1초 안에 먼저 그린다(「불러오는 중」 없음)',
+        instant.indexOf('불러오는 중') < 0 && instant.indexOf('이예승') >= 0 && dt < 100, { dt, head: instant.slice(0, 80) });
+      ok('1218-85 (2b) 캐시로 먼저 그린 뒤에도 서버 확인 요청은 뒤에서 진행된다', pendingFetches > 0, pendingFetches);
+      await tick(40);
+      ok('1218-85 (2c) 서버가 늦어도 캐시 화면은 그대로 유지된다', txt(body2).indexOf('이예승') >= 0, txt(body2).slice(0, 80));
+
+      /* 15-2) 다른 회원 key 네임스페이스: 남의 캐시가 보이지 않는다 */
+      const w3 = makeDom({ db: db0() });
+      w3.sessionStorage.setItem('church_user', JSON.stringify(owner));
+      w3.CH.cacheSet('church_stu_elem', { s1: { name: '이예승' } });
+      w3.sessionStorage.setItem('church_user', JSON.stringify(Object.assign({}, owner, { key: 'u_other' })));
+      const leaked = w3.CH.cacheGet('church_stu_elem');
+      w3.sessionStorage.setItem('church_user', JSON.stringify(owner));
+      const mineBack = w3.CH.cacheGet('church_stu_elem');
+      ok('1218-85 (3) 다른 계정으로 로그인하면 남의 캐시가 보이지 않는다(회원 key 별 네임스페이스)',
+        leaked === undefined && !!mineBack && mineBack.s1 && mineBack.s1.name === '이예승', { leaked, mineBack });
+
+      /* 15-3) 로그아웃·캐시 비우기: 메모리와 기기 저장소의 ch_cache_* 를 모두 지운다 */
+      const w4 = makeDom({ db: db0() });
+      w4.sessionStorage.setItem('church_user', JSON.stringify(owner));
+      w4.CH.cacheSet('church_stu_elem', { a: 1 });
+      w4.CH.cacheClear();
+      ok('1218-85 (4) 캐시를 비우면 기기 저장소의 ch_cache_* 도 모두 지운다', w4.CH.cacheKeys().length === 0 && lsCacheKeys(w4).length === 0, lsCacheKeys(w4));
+      const w5 = makeDom({ db: db0() });
+      w5.sessionStorage.setItem('church_user', JSON.stringify(owner));
+      w5.CH.cacheSet('church_stu_elem', { a: 1 });
+      let logoutErr = null;
+      try { w5.eval(read('session.js')); } catch (e) {}
+      try { if (w5.logoutUser) w5.logoutUser(); } catch (e) { logoutErr = e; }
+      ok('1218-85 (5) 로그아웃하면 기기 캐시를 비우고 로그인 정보도 지운다',
+        w5.CH.cacheKeys().length === 0 && lsCacheKeys(w5).length === 0 && !w5.sessionStorage.getItem('church_user'), { logoutErr: logoutErr && logoutErr.message, left: lsCacheKeys(w5) });
+
+      /* 15-4) QuotaExceededError · 깨진 JSON 방어 */
+      const w6 = makeDom({ db: db0() });
+      w6.sessionStorage.setItem('church_user', JSON.stringify(owner));
+      w6.localStorage.setItem = function () { const e = new Error('quota'); e.name = 'QuotaExceededError'; e.code = 22; throw e; };
+      let qThrew = null;
+      try { w6.CH.cacheSet('church_stu_elem', { a: 1 }); } catch (e) { qThrew = e; }
+      ok('1218-85 (6) 기기 저장소가 꽉 차도(QuotaExceededError) 멈추지 않고 메모리 캐시를 유지한다',
+        !qThrew && w6.CH.cacheGet('church_stu_elem') && w6.CH.cacheGet('church_stu_elem').a === 1, qThrew && qThrew.message);
+      const w7 = makeDom({ db: db0() });
+      w7.sessionStorage.setItem('church_user', JSON.stringify(owner));
+      w7.localStorage.setItem('ch_cache_u_owner_church_stu_elem', '{broken json');
+      const broken = w7.CH.cacheGet('church_stu_elem');
+      ok('1218-85 (6b) 저장된 값이 깨졌으면 버리고 undefined 로 돌려준다(다음에 서버에서 다시 받게)',
+        broken === undefined && w7.localStorage.getItem('ch_cache_u_owner_church_stu_elem') === null, broken);
+
+      /* 15-5) 8초 타임아웃(AbortController) + onData 오류 보호 */
+      const w8 = makeDom({ db: db0() });
+      w8.sessionStorage.setItem('church_user', JSON.stringify(owner));
+      ok('1218-85 (7) 기본 타임아웃은 8초', w8.CH.TIMEOUT_MS === 8000, w8.CH.TIMEOUT_MS);
+      w8.CH.TIMEOUT_MS = 40;
+      let sig8 = null;
+      w8.fetch = function (u, o) { sig8 = o && o.signal; return new Promise(function () {}); };
+      let err8 = null, calls8 = 0;
+      w8.CH.loadPaths(['church_stu_elem'], function () { calls8++; }, function (e) { err8 = e; });
+      await tick(110);
+      ok('1218-85 (8) 응답이 없으면 타임아웃으로 onError 를 부르고 AbortController 로 요청을 취소한다',
+        !!err8 && err8.code === 'TIMEOUT' && /시간 초과/.test(err8.message) && calls8 === 0 && !!sig8 && sig8.aborted === true, { msg: err8 && err8.message, aborted: sig8 && sig8.aborted });
+      const w9 = makeDom({ db: db0() });
+      w9.sessionStorage.setItem('church_user', JSON.stringify(owner));
+      let err9 = null;
+      w9.CH.loadPaths(['church_stu_elem'], function () { throw new Error('그리기 오류'); }, function (e) { err9 = e; });
+      await tick(80);
+      ok('1218-85 (9) onData(렌더링)가 오류를 던져도 onError 로 넘겨 화면이 멈추지 않는다', !!err9 && /그리기 오류/.test(err9.message), err9 && err9.message);
+
+      /* 15-6) fbauth 토큰 갱신(fresh) 도 8초 타임아웃으로 무한 대기하지 않는다 */
+      const wf = makeDom({ db: baseDb() });
+      wf.sessionStorage.setItem('church_fb', JSON.stringify({ id: 'tok-old', rt: 'rt', uid: 'u1', exp: Date.now() - 1000 }));
+      let rawCalls = 0, sigF = null;
+      wf.fetch = function (u, o) {
+        if (String(u).indexOf('securetoken.googleapis.com') >= 0) { rawCalls++; sigF = o && o.signal; return new Promise(function () {}); }
+        return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(null); }, text: function () { return Promise.resolve(''); } });
+      };
+      wf.eval(read('fbauth.js'));
+      const defF = wf.FBA.TIMEOUT_MS;
+      wf.FBA.TIMEOUT_MS = 40;
+      const tF = Date.now();
+      const tokF = await wf.FBA.fresh(0);
+      const spentF = Date.now() - tF;
+      ok('1218-85 (10) fbauth 토큰 갱신도 타임아웃(기본 8초)으로 멈추지 않는다',
+        defF === 8000 && tokF === null && spentF < 500 && rawCalls === 1 && !!sigF && sigF.aborted === true, { defF, tokF, spentF, rawCalls, aborted: sigF && sigF.aborted });
+
+      /* 15-7) 실패 화면의 「🔄 다시 시도」 버튼 → 다시 불러와 그린다 */
+      const w10 = makeDom({ db: db0() });
+      w10.sessionStorage.setItem('church_user', JSON.stringify(owner));
+      PAGE_MODS.forEach((f) => w10.eval(read(f)));
+      const goodFetch = w10.fetch;
+      w10.fetch = function () { return Promise.reject(new Error('네트워크 끊김')); };
+      const body10 = w10.document.createElement('div'); w10.document.body.appendChild(body10);
+      w10.CH.studentsView(body10, owner, 'elem'); await tick(90);
+      const rb10 = body10.querySelector('.ch-retry-btn');
+      ok('1218-85 (11) 처음 불러오기에 실패하면 「🔄 다시 시도」 버튼을 띄운다',
+        !!rb10 && txt(rb10).indexOf('다시 시도') >= 0 && txt(body10).indexOf('불러오기 실패') >= 0, txt(body10).slice(0, 120));
+      w10.fetch = goodFetch;
+      rb10.click(); await tick(240);
+      ok('1218-85 (11b) 「다시 시도」를 누르면 다시 불러와 학생 목록을 그린다', txt(body10).indexOf('이예승') >= 0 && !body10.querySelector('.ch-retry-btn'), txt(body10).slice(0, 100));
+
+      /* 나머지 화면도 실패 시 「다시 시도」를 띄우고 C.loadPaths 를 쓴다 */
+      const failFetch = function () { return Promise.reject(new Error('네트워크 끊김')); };
+      const retryChecks = [
+        ['teachers.js', (w, b) => w.CH.teachersView(b, owner, 'elem')],
+        ['weekly.js', (w, b) => w.CH.weeklyView(b, owner, 'elem')],
+        ['events.js', (w, b) => w.CH.eventsView(b, owner, 'elem')],
+        ['manual.js', (w, b) => w.CH.manualView(b, owner)],
+        ['feedback.js', (w, b) => { const wr = w.document.createElement('div'); b.appendChild(wr); w.CH.feedbackBar(wr, owner); wr.querySelector('#chFbBtn').click(); const t = w.document.querySelector('#chFbTab-list'); if (t) t.click(); }],
+        ['members.js', (w, b) => w.CH.membersView(b, owner)],
+        ['modules.js', (w, b) => w.CH.moduleView(b, 'sunday', owner)]
+      ];
+      const retryBad = [];
+      for (const [file, openView] of retryChecks) {
+        const w = makeDom({ db: db0() });
+        w.sessionStorage.setItem('church_user', JSON.stringify(owner));
+        if (file !== 'members.js' && file !== 'modules.js') PAGE_MODS.forEach((f) => w.eval(read(f)));
+        if (file === 'modules.js') w.eval(read('modules.js'));
+        w.fetch = failFetch;
+        const b = w.document.createElement('div'); w.document.body.appendChild(b);
+        try { openView(w, b); } catch (e) { retryBad.push(file + ':open ' + e.message); continue; }
+        await tick(100);
+        const scope = file === 'feedback.js' ? w.document.querySelector('#chFbOverlay') : b;
+        if (!scope || !scope.querySelector('.ch-retry-btn')) retryBad.push(file + ':no-retry');
+      }
+      ok('1218-85 (12) 교사·주일·행사·매뉴얼·건의·회원·모듈 화면도 실패 시 「🔄 다시 시도」 버튼을 띄운다', retryBad.length === 0, retryBad);
+      ok('1218-85 (12b) student/teacher/weekly/events/manual/members/feedback/modules 모두 C.loadPaths 를 쓴다',
+        ['students.js', 'teachers.js', 'weekly.js', 'events.js', 'manual.js', 'members.js', 'feedback.js', 'modules.js'].every((f) => /C\.loadPaths\(/.test(read(f)) && /C\.retryBox\(/.test(read(f))), null);
+
+      /* 15-7b) hubView 가 화면 조각을 만들면서 곧바로 붙이므로 캐시 선표시가 건너뛰어지지 않는다 */
+      const wh = makeDom({ db: db0() });
+      wh.sessionStorage.setItem('church_user', JSON.stringify(owner));
+      wh.sessionStorage.setItem('church_hub_tab', 'student');
+      wh.sessionStorage.setItem('church_div', 'elem');
+      Object.keys(snapshot).forEach((k) => wh.localStorage.setItem(k, snapshot[k]));
+      PAGE_MODS.forEach((f) => wh.eval(read(f)));
+      wh.fetch = function () { return new Promise(function () {}); };
+      wh.eval(read('hub.js'));
+      const rootH = wh.document.getElementById('deptLauncher');
+      const th = txt(rootH);
+      ok('1218-85 (14) 메인 화면에서 탭을 열면 서버 응답 없이도 기기 캐시로 곧바로 그린다(화면 조각을 붙이기 전에 그리는 문제 없음)',
+        th.indexOf('이예승') >= 0 && th.indexOf('불러오는 중') < 0 && !!rootH.querySelector('.ch-stu-tabs'), th.slice(0, 100));
+
+      /* 15-8) 로그인 뒤 메인 화면에서 주요 데이터를 조용히 미리 받아 캐시에 채운다(프리페치) */
+      const w11 = makeDom({ db: db0() });
+      w11.sessionStorage.setItem('church_user', JSON.stringify(owner));
+      w11.sessionStorage.setItem('church_hub_tab', 'portal');
+      PAGE_MODS.forEach((f) => w11.eval(read(f)));
+      w11.eval(read('hub.js'));
+      await tick(1650);
+      const cacheNames = w11.CH.cacheKeys();
+      ok('1218-85 (13) 메인 화면이 열리면 주요 데이터를 미리 받아 캐시에 채워 둔다(초등·유치 현재 부서 포함)',
+        ['church_teachers', 'church_classes', 'church_curriculum', 'church_week_elem', 'church_week_kinder', 'church_stu_elem', 'church_stu_kinder', 'church_att_elem', 'church_events', 'church_evatt', 'church_manual'].every((p) => cacheNames.indexOf(p) >= 0), cacheNames);
+      ok('1218-85 (13b) 프리페치가 회원 목록(church_users)까지 미리 받지는 않는다', w11.CH.cacheGet('church_users') === undefined, null);
+      ok('1218-85 (13c) 프리페치한 값도 기기 저장소에 남아 새로고침 뒤 바로 쓴다', lsCacheKeys(w11).some((k) => k === 'ch_cache_u_owner_church_stu_elem'), lsCacheKeys(w11).slice(0, 6));
     }
   }
 

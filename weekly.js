@@ -989,7 +989,7 @@
         render();
       }, function (e) {
         if (!C.alive(view)) return;
-        if (C.cacheGet(PATH) === undefined) view.textContent = '불러오기 실패: ' + e.message;
+        if (C.cacheGet(PATH) === undefined) C.retryBox(view, e, function () { view.textContent = '불러오는 중...'; load(); });
       }, [SHARE_FMT_PATH, 'church_teacher_att', 'church_teachers']);
     }
     /* 박스 헤더 줄: 제목 + (있으면) 바로가기 배지 */

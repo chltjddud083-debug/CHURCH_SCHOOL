@@ -177,7 +177,7 @@
         draw();
       }, function (e) {
         if (!C.alive(main)) return;
-        if (C.cacheGet(TP) === undefined) main.textContent = '불러오기 실패: ' + (e && e.message ? e.message : e);
+        if (C.cacheGet(TP) === undefined) C.retryBox(main, e, function () { main.textContent = '불러오는 중...'; load(); });
       }, [OP, 'church_classes']);
     }
 
