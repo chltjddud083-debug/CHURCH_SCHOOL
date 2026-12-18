@@ -313,6 +313,16 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     await tick(260);
     ok('교사: 자기 반 학생 인적사항 저장됨', (w.__db.church_stu_elem.s1 || {}).birth === '2016-03-04', w.__db.church_stu_elem.s1);
     ok('교사: 저장 후 팝업이 닫힌다', !ovA.parentNode, !!ovA.parentNode);
+    /* 자기 반에 학생 추가도 가능 */
+    const addBtn2 = body.querySelector('#chStuAdd');
+    addBtn2.click(); await tick(180);
+    const ovB = w.document.body.lastChild;
+    ovB.querySelectorAll('input')[0].value = '새학생';
+    const selB = ovB.querySelector('select');
+    if (selB) selB.value = 'c1';
+    btn(ovB, '저장').click(); await tick(320);
+    const addedS = Object.values(w.__db.church_stu_elem || {}).find((s2) => s2.name === '새학생');
+    ok('교사: 자기 반에 학생 추가 저장됨', !!addedS && addedS.cid === 'c1', addedS);
     /* 출석은 담당 반 학생에 대해 가능 (학생 줄을 누르면 출석 체크) */
     btn(body, '출석체크').click(); await tick(120);
     const attRow = body.querySelector('[data-sid]');
