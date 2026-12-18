@@ -246,7 +246,7 @@
     }
     /* 유초등부 화면에 들어오면 아직 확인하지 않은 전체공지를 팝업으로 보여준다 */
     if (u && tab !== 'home' && tab !== 'members' && C.noticeCheck) C.noticeCheck(u);
-    if (u && tab !== 'home' && tab !== 'members' && C.notifyCheck) C.notifyCheck(u);
+    if (u && C.notifyCheck) C.notifyCheck(u);
     if (isAdminUser) paintPendingBadge();
     /* 화면 전환·초기 진입 때마다 최신 권한을 조용히 확인한다 (바뀌었으면 위 화면을 다시 그림) */
     if (!soft) queueMeRefresh();
