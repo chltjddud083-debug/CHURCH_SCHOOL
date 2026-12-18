@@ -702,7 +702,7 @@
       var now = Date.now();
       if (now - last < 80) return;
       last = now;
-      navigator.vibrate(20);
+      navigator.vibrate(12);
     } catch (err) {}
   }, true);
 })();
