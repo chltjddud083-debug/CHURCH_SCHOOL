@@ -30,6 +30,9 @@
         return api('/' + key, 'GET');
       }).then(function (rec) {
         if (!rec) { FBA.clear(); throw new Error('회원 정보가 없습니다. 관리자에게 문의하세요.'); }
+        /* 회원 기록에 uid가 있으면 로그인한 계정과 같은 사람인지 확인한다.
+           uid가 없는 레거시 기록은 기존 전환 흐름을 깨지 않게 그대로 둔다. */
+        if (rec.uid && rec.uid !== t.uid) { FBA.clear(); throw new Error('회원 기록과 로그인 계정이 일치하지 않습니다. 관리자에게 문의하세요.'); }
         setSession(key, rec, keep);
       });
     });

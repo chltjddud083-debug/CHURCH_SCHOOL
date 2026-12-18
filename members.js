@@ -35,6 +35,32 @@
   };
 
   /* ================= 가입 승인 ================= */
+  /* 기존 회원 기록이 있어도 신청자 uid와 다르면(또는 기존 uid가 없으면) 역할·권한을 상속하지 않는다.
+     같은 uid의 본인 재승인일 때만 기존 권한을 유지한다. */
+  var PRIV_FIELDS = ['role', 'perms', 'permAdmin', 'scope', 'talentGrades', 'cids', 'myFirst'];
+  function approveUserRec(r, ex, uid, tid) {
+    var same = !!(ex && ex.uid && ex.uid === uid);
+    var urec = Object.assign({ name: r.name, dept: r.dept, role: 'teacher', scope: 'class', perms: { elem: 'none', mid: 'none' }, createdAt: r.createdAt || Date.now() }, ex || {});
+    if (ex && !same) {
+      PRIV_FIELDS.forEach(function (k) { delete urec[k]; });
+      urec.role = 'teacher'; urec.scope = 'class'; urec.perms = { elem: 'none', mid: 'none' }; urec.cids = [];
+    }
+    urec.name = r.name; urec.dept = r.dept;
+    urec.uid = uid; urec.salt = null; urec.hash = null; urec.tid = tid;
+    return { urec: urec, same: same, reset: !!(ex && !same) };
+  }
+  C._approveUserRec = approveUserRec;
+  var ROLE_LABEL = { owner: '오너', admin: '관리자', subadmin: '부관리자', teacher: '교사', viewer: '보기 전용' };
+  function approveResetWarning(r, ex) {
+    var role = ROLE_LABEL[ex.role] || ex.role || '교사';
+    var perms = ex.perms ? JSON.stringify(ex.perms) : '없음';
+    return '⚠️ 같은 이름의 기존 회원 기록이 있습니다.\n\n'
+      + '신청자: ' + (r.name || '') + '\n'
+      + '기존 기록 역할: ' + role + '\n'
+      + '기존 권한(perms): ' + perms + '\n\n'
+      + '기존 기록의 계정(uid)이 신청자와 다르거나 확인할 수 없어, 기존 역할·권한은 물려주지 않고 일반 교사·최소 권한으로 초기화해 승인합니다.\n'
+      + '계속 승인할까요?';
+  }
   function pendingSection(box, me, classes, teachers) {
     var wrap = el('div', 'margin-bottom:12px;display:none;');
     box.appendChild(wrap);
@@ -93,6 +119,9 @@
         ok.onclick = function () {
           if (!CLS.canAdmin(me)) { toast('권한이 없습니다.', 1); return; }
           ok.disabled = true;
+          /* 기존 기록을 먼저 확인해, 권한 초기화 경고에서 취소하면 아무것도 쓰지 않는다 */
+          api('/' + r.key, 'GET').then(function (ex) {
+          if (approveUserRec(r, ex, uid, '').reset && !confirm(approveResetWarning(r, ex))) { ok.disabled = false; return; }
           var cid = sel.value || '';
           var tid = '', grade = '';
           if (cid && classes[cid]) { grade = CLS.stripDept(classes[cid].name); }
@@ -121,14 +150,12 @@
             });
           }
           job.then(function () {
-            return api('/' + r.key, 'GET').then(function (ex) {
-              var urec = Object.assign({ name: r.name, dept: r.dept, role: 'teacher', scope: 'class', perms: { elem: 'none', mid: 'none' }, createdAt: r.createdAt || Date.now() }, ex || {});
-              urec.uid = uid; urec.salt = null; urec.hash = null; urec.tid = tid;
-              return okSet(uid, CLS.okValue(urec)).then(function () { return api('/' + r.key, 'PUT', urec); });
-            });
+            var urec = approveUserRec(r, ex, uid, tid).urec;
+            return okSet(uid, CLS.okValue(urec)).then(function () { return api('/' + r.key, 'PUT', urec); });
           }).then(function () { return fetch(FB + '/church_pending/' + uid + '.json', { method: 'DELETE' }); })
             .then(function () { toast('승인했습니다.'); hubView(); })
             .catch(function (e) { ok.disabled = false; alert('실패: ' + e.message); });
+          }).catch(function (e) { ok.disabled = false; alert('실패: ' + e.message); });
         };
         no.onclick = function () {
           if (!confirm((r.name || '') + ' 가입 신청을 거절할까요?')) return;
