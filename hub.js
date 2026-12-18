@@ -160,6 +160,8 @@
         bar.appendChild(b);
       });
       if (C.noticeAdminBar) C.noticeAdminBar(wrap, u);
+      /* 📢 전체공지 바로 옆에 💡 개선 건의 — 관리자가 아니어도 누구나 보낼 수 있다 */
+      if (C.feedbackBar) C.feedbackBar(wrap, u);
       wrap.appendChild(bar);
     } else if (tab !== 'home' && tab !== 'members') {
       var body = el('div', '', undefined, 'ch-card');
