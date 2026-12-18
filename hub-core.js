@@ -228,6 +228,32 @@
     } catch (e) {}
   };
   C.getUser = function () { try { return JSON.parse(sessionStorage.getItem('church_user')); } catch (e) { return null; } };
+  /* 내 회원 기록의 서명 — 이름·역할·탭 권한·소속·달란트 학년·담당 반 등이 바뀌었는지 비교한다 */
+  C.meSig = function (u) {
+    u = u || C.getUser();
+    if (!u) return '';
+    return JSON.stringify([u.name || '', u.role || 'teacher', u.perms || {}, u.permAdmin === true, u.dept || '', u.talentGrades || [], u.tid || '', u.scope || '', u.myFirst === true]);
+  };
+  /* 최신 church_users/<key> 를 서버에서 다시 읽어 세션(church_user)을 갱신한다 (관리자가 방금 바꾼 권한도 바로 반영).
+     → 바뀐 것이 있으면 'me', 그대로면 '', 회원 기록이 없으면 'gone', 응답 실패·시간 초과는 ''.
+     화면을 막지 않는 백그라운드 확인용이라 TIMEOUT_MS 로 끊는다. */
+  C.refreshMe = function (key) {
+    var u = C.getUser();
+    if (!u || !u.key || (key && key !== u.key)) return Promise.resolve('');
+    var before = C.meSig(u);
+    var url = C.FB + '/church_users/' + encodeURIComponent(u.key) + '.json?_=' + Date.now();
+    var get = C.fetchTimeout ? C.fetchTimeout(url, { cache: 'no-store' }) : fetch(url, { cache: 'no-store' });
+    return get.then(function (r) {
+      if (!r.ok) throw new Error('서버 오류 (' + r.status + ')');
+      return r.json();
+    }).then(function (rec) {
+      var cur = C.getUser();
+      if (!cur || cur.key !== u.key) return '';   /* 확인하는 사이 로그아웃·계정 전환 */
+      if (!rec) return 'gone';
+      C.setSession(cur.key, rec);
+      return C.meSig(C.getUser()) === before ? '' : 'me';
+    }).catch(function () { return ''; });
+  };
 
   /* ================= 날짜 줄 (전 탭 공통) =================
      · 가운데: ◀  12월 20일(일)  ▶ — 날짜 글자를 누르면 기기의 날짜 선택기가 열린다(투명 input 이 위에 덮여 있다).

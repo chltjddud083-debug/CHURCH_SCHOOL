@@ -28,6 +28,12 @@
     t._h = setTimeout(function () { t.className = 'ch-toast hide'; }, 2400);
   }
 
+  /* 가입 승인 대기 인원 수 — hub 메인 화면의 회원 관리(관리자) 버튼 배지에 쓴다 */
+  C.pendingCount = function (p) {
+    if (!p || typeof p !== 'object') return 0;
+    return Object.keys(p).filter(function (k) { var r = p[k]; return !!r && typeof r === 'object'; }).length;
+  };
+
   /* ================= 가입 승인 ================= */
   function pendingSection(box, me, classes, teachers) {
     var wrap = el('div', 'margin-bottom:12px;display:none;');
