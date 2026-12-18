@@ -974,23 +974,23 @@
       curForm = f; curFormYear = year; curGrid = g; curCollect = collectTable;
       return f;
     }
+    function applyWeek(vals) {
+      curr = vals[0] || {};
+      shareFmt = (vals[1] && typeof vals[1] === 'object') ? vals[1] : {};
+      tAtt = (vals[2] && typeof vals[2] === 'object') ? vals[2] : {};
+      tNames = (vals[3] && typeof vals[3] === 'object') ? vals[3] : {};
+      data = vals[4] || {};
+    }
     function load() {
-      fetch(C.FB + '/church_curriculum.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) { curr = d || {}; render(); }).catch(function () {});
-      fetch(C.FB + '/' + SHARE_FMT_PATH + '.json?_=' + Date.now(), { cache: 'no-store' })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (d) { shareFmt = (d && typeof d === 'object') ? d : {}; })
-        .catch(function () {});
-      /* 교사모임 참석자: 그 날 출석체크와 교사 이름 — 읽기 규칙이 막혀도 화면은 그대로 뜬다 */
-      fetch(C.FB + '/church_teacher_att.json?_=' + Date.now(), { cache: 'no-store' })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (d) { tAtt = (d && typeof d === 'object') ? d : {}; render(); })
-        .catch(function () {});
-      fetch(C.FB + '/church_teachers.json?_=' + Date.now(), { cache: 'no-store' })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (d) { tNames = (d && typeof d === 'object') ? d : {}; render(); })
-        .catch(function () {});
-      req('', 'GET').then(function (d) { data = d || {}; render(); })
-        .catch(function (e) { view.textContent = '불러오기 실패: ' + e.message; });
+      /* 받아 둔 값이 있으면 「불러오는 중...」 없이 바로 그리고, 서버 응답이 오면 달라졌을 때만 다시 그린다 */
+      C.loadPaths(['church_curriculum', SHARE_FMT_PATH, 'church_teacher_att', 'church_teachers', PATH], function (vals, fromCache) {
+        if (!C.alive(view)) return;
+        applyWeek(vals);
+        render();
+      }, function (e) {
+        if (!C.alive(view)) return;
+        if (C.cacheGet(PATH) === undefined) view.textContent = '불러오기 실패: ' + e.message;
+      }, [SHARE_FMT_PATH, 'church_teacher_att', 'church_teachers']);
     }
     /* 박스 헤더 줄: 제목 + (있으면) 바로가기 배지 */
     function box(title, cls, badge) {
@@ -1245,6 +1245,7 @@
     }
 
     function render() {
+      if (!C.alive(view)) return;
       if (editing && editing.key !== viewKey) { editing = null; setEditBar(false); }
       var ed = editing;
       var diff = Math.round((parse(viewKey) - parse(todayKey)) / 604800000);
@@ -1464,7 +1465,7 @@
       view.appendChild(vg);
 
       var sd = parse(addDays(viewKey, 6));
-      if (!D.noMonth) { var mb = box('🗓 ' + (sd.getMonth() + 1) + '월 월암송', 'wide'); mb.style.marginTop = '14px';
+      if (!D.noMonth) { var mb = box('🗓 ' + (sd.getMonth() + 1) + '월 암송', 'wide'); mb.style.marginTop = '14px';
       if (parse(addDays(viewKey, 13)).getMonth() !== sd.getMonth()) { var bd = el('span', 'margin-left:8px;padding:2px 10px;border-radius:999px;background:#f59e0b;color:#fff;font-size:12px;font-weight:700;', '🎤 월암송 발표날'); mb.firstChild.appendChild(bd); }
       if (ed) {
         var mi = inp(ed.monthVerse, function (v) { ed.monthVerse = v; }, 4);
@@ -1527,16 +1528,14 @@
           mbx.appendChild(el('div', 'font-size:12.5px;color:#94a3b8;', '아직 없음'));
         }
         var ar = el('div', 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;', undefined, 'ch-actions');
-        if (!canEdit) { mg.appendChild(mbx); return; }
+        /* 교사모임 기록(수요·주일)은 로그인한 사람이면 누구나 수정한다 — 주일 수정 권한이나 먼저 쓴 서기인지 따지지 않는다 */
+        if (!user) { mg.appendChild(mbx); return; }
         if (on) {
           /* 저장·취소는 편집기 안에 있다 */
         } else {
-          var mine = !clerk || C.normName(clerk) === C.normName(user.name) || (C.cls && C.cls.canAdmin(user));
-          if (mine) {
-            var eb = el('button', '', '수정하기', 'ch-btn sm'); eb.type = 'button';
-            eb.onclick = function () { meetEd = { key: viewKey, f: fld, t: raw }; render(); };
-            ar.appendChild(eb);
-          }
+          var eb = el('button', '', '수정하기', 'ch-btn sm'); eb.type = 'button';
+          eb.onclick = function () { meetEd = { key: viewKey, f: fld, t: raw }; render(); };
+          ar.appendChild(eb);
         }
         mbx.appendChild(ar); mg.appendChild(mbx);
       });
@@ -1661,6 +1660,7 @@
       ok.type = no2.type = 'button';
       no2.onclick = function () { clearInterval(timer); meetEd = null; render(); };
       ok.onclick = function () {
+        if (!user) { alert('교사모임 기록은 로그인한 사람만 저장할 수 있습니다.'); return; }
         ok.disabled = true;
         var text = ed.innerText.replace(/\n{3,}/g, '\n\n').trim();
         var html = sanitize(ed.innerHTML);

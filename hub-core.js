@@ -34,6 +34,49 @@
       return r.json();
     });
   };
+  /* ================= 탭 메모리 캐시 =================
+     탭을 오갈 때 같은 경로를 다시 받지 않고, 받아 둔 값으로 먼저 화면을 그린 뒤 백그라운드에서 최신값을 확인한다.
+     · 메모리에만 두므로 새로고침(F5)하면 사라지고 항상 서버에서 새로 받는다.
+     · 화면은 받아 둔 값을 그대로 들고 고치므로(예: 출석 체크 후 저장) 저장이 끝난 값이 캐시에도 그대로 남는다.
+     · 저장이 실패하면 화면이 load() 로 서버 값을 다시 받아 캐시도 서버 값으로 되돌아간다. */
+  var MEM = {};
+  C.cacheGet = function (p) { return Object.prototype.hasOwnProperty.call(MEM, p) ? MEM[p] : undefined; };
+  C.cacheSet = function (p, v) { MEM[p] = v; return v; };
+  C.cacheDrop = function (p) { delete MEM[p]; };
+  C.cacheClear = function () { MEM = {}; };
+  C.cacheKeys = function () { return Object.keys(MEM); };
+  /* 여러 경로를 한 번에 읽는다.
+     캐시가 모두 있으면 onData(vals, true) 로 곧바로 한 번, 서버 응답이 오면 값이 달라졌을 때만 onData(vals, false) 로 한 번 더. */
+  C.loadPaths = function (paths, onData, onError, soft) {
+    var got = [], allHit = paths.length > 0, i, softMap = {};
+    (soft || []).forEach(function (p) { softMap[p] = 1; });
+    for (i = 0; i < paths.length; i++) {
+      var v = C.cacheGet(paths[i]);
+      if (v === undefined) { allHit = false; break; }
+      got.push(v);
+    }
+    if (allHit) { try { onData(got, true); } catch (e) {} }
+    return Promise.all(paths.map(function (p) {
+      return fetch(C.FB + '/' + p + '.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('서버 오류 (' + r.status + ')');
+        return r.json();
+      }).catch(function (e) { if (softMap[p]) return null; throw e; });
+    })).then(function (vals) {
+      var out = vals.map(function (x) { return x == null ? null : x; });
+      var changed = !allHit || JSON.stringify(out) !== JSON.stringify(got);
+      out.forEach(function (x, k) { C.cacheSet(paths[k], x); });
+      if (changed) onData(out, false);
+      return out;
+    }).catch(function (e) { if (onError) onError(e); });
+  };
+  /* 화면이 아직 문서에 붙어 있는지 — 떨어져 나간 예전 탭·부서의 늦은 응답이 새 화면을 덮지 않게 한다 */
+  C.alive = function (node) { return !!node && node.isConnected !== false; };
+  /* 화면을 갈아 끼울 때 body 에 남은 팝업·자동완성 목록을 걷어낸다 (이전 탭 잔상 방지) */
+  C.clearFloats = function () {
+    ['.ch-ac-list', '.ch-modal-ov', '#chPwOverlay', '.ch-toast'].forEach(function (sel) {
+      [].forEach.call(document.querySelectorAll(sel), function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
+    });
+  };
   C.el = function (tag, css, text, cls) {
     var e = document.createElement(tag);
     if (css) e.style.cssText = css;
@@ -459,7 +502,15 @@
     tick();
     return { reset: function () { last = null; } };
   };
-  // 변경 이력: church_* 데이터에 쓰는 모든 요청을 church_log에 기록한다 (값 전체는 저장하지 않음)
+  /* 저장(PUT·PATCH·DELETE)이 끝나면 그 경로의 메모리 캐시를 버린다 — 저장 직후 옛 값으로 덮어쓰지 않게.
+     (화면은 저장한 값을 이미 들고 그리므로 사용자는 그대로 보고, 다음에 탭을 다시 열 때 서버 값을 새로 받는다) */
+  function cacheDropPath(p) {
+    Object.keys(MEM).forEach(function (k) {
+      if (p === k || p.indexOf(k + '/') === 0 || k.indexOf(p + '/') === 0) delete MEM[k];
+    });
+  }
+  C.cacheDropPath = cacheDropPath;
+  /* 변경 이력: church_* 데이터에 쓰는 모든 요청을 church_log에 기록한다 (값 전체는 저장하지 않음) */
   (function () {
     var _f = window.fetch.bind(window);
     var LAB = [[/^church_week_|^church_elem_week/, '주일 교회학교'], [/^church_curriculum/, '공과·담당자표'], [/^church_classes/, '반'], [/^church_teachers/, '교사 현황'], [/^church_teacher_off/, '교사모임 미진행'], [/^church_teacher_att/, '교사 출석'], [/^church_teacher_absn/, '교사 불참 사유'], [/^church_manual/, '교사 매뉴얼'], [/^church_masters/, '기본 목록'], [/^church_events/, '행사관리'], [/^church_stu_/, '학생'], [/^church_att_/, '출석'], [/^church_absn_/, '불참 사유'], [/^church_off_/, '출석 제외일'], [/^church_evatt/, '행사 참가'], [/^church_taluse_/, '달란트 사용'], [/^church_talset_/, '달란트 설정'], [/^church_tal_/, '달란트'], [/^church_budget_system/, '회계'], [/^church_notice/, '공지'], [/^church_feedback/, '개선 건의'], [/^church_users/, '회원']];
@@ -475,6 +526,7 @@
         var m = (o && o.method) || 'GET';
         if (m !== 'GET' && typeof u === 'string' && u.indexOf(C.FB + '/church_') === 0) {
           var p = u.slice(C.FB.length + 1).split('.json')[0];
+          cacheDropPath(p);
           /* 익명 건의(church_feedback)는 작성자를 남기지 않는다 — 변경 이력에도 이름을 기록하지 않음 */
           if (!/^church_(log|backup|ok|pending|notice_read|feedback)/.test(p) && !/imageTable/.test(p)) {
             var usr = C.getUser && C.getUser(), L = C.logLabel(p), b = o && o.body, sum = '';

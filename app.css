@@ -68,7 +68,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   color: var(--ink-secondary);
   border-radius: 8px;
   text-align: center;
-  transition: all 0.2s ease;
+  /* transition: all 은 화면 전환 때 이전 상태가 천천히 남아 잔상처럼 보여서 색만 즉시 바꾼다 */
   white-space: nowrap;
 }
 .tab-btn.active {

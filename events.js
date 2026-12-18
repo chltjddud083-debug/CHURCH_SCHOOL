@@ -36,11 +36,13 @@
     var search = el('input', '', undefined, 'ch-input'); search.placeholder = '🔍 검색';
     bar.appendChild(search);
     if (canEdit) {
-      var ab = el('button', '', '+ 행사 추가', 'ch-btn primary'); ab.type = 'button';
+      var ab = el('button', '', '+ 추가', 'ch-btn primary'); ab.type = 'button'; ab.id = 'chEvAdd';
+      ab.title = '행사 추가';
       ab.onclick = function () { form(null, { divs: (function () { var o = {}; o[div] = 1; return o; })(), checklist: [] }, false); };
       bar.appendChild(ab);
     } else {
-      var lb = el('button', '', user ? '🔒 수정 권한 없음' : '✏️ 수정하려면 로그인', 'ch-btn'); lb.type = 'button';
+      var lb = el('button', '', user ? '🔒 권한없음' : '✏️ 로그인', 'ch-btn'); lb.type = 'button'; lb.id = 'chEvLock';
+      lb.title = user ? '행사 수정 권한이 없습니다' : '수정하려면 로그인';
       lb.onclick = function () { if (!user) C.authView('login'); else alert('수정 권한이 없습니다. 관리자에게 유초등부 수정 권한을 요청하세요.'); };
       bar.appendChild(lb);
     }
@@ -56,8 +58,14 @@
     body.appendChild(lg);
     var formBox = el('div'), list = el('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;align-items:start;', '불러오는 중...', 'ch-list');
     var calBox = el('div'), showCal = false, cm = new Date(); cm.setDate(1);
-    var cb0 = el('button', '', '📆 달력 보기', 'ch-btn sm'); cb0.type = 'button';
-    cb0.onclick = function () { showCal = !showCal; cb0.textContent = showCal ? '📆 달력 숨기기' : '📆 달력 보기'; render(); };
+    var cb0 = el('button', '', '📆 달력', 'ch-btn sm'); cb0.type = 'button'; cb0.id = 'chEvCal';
+    cb0.title = '달력으로 보기';
+    cb0.onclick = function () {
+      showCal = !showCal;
+      cb0.title = showCal ? '달력 접기' : '달력으로 보기';
+      cb0.className = 'ch-btn sm' + (showCal ? ' primary' : '');
+      render();
+    };
     bar.appendChild(cb0);
     body.appendChild(formBox); body.appendChild(calBox); body.appendChild(list);
     var calIds = [];
@@ -151,8 +159,15 @@
     }
 
     function load() {
-      Promise.all([req(P, 'GET'), req('church_evatt', 'GET')]).then(function (r) { data = r[0] || {}; evatt = r[1] || {}; render(); })
-        .catch(function (e) { list.textContent = '불러오기 실패: ' + e.message; });
+      /* 받아 둔 값이 있으면 바로 그리고, 서버 응답이 오면 달라졌을 때만 다시 그린다 */
+      C.loadPaths([P, 'church_evatt'], function (vals, fromCache) {
+        if (!C.alive(list)) return;
+        data = vals[0] || {}; evatt = vals[1] || {};
+        render();
+      }, function (e) {
+        if (!C.alive(list)) return;
+        if (C.cacheGet(P) === undefined) list.textContent = '불러오기 실패: ' + e.message;
+      }, ['church_evatt']);
     }
 
     function card(id, e, past) {
@@ -210,6 +225,7 @@
     }
 
     function render() {
+      if (!C.alive(list)) return;
       list.textContent = '';
       var q = search.value.trim().toLowerCase(), today = fmt(new Date());
       var ids = Object.keys(data).filter(function (id) {
