@@ -823,6 +823,12 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     await tick(200);
     btn(body, '출석현황').click(); await tick(200);
     ok('미입력 반: 출석현황 상단에 미입력 반 표시', txt(body).indexOf('출석 입력') >= 0 && txt(body).indexOf('미입력 2반') >= 0, txt(body).slice(0, 200));
+    const missHd = body.querySelector('.ch-miss-hd');
+    ok('미입력 반: 카드 기본 접힘(▾) — 안내·반 버튼이 숨겨짐', !!missHd && txt(missHd).indexOf('▾') >= 0 && body.querySelectorAll('.ch-miss-card .ch-btn.sm:not(.ch-miss-tg)').length === 0, missHd && txt(missHd));
+    const missTg = body.querySelector('.ch-miss-tg');
+    ok('미입력 반: 헤더에 펼치기 토글 버튼(▾)', !!missTg && txt(missTg) === '▾', missTg && txt(missTg));
+    if (missTg) { missTg.click(); await tick(200); }
+    ok('미입력 반: 펼치면 ▴ 로 바뀌고 안내 문구 표시', (() => { const h = body.querySelector('.ch-miss-hd'), t = body.querySelector('.ch-miss-tg'); return !!h && !!t && txt(t) === '▴' && txt(body).indexOf('아직 입력되지 않은 반') >= 0; })(), txt(body).slice(0, 240));
     const missBtn = Array.from(body.querySelectorAll('button')).find((b) => txt(b).indexOf('3학년') >= 0 && txt(b).indexOf('명') >= 0);
     ok('미입력 반: 반 이름 버튼으로 바로 갈 수 있음', !!missBtn, null);
     if (missBtn) { missBtn.click(); await tick(220); }
@@ -2276,7 +2282,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const addB = body.querySelector('#chStuAdd');
     ok('학생 명단(관리자): 「+ 학생 추가」가 「전체 반」 줄 옆에 있음', !!addB && !!addB.parentNode && addB.parentNode.className === 'ch-drow-add' && !!addB.parentNode.querySelector('.ch-stu-pick'), addB && addB.parentNode.className);
     ok('학생 명단(관리자): 반 머리글마다 붙던 추가 버튼은 없음', !Array.from(body.querySelectorAll('div')).some((d) => (d.getAttribute('style') || '').indexOf('--d-head') >= 0 && txt(d).indexOf('+ 학생 추가') >= 0), null);
-    ok('학생 명단(관리자): 일괄 등록은 그대로', !!btn(body, '엑셀 일괄 등록'), null);
+    ok('학생 명단(관리자): 「📋 일괄」 버튼이 「+ 학생 추가」 왼쪽에 있음', (() => { const bk = body.querySelector('#chStuBulk'); if (!bk || !addB || bk.parentNode !== addB.parentNode) return false; const kids = Array.from(addB.parentNode.children); return txt(bk) === '📋 일괄' && kids.indexOf(bk) === kids.indexOf(addB) - 1; })(), null);
+    ok('학생 명단(관리자): 별도 줄 ch-roster-bar 가 사라짐', body.querySelectorAll('.ch-roster-bar').length === 0 && !btn(body, '엑셀 일괄 등록'), null);
     const cardOwner = Array.from(body.querySelectorAll('.ch-stu-card')).find((c) => txt(c).indexOf('이예승') >= 0);
     const oBtns = cardOwner ? Array.from(cardOwner.querySelectorAll('.ch-stu-acts button')).map((b) => b.title || txt(b)) : [];
     ok('학생 명단(관리자): 전 학생 수정·삭제·장기결석 가능', oBtns.indexOf('수정') >= 0 && oBtns.indexOf('삭제') >= 0 && oBtns.some((x) => x.indexOf('장기결석') >= 0), oBtns);
@@ -2287,6 +2294,104 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const ov = w.document.body.lastChild;
     ok('학생 추가: 팝업이 뜨고 반 고르기(관리자는 전체)', !!ov && txt(ov).indexOf('학생 추가') >= 0 && ov.querySelectorAll('select option').length === 3, ov ? txt(ov).slice(0, 40) : null);
     btn(ov, '취소').click(); await tick(80);
+  }
+
+  /* --- 15-5) 1218-82 학생관리 공백 축소·버튼 정리 8건 --- */
+  {
+    const db = baseDb();
+    const nowD = new Date(), Y = nowD.getFullYear(), HNow = nowD.getMonth() < 6 ? 1 : 2;
+    db.church_att_elem = {
+      [Y + '-01-11']: { s1: true },
+      [Y + '-07-12']: { s1: true, s2: true },
+      [Y + '-12-13']: { s1: true }
+    };
+    db.church_tal_elem = {
+      [Y + '-07-12']: { s1: { att: 1, verse: 2 } },
+      [Y + '-12-13']: { s2: { att: 1 } }
+    };
+    const w = makeDom({ db });
+    w.eval(read('grid.js'));
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', scope: 'all', perms: { elem: 'edit', student: 'edit' } };
+    w.CH.studentsView(body, owner, 'elem'); await tick(240);
+
+    /* 1) CSV 영어 제거 + 출석현황 버튼 한 줄 */
+    btn(body, '출석현황').click(); await tick(200);
+    const statLabels = Array.from(body.querySelectorAll('.ch-stat-acts .ch-btn')).map(txt);
+    ok('1218-82 (1) 출석현황 버튼: ⬇ 출석기록 · ⬇ 학생통계 · 📊 리포트', statLabels.join('|') === '⬇ 출석기록|⬇ 학생통계|📊 리포트', statLabels);
+    ok('1218-82 (1) 출석현황에 CSV 영어가 남지 않음', txt(body).indexOf('CSV') < 0, txt(body).slice(0, 200));
+    ok('1218-82 (1) 버튼 줄은 한 줄(nowrap) 클래스', !!body.querySelector('.ch-stat-acts') && /\.ch-stat-acts \{[^}]*nowrap/.test(read('hub.css')), null);
+    /* 리포트 팝업의 받기 버튼 */
+    Array.from(body.querySelectorAll('.ch-stat-acts .ch-btn')).find((b) => txt(b) === '📊 리포트').click(); await tick(140);
+    const repOv = w.document.body.lastChild;
+    ok('1218-82 (1) 통계 리포트 팝업 버튼 ⬇ 받기', !!repOv && Array.from(repOv.querySelectorAll('button')).some((b) => txt(b) === '⬇ 받기') && txt(repOv).indexOf('통계 CSV') < 0, txt(repOv).slice(0, 160));
+    btn(repOv, '닫기').click(); await tick(80);
+
+    /* 2) 출석입력 미입력반 카드 기본 접힘 → 펼침 → 접힘 */
+    ok('1218-82 (2) 미입력반 카드는 기본 접힘(▾)', (() => { const h = body.querySelector('.ch-miss-hd'); return !!h && txt(h).indexOf('▾') >= 0 && body.querySelectorAll('.ch-miss-card button.ch-btn.sm:not(.ch-miss-tg)').length === 0; })(), body.querySelector('.ch-miss-hd') && txt(body.querySelector('.ch-miss-hd')));
+    body.querySelector('.ch-miss-hd').click(); await tick(160);
+    ok('1218-82 (2) 헤더를 누르면 펼쳐짐(▴ + 반 버튼)', txt(body.querySelector('.ch-miss-tg')) === '▴' && body.querySelectorAll('.ch-miss-card button.ch-btn.sm:not(.ch-miss-tg)').length > 0, txt(body.querySelector('.ch-miss-card') || body).slice(0, 160));
+    body.querySelector('.ch-miss-tg').click(); await tick(160);
+    ok('1218-82 (2) 다시 누르면 접힘(▾)', txt(body.querySelector('.ch-miss-tg')) === '▾' && body.querySelectorAll('.ch-miss-card button.ch-btn.sm:not(.ch-miss-tg)').length === 0, null);
+
+    /* 3) 출석현황 기간 단위 연·반·분·월 + 상단 날짜 줄 좌측 한 줄 */
+    const drowS = body.querySelector('.ch-drow-stat');
+    const seg = drowS && drowS.querySelector('.ch-drow-l .ch-stat-seg');
+    const segLabels = seg ? Array.from(seg.querySelectorAll('button')).map(txt) : [];
+    ok('1218-82 (3) 기간 단위 연·반·분·월 4개가 날짜 줄 왼쪽에 한 줄', segLabels.join('|') === '연|반|분|월' && body.querySelectorAll('.ch-stu-filt > *').length === 1, segLabels);
+    ok('1218-82 (3) 아래 별도 기간 줄이 사라짐(필터 줄 1개)', body.querySelectorAll('.ch-stu-filt > div').length === 1, body.querySelectorAll('.ch-stu-filt > div').length);
+    /* 반기 버튼 */
+    Array.from(seg.querySelectorAll('button')).find((b) => txt(b) === '반').click(); await tick(200);
+    const hName = HNow === 1 ? '상반기' : '하반기';
+    ok('1218-82 (3) 반기 모드 라벨', txt(body.querySelector('.ch-drow-stat .ch-drow-lab')) === Y + '년 ' + hName, txt(body.querySelector('.ch-drow-stat .ch-drow-lab')));
+    const expWks = HNow === 2 ? 2 : 1;
+    ok('1218-82 (3) 반기 범위만 집계(체크한 주일)', txt(body).indexOf('체크한 주일 ' + expWks + '회') >= 0, txt(body).slice(0, 220));
+    const monthTitles = Array.from(body.querySelectorAll('div[title]')).map((d) => d.getAttribute('title')).filter((x) => /^\d+월 · 출석/.test(x));
+    ok('1218-82 (3) 반기 추이 그래프는 6개월 막대', txt(body).indexOf('출석 추이 · 월별') >= 0 && monthTitles.length === 6, monthTitles);
+    ok('1218-82 (3) 반기 그래프가 그 반기 월만(7~12월/1~6월)', monthTitles.every((x) => { const m = +x.split('월')[0]; return HNow === 2 ? (m >= 7 && m <= 12) : (m >= 1 && m <= 6); }), monthTitles.map((x) => x.split(' ·')[0]));
+    /* 이전 반기 이동 */
+    body.querySelector('.ch-drow-stat .ch-drow-prev').click(); await tick(200);
+    ok('1218-82 (3) ◀ 이전 반기: 상반기↔하반기 이동', txt(body.querySelector('.ch-drow-stat .ch-drow-lab')) === (HNow === 2 ? Y + '년 상반기' : (Y - 1) + '년 하반기'), txt(body.querySelector('.ch-drow-stat .ch-drow-lab')));
+    /* 연·분·월 모드도 라벨 확인 */
+    Array.from(body.querySelectorAll('.ch-drow-stat .ch-stat-seg button')).find((b) => txt(b) === '월').click(); await tick(160);
+    ok('1218-82 (3) 월 모드 라벨', /\d{4}년 \d+월$/.test(txt(body.querySelector('.ch-drow-stat .ch-drow-lab'))), txt(body.querySelector('.ch-drow-stat .ch-drow-lab')));
+    Array.from(body.querySelectorAll('.ch-drow-stat .ch-stat-seg button')).find((b) => txt(b) === '연').click(); await tick(160);
+    ok('1218-82 (3) 연 모드 라벨', txt(body.querySelector('.ch-drow-stat .ch-drow-lab')) === Y + '년', txt(body.querySelector('.ch-drow-stat .ch-drow-lab')));
+
+    /* 6) 출석 요약 카드 캡션 압축 */
+    ok('1218-82 (6) 출석 요약 카드 캡션 한 줄로 압축', txt(body.querySelector('.ch-sum-card .ch-sum-cap')) === '제외일·장기결석은 대상에서 제외' && txt(body.querySelector('.ch-sum-card')).indexOf('출석 제외일·장기 결석 기간은 대상에서 뺍니다') < 0, txt(body.querySelector('.ch-sum-card .ch-sum-cap')));
+
+    /* 4) 학생 명단: 📋 일괄 · + 학생 추가 · 전체 반 한 줄 */
+    btn(body, '학생 명단').click(); await tick(180);
+    const bulkB = body.querySelector('#chStuBulk'), addB2 = body.querySelector('#chStuAdd');
+    ok('1218-82 (4) 📋 일괄이 + 학생 추가 바로 왼쪽', (() => { if (!bulkB || !addB2 || bulkB.parentNode !== addB2.parentNode) return false; const k = Array.from(addB2.parentNode.children); return txt(bulkB) === '📋 일괄' && k.indexOf(bulkB) === k.indexOf(addB2) - 1; })(), bulkB && txt(bulkB));
+    ok('1218-82 (4) 엑셀 일괄 등록 별도 줄이 사라짐', body.querySelectorAll('.ch-roster-bar').length === 0 && !btn(body, '엑셀 일괄 등록'), null);
+    ok('1218-82 (4) 명단 필터 줄은 한 줄(ch-drow-roster)', !!body.querySelector('.ch-drow.ch-drow-roster') && /\.ch-drow-roster \{[^}]*grid-template-columns: minmax\(0, 1fr\)/.test(read('hub.css')), null);
+    bulkB.click(); await tick(180);
+    ok('1218-82 (4) 📋 일괄을 누르면 명단 표가 열림', txt(body).indexOf('학생 명단 표') >= 0, txt(body).slice(0, 140));
+    btn(body, '닫기').click(); await tick(120);
+
+    /* 5) 달란트 현황: 기간 버튼이 상단 날짜 줄 왼쪽, 패널은 누를 때만 */
+    btn(body, '달란트 현황').click(); await tick(220);
+    const pbtn = body.querySelector('#chRkPerBtn');
+    ok('1218-82 (5) 상단 날짜 줄 왼쪽에 📅 반기 버튼', !!pbtn && !!pbtn.closest('.ch-drow-l') && txt(pbtn) === '📅 ' + Y + ' ' + hName + ' ▾', pbtn && txt(pbtn));
+    ok('1218-82 (5) 평소에는 합산 기간 패널이 아예 없음', body.querySelectorAll('.ch-rk-perbox').length === 0 && txt(body).indexOf('달란트 합산 기간') < 0, null);
+    pbtn.click(); await tick(200);
+    const perBox = body.querySelector('.ch-rk-perbox');
+    ok('1218-82 (5) 버튼을 누르면 패널이 펼쳐짐(▴)', !!perBox && txt(body.querySelector('#chRkPerBtn')).indexOf('▴') >= 0 && txt(perBox).indexOf('상반기') >= 0 && txt(perBox).indexOf('하반기') >= 0 && !!Array.from(perBox.querySelectorAll('button')).find((b) => txt(b).indexOf('⚙ 기간') >= 0), perBox && txt(perBox).slice(0, 120));
+    body.querySelector('#chRkPerBtn').click(); await tick(200);
+    ok('1218-82 (5) 다시 누르면 패널이 사라짐(▾)', body.querySelectorAll('.ch-rk-perbox').length === 0 && txt(body.querySelector('#chRkPerBtn')).indexOf('▾') >= 0, null);
+
+    /* 1) 달란트 ⬇ 받기 · 6) 요약 캡션 · 7) 총합 영역 축소 */
+    const rkDl = Array.from(body.querySelectorAll('.ch-rk-total > div:first-child button')).map(txt);
+    ok('1218-82 (1)/(7) 학생별 기간 총합 받기 버튼 ⬇ 받기', rkDl.indexOf('⬇ 받기') >= 0 && txt(body).indexOf('⬇ CSV') < 0, rkDl);
+    ok('1218-82 (6) 달란트 요약 캡션 한 줄 압축', txt(body.querySelector('.ch-sum-card .ch-sum-cap')).indexOf('잔액 = 전체 적립 − 전체 사용') >= 0 && txt(body).indexOf('잔액은 전체 적립에서') < 0, txt(body.querySelector('.ch-sum-card .ch-sum-cap')));
+    const rkTotal = body.querySelector('.ch-rk-total');
+    ok('1218-82 (7) 총합 영역 안내·정렬·받기 간격 축소 클래스', !!rkTotal && !!rkTotal.querySelector('.ch-rk-hint') && rkTotal.querySelectorAll('.ch-rk-sorts button').length === 3 && /\.ch-wrap \.ch-rk-total \{[^}]*padding/.test(read('hub.css')) && /\.ch-rk-total \.ch-rk-sorts \{[^}]*margin: 0 0 2px/.test(read('hub.css')), null);
+
+    /* 8) 필터 줄과 첫 카드 사이 여백 축소 */
+    const filtEl = body.querySelector('.ch-stu-filt');
+    ok('1218-82 (8) 필터 줄 여백 축소 스타일', !!filtEl && /margin-bottom:\s*3px/.test(filtEl.getAttribute('style') || '') && /\.ch-stu-filt \{[^}]*margin-bottom: 3px/.test(read('hub.css')) && /\.ch-stu-filt \.ch-drow \{ margin-bottom: 0; \}/.test(read('hub.css')), filtEl && filtEl.getAttribute('style'));
   }
 
   const pass = results.filter((r) => r.pass).length;
