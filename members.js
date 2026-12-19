@@ -718,12 +718,12 @@
         var t = teachers[tid], cs = CLS.teacherCids(classes, t);
         /* 반의 teacherTids 로만 묶인 옛 교사도 «체크된» 상태로 보여 주고, 체크를 빼면 그 반에서 빠진다 */
         var inTids = (c.teacherTids || []).indexOf(tid) >= 0, inCids = cs.indexOf(c.cid) >= 0, on = inCids || inTids;
-        var row = el('div', 'display:flex;align-items:center;gap:6px;padding:3px 0;font-size:13px;');
+        var row = el('div', 'display:flex;align-items:center;gap:6px;padding:5px 0;font-size:13px;border-bottom:1px solid #e2e8f0;');
         var lab = el('label', 'display:flex;align-items:center;gap:6px;flex:1;min-width:0;cursor:pointer;');
         var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = on;
         cb.style.cssText = 'width:16px;height:16px;margin:0;flex:0 0 auto;';
         lab.appendChild(cb); lab.appendChild(el('span', '', t.name + (t.grade ? ' · ' + t.grade : '')));
-        var rsel = el('select', 'height:30px;margin:0;padding:0 4px;font-size:12.5px;flex:0 0 auto;', undefined, 'ch-input ch-cls-role-sel');
+        var rsel = el('select', 'width:92px;height:32px;margin:0;padding:0 4px;font-size:12.5px;flex:0 0 auto;', undefined, 'ch-input ch-cls-role-sel');
         [['', '미지정'], ['정', '정교사'], ['부', '부교사'], ['보조', '보조교사']].forEach(function (o) {
           var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; rsel.appendChild(op);
         });

@@ -862,7 +862,7 @@
             var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = curCids.indexOf(c.cid) >= 0;
             cb.style.cssText = 'width:15px;height:15px;margin:0;';
             lab.appendChild(cb); lab.appendChild(el('span', '', C.cls.shortName(c)));
-            var rsel = el('select', 'height:28px;margin:0;padding:0 2px;font-size:12px;', undefined, 'ch-input ch-cls-role-sel');
+            var rsel = el('select', 'width:92px;height:30px;margin:0;padding:0 2px;font-size:12px;flex:0 0 auto;', undefined, 'ch-input ch-cls-role-sel');
             [['', '미지정'], ['정', '정교사'], ['부', '부교사'], ['보조', '보조교사']].forEach(function (o) {
               var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; rsel.appendChild(op);
             });
