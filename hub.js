@@ -167,7 +167,6 @@
         var b = el('button', '', undefined, 'ch-dept ' + (i === 0 ? 'blue' : 'green')); b.type = 'button';
         b.appendChild(el('span', '', d));
         b.appendChild(el('small', '', d === '유초등부' ? '주일 교회학교 · 행사 · 학생 · 교사 · 교회학교 회계' : '교회학교 회계'));
-        b.appendChild(el('small', '', u ? (pm === 'edit' ? '' : C.PLABEL[pm]) : '로그인하면 권한에 따라 이용'));
         b.onclick = function () {
           if (d === '유초등부') { go('portal'); return; }
           if (pm === 'none') { if (!u) C.authView('login'); else alert('교회학교 회계 접근 권한이 없습니다. 관리자에게 요청하세요.'); return; }
