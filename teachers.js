@@ -769,7 +769,7 @@
       if (canManage) {
         var ab = el('button', '', '+ 교사 추가', 'ch-btn primary'); ab.type = 'button'; ab.style.marginBottom = '8px';
         ab.onclick = function () { form(null, { dept: fDept || 'kinder' }); };
-        main.appendChild(ab);
+        main.appendChild(C.adminMark(ab));
       }
       main.appendChild(el('div', 'font-size:13px;color:#475569;font-weight:700;margin-bottom:6px;', '교사 현황 · 전체 ' + allIds.length + '명 (유치부 ' + kc + ' · 초등부 ' + ec + ')' + (fDept ? ' · ' + NAMES[fDept] + '만 보기' : '')));
       var fb = el('div'); main.appendChild(fb);
@@ -802,7 +802,7 @@
             var eb = el('button', '', '수정', 'ch-btn sm'); eb.type = 'button'; eb.onclick = function () { form(id, t); };
             var db = el('button', '', '삭제', 'ch-btn sm danger'); db.type = 'button';
             db.onclick = function () { deleteTeacher(id, t); };
-            act.appendChild(eb); act.appendChild(db); head.appendChild(act);
+            act.appendChild(C.adminMark(eb)); act.appendChild(C.adminMark(db)); head.appendChild(act);
           } else if (user && isMe(id, t)) {
             /* 일반 교사: 자기 카드에만 인적사항 수정 버튼 (다른 교사·추가·삭제는 관리자만) */
             var actS = el('div', '', undefined, 'ch-tchr-acts ch-tchr-self');

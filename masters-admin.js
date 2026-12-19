@@ -212,7 +212,7 @@
           .then(function () { paint(); setMsg('기본값으로 되돌렸습니다.'); })
           .catch(function (e) { setMsg('되돌리기 실패: ' + e.message, true); });
       };
-      acts.appendChild(sv); acts.appendChild(rs);
+      acts.appendChild(C.adminMark(sv)); acts.appendChild(C.adminMark(rs));
       card.appendChild(acts);
       return card;
     }
@@ -265,7 +265,7 @@
           .then(function () { paint(); setMsg('기본값으로 되돌렸습니다.'); })
           .catch(function (er) { setMsg('되돌리기 실패: ' + er.message, true); });
       };
-      acts.appendChild(sv); acts.appendChild(rs);
+      acts.appendChild(C.adminMark(sv)); acts.appendChild(C.adminMark(rs));
       card.appendChild(acts);
       return card;
     }
@@ -277,7 +277,7 @@
       var b = el('button', '', adding ? '✕ 추가 닫기' : (cat === 'hymns' ? '＋ 찬율 추가' : '＋ 성경노래 추가'), 'ch-btn sm ch-mst-addbtn');
       b.type = 'button';
       b.onclick = function () { adding = !adding; paint(); };
-      addBox.appendChild(b);
+      addBox.appendChild(C.adminMark(b));
       if (!adding) return;
       var form = el('div', '', undefined, 'ch-mst-addform');
       var no = el('input', '', undefined, 'ch-input ch-mst-addno'); no.type = 'text';
@@ -301,7 +301,7 @@
           .then(function () { adding = false; paint(); setMsg('추가했습니다.'); })
           .catch(function (e) { setMsg('저장 실패: ' + e.message, true); });
       };
-      form.appendChild(no); form.appendChild(ti); form.appendChild(ur); form.appendChild(sv);
+      form.appendChild(no); form.appendChild(ti); form.appendChild(ur); form.appendChild(C.adminMark(sv));
       addBox.appendChild(form);
     }
 

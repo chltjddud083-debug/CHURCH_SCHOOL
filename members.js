@@ -161,7 +161,7 @@
           if (!confirm((r.name || '') + ' 가입 신청을 거절할까요?')) return;
           fetch(FB + '/church_pending/' + uid + '.json', { method: 'DELETE' }).then(function () { hubView(); });
         };
-        acts.appendChild(ok); acts.appendChild(no); row.appendChild(acts);
+        acts.appendChild(C.adminMark(ok)); acts.appendChild(C.adminMark(no)); row.appendChild(acts);
         wrap.appendChild(row);
       });
     }).catch(function () {});
@@ -249,7 +249,7 @@
       bar.appendChild(el('span', 'flex:1;font-weight:700;', '변경 사항 ' + n + '건'));
       var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button'; sv.onclick = save;
       var rv = el('button', '', '되돌리기', 'ch-btn'); rv.type = 'button'; rv.onclick = function () { dirty = {}; draw(); };
-      bar.appendChild(sv); bar.appendChild(rv);
+      bar.appendChild(C.adminMark(sv)); bar.appendChild(rv);
     }
     function setPending(key, patch) {
       var d = dirty[key] = dirty[key] || {};
@@ -517,7 +517,7 @@
             .then(function () { delete all[k]; dirty = {}; toast('삭제했습니다.'); load(); })
             .catch(function (e) { toast('실패: ' + e.message, 1); });
         }
-        acts.appendChild(rp); acts.appendChild(dl);
+        acts.appendChild(C.adminMark(rp)); acts.appendChild(C.adminMark(dl));
         card.appendChild(acts);
         listBox.appendChild(card);
       });
@@ -622,7 +622,7 @@
           .then(function () { toast('반을 만들었습니다.'); nm.value = ''; return load(); })
           .catch(function (e) { ab.disabled = false; toast('실패: ' + e.message, 1); });
       };
-      add.appendChild(dsel); add.appendChild(nm); add.appendChild(ab);
+      add.appendChild(dsel); add.appendChild(nm); add.appendChild(C.adminMark(ab));
       main.appendChild(add);
       main.appendChild(panel);
 
@@ -665,7 +665,7 @@
             Promise.all(jobs).then(function () { toast('삭제했습니다.'); panel.textContent = ''; return load(); })
               .catch(function (e) { toast('실패: ' + e.message, 1); });
           };
-          acts.appendChild(b1); acts.appendChild(b2); acts.appendChild(b3); acts.appendChild(b4);
+          acts.appendChild(C.adminMark(b1)); acts.appendChild(C.adminMark(b2)); acts.appendChild(C.adminMark(b3)); acts.appendChild(C.adminMark(b4));
           card.appendChild(acts);
           main.appendChild(card);
         });
@@ -675,7 +675,7 @@
       var mig = el('div', 'margin-top:14px;');
       var mb = el('button', '', '🔄 기존 데이터 → 반 만들기 (미리보기)', 'ch-btn sm'); mb.type = 'button';
       mb.onclick = function () { migPanel(); };
-      mig.appendChild(mb);
+      mig.appendChild(C.adminMark(mb));
       main.appendChild(mig);
     }
 
@@ -713,7 +713,7 @@
         Promise.all(jobs).then(function () { toast('배정했습니다.'); panel.textContent = ''; return load(); })
           .catch(function (e) { sv.disabled = false; toast('실패: ' + e.message, 1); });
       };
-      acts.appendChild(sv); acts.appendChild(cn); box.appendChild(acts);
+      acts.appendChild(C.adminMark(sv)); acts.appendChild(cn); box.appendChild(acts);
       panel.appendChild(box);
       box.scrollIntoView({ block: 'nearest' });
     }
@@ -761,7 +761,7 @@
         }).then(function () { toast('저장했습니다.'); panel.textContent = ''; return load(); })
           .catch(function (e) { sv.disabled = false; toast('실패: ' + e.message, 1); });
       };
-      acts.appendChild(sv); acts.appendChild(cn); box.appendChild(acts);
+      acts.appendChild(C.adminMark(sv)); acts.appendChild(cn); box.appendChild(acts);
       panel.appendChild(box);
       box.scrollIntoView({ block: 'nearest' });
     }
@@ -795,7 +795,7 @@
             applyPlan(plan).then(function () { toast('적용했습니다.'); panel.textContent = ''; return load(); })
               .catch(function (e) { ap.disabled = false; toast('실패: ' + e.message, 1); });
           };
-          box.appendChild(ap);
+          box.appendChild(C.adminMark(ap));
         }
       }).catch(function (e) { box.appendChild(el('div', 'color:#b91c1c;', '실패: ' + e.message)); });
       var cn = el('button', '', '닫기', 'ch-btn sm'); cn.type = 'button'; cn.onclick = function () { panel.textContent = ''; };
@@ -823,11 +823,11 @@
   function backupSection(body) {
     var bk = el('div', 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;');
     var bb = el('button', '', '💾 백업 다운로드', 'ch-btn'); bb.type = 'button';
-    bk.appendChild(bb); body.appendChild(bk);
+    bk.appendChild(C.adminMark(bb)); body.appendChild(bk);
     var rs0 = el('div', 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;');
     var fl = document.createElement('input'); fl.type = 'file'; fl.accept = '.json,application/json'; fl.style.display = 'none';
     var rb = el('button', '', '📂 백업 파일로 복원', 'ch-btn'); rb.type = 'button';
-    rs0.appendChild(rb); rs0.appendChild(fl); body.appendChild(rs0);
+    rs0.appendChild(C.adminMark(rb)); rs0.appendChild(fl); body.appendChild(rs0);
     function restoreData(data, label) {
       var keys = Object.keys(data || {}).filter(function (k) { return k !== 'church_users' && /^church_/.test(k); });
       if (!keys.length) { alert('복원할 데이터가 없는 파일입니다.'); return; }
@@ -859,7 +859,7 @@
       ks.forEach(function (k) {
         var b = el('button', '', k.slice(4, 6) + '/' + k.slice(6) + ' 복원', 'ch-btn sm'); b.type = 'button';
         b.onclick = function () { fetch(C.FB + '/church_backup/' + k + '/data.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) { restoreData(d, k); }); };
-        abl.appendChild(b);
+        abl.appendChild(C.adminMark(b));
       });
     }).catch(function () {});
   }

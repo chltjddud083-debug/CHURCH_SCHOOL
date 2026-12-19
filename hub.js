@@ -120,7 +120,7 @@
         var mbd = el('span', '', '', 'ch-cnt-badge'); mbd.id = 'chAdminBadge'; mbd.style.display = 'none';
         mb.appendChild(mbd);
         mb.onclick = function () { go('members'); };
-        who.appendChild(mb);
+        who.appendChild(C.adminMark(mb));
       }
       if (C.accountView) {
         var pb = el('button', '', '🔑', 'ch-btn sm'); pb.type = 'button'; pb.title = '내 정보 변경 (소속·아이디·비밀번호)';

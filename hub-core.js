@@ -191,6 +191,18 @@
     if (text !== undefined) e.textContent = text;
     return e;
   };
+  /* 관리자(오너·부관리자)만 쓸 수 있는 버튼 표시 — 버튼 끝에 작은 👑 배지를 붙인다.
+     버튼을 숨기거나 막는 게 아니라, 관리자 전용임을 작게 알려주는 표시다. */
+  C.adminMark = function (btn) {
+    if (!btn || btn.querySelector('.ch-admin-mark')) return btn;
+    var s = document.createElement('span');
+    s.className = 'ch-admin-mark';
+    s.textContent = '👑';
+    s.setAttribute('aria-hidden', 'true');
+    btn.appendChild(s);
+    if (!/관리자/.test(btn.title || '')) btn.title = (btn.title ? btn.title + ' · ' : '') + '관리자만 가능';
+    return btn;
+  };
   /* 이름 뒤에 붙는 호칭. 이름 데이터에 이미 들어 있으면 그 호칭을 작게 쓰고, 없으면 '선생님'을 붙인다 */
   C.HONOR_RE = /(선생님|선생|전도사님|전도사|목사님|목사|집사님|집사|권사님|권사|장로님|장로|수녀님|신부님|신부)$/;
   C.blankName = function (n) {

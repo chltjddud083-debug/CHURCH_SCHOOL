@@ -137,7 +137,7 @@
           var b = el('button', '', t[1], 'ch-btn sm' + (tab === t[0] ? ' primary' : '')); b.type = 'button';
           b.id = 'chFbTab-' + t[0];
           b.onclick = function () { tab = t[0]; render(); };
-          segs.appendChild(b);
+          segs.appendChild(t[0] === 'list' ? C.adminMark(b) : b);
         });
         bw.appendChild(segs);
       }
@@ -263,7 +263,7 @@
               .then(function () { r.status = s[0]; r.statusBy = (u && u.name) || ''; paint(rows); })
               .catch(function (e) { b.disabled = false; box.appendChild(el('div', '', '상태 저장 실패: ' + e.message, 'ch-notice-msg')); });
           };
-          acts.appendChild(b);
+          acts.appendChild(C.adminMark(b));
         });
         var del = el('button', '', '삭제', 'ch-btn sm danger'); del.type = 'button';
         del.setAttribute('data-fbdel', '1');
@@ -275,7 +275,7 @@
             paint(rows);
           }).catch(function (e) { del.disabled = false; box.appendChild(el('div', '', '삭제 실패: ' + e.message, 'ch-notice-msg')); });
         };
-        acts.appendChild(del);
+        acts.appendChild(C.adminMark(del));
         it.appendChild(acts);
         box.appendChild(it);
       });

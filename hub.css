@@ -1500,3 +1500,6 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   .ch-tchr-grid-att .ch-tchr-card .gr { font-size: 12px; }
   .ch-wrap .ch-tchr-grid-att .ch-tchr-st .ch-btn { font-size: 12.5px; padding: 4px 0; }
 }
+
+/* 관리자 전용 버튼 표시 (작은 왕관 배지) */
+.ch-admin-mark { font-size: 9px; line-height: 1; margin-left: 3px; vertical-align: super; pointer-events: none; }

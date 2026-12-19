@@ -339,7 +339,7 @@
           left = el('button', '', '이번 주로', 'ch-btn sm'); left.type = 'button';
           left.onclick = function () { wk = sundayOf(fmt(new Date())); draw(); };
         } else if (canManage) {
-          left = el('button', '', '⚙ 항목 설정', 'ch-btn sm'); left.type = 'button'; left.title = '달란트 기준·항목 설정 (관리자만)';
+          left = C.adminMark(el('button', '', '⚙ 항목 설정', 'ch-btn sm')); left.type = 'button'; left.title = '달란트 기준·항목 설정 (관리자만)';
           left.onclick = function () { showSet = !showSet; draw(); };
         }
         filt.appendChild(C.dateRow({
@@ -384,11 +384,11 @@
           var bk = csvBtn('📋 일괄', function () { bulkOpen = true; draw(); });
           bk.className += ' ch-bulk-btn'; bk.id = 'chStuBulk';
           bk.title = '엑셀 일괄 등록 (아래 학생 명단 전체가 표에 들어가고, 표에서 고친 내용이 명단과 바로 연동됩니다)';
-          grp.appendChild(bk);
+          grp.appendChild(C.adminMark(bk));
           var addB = el('button', '', '+ 학생 추가', 'ch-btn sm primary'); addB.type = 'button';
           addB.id = 'chStuAdd'; addB.title = '새 학생 등록 (관리자만 · 지금 고른 반이 기본으로 들어갑니다)';
           addB.onclick = function () { stuForm(null, { grade: /^g:/.test(fPick) ? fPick.slice(2) : '', teacher: fTeacher, cid: /^c:/.test(fPick) ? fPick.slice(2) : '' }); };
-          grp.appendChild(addB);
+          grp.appendChild(C.adminMark(addB));
           grp.appendChild(cs);
           right = grp;
         }
@@ -1054,7 +1054,7 @@
           v.type = 'number'; v.step = '1'; v.inputMode = 'numeric'; v.value = r.v == null ? '' : r.v; v.placeholder = '빈칸';
           v.title = '빈칸이면 지급할 때 직접 입력 (마이너스 가능)';
           v.oninput = function () { r.v = catNum(v.value); };
-          var x = el('button', '', '✕', 'ch-btn sm danger'); x.type = 'button'; x.style.minHeight = '32px'; x.onclick = function () { rows.splice(i, 1); paint(); };
+          var x = C.adminMark(el('button', '', '✕', 'ch-btn sm danger')); x.type = 'button'; x.style.minHeight = '32px'; x.onclick = function () { rows.splice(i, 1); paint(); };
           row.appendChild(n); row.appendChild(v); row.appendChild(el('span', 'font-size:11px;color:#92400e;white-space:nowrap;', '개')); row.appendChild(x); list.appendChild(row);
         });
       }
@@ -1069,7 +1069,7 @@
         saveCats(clean).then(function () { showSet = false, selId = ''; draw(); }).catch(function (e) { alert('저장 실패: ' + e.message); });
       };
       var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { showSet = false, selId = ''; draw(); };
-      act.appendChild(add); act.appendChild(ok); act.appendChild(cl); wrap.appendChild(act);
+      act.appendChild(C.adminMark(add)); act.appendChild(C.adminMark(ok)); act.appendChild(cl); wrap.appendChild(act);
       box.appendChild(wrap);
     }
     function drawTal() {
@@ -1581,7 +1581,7 @@
           var gb = el('button', '', '⚙ 기간', 'ch-btn sm'); gb.type = 'button';
           gb.title = '상반기·하반기 기간 설정 (달란트 시장 일정에 맞게 · 관리자만)';
           gb.onclick = function () { showPerSet(hNow); };
-          l1.appendChild(gb);
+          l1.appendChild(C.adminMark(gb));
         }
         var perBody = el('div', '', undefined, 'ch-rk-perbody');
         perBody.appendChild(l1);
@@ -1796,7 +1796,7 @@
           '기존 학생 ' + init.length + '명 · 노란 줄은 새 학생 칸입니다. 엑셀에서 복사한 표는 칸을 고르고 붙여넣기(Ctrl+V)하면 여러 줄이 한 번에 들어갑니다.'));
         var act = el('div', 'margin-top:10px;', undefined, 'ch-actions');
         var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button';
-        act.appendChild(g.add); act.appendChild(sv); box.appendChild(act);
+        act.appendChild(C.adminMark(g.add)); act.appendChild(C.adminMark(sv)); box.appendChild(act);
         fb.appendChild(box);
         function normDate(v) {
           v = String(v == null ? '' : v).trim();
@@ -1937,7 +1937,7 @@
           if (canManage) {
             var d = el('button', '', '🗑', 'ch-btn sm icon danger'); d.type = 'button'; d.title = '삭제'; d.setAttribute('aria-label', s.name + ' 삭제');
             d.onclick = function () { deleteStudent(id, s); };
-            act.appendChild(d);
+            act.appendChild(C.adminMark(d));
           }
           var lt = el('button', '', s.lta ? '장기결석 해제' : '장기결석', 'ch-btn sm'); lt.type = 'button'; lt.title = s.lta ? '장기결석 해제' : '장기결석 지정';
           lt.onclick = function () {

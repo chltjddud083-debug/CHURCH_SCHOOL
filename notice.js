@@ -227,7 +227,7 @@
     b.id = 'chNoticeAdminBtn'; b.type = 'button';
     b.appendChild(el('span', '', '📢 전체공지'));
     b.onclick = function () { openAdmin(u); };
-    bar.appendChild(b);
+    bar.appendChild(window.CH.adminMark(b));
     /* 부서줄(← 부서 선택 | 유초등부) 오른쪽 끝에 넣는다.
        버튼 높이를 부서줄 높이(26/24px)에 딱 맞춰(hub.css) 부서줄이 늘지 않게 하므로,
        아래 메뉴·아이콘 위치는 그대로이고 위 「로그아웃」과는 머리줄 여백만큼만 떨어진다. */
@@ -304,7 +304,7 @@
     save.id = 'chNoticeSave'; save.type = 'button';
     var del = el('button', '', '내리기', 'ch-btn danger'); del.id = 'chNoticeDelete'; del.type = 'button';
     var cancel = el('button', '', '닫기', 'ch-btn'); cancel.id = 'chNoticeCancel'; cancel.type = 'button'; cancel.onclick = closeOv;
-    acts.appendChild(save); acts.appendChild(del); acts.appendChild(cancel);
+    acts.appendChild(window.CH.adminMark(save)); acts.appendChild(window.CH.adminMark(del)); acts.appendChild(cancel);
     ft.appendChild(acts);
     card.appendChild(ft);
 
@@ -322,7 +322,7 @@
       }
       ti.value = n ? (n.title || '') : '';
       bo.value = n ? (n.body || '') : '';
-      save.textContent = n ? '수정해서 다시 게시' : '📢 ' + TLABEL[t] + ' 공지 게시';
+      save.textContent = n ? '수정해서 다시 게시' : '📢 ' + TLABEL[t] + ' 공지 게시'; window.CH.adminMark(save);
       del.style.display = n ? '' : 'none';
       acts.className = 'ch-notice-adm-acts' + (n ? ' has-del' : '');
     }
