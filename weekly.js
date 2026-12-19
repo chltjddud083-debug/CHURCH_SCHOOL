@@ -1603,6 +1603,7 @@
       ed.setAttribute('role', 'textbox');
       ed.setAttribute('aria-multiline', 'true');
       richBody(ed, rich, raw === '미정' ? '' : raw);
+      if (!rich && !String(raw || '').trim()) ed.textContent = '';
       try {
         var bb = el('button', '', 'B', 'ch-btn sm'); bb.type = 'button'; bb.title = '굵게';
         bb.onclick = function () { ed.focus(); try { document.execCommand('bold'); } catch (e) {} };
