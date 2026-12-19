@@ -390,7 +390,7 @@
           });
         }).then(function (t) {
           tok = t; FBA.save(t, keep);
-          return fetch(C.FB + '/church_ok/' + t.uid + '.json', { method: 'PUT', body: JSON.stringify(role === 'admin' ? 'admin' : 'member') });
+          return fetch(C.FB + '/church_ok/' + t.uid + '.json', { method: 'PUT', body: JSON.stringify(role) });
         }).then(function (r) {
           if (r && !r.ok) throw new Error('승인 정보를 저장하지 못했습니다 (' + r.status + ')');
           out.name = name; out.dept = dept; out.uid = tok.uid; out.ver = 0;
@@ -590,11 +590,15 @@
     return admin ? true : C.perm(u, '유초등부') === 'edit';
   };
   C.featView = function (u, f) {
-    if (!u) return true;
+    if (!u) return false;   /* 비로그인은 아무것도 못 본다 */
     if (C.cls && C.cls.canAdmin(u) && !adminPermSet(u)) return true;
     var v = (u.perms || {})[f];
-    if (f === 'manual') return v !== 'hide' && v !== 'none';   /* 없음으로 정하면 막고, 비어 있으면 열람 기본 */
-    return v !== 'hide';
+    if (v === 'edit' || v === 'view') return true;
+    if (v === 'hide' || v === 'none') return false;
+    if (f === 'manual') return true;   /* 교사 매뉴얼은 비어 있으면 열람 기본 (관리자 화면 표시와 동일) */
+    /* 값이 비어 있으면 관리자 화면의 「접근불가」 표시와 맞게 막는다.
+       단 유초등부 수정 권한이 있는 기존 회원은 수정 기본이라 열람도 된다 */
+    return C.perm(u, '유초등부') === 'edit';
   };
   /* 딥링크로 적용된 화면/부서/날짜 (적용 후 그 화면에 머무는 동안 유지) */
   C.deeplinkApplied = function (tab) {

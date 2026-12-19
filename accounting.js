@@ -515,21 +515,6 @@ function applyAdminMode() {
   if (badge) { badge.textContent = (isAdmin ? '[수정 모드]' : '[보기 전용]') + ' · ' + (CUR_USER ? CUR_USER.name : '비로그인'); var vs = document.createElement('span'); vs.className = 'mode-ver'; vs.textContent = ' · v1217-30'; badge.appendChild(vs); }
 }
 
-window.setRestorePassword = async function() {
-  if (!isAdmin) { showToast('보기 전용 상태입니다. 수정 권한이 있는 계정만 변경할 수 있습니다.'); return; }
-  const cur = await pwDialog('현재 관리자 비밀번호', ['비밀번호']);
-  if (!cur) return;
-  if (sha256(restorePw.salt + cur[0]) !== restorePw.hash) { alert('비밀번호가 올바르지 않습니다.'); return; }
-  const v = await pwDialog('새 관리자 비밀번호', ['새 비밀번호', '새 비밀번호 확인']);
-  if (!v) return;
-  if (!v[0] || v[0] !== v[1]) { alert('비밀번호가 비어 있거나 확인이 일치하지 않습니다.'); return; }
-  const salt = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  restorePw = { salt, hash: sha256(salt + v[0]) };
-  showToast('관리자 비밀번호가 변경되었습니다. (모든 PC에 적용)');
-  try { localStorage.setItem(PW_KEY, JSON.stringify(restorePw)); } catch (e) {}
-  markDirty();
-  saveToFirebase();
-};
 
 /* ================= 저장 상태(dirty) 추적 ================= */
 // 사용자가 데이터를 바꿀 때마다 dirtyVersion 을 올리고, 서버 저장이 성공하면 savedVersion 을 맞춘다.

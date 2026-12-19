@@ -67,7 +67,7 @@
     var pend = {};
     fetch(FB + '/church_pending.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (p) {
       pend = p || {};
-      var ids = Object.keys(pend);
+      var ids = Object.keys(pend).filter(function (uid) { return (pend[uid] || {}).status !== 'rejected'; });
       if (!ids.length) return;
       wrap.style.display = 'block';
       wrap.appendChild(el('div', 'font-weight:700;color:#b45309;margin-bottom:6px;', '⏳ 가입 승인 대기 (' + ids.length + '명)'));
@@ -151,15 +151,21 @@
           }
           job.then(function () {
             var urec = approveUserRec(r, ex, uid, tid).urec;
-            return okSet(uid, CLS.okValue(urec)).then(function () { return api('/' + r.key, 'PUT', urec); });
+            return okSet(uid, CLS.okValue(urec, r.key)).then(function () { return api('/' + r.key, 'PUT', urec); });
           }).then(function () { return fetch(FB + '/church_pending/' + uid + '.json', { method: 'DELETE' }); })
             .then(function () { toast('승인했습니다.'); hubView(); })
             .catch(function (e) { ok.disabled = false; alert('실패: ' + e.message); });
           }).catch(function (e) { ok.disabled = false; alert('실패: ' + e.message); });
         };
         no.onclick = function () {
-          if (!confirm((r.name || '') + ' 가입 신청을 거절할까요?')) return;
-          fetch(FB + '/church_pending/' + uid + '.json', { method: 'DELETE' }).then(function () { hubView(); });
+          var reason = prompt((r.name || '') + ' 가입 신청 거절 사유를 적어 주세요.\n신청자가 로그인할 때 이 사유를 보고 재신청할 수 있습니다.');
+          if (reason === null) return;
+          reason = reason.trim();
+          if (!reason) { alert('거절 사유를 적어 주세요.'); return; }
+          fetch(FB + '/church_pending/' + uid + '.json', { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'rejected', reason: reason, rejectedAt: Date.now(), rejectedBy: (me && me.name) || '' }) })
+            .then(function (res) { if (!res.ok) throw new Error('서버 오류 (' + res.status + ')'); toast('거절했습니다. 신청자가 사유를 확인할 수 있습니다.'); hubView(); })
+            .catch(function (e) { alert('실패: ' + e.message); });
         };
         acts.appendChild(C.adminMark(ok)); acts.appendChild(C.adminMark(no)); row.appendChild(acts);
         wrap.appendChild(row);
@@ -281,9 +287,7 @@
           if (key === me.key) selfPatch = Object.assign({}, patch);
           jobs.push(function () {
             return api('/' + key, 'PATCH', patch).then(function () {
-              if (patch.role !== undefined) {
-                return (C.secure && rec.uid) ? okSet(rec.uid, CLS.canAdmin(Object.assign({}, rec, { role: patch.role, name: rec.name })) ? 'admin' : 'member') : null;
-              }
+              if (C.secure && rec.uid && patch.role !== undefined) return okSet(rec.uid, CLS.okValue(Object.assign({}, rec, patch)));
               return null;
             });
           });
@@ -552,7 +556,7 @@
         var ver = (r.ver || 0) + 1;
         if (ver > 7) { alert('초기화 가능 횟수를 넘었습니다.'); return; }
         FBA.signUp(k, ver, np).then(function (t2) {
-          return okSet(t2.uid, CLS.okValue(r))
+          return okSet(t2.uid, CLS.okValue(r, k))
             .then(function () { return r.uid ? okSet(r.uid, null).catch(function () {}) : null; })
             .then(function () { return api('/' + k, 'PATCH', { uid: t2.uid, ver: ver, salt: null, hash: null }); })
             .then(function () { r.uid = t2.uid; r.ver = ver; });

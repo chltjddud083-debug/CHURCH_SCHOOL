@@ -1905,7 +1905,7 @@
         hint.textContent = ed
           ? (simple ? '간단 링크 양식의 문구·줄바꿈·띄어쓰기를 고칩니다. 저장하면 초등부·유치부에 함께 적용됩니다.' : '전체 양식의 문구·줄바꿈·띄어쓰기를 고칩니다. 저장하면 초등부·유치부에 함께 적용됩니다.')
           : (simple ? '이 짧은 안내 + 링크만 보내고, 자세한 건 앱에서 보게 합니다. 칸에서 바로 고쳐도 됩니다.' : '공과·이번주 기능·찬율곡까지 전부 적어서 보내는 양식입니다. 칸에서 바로 고쳐도 됩니다.');
-        editBtn.style.display = ed ? 'none' : '';
+        editBtn.style.display = (ed || !canEdit) ? 'none' : '';   /* 양식 편집은 주일 탭 수정 권한자만 */
         fmtState.textContent = ed ? '편집 중 · 두 부서 공통' : (saved[shareMode] !== SHARE_FMT_DEF[shareMode] ? '저장된 양식 사용 중 · 두 부서 공통' : '기본 양식 · 두 부서 공통');
         tokWrap.style.display = ed ? '' : 'none';
         fmtNote.style.display = ed ? '' : 'none';
@@ -1919,6 +1919,7 @@
       }
       function showFmtError(msg) { fmtErr.textContent = msg; fmtErr.style.display = msg ? '' : 'none'; }
       function enterEdit() {
+        if (!canEdit) { showShareToast('양식 편집 권한이 없습니다.'); return; }
         editing[shareMode] = true;
         editBuf[shareMode] = saved[shareMode] || SHARE_FMT_DEF[shareMode];
         showFmtError('');
@@ -1952,6 +1953,7 @@
         updateTokenChips();
       }
       function saveTemplate() {
+        if (!canEdit) { showShareToast('양식 편집 권한이 없습니다.'); return; }
         var mode = shareMode;
         var tmpl = String(editBuf[mode] == null ? '' : editBuf[mode]).replace(/\r\n?/g, '\n');
         var miss = shareTmplMissing(tmpl, mode);

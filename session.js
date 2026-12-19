@@ -99,6 +99,7 @@ function permOf(u, d) {
   /* 관리자(오너·부관리자)도 본인이 탭 권한(permAdmin)을 정했으면 그 설정을 따른다 — hub-core 의 C.perm 과 같은 규칙 */
   var admin = u.role === 'admin' || u.role === 'owner' || u.role === 'subadmin';
   if (admin && u.permAdmin !== true) return 'edit';
+  if (!admin && u.role === 'viewer') return 'view'; /* 보기 전용은 회계 권한이 설정돼 있어도 최대 보기까지 (hub-core C.perm 과 동일) */
   var v = (u.perms || {})[d === '중고등부' ? 'mid' : 'elem'];
   return v === 'edit' ? 'edit' : v === 'view' ? 'view' : 'none';
 }

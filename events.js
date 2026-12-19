@@ -287,11 +287,23 @@
           hd.appendChild(el('b', 'flex:1;font-size:17px;', '👥 ' + (e.title || '행사') + ' 참가자 ' + n + ' / ' + total + '명'));
           var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { closePartic(); }; hd.appendChild(cl); bx.appendChild(hd);
           if (canEdit) {
-            var bt = el('div', 'display:flex;gap:6px;margin-bottom:8px;');
-            var a = el('button', '', '전원 체크', 'ch-btn sm'), z = el('button', '', '전원 해제', 'ch-btn sm danger'); a.type = z.type = 'button';
-            a.onclick = function () { var b = {}; list.forEach(function (x) { cur[x.id] = true; b[x.id] = true; }); tlist.forEach(function (x) { cur[x.key] = true; b[x.key] = true; }); req('church_evatt/' + eid, 'PATCH', b).catch(function () {}); paint(); };
-            z.onclick = function () { if (!confirm('참가 체크를 모두 해제할까요?')) return; Object.keys(cur).forEach(function (k) { delete cur[k]; }); req('church_evatt/' + eid, 'DELETE').catch(function () {}); paint(); };
-            bt.appendChild(a); bt.appendChild(z); bx.appendChild(bt);
+            var bt = el('div', 'display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;');
+            function bulkBtn(label, items, keyOf, on) {
+              var b = el('button', '', label, 'ch-btn sm' + (on ? '' : ' danger')); b.type = 'button';
+              b.onclick = function () {
+                if (!on && !confirm(label + '할까요?')) return;
+                var p = {};
+                items.forEach(function (x) { var k = keyOf(x); if (on) { cur[k] = true; p[k] = true; } else { delete cur[k]; p[k] = null; } });
+                req('church_evatt/' + eid, 'PATCH', p).catch(function (er) { alert('저장 실패: ' + er.message); });
+                paint();
+              };
+              return b;
+            }
+            bt.appendChild(bulkBtn('학생 전원 체크', list, function (x) { return x.id; }, true));
+            bt.appendChild(bulkBtn('학생 전원 해제', list, function (x) { return x.id; }, false));
+            bt.appendChild(bulkBtn('교사 전원 체크', tlist, function (x) { return x.key; }, true));
+            bt.appendChild(bulkBtn('교사 전원 해제', tlist, function (x) { return x.key; }, false));
+            bx.appendChild(bt);
           } else bx.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:6px;', '보기 전용입니다.'));
           /* ---- 교사 섹션 ---- */
           bx.appendChild(el('div', 'margin:8px 0 4px;padding:4px 10px;background:#fce7f3;color:#9d174d;font-weight:800;border-radius:8px;font-size:14px;', '👩‍🏫 교사 (' + tlist.length + '명)'));

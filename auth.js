@@ -18,7 +18,7 @@
         if (!rec || !rec.hash || sha256(rec.salt + pw) !== rec.hash) throw new Error(BAD);
         return FBA.signUp(key, 0, pw).then(function (t) {
           t.ver = 0; FBA.save(t, false);
-          return putRaw('church_ok/' + t.uid, 'PUT', (C.cls ? C.cls.okValue(rec) : (rec.role === 'admin' ? 'admin' : 'member')))
+          return putRaw('church_ok/' + t.uid, 'PUT', (C.cls ? C.cls.okValue(rec, key) : (rec.role === 'admin' ? 'admin' : 'member')))
             .then(function () { return api('/' + key, 'PATCH', { uid: t.uid, salt: null, hash: null }); })
             .then(function () { return t; });
         }, function (e2) { throw new Error('계정 전환 실패: ' + (e2.code || e2.message)); });
@@ -26,7 +26,13 @@
     }).then(function (t) {
       FBA.save(t, keep);
       return putRaw('church_ok/' + t.uid, 'GET').then(function (ok) {
-        if (!ok) { FBA.clear(); throw new Error('승인 대기 중입니다. 관리자가 승인하면 로그인할 수 있습니다.'); }
+        if (!ok) {
+          return putRaw('church_pending/' + t.uid, 'GET').catch(function () { return null; }).then(function (p) {
+            FBA.clear();
+            if (p && p.status === 'rejected') throw new Error('가입이 거절되었습니다. 사유: ' + (p.reason || '(사유 없음)') + ' — 회원가입에서 같은 이름·비밀번호로 재신청할 수 있습니다.');
+            throw new Error('승인 대기 중입니다. 관리자가 승인하면 로그인할 수 있습니다.');
+          });
+        }
         return api('/' + key, 'GET');
       }).then(function (rec) {
         if (!rec) { FBA.clear(); throw new Error('회원 정보가 없습니다. 관리자에게 문의하세요.'); }
@@ -40,7 +46,13 @@
   function secureSignup(key, name, dept, pw, cids, classLabel) {
     return api('/' + key, 'GET').catch(function () { return null; }).then(function (ex) {
       if (ex) throw new Error('이미 사용 중인 이름입니다. 동명이인은 이름 뒤에 숫자를 붙이세요. (예: 홍길동2)');
-      return FBA.signUp(key, 0, pw);
+      return FBA.signUp(key, 0, pw).catch(function (e) {
+        /* 거절됐던 신청자 재신청: 같은 비밀번호로 기존 계정에 로그인해 신청을 새로 쓴다 */
+        if (!/EMAIL_EXISTS/.test(e.code || '')) throw e;
+        return FBA.signIn(key, 0, pw).catch(function () {
+          throw new Error('이미 신청한 이름입니다. 재신청하려면 처음 신청할 때 쓴 비밀번호를 입력하세요. 비밀번호를 잊었으면 관리자에게 문의하세요.');
+        });
+      });
     }).then(function (t) {
       FBA.save(t, false);
       return putRaw('church_pending/' + t.uid, 'PUT', {
@@ -202,12 +214,6 @@
       a.onclick = function () { authView(m[0]); };
       nav.appendChild(a);
     });
-    var back = el('a', 'color:#64748b;cursor:pointer;margin:0 8px;', '← 로그인 없이 둘러보기');
-    back.onclick = function () {
-      sessionStorage.removeItem('church_want_login');
-      if (history.state && history.state.auth) history.back(); else root.style.display = 'none';
-    };
-    if (!C.secure) nav.appendChild(back);
     box.appendChild(nav);
     root.appendChild(box);
   }

@@ -64,7 +64,7 @@
       if (!canEdit) return false;
       if (C.cls && C.cls.canAdmin(user)) return true;
       if (user && user.scope === 'all') return true;
-      if (myCids.length) return inScope(id);   /* 담당 반 교사: 담당한 반 학생 전부 */
+      if (myCids.length && inScope(id)) return true;   /* 담당 반 교사: 담당한 반 학생 전부 */
       var s = stu[id] || {}, t = String(s.teacher || '').trim();
       if (myKey && !C.blankName(t) && t.split(/[,·\/&、]+/).some(function (x) { return nmNorm(x) === myKey; })) return true;
       return gradeAllowed(s.grade);
@@ -1363,7 +1363,7 @@
         var d = defPer(y);
         ins[1][0].value = d.h1s; ins[1][1].value = d.h1e; ins[2][0].value = d.h2s; ins[2][1].value = d.h2e;
       };
-      act.appendChild(sv); act.appendChild(rs); bx.appendChild(act);
+      act.appendChild(C.adminMark(sv)); act.appendChild(rs); bx.appendChild(act);
       bx.appendChild(el('div', 'font-size:11.5px;color:#94a3b8;margin-top:6px;', '설정은 ' + NAMES[div] + ' 달란트 현황에만 적용됩니다.'));
     }
 

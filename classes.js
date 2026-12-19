@@ -192,7 +192,7 @@
   function roleValue(next) {
     return next === 'owner' ? 'owner' : next === 'subadmin' ? 'subadmin' : next === 'viewer' ? 'viewer' : 'teacher';
   }
-  /* church_ok (Firebase 접근 허용 목록) 값 — owner·subadmin 은 'admin', 교사는 'member' */
+  /* church_ok (Firebase 접근 허용 목록) 값 — 기존 문자열 방식 */
   function okValue(u) { return canAdmin(u) ? 'admin' : 'member'; }
 
   C.cls = {

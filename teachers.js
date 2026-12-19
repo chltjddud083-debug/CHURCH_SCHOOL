@@ -846,12 +846,10 @@
         var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = function () { fb.textContent = ''; };
         sv.onclick = function () {
           if (!isMe(id, rec)) { alert('내 인적사항만 수정할 수 있습니다.'); return; }
-          var out = { dept: rec.dept, grade: rec.grade, name: rec.name, phone: ph.value.trim(), note: nt.value.trim(), updatedBy: (user && user.name) || '', updatedAt: Date.now() };
-          if (Array.isArray(rec.cids)) { out.cids = rec.cids.slice(); out.cidsSet = true; }
           var next = {}; Object.keys(teachers).forEach(function (k) { next[k] = teachers[k]; });
-          next[id] = out;
+          next[id] = Object.assign({}, rec, { phone: ph.value.trim(), note: nt.value.trim(), updatedBy: (user && user.name) || '', updatedAt: Date.now() });
           sv.disabled = true;
-          persist(next, function () { fb.textContent = ''; draw(); }, function () { sv.disabled = false; });
+          persist(next, function () { fb.textContent = ''; load(); }, function () { sv.disabled = false; });
         };
         act.appendChild(sv); act.appendChild(cn); box.appendChild(act); fb.appendChild(box);
         try { box.scrollIntoView({ block: 'nearest' }); } catch (e) {}
@@ -910,7 +908,7 @@
             (C.syncClassTeachers ? C.syncClassTeachers([nid]) : Promise.resolve([])).then(function () { draw(); }, function () { draw(); });
           }, function () { sv.disabled = false; });
         };
-        act.appendChild(sv); act.appendChild(cn); box.appendChild(act); fb.appendChild(box);
+        act.appendChild(C.adminMark(sv)); act.appendChild(cn); box.appendChild(act); fb.appendChild(box);
         box.scrollIntoView({ block: 'nearest' });
       }
     }

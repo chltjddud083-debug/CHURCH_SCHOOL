@@ -59,6 +59,11 @@
     root.style.display = 'block';
     root.className = '';
     var u = getUser();
+    if (!u) { /* 비로그인은 아무것도 못 본다 — 로그인 화면만 표시 */
+      root.innerHTML = ''; root.style.display = 'none';
+      if (C.authView) C.authView('login');
+      return;
+    }
     var isAdminUser = !!(u && C.cls && C.cls.canAdmin(u));
     var tab = sessionStorage.getItem(C.HUB_TAB_KEY) || 'home';
     if (tab === 'members' && !isAdminUser) tab = 'home';
