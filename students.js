@@ -1074,8 +1074,9 @@
         var wrap = el('div', 'overflow-x:auto;');
         var t = el('table', '', undefined, 'ch-tal');
         var hr = el('tr'); hr.appendChild(el('th', '', '이름', 'nmh'));
+        hr.appendChild(el('th', '', '합계', 'svh'));
         cats.forEach(function (c) { hr.appendChild(catHead(c)); });
-        hr.appendChild(el('th', '', '합계', 'svh')); hr.appendChild(el('th', '', '비고', 'nth'));
+        hr.appendChild(el('th', '', '비고', 'nth'));
         t.appendChild(hr);
         var colSum = {}, grand = 0, ncol = cats.length + 3, lockN = 0, absN = 0;
         groups(ids).forEach(function (grp) {
@@ -1103,6 +1104,7 @@
             else if (!ok) nm.appendChild(el('span', '', '🔒', 'tal-ico'));
             nm.title = stu[id].name + (abs ? ' · 장기결석(' + stu[id].lta + '부터) — 달란트 지급에서 제외됩니다'
               : ok ? '' : ' · 담당 반 교사만 수정할 수 있습니다'); r.appendChild(nm);
+            var svTd = el('td', '', '', 'sv'); r.appendChild(svTd);
             cats.forEach(function (c) {
               var td = el('td', '', undefined, 'c'), v = tv(wk, id, c.k);
               sum += v; colSum[c.k] = (colSum[c.k] || 0) + v;
@@ -1124,7 +1126,7 @@
               td.appendChild(bt); r.appendChild(td);
             });
             grand += sum;
-            r.appendChild(el('td', '', String(sum), 'sv'));
+            svTd.textContent = String(sum);
             var nt = el('td', '', undefined, 'ntc');
             var ni = el('input', '', undefined, 'ch-input nt'); ni.value = ((tal[wk] || {})[id] || {}).note || ''; ni.placeholder = abs ? '💤' : ok ? '비고' : '🔒'; ni.disabled = !canEdit || !ok;
             ni.onchange = function () { setTal(id, 'note', ni.value.trim()); };
@@ -1133,8 +1135,8 @@
           });
         });
         var fr = el('tr'); fr.appendChild(el('td', '', '합계', 'sf stick'));
-        cats.forEach(function (c) { fr.appendChild(el('td', '', String(colSum[c.k] || 0), 'sf')); });
         fr.appendChild(el('td', '', String(grand), 'sf total'));
+        cats.forEach(function (c) { fr.appendChild(el('td', '', String(colSum[c.k] || 0), 'sf')); });
         fr.appendChild(el('td', '', undefined, 'sf'));
         t.appendChild(fr); wrap.appendChild(t); box.appendChild(wrap);
         if (lockN) box.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin-top:5px;',
