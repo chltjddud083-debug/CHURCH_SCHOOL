@@ -124,9 +124,12 @@
     } else if (mode === 'signup') {
       var n2 = field('이름 (로그인 아이디로 사용)');
       n2.value = localStorage.getItem('church_saved_id') || '';
+      box.appendChild(el('div', 'font-size:12.5px;color:#b45309;font-weight:700;margin:-4px 0 10px;', '아이디는 꼭 이름으로 해주세요'));
       var sel = el('select', INPUT);
       var SDEPTS = ['유치부', '초등부', '중고등부'], SPK = { '유치부': 'elem', '초등부': 'elem', '중고등부': 'mid' };
+      var oSel = document.createElement('option'); oSel.value = ''; oSel.textContent = '선택하세요'; sel.appendChild(oSel);
       SDEPTS.forEach(function (d) { var o = document.createElement('option'); o.value = d; o.textContent = d; sel.appendChild(o); });
+      sel.value = '';
       box.appendChild(sel);
       /* 담당 반 (선택): 관리자가 반을 만들어 두었으면 골라서 신청한다. 반 목록을 읽지 못하면 직접 입력 */
       var cBox = el('div', 'margin-bottom:10px;');
@@ -157,6 +160,7 @@
           var name = n2.value.trim();
           if (!name) throw new Error('이름을 입력하세요.');
           if (name.length > 20) throw new Error('이름은 20자 이하로 입력하세요.');
+          if (SDEPTS.indexOf(sel.value) < 0) { try { sel.focus(); } catch (e) {} throw new Error('소속 부서를 선택하세요.'); }
           if (p1.value.length < 4) throw new Error('비밀번호는 4자 이상이어야 합니다.');
           if (p1.value !== p2.value) throw new Error('비밀번호 확인이 일치하지 않습니다.');
           var key = ukey(name);

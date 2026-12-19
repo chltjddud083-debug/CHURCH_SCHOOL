@@ -180,7 +180,7 @@
   function isAcctTab(k) { return k === 'elem' || k === 'mid'; }
   function hideVal(k) { return isAcctTab(k) ? 'none' : 'hide'; }
   /* 소속(dept): 회원가입·🔑 내 정보 수정과 같은 값. 이미 쓰던 다른 값이 있으면 목록에 남긴다 */
-  var DEPTS = ['유치부', '초등부', '유초등부', '중고등부'];
+  var DEPTS = ['유치부', '초등부', '중고등부'];
   function permOf(rec, k) {
     if (k === 'elem' || k === 'mid') { var v = (rec.perms || {})[k]; return v === 'edit' ? 'edit' : v === 'view' ? 'view' : 'none'; }
     var p = (rec.perms || {})[k];
