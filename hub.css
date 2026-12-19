@@ -16,8 +16,8 @@
 .ch-tab.locked { opacity: .65; }
 .ch-pbar { max-width: 1100px; margin: 8px auto 0; padding: 0 12px; box-sizing: border-box; }
 
-.ch-depts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.ch-dept { min-width: 0; height: 100%; padding: 24px 16px; border-radius: 14px; background: #fff; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.ch-depts { display: flex; gap: 14px; flex-wrap: wrap; align-items: stretch; }
+.ch-dept { flex: 1; min-width: 220px; min-height: 128px; box-sizing: border-box; padding: 24px 16px; border-radius: 14px; background: #fff; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
 .ch-dept > span { font-size: 20px; font-weight: 700; }
 .ch-dept small { font-size: 12px; color: #64748b; text-align: center; }
 .ch-dept.blue { border: 2px solid #1d4ed8; color: #1d4ed8; }
@@ -51,7 +51,7 @@
   .ch-tabs { gap: 4px; }
   .ch-tab { font-size: 12.5px; padding: 8px 2px; border-width: 1.5px; }
   .ch-tab .ic { font-size: 18px; }
-  .ch-dept { padding: 18px 8px; }
+  .ch-dept { min-width: 100%; min-height: 118px; padding: 18px 12px; }
   .ch-list { grid-template-columns: 1fr; }
   .ch-pbar { padding: 0 6px; }
 }
