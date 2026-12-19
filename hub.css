@@ -1518,3 +1518,10 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 
 .ch-top .ch-nav.ch-nav-tools { margin: 0 0 0 auto; }
 .ch-top .ch-nav.ch-nav-tools + .ch-who { margin-left: 6px !important; }
+
+/* 달란트 기타 칸: 옆 항목과 같은 너비 */
+.ch-tal input.num { box-sizing: border-box; -moz-appearance: textfield; appearance: textfield; }
+.ch-tal input.num::-webkit-outer-spin-button, .ch-tal input.num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+@media (max-width: 480px) {
+  .ch-tal { table-layout: fixed; }
+}
