@@ -2,7 +2,8 @@
    - Firebase Realtime Database 경로: church_manual/<id> = { id, title, body, cat, order, updatedAt, updatedBy }
    - 분류 목록: church_manual_cats/<id> = { id, name, order, updatedAt } (없으면 기본 분류 6개)
    - 열람: 탭 권한(featView 'manual')이 '없음'이 아니면 누구나 (권한 미설정 기존 회원은 열람 기본, 비로그인도 열람)
-   - 추가·수정·삭제(분류 추가·이름 변경·삭제 포함): C.canEditManual(관리자·부관리자 또는 '수정' 권한을 받은 회원)
+   - 글 추가·수정·삭제: C.canEditManual(관리자·부관리자 또는 '수정' 권한을 받은 회원)
+   - 분류 관리(분류 추가·이름 변경·삭제): 오너·부관리자(canAdmin)만
    - DB가 비어 있으면 실용적인 기본 예시 6개를 보여 주고, 수정 권한이 있으면 「기본 예시 채우기」로 저장하거나 바로 수정해 다듬는다
    - 검색: 초성·띄어쓰기·문장부호 무시(autocomplete.js 의 C.ac.rank)로 제목·본문을 바로 거른다 */
 (function () {
@@ -118,6 +119,7 @@
       return root;
     }
     var admin = canEdit;
+    var adminOnly = isAdmin(user); /* 분류 관리는 오너·부관리자만 */
     var items = [], cats = normCats(null), loaded = false, loadErr = '', usingSamples = false;
     var cat = 'all', query = '', openIds = {}, editingId = null, editDraft = null, msg = '', catAdmin = false;
 
@@ -129,33 +131,38 @@
 
     /* 머리말 안내 문구는 두지 않는다 — 화면 위쪽을 비워 기준 목록이 바로 보이게 */
 
-    /* 검색 + 카테고리 */
+    /* 위쪽 한 줄: 검색 + 자주 쓰는 버튼(기준 추가·분류 관리), 그 아래 분류 칩 한 줄 */
     var bar = el('div', '', undefined, 'ch-manual-bar');
     var searchWrap = el('div', '', undefined, 'ch-manual-searchwrap');
     var search = el('input', '', undefined, 'ch-input ch-manual-search');
     search.type = 'search';
-    search.placeholder = '🔍 기준 검색 (예: 달란트, ㅎㄱㅇㅅㅈ, 영수증)';
+    search.placeholder = '🔍 기준 검색 (예: 달란트, 영수증)';
     search.setAttribute('aria-label', '교사 매뉴얼 검색');
     search.oninput = function () { query = search.value; paintList(); };
     searchWrap.appendChild(search);
     bar.appendChild(searchWrap);
     if (admin) {
-      var addB = el('button', '', '+ 기준 추가', 'ch-btn primary ch-manual-add');
+      var addB = el('button', '', '+ 추가', 'ch-btn primary ch-manual-add');
       addB.type = 'button'; addB.id = 'chManualAdd';
+      addB.title = '새 기준 추가';
+      addB.setAttribute('aria-label', '새 기준 추가');
       addB.onclick = function () { startEdit('new'); };
       bar.appendChild(addB);
+    }
+    if (adminOnly) {
+      var cmB = el('button', '', '⚙ 분류', 'ch-btn ch-manual-catadmin-btn');
+      cmB.type = 'button'; cmB.id = 'chManualCatAdmin';
+      cmB.title = '분류 관리';
+      cmB.setAttribute('aria-label', '분류 관리');
+      cmB.onclick = function () { catAdmin = !catAdmin; paintCatAdmin(); };
+      if (C.adminMark) C.adminMark(cmB);
+      bar.appendChild(cmB);
     }
     root.appendChild(bar);
 
     var catsWrap = el('div', '', undefined, 'ch-manual-catswrap');
     var catsEl = el('div', '', undefined, 'ch-manual-cats');
     catsWrap.appendChild(catsEl);
-    if (admin) {
-      var cmB = el('button', '', '⚙ 분류 관리', 'ch-btn sm ch-manual-catadmin-btn');
-      cmB.type = 'button'; cmB.id = 'chManualCatAdmin';
-      cmB.onclick = function () { catAdmin = !catAdmin; paintCatAdmin(); };
-      catsWrap.appendChild(cmB);
-    }
     root.appendChild(catsWrap);
     var catAdminBox = el('div', '', undefined, 'ch-manual-catadmin');
     root.appendChild(catAdminBox);
@@ -370,7 +377,7 @@
     /* ---------- 분류 관리 (추가·이름 변경·삭제) ---------- */
     function paintCatAdmin() {
       catAdminBox.textContent = '';
-      if (!admin) { catAdminBox.style.display = 'none'; return; }
+      if (!adminOnly) { catAdmin = false; catAdminBox.style.display = 'none'; return; }
       catAdminBox.style.display = catAdmin ? '' : 'none';
       if (!catAdmin) return;
       catAdminBox.appendChild(el('div', '', '분류 관리 — 분류 추가·이름 변경·삭제 (매뉴얼 항목의 분류 칸과 위 필터에 바로 반영됩니다)', 'ch-catadmin-t'));
@@ -384,6 +391,7 @@
         rn.onclick = function () { renameCat(c.id, inp.value); };
         var dl = el('button', '', '삭제', 'ch-btn sm danger ch-cat-del'); dl.type = 'button';
         dl.onclick = function () { deleteCat(c.id); };
+        if (C.adminMark) { C.adminMark(rn); C.adminMark(dl); }
         row.appendChild(inp); row.appendChild(rn); row.appendChild(dl);
         catAdminBox.appendChild(row);
       });
@@ -393,12 +401,14 @@
       ni.setAttribute('aria-label', '새 분류 이름');
       var ab = el('button', '', '+ 분류 추가', 'ch-btn sm primary ch-cat-add'); ab.type = 'button';
       ab.onclick = function () { addCat(ni.value); };
+      if (C.adminMark) C.adminMark(ab);
       addRow.appendChild(ni); addRow.appendChild(ab);
       catAdminBox.appendChild(addRow);
     }
     /* 분류 목록 전체를 church_manual_cats 에 저장한다 (처음 분류를 고칠 때 기본 분류까지 함께 저장되어 다음 로드에도 유지).
        removedIds 는 null 로 지운다 */
     function persistCats(nextList, removedIds) {
+      if (!adminOnly) return Promise.reject(new Error('분류 관리는 관리자만 가능합니다.'));
       var payload = {}, now = Date.now();
       nextList.forEach(function (c, i) { payload[c.id] = { id: c.id, name: c.name, order: c.order || (i + 1), updatedAt: now }; });
       (removedIds || []).forEach(function (id) { payload[id] = null; });
@@ -406,6 +416,7 @@
       return fb(CATS_PATH, 'PATCH', payload);
     }
     function addCat(name) {
+      if (!adminOnly) { setMsg('분류 관리는 관리자만 가능합니다.', true); return; }
       name = String(name || '').trim();
       if (!name) { setMsg('새 분류 이름을 입력하세요.', true); return; }
       if (cats.some(function (c) { return c.name === name; })) { setMsg('같은 이름의 분류가 이미 있습니다.', true); return; }
@@ -421,6 +432,7 @@
       }).catch(function (e) { setMsg('분류 추가 실패: ' + e.message, true); });
     }
     function renameCat(id, name) {
+      if (!adminOnly) { setMsg('분류 관리는 관리자만 가능합니다.', true); return; }
       name = String(name || '').trim();
       var c = cats.filter(function (x) { return x.id === id; })[0];
       if (!c) return;
@@ -436,6 +448,7 @@
       }).catch(function (e) { setMsg('분류 이름 변경 실패: ' + e.message, true); });
     }
     function deleteCat(id) {
+      if (!adminOnly) { setMsg('분류 관리는 관리자만 가능합니다.', true); return; }
       var c = cats.filter(function (x) { return x.id === id; })[0];
       if (!c) return;
       if (cats.length <= 1) { setMsg('분류가 하나뿐이라 지울 수 없습니다.', true); return; }
