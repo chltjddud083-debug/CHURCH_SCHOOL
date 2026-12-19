@@ -203,7 +203,7 @@
 
   function membersView(body, me) {
     if (!CLS.canAdmin(me)) { body.appendChild(el('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 관리자만 볼 수 있습니다.')); return; }
-    var all = {}, classes = {}, teachers = {}, dirty = {};
+    var all = {}, classes = {}, teachers = {}, dirty = {}, openCards = {};
     var listBox = el('div', '', '불러오는 중...');
     var bar = el('div', '', undefined, 'ch-savebar');
     body.appendChild(listBox); body.appendChild(bar);
@@ -338,9 +338,18 @@
         var locked = isOwnerRow ? meRole !== 'owner' : (!CLS.canManageUser(me, r) && !isSelf);
         var mgLocked = isSelf || (isOwnerRow ? meRole !== 'owner' : !CLS.canManageUser(me, r));
         var card = el('div', '', undefined, 'ch-mcard');
-        var top = el('div', 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;');
+        var isOpen = !!openCards[k];
+        var top = el('div', 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;cursor:pointer;');
+        top.setAttribute('role', 'button');
+        top.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        top.title = isOpen ? '권한 설정 접기' : '권한 설정 펼치기';
         top.appendChild(el('span', 'font-weight:800;', r.name || '-'));
         if (k === me.key) top.appendChild(el('span', '', '나', 'ch-mdept'));
+        var roleLabel = { owner: '👑 오너', subadmin: '부관리자', teacher: '교사', viewer: '보기' }[role] || role;
+        top.appendChild(el('span', 'font-size:12px;color:#475569;font-weight:700;', roleLabel + (pend(k, 'dept', r.dept || '') ? ' · ' + pend(k, 'dept', r.dept || '') : '')));
+        if (dirty[k] || (r.tid && dirty[r.tid])) top.appendChild(el('span', 'font-size:11.5px;color:#b45309;font-weight:700;', '변경됨'));
+        top.appendChild(el('span', 'margin-left:auto;font-size:13px;color:#64748b;', isOpen ? '▲ 접기' : '▼ 펼치기'));
+        top.onclick = function () { openCards[k] = !openCards[k]; draw(); };
         card.appendChild(top);
 
         /* 소속(dept) 변경 — 🔑 내 정보 수정·회원가입과 같은 값. 바꾸면 저장 버튼으로 함께 저장된다 */
@@ -476,6 +485,11 @@
         }
         acts.appendChild(C.adminMark(rp)); acts.appendChild(C.adminMark(dl));
         card.appendChild(acts);
+        /* 계정별 접기: 머리줄 아래 설정 전체를 한 덩어리로 접는다(기본 접힘, 펼친 상태는 재렌더·저장 후에도 유지) */
+        var detail = el('div');
+        while (card.children.length > 1) detail.appendChild(card.children[1]);
+        detail.style.display = isOpen ? '' : 'none';
+        card.appendChild(detail);
         listBox.appendChild(card);
       });
 
