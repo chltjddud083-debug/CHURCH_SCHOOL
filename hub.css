@@ -1535,3 +1535,10 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   .ch-tal input.num { min-width: 34px; height: 36px; }
   .ch-tal input.nt { height: 36px; }
 }
+
+/* 달란트 이름 칸: 잠금 표시 있어도 이름 안 잘리게 */
+.ch-tal td.nm { width: 88px; max-width: 88px; }
+@media (max-width: 480px) {
+  .ch-tal th.nmh, .ch-tal td.nm { width: 84px; max-width: 84px; }
+  .ch-tal { min-width: 580px; }
+}
