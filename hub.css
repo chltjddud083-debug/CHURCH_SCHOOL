@@ -1507,3 +1507,11 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 
 /* 관리자 전용 버튼 표시 (작은 왕관 배지) */
 .ch-admin-mark { font-size: 9px; line-height: 1; margin-left: 3px; vertical-align: super; pointer-events: none; }
+
+/* 교사 현황: 카드 꽉 차게, 수정·삭제 같은 줄 */
+.ch-tchr-grid { grid-template-columns: 1fr; }
+.ch-tchr-grid-att { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
+.ch-tchr-head { flex-wrap: nowrap; }
+.ch-tchr-meta { flex-wrap: nowrap; overflow: hidden; }
+.ch-tchr-gr { min-width: 0; }
+.ch-wrap .ch-tchr-acts .ch-btn { padding: 1px 5px; }
