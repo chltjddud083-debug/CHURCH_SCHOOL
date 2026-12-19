@@ -115,37 +115,22 @@
     }
     /* 담당 반 표시값: 실제 담당 반(church_classes)이 있으면 그 반 이름으로 보여준다.
        교사 cids 와 반의 teacherTids 어느 쪽으로 묶여 있어도 담당으로 인정한다(classes.js teachersOf 와 같은 기준).
-       옛 grade 글자(예: '5세반')는 담당 반 연결이 없을 때만 fallback 으로 쓰고,
-       직책(주임·교무·보조 등)이면 담당 반 뒤에 병기한다. 데이터(grade 값) 자체는 바꾸지 않는다. */
+       반마다 정교사/부교사/보조교사를 골랐으면 '5세반(정)'처럼 반 이름 뒤 괄호로 붙인다
+       (저장값이 없으면 옛 grade 글자의 (정)/(부)/보조 표기를 초기값으로 이어받는다).
+       직책(주임·교무 등)은 담당 반 뒤에 병기하고, 담당 반 연결이 없을 때만 옛 grade 글자를 그대로 쓴다. */
     function classNamesOf(t, tid) {
       if (!t || !C.cls) return [];
-      var cids = C.cls.teacherCids(classes, t).slice();
-      if (tid) Object.keys(classes).forEach(function (cid) {
-        var c = classes[cid];
-        if (c && (c.teacherTids || []).indexOf(String(tid)) >= 0 && cids.indexOf(cid) < 0) cids.push(cid);
-      });
-      if (C.cls.sortClasses) cids.sort(function (a, b) { return C.cls.sortClasses(classes[a], classes[b]); });
-      var out = [];
-      cids.forEach(function (cid) {
-        var n = C.cls.shortNameOf(classes, cid);
-        if (n && out.indexOf(n) < 0) out.push(n);
-      });
-      return out;
+      return C.cls.teacherClassLabels(classes, t, tid);
     }
     function roleLabelOf(t) {
-      var g = String((t && t.grade) || '').trim();
-      if (!g) return '';
-      if (!C.cls || !C.cls.classLike(g)) return g;   /* 주임·교무 같은 직책 글자 */
-      if (/보조/.test(g)) return '보조';             /* '5세반 보조' → 반 이름은 실제 담당 반으로, 보조만 병기 */
-      var m = /\((정|부)\)/.exec(g);                /* '7세반(정)' → 정 */
-      return m ? m[1] : '';
+      /* 직책 글자만 — 정/부/보조는 반 이름에 이미 붙어 있다 */
+      return (t && C.cls) ? C.cls.titleOf(t) : '';
     }
     function labelOf(t, tid) {
       var names = classNamesOf(t, tid);
       if (!names.length) return String((t && t.grade) || '');
       var role = roleLabelOf(t);
-      if (role && names.indexOf(role) < 0) names.push(role);
-      return names.join(' · ');
+      return names.join('·') + (role ? '(' + role + ')' : '');
     }
     function sortedIds() {
       var mine = myTids();
@@ -863,19 +848,30 @@
         var sel = el('select', '', undefined, 'ch-input');
         [['kinder', '유치부'], ['elem', '초등부']].forEach(function (o) { var op = el('option', '', o[1]); op.value = o[0]; sel.appendChild(op); });
         sel.value = rec.dept === 'elem' ? 'elem' : 'kinder'; fv.dept = sel; box.appendChild(sel);
-        /* 담당 반(복수) — 반을 고르면 권한이 그 반 학생에게 자동으로 붙는다 */
+        /* 담당 반(복수) — 반을 고르면 권한(달란트 지급 포함)이 그 반 학생에게 자동으로 붙는다.
+           반마다 정교사/부교사/보조교사를 고를 수 있고, 옛 grade 글자의 (정)/(부) 표기가 초기값이 된다 */
         var cList = C.cls ? C.cls.list(classes, rec.dept === 'elem' ? 'elem' : 'kinder') : [];
         var cChecks = [];
         if (cList.length) {
-          box.appendChild(el('label', '', '담당 반 (여러 개 선택 가능)', 'ch-flabel'));
+          box.appendChild(el('label', '', '담당 반 (여러 개 선택 가능) · 반마다 정/부 선택', 'ch-flabel'));
           var cw = el('div', 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;');
-          var curCids = id ? C.cls.teacherCids(classes, rec) : [];
+          var curCids = id ? C.cls.teacherClassIds(classes, rec, id) : [];
           cList.forEach(function (c) {
-            var lab = el('label', 'display:flex;align-items:center;gap:4px;font-size:13px;border:1px solid #e2e8f0;border-radius:8px;padding:4px 8px;cursor:pointer;');
+            var wrap = el('div', 'display:flex;align-items:center;gap:4px;font-size:13px;border:1px solid #e2e8f0;border-radius:8px;padding:4px 6px;');
+            var lab = el('label', 'display:flex;align-items:center;gap:4px;cursor:pointer;');
             var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = curCids.indexOf(c.cid) >= 0;
             cb.style.cssText = 'width:15px;height:15px;margin:0;';
             lab.appendChild(cb); lab.appendChild(el('span', '', C.cls.shortName(c)));
-            cw.appendChild(lab); cChecks.push({ cid: c.cid, cb: cb });
+            var rsel = el('select', 'height:28px;margin:0;padding:0 2px;font-size:12px;', undefined, 'ch-input ch-cls-role-sel');
+            [['', '미지정'], ['정', '정교사'], ['부', '부교사'], ['보조', '보조교사']].forEach(function (o) {
+              var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; rsel.appendChild(op);
+            });
+            rsel.value = C.cls.classRoleOf(classes, rec, c.cid);
+            rsel.disabled = !cb.checked;
+            rsel.title = C.cls.shortName(c) + '에서 이 교사의 역할';
+            cb.onchange = function () { rsel.disabled = !cb.checked; };
+            wrap.appendChild(lab); wrap.appendChild(rsel);
+            cw.appendChild(wrap); cChecks.push({ cid: c.cid, cb: cb, rsel: rsel });
           });
           box.appendChild(cw);
         }
@@ -894,10 +890,14 @@
           if (cChecks.length) {
             out.cids = cChecks.filter(function (x) { return x.cb.checked; }).map(function (x) { return x.cid; });
             out.cidsSet = true;   /* 담당 반을 직접 골랐으니 예전 grade 글자로 반이 되살아나지 않는다 */
+            /* 반별 정/부 선택값 — 체크한 반만 저장한다('' = 미지정으로 정함, 옛 표기가 되살아나지 않게) */
+            out.classRoles = {};
+            cChecks.forEach(function (x) { if (x.cb.checked) out.classRoles[x.cid] = x.rsel.value; });
           } else if (id) {
-            /* 반 목록을 못 불러온 경우: 기존 담당 반을 그대로 둔다 */
+            /* 반 목록을 못 불러온 경우: 기존 담당 반과 정/부 선택값을 그대로 둔다 */
             out.cids = Array.isArray(rec.cids) ? rec.cids.slice() : null;
             out.cidsSet = rec.cidsSet === true || Array.isArray(rec.cids);
+            out.classRoles = C.cls ? C.cls.normClassRoles(rec.classRoles) : (rec.classRoles || {});
           }
           var next = {}; Object.keys(teachers).forEach(function (k) { next[k] = teachers[k]; });
           var nid = id || ('t' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));

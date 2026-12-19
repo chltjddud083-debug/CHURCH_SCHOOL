@@ -39,54 +39,24 @@
     var canEdit = C.featEdit(user, 'student');
     /* 명단(학생 정보) 추가·수정·삭제는 관리자(owner·subadmin) 전용. 출석·달란트는 담당 반 교사도 가능 */
     var canManage = !!(C.cls && C.cls.canAdmin(user));
-    function nmNorm(v) { return String(v == null ? '' : v).replace(/\s+/g, '').replace(C.HONOR_RE, ''); }
-    var myKey = nmNorm(user && user.name);
-    /* 관리자가 준 달란트 관리 학년 (전체는 ['*']) */
-    var tGrades = (user && user.talentGrades) || [];
-    function gradeAllowed(g) {
-      if (!tGrades.length) return false;
-      if (tGrades.indexOf('*') >= 0) return true;
-      var mine = String(g == null ? '' : g).trim();
-      var base = C.cls && C.cls.baseGrade ? C.cls.baseGrade(mine) : mine;
-      return tGrades.some(function (x) {
-        x = String(x == null ? '' : x).trim();
-        if (x === mine) return true;
-        var b = C.cls && C.cls.baseGrade ? C.cls.baseGrade(x) : x;   /* '3학년(여)' ↔ '3학년' */
-        return !!b && b === base;
-      });
-    }
-    /* 달란트 지급·수정 권한 — 반 권한(담당 반)·달란트 학년 권한이 그대로 수정 권한으로 이어진다:
-       · 관리자(오너·부관리자): 예외 없이 전체
-       · 전체 권한(scope='all')을 받은 교사: 전체
-       · 담당 반(여러 반 포함)이 있으면 그 반 학생
-       · 학생의 담당 교사 이름이 본인이면 그 학생, 달란트 학년 권한(talentGrades)에 든 학년 */
+    /* 달란트 지급·수정·사용 권한 — 담당 반(및 관리자) 기준으로만 정한다:
+       · 관리자(오너·부관리자): 전체
+       · 담당 반(여러 반 포함)이 있으면 그 반 학생만. 담당 반이 없으면 지급할 수 없다.
+       예전 달란트 학년 권한·전체 보기(scope='all')·학생의 담당 교사 이름으로는 권한이 생기지 않는다 */
     function talPerm(id) {
       if (!canEdit) return false;
       if (C.cls && C.cls.canAdmin(user)) return true;
-      if (user && user.scope === 'all') return true;
-      if (myCids.length && inScope(id)) return true;   /* 담당 반 교사: 담당한 반 학생 전부 */
-      var s = stu[id] || {}, t = String(s.teacher || '').trim();
-      if (myKey && !C.blankName(t) && t.split(/[,·\/&、]+/).some(function (x) { return nmNorm(x) === myKey; })) return true;
-      return gradeAllowed(s.grade);
+      var cid = C.cls ? C.cls.ofStudent(classes, stu[id], div) : '';
+      return !!cid && ownCids.indexOf(cid) >= 0;   /* 내가 맡은 반 학생 */
     }
-    /* 달란트 「사용(차감)」·사용 내역 삭제 권한 — 관리자(오너·부관리자) 또는 본인 담당 반·본인 담당 학생만.
-       전체 보기 권한(scope='all')이나 달란트 학년 권한만으로는 다른 반 학생의 달란트를 쓰거나 지울 수 없다 */
-    function usePerm(id) {
-      if (!canEdit) return false;
-      if (C.cls && C.cls.canAdmin(user)) return true;
-      var s = stu[id] || {};
-      var cid = C.cls ? C.cls.ofStudent(classes, s, div) : '';
-      if (cid && ownCids.indexOf(cid) >= 0) return true;   /* 내가 맡은 반 학생 */
-      var t = String(s.teacher || '').trim();
-      if (myKey && !C.blankName(t) && t.split(/[,·\/&、]+/).some(function (x) { return nmNorm(x) === myKey; })) return true;
-      return false;
-    }
-    /* 회원 정보를 다시 읽어 이름·권한·달란트 학년을 최신으로 (관리자가 방금 준 권한도 다음 새로고침에 반영)
+    /* 달란트 「사용(차감)」·사용 내역 삭제 권한도 같은 기준 — 관리자 또는 본인 담당 반 학생만 */
+    function usePerm(id) { return talPerm(id); }
+    /* 회원 정보를 다시 읽어 이름·권한을 최신으로 (관리자가 방금 준 권한도 다음 새로고침에 반영)
        실제 재조회·세션 갱신은 공통 도우미 C.refreshMe 가 맡는다 ( 다른 탭도 hub.js 에서 같은 일을 한다 ) */
     function loadMe() {
       if (!user || !user.key) return Promise.resolve('');
       if (!C.refreshMe) return Promise.resolve('');
-      var before = JSON.stringify([user.role, user.perms || {}, tGrades, user.permAdmin === true]);
+      var before = JSON.stringify([user.role, user.perms || {}, user.permAdmin === true]);
       return C.refreshMe(user.key).then(function (ch) {
         if (!ch) return '';
         var nu = C.getUser();
@@ -95,17 +65,14 @@
         user.role = nu.role || user.role;
         if (nu.perms) user.perms = nu.perms;
         user.dept = nu.dept || user.dept;
-        tGrades = nu.talentGrades || [];
-        user.talentGrades = tGrades;
         user.permAdmin = nu.permAdmin === true;
         myFirst = nu.myFirst === true;
         user.tid = nu.tid || user.tid || '';
         user.scope = nu.scope || user.scope || '';
-        myKey = nmNorm(user.name);
         canEdit = C.featEdit(user, 'student');
         canManage = !!(C.cls && C.cls.canAdmin(user));
         refreshScope();
-        if (JSON.stringify([user.role, user.perms || {}, tGrades, user.permAdmin === true]) === before) return '';
+        if (JSON.stringify([user.role, user.perms || {}, user.permAdmin === true]) === before) return '';
         return 'me';
       }).catch(function () { return ''; });
     }
@@ -1119,20 +1086,20 @@
             if (abs) nm.appendChild(el('span', '', '💤', 'tal-ico'));
             else if (!ok) nm.appendChild(el('span', '', '🔒', 'tal-ico'));
             nm.title = stu[id].name + (abs ? ' · 장기결석(' + stu[id].lta + '부터) — 달란트 지급에서 제외됩니다'
-              : ok ? '' : ' · 담당 교사나 달란트 학년 권한이 있어야 수정할 수 있습니다'); r.appendChild(nm);
+              : ok ? '' : ' · 담당 반 교사만 수정할 수 있습니다'); r.appendChild(nm);
             cats.forEach(function (c) {
               var td = el('td', '', undefined, 'c'), v = tv(wk, id, c.k);
               sum += v; colSum[c.k] = (colSum[c.k] || 0) + v;
               if (c.k === 'etc' || c.v == null) {
                 var ei = el('input', '', undefined, 'ch-input num'); ei.type = 'number'; ei.step = '1'; ei.inputMode = 'numeric';
                 ei.value = v ? String(v) : ''; ei.disabled = !canEdit || !ok; ei.placeholder = abs ? '💤' : '±';
-                ei.title = ok ? '직접 입력 (마이너스 가능)' : (abs ? '💤 장기결석 학생은 달란트를 지급하지 않습니다' : '담당 교사나 달란트 학년 권한이 있어야 수정할 수 있습니다');
+                ei.title = ok ? '직접 입력 (마이너스 가능)' : (abs ? '💤 장기결석 학생은 달란트를 지급하지 않습니다' : '담당 반 교사만 수정할 수 있습니다');
                 ei.onchange = function () { setTal(id, c.k, intOr(ei.value)); draw(); };
                 td.appendChild(ei); r.appendChild(td); return;
               }
               var bt = el('button', '', v ? String(v) : '·', 'aw' + (v ? ' on' : ''));
               bt.type = 'button'; bt.disabled = !canEdit || !ok;
-              bt.title = abs ? '💤 장기결석 학생은 달란트를 지급하지 않습니다' : !ok ? '담당 교사나 달란트 학년 권한이 있어야 수정할 수 있습니다' : (c.n + ' ' + (v ? '취소' : (c.v == null ? '직접 입력' : c.v + '개 지급')) + (c.k === 'att' ? ' · 출석체크와 함께 바뀝니다' : ''));
+              bt.title = abs ? '💤 장기결석 학생은 달란트를 지급하지 않습니다' : !ok ? '담당 반 교사만 수정할 수 있습니다' : (c.n + ' ' + (v ? '취소' : (c.v == null ? '직접 입력' : c.v + '개 지급')) + (c.k === 'att' ? ' · 출석체크와 함께 바뀝니다' : ''));
               bt.onclick = function () {
                 setTal(id, c.k, v ? 0 : (c.v == null ? 1 : c.v));
                 if (c.k === 'att') attSet(sundayOf(wk), id, !v);   /* 달란트 출석 ↔ 출석체크 */
@@ -1155,7 +1122,7 @@
         fr.appendChild(el('td', '', undefined, 'sf'));
         t.appendChild(fr); wrap.appendChild(t); box.appendChild(wrap);
         if (lockN) box.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin-top:5px;',
-          '🔒 잠긴 학생 ' + lockN + '명 — 담당 교사이거나 달란트 학년 권한을 받은 교사만 지급·수정할 수 있습니다.'));
+          '🔒 잠긴 학생 ' + lockN + '명 — 담당 반 교사만 지급·수정할 수 있습니다.'));
         if (absN) box.appendChild(el('div', 'font-size:11.5px;color:#b45309;font-weight:700;margin-top:5px;',
           '💤 장기 결석 ' + absN + '명 — 장기결석 기간에는 달란트를 지급하지 않습니다(입력칸 잠금).'));
         /* 상세 팝업에서 넘어온 경우: 그 학생 행까지 스크롤하고 잠깐 노랗게 표시 */
@@ -1511,7 +1478,7 @@
             eb.title = mdy(d.s) + ' 달란트 지급 화면에서 고치기';
             eb.onclick = function () { goEdit(d.s); };
             ed.appendChild(eb);
-          } else { ed.appendChild(el('span', '', '🔒', 'tald-lock')); ed.title = '담당 교사나 달란트 학년 권한이 있어야 수정할 수 있습니다'; }
+          } else { ed.appendChild(el('span', '', '🔒', 'tald-lock')); ed.title = '담당 반 교사만 수정할 수 있습니다'; }
           tr.appendChild(ed);
           t.appendChild(tr);
           if (d.note) {   /* 좁은 화면에서는 비고를 다음 줄에 통으로 (글자가 잘리지 않게) */
@@ -1528,7 +1495,7 @@
         t.appendChild(fr);
         wrap.appendChild(t); db.appendChild(wrap);
         db.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin-top:5px;',
-          talPerm(r.id) ? '「수정」을 누르면 이 날짜의 달란트 지급 화면으로 바로 넘어갑니다. (· 는 받지 않은 항목)' : '🔒 담당 교사이거나 달란트 학년 권한을 받은 교사만 수정할 수 있습니다. (· 는 받지 않은 항목)'));
+          talPerm(r.id) ? '「수정」을 누르면 이 날짜의 달란트 지급 화면으로 바로 넘어갑니다. (· 는 받지 않은 항목)' : '🔒 담당 반 교사만 수정할 수 있습니다. (· 는 받지 않은 항목)'));
       }
       bx.appendChild(db);
 

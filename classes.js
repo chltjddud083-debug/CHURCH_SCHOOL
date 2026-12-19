@@ -1,7 +1,7 @@
 /* 반(클래스) 중심 데이터 모델 — 반 · 교사(tid) · 학생(cid) · 회원(tid)의 연결과 권한 계산
    · 화면(브라우저)과 마이그레이션 스크립트(Node)가 같은 함수를 쓰도록 DOM 없이 순수 계산만 담는다.
    · 반        church_classes/<cid> = { cid, dept, name, order, teacherTids: [], aliases: [] }
-   · 교사      church_teachers/<tid> = { tid, dept, name, grade, phone, note, cids: [] }   (tid = 기존 키)
+   · 교사      church_teachers/<tid> = { tid, dept, name, grade, phone, note, cids: [], classRoles: { cid: '정'|'부'|'보조'|'' } }   (tid = 기존 키)
    · 학생      church_stu_<dept>/<id> = { …, cid }                                        (담당 교사 이름은 저장하지 않는다)
    · 회원      church_users/<ukey> = { …, tid, role: owner|subadmin|teacher }
    역할 위계: owner(최성영 한 명) > subadmin(부관리자) > teacher(일반 교사) */
@@ -139,10 +139,87 @@
   function teacherNames(map, teachers, cid) {
     return teachersOf(map, teachers, cid).map(function (x) { return str(x.t.name); }).filter(Boolean);
   }
-  /* 회원(tid)이 담당하는 반들. tid 가 없으면 빈 배열(기존 이름 기반 판정은 화면 쪽에서 따로 처리) */
+  /* ---------- 반별 정교사/부교사/보조교사 ----------
+     저장값은 교사 레코드의 classRoles { cid: '정'|'부'|'보조' } 이고, '' 는 「미지정으로 정함」
+     (옛 grade 글자의 (정)/(부) 표기가 되살아나지 않게 막는 표시)이다.
+     저장값이 없으면 옛 grade 글자('5세반(정)'·'5세반 보조'·'보조교사' 등)에서 초기값을 이어받는다. */
+  var CLASS_ROLES = ['정', '부', '보조'];
+  function normClassRoles(v) {
+    var out = {};
+    if (!v || typeof v !== 'object') return out;
+    Object.keys(v).forEach(function (cid) {
+      var r = str(v[cid]);
+      if (r === '' || CLASS_ROLES.indexOf(r) >= 0) out[cid] = r;
+    });
+    return out;
+  }
+  /* 옛 grade 글자에서 정/부/보조만 뽑는다 (직책 글자 주임·교무 등은 '' ) */
+  function legacyRoleOf(t) {
+    var g = str(t && t.grade);
+    if (!g) return '';
+    var m = /\((정|부|보조)(?:교사)?\)/.exec(g);
+    if (m) return m[1];
+    if (/보조/.test(g)) return '보조';                 /* '5세반 보조' · '보조교사' */
+    m = /(?:^|\s)(정|부)(?:교사)?$/.exec(g);           /* '5세반 정' · '정교사' */
+    return m ? m[1] : '';
+  }
+  /* 직책 글자(주임·교무 등) — 반 이름도 정/부/보조 표기도 아닌 grade 값만 */
+  function titleOf(t) {
+    var g = str(t && t.grade);
+    if (!g || classLike(g)) return '';
+    if (/^(정|부|보조)(교사)?$/.test(g)) return '';
+    return g;
+  }
+  /* 이 교사가 이 반에서 정/부/보조 중 무엇인지 ('' = 미지정) */
+  function classRoleOf(map, t, cid) {
+    if (!t || !cid) return '';
+    var roles = normClassRoles(t.classRoles);
+    if (Object.prototype.hasOwnProperty.call(roles, cid)) return roles[cid];
+    var legacy = legacyRoleOf(t);
+    if (!legacy) return '';
+    /* 옛 표기는 그 글자가 가리키는 반에만 붙인다. '보조교사'처럼 반 이름이 없는 표기는 담당 반 전체 */
+    if (!classLike(t.grade)) return legacy;
+    var matched = matchGrade(map, deptOf(t.dept), t.grade);
+    return (!matched || matched === cid) ? legacy : '';
+  }
+  /* 반 표시값 — '5세반(정)' 처럼 반 이름 뒤 괄호로 정/부/보조를 붙인다 */
+  function classLabelOf(map, t, cid) {
+    var n = shortNameOf(map, cid);
+    if (!n) return '';
+    var r = classRoleOf(map, t, cid);
+    return r ? n + '(' + r + ')' : n;
+  }
+  /* 교사의 담당 반 cid 목록 — 교사 cids 와 반의 teacherTids 어느 쪽으로 묶여 있어도 인정 (teachersOf 와 같은 기준) */
+  function teacherClassIds(map, t, tid) {
+    var out = teacherCids(map, t).slice();
+    if (tid) Object.keys(map || {}).forEach(function (cid) {
+      var c = map[cid];
+      if (c && (c.teacherTids || []).indexOf(String(tid)) >= 0 && out.indexOf(cid) < 0) out.push(cid);
+    });
+    out.sort(function (a, b) { return sortClasses(map[a], map[b]); });
+    return out;
+  }
+  function teacherClassLabels(map, t, tid) {
+    var out = [];
+    teacherClassIds(map, t, tid).forEach(function (cid) {
+      var n = classLabelOf(map, t, cid);
+      if (n && out.indexOf(n) < 0) out.push(n);
+    });
+    return out;
+  }
+  /* 담당 반이 바뀔 때 classRoles 에서 빠진 반의 선택값을 지운다 (남은 게 없으면 null — PATCH 로 삭제) */
+  function pruneClassRoles(t, cids) {
+    var roles = normClassRoles(t && t.classRoles), out = {};
+    (cids || []).forEach(function (cid) {
+      if (Object.prototype.hasOwnProperty.call(roles, cid)) out[cid] = roles[cid];
+    });
+    return Object.keys(out).length ? out : null;
+  }
+  /* 회원(tid)이 담당하는 반들. tid 가 없으면 빈 배열.
+     교사 cids 와 반의 teacherTids 어느 쪽으로 묶여 있어도 담당으로 인정한다 (이름 기반 판정은 쓰지 않는다) */
   function myCids(map, teachers, u) {
     if (!u || !u.tid || !teachers || !teachers[u.tid]) return [];
-    return teacherCids(map, teachers[u.tid]);
+    return teacherClassIds(map, teachers[u.tid], u.tid);
   }
   function teaches(map, teachers, u, s, dept) {
     var mine = myCids(map, teachers, u);
@@ -200,6 +277,9 @@
     orderOf: orderOf, stripDept: stripDept, shortLabel: shortLabel, shortName: shortName, shortNameOf: shortNameOf, sortClasses: sortClasses,
     norm: norm, list: list, nameOf: nameOf, matchGrade: matchGrade,
     ofStudent: ofStudent, teacherCids: teacherCids, classTids: classTids, teachersOf: teachersOf, teacherNames: teacherNames,
+    CLASS_ROLES: CLASS_ROLES, normClassRoles: normClassRoles, legacyRoleOf: legacyRoleOf, titleOf: titleOf,
+    classRoleOf: classRoleOf, classLabelOf: classLabelOf, teacherClassIds: teacherClassIds,
+    teacherClassLabels: teacherClassLabels, pruneClassRoles: pruneClassRoles,
     myCids: myCids, teaches: teaches,
     roleOf: roleOf, isOwnerRec: isOwnerRec, canAdmin: canAdmin, canSetRole: canSetRole,
     canManageUser: canManageUser, roleValue: roleValue, okValue: okValue

@@ -179,22 +179,6 @@
   var TAB_LEVELS = [['none', '접근불가'], ['view', '보기'], ['edit', '수정']];
   function isAcctTab(k) { return k === 'elem' || k === 'mid'; }
   function hideVal(k) { return isAcctTab(k) ? 'none' : 'hide'; }
-  /* 달란트 학년 권한에서 고를 수 있는 학년 — 그 회원 부서의 반 이름(학년) + 이미 저장된 값.
-     부서가 유초등부(전체)면 유치부·초등부 학년을 모두 보여 준다 */
-  function gradeChoices(map, rec) {
-    var dept = CLS.deptOf(rec && rec.dept), seen = {}, out = [];
-    CLS.list(map, dept || '').forEach(function (c) {
-      var g = CLS.shortName(c);
-      if (!g || seen[g]) return;
-      seen[g] = 1; out.push(g);
-    });
-    ((rec && rec.talentGrades) || []).forEach(function (g) {
-      g = String(g == null ? '' : g).trim();
-      if (!g || g === '*' || seen[g]) return;
-      seen[g] = 1; out.push(g);
-    });
-    return out;
-  }
   /* 소속(dept): 회원가입·🔑 내 정보 수정과 같은 값. 이미 쓰던 다른 값이 있으면 목록에 남긴다 */
   var DEPTS = ['유치부', '초등부', '유초등부', '중고등부'];
   function permOf(rec, k) {
@@ -295,7 +279,12 @@
         if (d.cids) {
           var cids = d.cids;
           changedTids.push(key);
-          jobs.push(function () { return req('church_teachers/' + key, 'PATCH', { cids: cids.length ? cids : null, cidsSet: true }); });
+          jobs.push(function () {
+            return req('church_teachers/' + key, 'PATCH', {
+              cids: cids.length ? cids : null, cidsSet: true,
+              classRoles: CLS.pruneClassRoles(teachers[key], cids)
+            });
+          });
         }
       });
       if (!jobs.length) return;
@@ -349,7 +338,7 @@
         var role = CLS.roleOf(Object.assign({}, r, { role: pend(k, 'role', r.role) }));
         var isOwnerRow = CLS.isOwnerRec(r);
         var isSelf = k === me.key;
-        /* 권한·담당 반·달란트 학년 설정: 본인 줄은 스스로 정할 수 있다(오너·부관리자).
+        /* 권한·담당 반 설정: 본인 줄은 스스로 정할 수 있다(오너·부관리자).
            역할 변경·계정 관리(비번·삭제)는 예전 위계 그대로 — 오너 계정은 오너만, 부관리자는 일반 교사만, 본인 계정 삭제 불가 */
         var locked = isOwnerRow ? meRole !== 'owner' : (!CLS.canManageUser(me, r) && !isSelf);
         var mgLocked = isSelf || (isOwnerRow ? meRole !== 'owner' : !CLS.canManageUser(me, r));
@@ -463,7 +452,7 @@
           });
           card.appendChild(lab2);
         } else {
-          /* 교사 명단과 연결되지 않은 회원 — 교사를 골라 연결하면 담당 반·출석 범위·달란트 학년을 줄 수 있다 */
+          /* 교사 명단과 연결되지 않은 회원 — 교사를 골라 연결하면 담당 반·출석 범위를 줄 수 있다 */
           var tLink = pend(k, 'tid', '');
           var linkRow = el('div', 'margin-top:6px;font-size:12.5px;color:#334155;display:flex;gap:6px;flex-wrap:wrap;align-items:center;');
           linkRow.appendChild(el('span', 'font-weight:700;white-space:nowrap;', '교사 연결'));
@@ -483,27 +472,11 @@
           lsel.onchange = function () { setPending(k, { tid: lsel.value }); };
           linkRow.appendChild(lsel);
           card.appendChild(linkRow);
-          card.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin-top:2px;', '교사를 연결하면 담당 반과 달란트 학년 권한을 줄 수 있습니다.'));
+          card.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin-top:2px;', '교사를 연결하면 담당 반을 정할 수 있고, 그 반 학생의 달란트를 지급할 수 있습니다.'));
         }
 
-        /* 달란트 학년 권한: 달란트 지급·수정을 할 수 있는 학년. '전체'는 ['*'] 로 저장한다.
-           주지 않아도 담당 반 학생은 수정할 수 있고, 관리자는 학년과 상관없이 전체를 수정한다 */
-        var tgNow = pend(k, 'talentGrades', r.talentGrades || []);
-        var tRow = el('div', 'margin-top:6px;font-size:12.5px;color:#334155;display:flex;gap:4px;flex-wrap:wrap;align-items:center;');
-        tRow.appendChild(el('span', 'font-weight:700;white-space:nowrap;', '달란트 학년'));
-        tRow.appendChild(chip('전체', tgNow.indexOf('*') >= 0, locked, function () {
-          setPending(k, { talentGrades: tgNow.indexOf('*') >= 0 ? [] : ['*'] });
-        }, '모든 학년의 달란트를 지급·수정'));
-        gradeChoices(classes, r).forEach(function (g) {
-          var on = tgNow.indexOf(g) >= 0;
-          tRow.appendChild(chip(g, on, locked, function () {
-            var next = tgNow.slice(), i = next.indexOf(g);
-            if (i >= 0) next.splice(i, 1);
-            else { if (next.indexOf('*') >= 0) next = []; next.push(g); }
-            setPending(k, { talentGrades: next });
-          }, g + ' 달란트 지급·수정'));
-        });
-        card.appendChild(tRow);
+        /* 달란트 지급 권한은 따로 주지 않는다 — 담당 반을 정하면 그 반 학생의 달란트를 지급할 수 있다 */
+        if (tid) card.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin-top:3px;', '담당 반 학생의 달란트 지급·수정은 담당 반으로 정해집니다. 정교사/부교사는 반 관리나 교사 현황 수정에서 고릅니다.'));
         /* 관리 버튼 */
         var acts = el('div', 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;');
         var rp = el('button', '', '비번 재설정', 'ch-btn sm'); rp.type = 'button'; rp.disabled = mgLocked;
@@ -538,7 +511,10 @@
           var row = el('div', 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:3px 0;font-size:12.5px;');
           row.appendChild(el('span', 'font-weight:700;', t.name));
           row.appendChild(el('span', '', DEPT_LABEL[CLS.deptOf(t.dept)] || '', 'ch-mdept'));
-          var cn = CLS.teacherCids(classes, t).map(function (cid) { return CLS.nameOf(classes, cid); }).filter(Boolean);
+          var cn = CLS.teacherClassIds(classes, t, tid).map(function (cid) {
+            var r = CLS.classRoleOf(classes, t, cid);
+            return CLS.nameOf(classes, cid) + (r ? '(' + r + ')' : '');
+          }).filter(Boolean);
           if (cn.length) row.appendChild(el('span', 'color:#475569;', cn.join(', ')));
           row.appendChild(u2 ? el('span', '', '가입', 'ch-badge ok') : el('span', '', '미가입', 'ch-badge warn'));
           sec.appendChild(row);
@@ -636,7 +612,10 @@
         if (!cs.length) { main.appendChild(el('div', 'color:#94a3b8;font-size:12.5px;padding:2px 4px 8px;', '반이 없습니다.')); return; }
         cs.forEach(function (c) {
           var ids = studentsIn(div, c.cid);
-          var tnames = CLS.teacherNames(classes, teachers, c.cid);
+          var tnames = CLS.teachersOf(classes, teachers, c.cid).map(function (x) {
+            var r = CLS.classRoleOf(classes, x.t, c.cid);
+            return x.t.name + (r ? '(' + r + ')' : '');
+          });
           var card = el('div', '', undefined, 'ch-cls-card');
           var head = el('div', 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;');
           head.appendChild(el('div', 'font-weight:800;flex:1;min-width:0;', c.name));
@@ -663,8 +642,12 @@
             var jobs = [req('church_classes/' + c.cid, 'DELETE')];
             ids.forEach(function (id) { jobs.push(req('church_stu_' + div + '/' + id + '/cid', 'PUT', null)); });
             Object.keys(teachers).forEach(function (tid) {
-              var t = teachers[tid]; if (!t || !t.cids || t.cids.indexOf(c.cid) < 0) return;
-              jobs.push(req('church_teachers/' + tid + '/cids', 'PUT', t.cids.filter(function (x) { return x !== c.cid; })));
+              var t = teachers[tid]; if (!t) return;
+              var hasCid = t.cids && t.cids.indexOf(c.cid) >= 0;
+              var hasRole = t.classRoles && Object.prototype.hasOwnProperty.call(t.classRoles, c.cid);
+              if (!hasCid && !hasRole) return;
+              var rest = (t.cids || []).filter(function (x) { return x !== c.cid; });
+              jobs.push(req('church_teachers/' + tid, 'PATCH', { cids: rest.length ? rest : null, classRoles: CLS.pruneClassRoles(t, rest) }));
             });
             Promise.all(jobs).then(function () { toast('삭제했습니다.'); panel.textContent = ''; return load(); })
               .catch(function (e) { toast('실패: ' + e.message, 1); });
@@ -722,7 +705,8 @@
       box.scrollIntoView({ block: 'nearest' });
     }
 
-    /* 담당 교사: 체크한 교사를 이 반 담당으로 */
+    /* 담당 교사: 체크한 교사를 이 반 담당으로. 교사마다 이 반의 정교사/부교사/보조교사를 고를 수 있다.
+       선택값은 교사 레코드 classRoles[cid] 에 저장되고, 옛 grade 글자('5세반(정)' 등)가 초기값이 된다 */
     function teacherPanel(c) {
       panel.textContent = '';
       var box = el('div', 'border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin:8px 0;background:#f8fafc;');
@@ -734,12 +718,22 @@
         var t = teachers[tid], cs = CLS.teacherCids(classes, t);
         /* 반의 teacherTids 로만 묶인 옛 교사도 «체크된» 상태로 보여 주고, 체크를 빼면 그 반에서 빠진다 */
         var inTids = (c.teacherTids || []).indexOf(tid) >= 0, inCids = cs.indexOf(c.cid) >= 0, on = inCids || inTids;
-        var lab = el('label', 'display:flex;align-items:center;gap:6px;padding:3px 0;font-size:13px;');
+        var row = el('div', 'display:flex;align-items:center;gap:6px;padding:3px 0;font-size:13px;');
+        var lab = el('label', 'display:flex;align-items:center;gap:6px;flex:1;min-width:0;cursor:pointer;');
         var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = on;
-        cb.style.cssText = 'width:16px;height:16px;margin:0;';
-        lab.appendChild(cb); lab.appendChild(el('span', 'flex:1;', t.name + (t.grade ? ' · ' + t.grade : '')));
-        box.appendChild(lab);
-        checks.push({ tid: tid, cb: cb, on: on, cids: (on && !inCids) ? cs.concat([c.cid]) : cs.slice() });
+        cb.style.cssText = 'width:16px;height:16px;margin:0;flex:0 0 auto;';
+        lab.appendChild(cb); lab.appendChild(el('span', '', t.name + (t.grade ? ' · ' + t.grade : '')));
+        var rsel = el('select', 'height:30px;margin:0;padding:0 4px;font-size:12.5px;flex:0 0 auto;', undefined, 'ch-input ch-cls-role-sel');
+        [['', '미지정'], ['정', '정교사'], ['부', '부교사'], ['보조', '보조교사']].forEach(function (o) {
+          var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; rsel.appendChild(op);
+        });
+        rsel.value = CLS.classRoleOf(classes, t, c.cid);
+        rsel.disabled = !on;
+        rsel.title = c.name + '에서 ' + t.name + ' 선생님의 역할';
+        cb.onchange = function () { rsel.disabled = !cb.checked; };
+        row.appendChild(lab); row.appendChild(rsel);
+        box.appendChild(row);
+        checks.push({ tid: tid, cb: cb, rsel: rsel, on: on, role: rsel.value, cids: (on && !inCids) ? cs.concat([c.cid]) : cs.slice() });
       });
       var acts = el('div', 'display:flex;gap:6px;margin-top:8px;');
       var sv = el('button', '', '저장', 'ch-btn sm primary'); sv.type = 'button';
@@ -747,11 +741,18 @@
       sv.onclick = function () {
         var jobs = [];
         checks.forEach(function (x) {
-          if (x.cb.checked === x.on) return;
+          var roleChanged = x.cb.checked && x.rsel.value !== x.role;
+          if (x.cb.checked === x.on && !roleChanged) return;
           var next = x.cids.slice(), i = next.indexOf(c.cid);
           if (x.cb.checked && i < 0) next.push(c.cid);
           if (!x.cb.checked && i >= 0) next.splice(i, 1);
-          jobs.push(req('church_teachers/' + x.tid, 'PATCH', { cids: next.length ? next : null, cidsSet: true }));
+          /* 정/부 선택값: 체크를 빼면 이 반 선택값을 지우고, 체크하면 고른 값을 저장한다('' = 미지정으로 정함) */
+          var roles = CLS.pruneClassRoles(teachers[x.tid], next) || {};
+          if (x.cb.checked) roles[c.cid] = x.rsel.value;
+          jobs.push(req('church_teachers/' + x.tid, 'PATCH', {
+            cids: next.length ? next : null, cidsSet: true,
+            classRoles: Object.keys(roles).length ? roles : null
+          }));
         });
         if (!jobs.length) { panel.textContent = ''; return; }
         /* 반의 담당 교사 목록도 같이 맞춘다 — 체크를 뺀 교사가 이 반에 남지 않게 (목록에 없는 다른 부서 교사는 그대로 둔다) */

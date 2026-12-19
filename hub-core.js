@@ -240,7 +240,7 @@
     } catch (e) {}
   };
   C.getUser = function () { try { return JSON.parse(sessionStorage.getItem('church_user')); } catch (e) { return null; } };
-  /* 내 회원 기록의 서명 — 이름·역할·탭 권한·소속·달란트 학년·담당 반 등이 바뀌었는지 비교한다 */
+  /* 내 회원 기록의 서명 — 이름·역할·탭 권한·소속·담당 반 등이 바뀌었는지 비교한다 */
   C.meSig = function (u) {
     u = u || C.getUser();
     if (!u) return '';
@@ -313,7 +313,7 @@
 
   /* ================= 내 정보(🔑): 현재 비밀번호 확인 → 소속·아이디·비밀번호 변경 =================
      · 아이디는 곧 로그인 이름(church_users 의 키 = ukey(이름))이다. 아이디를 바꾸면 members 의 기록도 새 키로 옮긴다.
-     · 권한(role·perms)·달란트 학년은 그대로 두고, 본인이 고칠 수 있는 것은 소속·아이디·비밀번호뿐이다.
+     · 권한(role·perms)은 그대로 두고, 본인이 고칠 수 있는 것은 소속·아이디·비밀번호뿐이다.
      · 비밀번호는 지금 쓰는 방식 그대로: Firebase Auth(secure) 계정의 비밀번호 또는 예전 salt+hash. */
   C.ACCT_DEPTS = ['유치부', '초등부', '중고등부'];
   /* 현재 비밀번호 확인. 맞으면 secure 모드에서는 로그인 토큰({id,rt,uid,exp,ver})을, 예전 방식이면 null 을 돌려준다. */
@@ -558,7 +558,9 @@
       out[k] = {
         tid: k, dept: dk, grade: t.grade || '', name: String(t.name), phone: t.phone || '', note: t.note || '',
         cids: Array.isArray(t.cids) ? t.cids.map(String).filter(Boolean) : null,
-        cidsSet: t.cidsSet === true || Array.isArray(t.cids)
+        cidsSet: t.cidsSet === true || Array.isArray(t.cids),
+        /* 반별 정교사/부교사/보조교사 선택값 { cid: '정'|'부'|'보조'|'' } — 전체 저장 때 사라지지 않게 그대로 실어 둔다 */
+        classRoles: (C.cls && C.cls.normClassRoles) ? C.cls.normClassRoles(t.classRoles) : (t.classRoles && typeof t.classRoles === 'object' ? t.classRoles : {})
       };
     }
     if (d && typeof d === 'object') {
