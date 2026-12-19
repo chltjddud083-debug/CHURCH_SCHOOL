@@ -1515,3 +1515,6 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-tchr-meta { flex-wrap: nowrap; overflow: hidden; }
 .ch-tchr-gr { min-width: 0; }
 .ch-wrap .ch-tchr-acts .ch-btn { padding: 1px 5px; }
+
+.ch-top .ch-nav.ch-nav-tools { margin: 0 0 0 auto; }
+.ch-top .ch-nav.ch-nav-tools + .ch-who { margin-left: 6px !important; }
