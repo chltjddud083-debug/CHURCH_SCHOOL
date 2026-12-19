@@ -205,7 +205,8 @@
     } else if (tab === 'portal') {
       /* 포털만 공지·건의 버튼이 들어갈 줄을 남긴다 (noticeAdminBar/feedbackBar가 .ch-nav에 붙인다).
          뒤로가기·화면명은 위 통합 상단으로 옮겼으므로 이 줄은 오른쪽 버튼 전용이다. */
-      top.insertBefore(el('div', '', undefined, 'ch-nav ch-nav-tools'), who);
+      if (isAdminUser) wrap.appendChild(el('div', '', undefined, 'ch-nav ch-nav-tools'));
+      else top.insertBefore(el('div', '', undefined, 'ch-nav ch-nav-tools'), who);
     }
     if (tab === 'portal') {
       /* 5개 메뉴를 1열 세로(1×5)로 크게 나열 — 부서 선택 후 첫 화면 */
