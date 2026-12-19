@@ -104,6 +104,7 @@
 
     function applyAll(r) {
       stu = r[0] || {}; att = r[1] || {}; tal = r[2] || {}; rsn = r[4] || {}; off = r[5] || {};
+      if (C.replayPending) { var roots = {}; roots[AP] = att; roots[TP] = tal; roots[RP] = rsn; roots[OP] = off; C.replayPending(roots); }
       teachers = C.normTeachers(r[8]); classes = C.cls ? C.cls.norm(r[9]) : {};
       uses = r[7] || {};
       cats = parseCats(r[3]);
@@ -629,16 +630,16 @@
       (att[d] = att[d] || {});
       if (on) {
         att[d][id] = true;
-        if ((rsn[d] || {})[id]) { delete rsn[d][id]; req(RP + '/' + d + '/' + id, 'DELETE').catch(function () {}); }
+        if ((rsn[d] || {})[id]) { delete rsn[d][id]; C.queuedReq(RP + '/' + d + '/' + id, 'DELETE').catch(function () {}); }
       } else delete att[d][id];
-      return (on ? req(p, 'PUT', true) : req(p, 'DELETE')).catch(function (e) { alert('출석 저장 실패: ' + e.message); load(); });
+      return (on ? C.queuedReq(p, 'PUT', true) : C.queuedReq(p, 'DELETE')).catch(function (e) { alert('출석 저장 실패: ' + e.message); load(); });
     }
     /* 달란트 '출석' 항목 저장 (로컬 반영 + 서버) */
     function talAttSet(d, id, on) {
       var p = TP + '/' + d + '/' + id + '/att';
       (tal[d] = tal[d] || {}); (tal[d][id] = tal[d][id] || {});
       if (on) tal[d][id].att = attVal(); else delete tal[d][id].att;
-      return (on ? req(p, 'PUT', attVal()) : req(p, 'DELETE')).catch(function (e) { alert('달란트 출석 연동 실패: ' + e.message); load(); });
+      return (on ? C.queuedReq(p, 'PUT', attVal()) : C.queuedReq(p, 'DELETE')).catch(function (e) { alert('달란트 출석 연동 실패: ' + e.message); load(); });
     }
     function setAtt(id, on) {
       if (!editPerm(id)) return;   /* 다른 반 학생은 보기만 — 출석 체크 불가 */
@@ -923,8 +924,8 @@
             tal[wk][id] = tal[wk][id] || {}; tal[wk][id].att = attVal(); tb2[id] = { att: attVal() };
           });
           draw();
-          req(AP + '/' + wk, 'PATCH', body2).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
-          req(TP + '/' + wk, 'PATCH', tb2).catch(function (e) { alert('달란트 출석 연동 실패: ' + e.message); load(); });   /* 달란트 출석도 함께 */
+          C.queuedReq(AP + '/' + wk, 'PATCH', body2).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
+          C.queuedReq(TP + '/' + wk, 'PATCH', tb2).catch(function (e) { alert('달란트 출석 연동 실패: ' + e.message); load(); });   /* 달란트 출석도 함께 */
         };
         var none = el('button', '', '출석 초기화', 'ch-btn sm danger'); none.type = 'button';
         none.onclick = function () {
@@ -935,18 +936,18 @@
             if (tal[wk][id] && tal[wk][id].att != null) { delete tal[wk][id].att; tb2[id] = { att: null }; }
           });
           draw();
-          req(AP + '/' + wk, 'PATCH', b2).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
-          if (Object.keys(tb2).length) req(TP + '/' + wk, 'PATCH', tb2).catch(function (e) { alert('달란트 출석 연동 실패: ' + e.message); load(); });
+          C.queuedReq(AP + '/' + wk, 'PATCH', b2).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
+          if (Object.keys(tb2).length) C.queuedReq(TP + '/' + wk, 'PATCH', tb2).catch(function (e) { alert('달란트 출석 연동 실패: ' + e.message); load(); });
         };
         var ob2 = el('button', '', off[wk] ? '🚫 제외일 해제' : '🚫 출석 제외일', 'ch-btn sm'); ob2.type = 'button';
         ob2.title = '명절·행사 등으로 출석을 안 하는 주일 (개근·결석 계산에서 제외)';
         ob2.onclick = function () {
           if (off[wk]) {
             if (!confirm('이 주일의 출석 제외 지정을 해제할까요?')) return;
-            delete off[wk]; draw(); req(OP + '/' + wk, 'DELETE').catch(function (e) { alert('저장 실패: ' + e.message); load(); });
+            delete off[wk]; draw(); C.queuedReq(OP + '/' + wk, 'DELETE').catch(function (e) { alert('저장 실패: ' + e.message); load(); });
           } else {
             var why = prompt('출석을 안 하는 이유 (예: 설날, 추석, 수련회)', ''); if (why === null) return;
-            off[wk] = why.trim() || true; draw(); req(OP + '/' + wk, 'PUT', off[wk]).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
+            off[wk] = why.trim() || true; draw(); C.queuedReq(OP + '/' + wk, 'PUT', off[wk]).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
           }
         };
         bt.appendChild(all); bt.appendChild(none); if (canManage) bt.appendChild(ob2); sum.appendChild(bt);   /* 제외일은 부서 전체에 걸리므로 관리자만 */
@@ -998,7 +999,7 @@
             ri.onchange = function () {
               var v = ri.value.trim(); rsn[wk] = rsn[wk] || {};
               if (v) rsn[wk][id] = v; else delete rsn[wk][id];
-              (v ? req(RP + '/' + wk + '/' + id, 'PUT', v) : req(RP + '/' + wk + '/' + id, 'DELETE')).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
+              (v ? C.queuedReq(RP + '/' + wk + '/' + id, 'PUT', v) : C.queuedReq(RP + '/' + wk + '/' + id, 'DELETE')).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
             };
             cell.appendChild(ri);
           } else if (rs) cell.appendChild(el('div', 'font-size:11px;color:#b45309;margin:1px 4px;', '비고: ' + rs));
@@ -1030,7 +1031,7 @@
       var p = TP + '/' + wk + '/' + id + '/' + k;
       tal[wk] = tal[wk] || {}; tal[wk][id] = tal[wk][id] || {};
       if (v === '' || v === 0 || v == null) delete tal[wk][id][k]; else tal[wk][id][k] = v;
-      (v === '' || v === 0 || v == null ? req(p, 'DELETE') : req(p, 'PUT', v)).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
+      (v === '' || v === 0 || v == null ? C.queuedReq(p, 'DELETE') : C.queuedReq(p, 'PUT', v)).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
     }
     function saveCats(list) {
       cats = list;

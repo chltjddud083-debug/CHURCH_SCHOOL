@@ -1537,8 +1537,8 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 }
 
 /* 달란트 이름 칸: 잠금 표시 있어도 이름 안 잘리게 */
-.ch-tal td.nm { width: 88px; max-width: 88px; }
+.ch-tal td.nm { width: 76px; max-width: 76px; }
 @media (max-width: 480px) {
-  .ch-tal th.nmh, .ch-tal td.nm { width: 84px; max-width: 84px; }
-  .ch-tal { min-width: 580px; }
+  .ch-tal th.nmh, .ch-tal td.nm { width: 74px; max-width: 74px; }
+  .ch-tal { min-width: 570px; }
 }

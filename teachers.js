@@ -206,6 +206,7 @@
       C.loadPaths([TP, AP, RP, OP, 'church_classes'], function (vals, fromCache) {
         if (!C.alive(main)) return;
         teachers = C.normTeachers(vals[0]); att = vals[1] || {}; absn = vals[2] || {}; off = vals[3] || {};
+        if (C.replayPending) { var roots = {}; roots[AP] = att; roots[RP] = absn; roots[OP] = off; C.replayPending(roots); }
         classes = C.cls ? C.cls.norm(vals[4]) : {};
         refreshEditGate();
         if (!fDept && !myFirstDone && user && C.cls && (user.myFirst || C.cls.roleOf(user) === 'teacher')) {
@@ -308,8 +309,8 @@
       if (cur === st) { // 같은 버튼을 다시 누르면 해제
         delete att[d][tid]; delete absn[d][tid];
         draw();
-        req(AP + '/' + d + '/' + tid, 'DELETE').catch(fail);
-        req(RP + '/' + d + '/' + tid, 'DELETE').catch(fail);
+        C.queuedReq(AP + '/' + d + '/' + tid, 'DELETE').catch(fail);
+        C.queuedReq(RP + '/' + d + '/' + tid, 'DELETE').catch(fail);
         return;
       }
       if (st === 'l') {
@@ -318,22 +319,22 @@
         var keepWhy = String(absn[d][tid] || '');
         att[d][tid] = 'l';
         draw();
-        req(AP + '/' + d + '/' + tid, 'PUT', 'l').catch(fail);
-        req(RP + '/' + d + '/' + tid, 'PUT', keepWhy).catch(function () {});
+        C.queuedReq(AP + '/' + d + '/' + tid, 'PUT', 'l').catch(fail);
+        C.queuedReq(RP + '/' + d + '/' + tid, 'PUT', keepWhy).catch(function () {});
         return;
       }
       if (st === 'a') {
         if (!has(absn[d], tid)) absn[d][tid] = '';
         delete att[d][tid];
         draw();
-        req(RP + '/' + d + '/' + tid, 'PUT', String(absn[d][tid] || '')).catch(fail);
-        if (cur === 'p' || cur === 'l') req(AP + '/' + d + '/' + tid, 'DELETE').catch(function () {});
+        C.queuedReq(RP + '/' + d + '/' + tid, 'PUT', String(absn[d][tid] || '')).catch(fail);
+        if (cur === 'p' || cur === 'l') C.queuedReq(AP + '/' + d + '/' + tid, 'DELETE').catch(function () {});
       } else {
         var hadA = has(absn[d], tid);
         delete absn[d][tid]; att[d][tid] = st;
         draw();
-        req(AP + '/' + d + '/' + tid, 'PUT', st).catch(fail);
-        if (hadA) req(RP + '/' + d + '/' + tid, 'DELETE').catch(function () {});
+        C.queuedReq(AP + '/' + d + '/' + tid, 'PUT', st).catch(fail);
+        if (hadA) C.queuedReq(RP + '/' + d + '/' + tid, 'DELETE').catch(function () {});
       }
     }
 
@@ -375,8 +376,8 @@
             if (has(absn[d], id)) { delete absn[d][id]; nb[id] = null; }
           });
           draw();
-          req(AP + '/' + d, 'PATCH', b).catch(fail);
-          if (Object.keys(nb).length) req(RP + '/' + d, 'PATCH', nb).catch(function () {});
+          C.queuedReq(AP + '/' + d, 'PATCH', b).catch(fail);
+          if (Object.keys(nb).length) C.queuedReq(RP + '/' + d, 'PATCH', nb).catch(function () {});
         };
         var clr = el('button', '', '출석 초기화', 'ch-btn sm danger'); clr.type = 'button';
         clr.onclick = function () {
@@ -387,8 +388,8 @@
             if (has(absn[d], id)) { delete absn[d][id]; b[id] = null; }
           });
           draw();
-          req(AP + '/' + d, 'PATCH', b).catch(fail);
-          req(RP + '/' + d, 'PATCH', b).catch(function () {});
+          C.queuedReq(AP + '/' + d, 'PATCH', b).catch(fail);
+          C.queuedReq(RP + '/' + d, 'PATCH', b).catch(function () {});
         };
         bt.appendChild(all); bt.appendChild(clr); sum.appendChild(bt);
         /* 교사모임 미진행 체크/해제 (방학·행사로 교사모임이 없는 날) */
@@ -401,11 +402,11 @@
           if (skip) {
             if (!confirm(nice(d) + ' 교사모임 미진행 표시를 해제할까요?\n(해제하면 이 날 출석이 다시 출석률에 들어갑니다)')) return;
             delete off[d]; draw();
-            req(OP + '/' + d, 'DELETE').catch(function (e) { alert('저장 실패: ' + e.message); load(); });
+            C.queuedReq(OP + '/' + d, 'DELETE').catch(function (e) { alert('저장 실패: ' + e.message); load(); });
           } else {
             if (!confirm(nice(d) + '을(를) 교사모임 미진행으로 표시할까요?\n이 날은 출석현황·개인 달력·출석률 집계에서 빠집니다.')) return;
             off[d] = true; draw();
-            req(OP + '/' + d, 'PUT', true).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
+            C.queuedReq(OP + '/' + d, 'PUT', true).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
           }
         };
         if (canManage) sum.appendChild(offBtn);   /* 미진행 표시는 전체에 걸리므로 관리자만 */
@@ -444,7 +445,7 @@
               ri.value = why;
               ri.onchange = function () {
                 absn[d] = absn[d] || {}; absn[d][id] = ri.value.trim();
-                req(RP + '/' + d + '/' + id, 'PUT', ri.value.trim()).catch(fail);
+                C.queuedReq(RP + '/' + d + '/' + id, 'PUT', ri.value.trim()).catch(fail);
               };
               card.appendChild(ri);
             } else card.appendChild(el('div', 'font-size:12.5px;color:' + (late ? '#b45309' : '#b91c1c') + ';margin-top:4px;', (late ? '지각 사유: ' : '불참 사유: ') + (why || '(미입력)')));

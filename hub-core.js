@@ -176,6 +176,61 @@
       return out;
     }).catch(function (e) { fail(e); });
   };
+  /* 항목 단위 저장 보호: 같은 경로는 순서대로 보내(빠른 연속 터치 순서 역전 방지),
+     저장 중이거나 방금 저장한 값은 폴링/새로고침의 옛 서버 값이 덮지 않게 다시 얹는다 */
+  var writeChains = {}, pendingWrites = {};
+  C.queuedReq = function (path, method, body) {
+    var entry = { method: method, body: body, at: Date.now(), done: false };
+    pendingWrites[path] = entry;
+    var qk = path.split('/').slice(0, 2).join('/');   /* 같은 주 단위로 순서 보장 (일괄 PATCH와 항목 PUT 역전 방지) */
+    var prev = writeChains[qk] || Promise.resolve();
+    var run = prev.then(function () {
+      return C.fetchTimeout(C.FB + '/' + path + '.json', {
+        method: method, cache: 'no-store',
+        headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+        body: body !== undefined ? JSON.stringify(body) : undefined
+      }).then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); return r.json(); });
+    });
+    writeChains[qk] = run.then(function () {}, function () {});
+    run.then(function () { entry.done = true; entry.at = Date.now(); },
+             function () { if (pendingWrites[path] === entry) delete pendingWrites[path]; });
+    return run;
+  };
+  function mergeInto(dst, src) {
+    Object.keys(src).forEach(function (k) {
+      var v = src[k];
+      if (v === null) delete dst[k];
+      else if (v && typeof v === 'object' && !Array.isArray(v)) {
+        if (!dst[k] || typeof dst[k] !== 'object') dst[k] = {};
+        mergeInto(dst[k], v);
+      } else dst[k] = v;
+    });
+  }
+  /* roots: { 경로접두사: 로컬객체 } — 서버 값으로 갈아 끼운 뒤 방금 누른 값을 다시 얹는다 */
+  C.replayPending = function (roots) {
+    var now = Date.now();
+    Object.keys(pendingWrites).forEach(function (path) {
+      var e = pendingWrites[path];
+      if (e.done && now - e.at > 15000) { delete pendingWrites[path]; return; }
+      Object.keys(roots).forEach(function (pre) {
+        if (path !== pre && path.indexOf(pre + '/') !== 0) return;
+        var segs = path.slice(pre.length).split('/').filter(Boolean);
+        var node = roots[pre];
+        if (!node || typeof node !== 'object') return;
+        for (var i = 0; i < segs.length - 1; i++) {
+          if (!node[segs[i]] || typeof node[segs[i]] !== 'object') node[segs[i]] = {};
+          node = node[segs[i]];
+        }
+        var last = segs[segs.length - 1];
+        if (!last) { if (e.method === 'PATCH' && e.body) mergeInto(node, e.body); return; }
+        if (e.method === 'DELETE') delete node[last];
+        else if (e.method === 'PATCH' && e.body) {
+          if (!node[last] || typeof node[last] !== 'object') node[last] = {};
+          mergeInto(node[last], e.body);
+        } else node[last] = e.body;
+      });
+    });
+  };
   /* 화면이 아직 문서에 붙어 있는지 — 떨어져 나간 예전 탭·부서의 늦은 응답이 새 화면을 덮지 않게 한다 */
   C.alive = function (node) { return !!node && node.isConnected !== false; };
   /* 화면을 갈아 끼울 때 body 에 남은 팝업·자동완성 목록을 걷어낸다 (이전 탭 잔상 방지) */
