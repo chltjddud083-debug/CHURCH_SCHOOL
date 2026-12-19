@@ -101,11 +101,27 @@
     /* 수요 교사모임은 그 주일의 전주 수요일(일요일 4일 전) — 주일 화면 교사모임 날짜와 같게 */
     function dateKey() { return day === 'sun' ? wk : addDays(wk, -4); }
     /* 일반 교사는 자기 담당 반 교사만 본다(예전 scope 선택은 폐지) — 오너·부관리자·보기 전용은 전체.
-       담당 반이 없는 교사는 본인 카드만 보인다(전 교사 연락처가 열리지 않게) */
+       담당 반이 없는 교사는 소속 부서 교사 전체가 보이지만 보기만(canEdit 차단, 본인 인적사항 수정은 허용).
+       소속 부서를 알 수 없으면 본인 카드만 보인다 */
+    function myDeptOf() {
+      if (!user || !C.cls) return '';
+      return C.cls.deptOf(user.tid && teachers[user.tid] ? teachers[user.tid].dept : '') || C.cls.deptOf(user.dept);
+    }
+    function noClassTeacher() {
+      return !!(user && C.cls && C.cls.roleOf(user) === 'teacher' && !C.cls.myCids(classes, teachers, user).length);
+    }
+    function refreshEditGate() { canEdit = C.featEdit(user, 'teacher') && !noClassTeacher(); }
     function myTids() {
       if (!user || !C.cls || C.cls.roleOf(user) !== 'teacher') return null;
       var mine = C.cls.myCids(classes, teachers, user);
-      if (!mine.length) { var self = {}; if (user.tid) self[user.tid] = 1; return self; }
+      if (!mine.length) {
+        var dept = myDeptOf(), out2 = {};
+        Object.keys(teachers).forEach(function (k) {
+          var t = teachers[k]; if (!t || !t.name) return;
+          if (k === user.tid || (dept && C.cls.deptOf(t.dept) === dept)) out2[k] = 1;
+        });
+        return out2;
+      }
       var out = {};
       Object.keys(teachers).forEach(function (k) {
         var t = teachers[k]; if (!t || !t.name) return;
@@ -187,6 +203,7 @@
         if (!C.alive(main)) return;
         teachers = C.normTeachers(vals[0]); att = vals[1] || {}; absn = vals[2] || {}; off = vals[3] || {};
         classes = C.cls ? C.cls.norm(vals[4]) : {};
+        refreshEditGate();
         if (!fDept && !myFirstDone && user && user.myFirst && C.cls) {
           myFirstDone = true;
           var ds = {};

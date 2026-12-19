@@ -81,7 +81,7 @@
     var UP = 'church_taluse_' + div;
     var stu = {}, att = {}, tal = {}, rsn = {}, off = {}, uses = {};
     /* 반 중심 구조: 교사(tid)·반(cid) 명단. 못 읽어도 화면은 기존처럼 동작한다 */
-    var teachers = {}, classes = {}, myCids = [], ownCids = [], scopeAll = false;
+    var teachers = {}, classes = {}, myCids = [], ownCids = [], scopeAll = false, viewDept = false;
     var wk = sundayOf(fmt(new Date())), tab = 'att', fGrade = '', fPick = '', fTeacher = '', cMode = 'y', cYear = new Date().getFullYear(), cQ = Math.floor(new Date().getMonth() / 3) + 1, cM = new Date().getMonth() + 1, cH = Math.floor(new Date().getMonth() / 6) + 1, showSet = false, selId = '', bulkOpen = false, statRsnAll = false, missOpen = false;
     /* 부서(유치부↔초등부)를 전환해도 보던 세부탭을 그대로 연다 — 부서 공통 키(교사관리와 같은 방식) */
     var TAB_KEY = 'church_stu_tab';
@@ -138,18 +138,25 @@
     }
     /* 보기 범위는 역할로만 정한다(예전 scope 전체/내 반만/없음 선택은 폐지 — 기존 데이터가 있어도 쓰지 않는다):
        · 오너·부관리자·보기 전용: 전체 학생
-       · 일반 교사: 자기 담당 반 학생만. 담당 반이 없으면 빈 범위(전체로 열리지 않는다)
+       · 담당 반 있는 일반 교사: 자기 담당 반 학생만, 권한 있으면 수정 가능
+       · 담당 반 없는 일반 교사: 소속 부서 학생 전체가 보이지만 보기만(canEdit 차단).
+         소속 부서를 알 수 없으면 지금 보고 있는 부서 전체 보기만 허용한다.
        ownCids: 내가 맡은 반(관리자 포함) — 「내 반 먼저 보기」가 이 값을 쓴다.
        출석현황 그래프·출석률·학생별 표가 모두 이 기준(allIds)을 쓴다 */
     function refreshScope() {
-      myCids = []; ownCids = []; scopeAll = false;
+      myCids = []; ownCids = []; scopeAll = false; viewDept = false;
       if (!user || !C.cls || !teachers) return;
       ownCids = C.cls.myCids(classes, teachers, user) || [];
-      if (C.cls.canAdmin(user) || C.cls.roleOf(user) === 'viewer') { scopeAll = true; return; }
-      myCids = ownCids.slice();
+      if (C.cls.canAdmin(user) || C.cls.roleOf(user) === 'viewer') { scopeAll = true; }
+      else if (ownCids.length) { myCids = ownCids.slice(); }
+      else {
+        var myDept = C.cls.deptOf(user.tid && teachers[user.tid] ? teachers[user.tid].dept : '') || C.cls.deptOf(user.dept);
+        if (!myDept || myDept === div) viewDept = true;
+      }
+      canEdit = C.featEdit(user, 'student') && !viewDept;
     }
     function inScope(id) {
-      if (scopeAll) return true;
+      if (scopeAll || viewDept) return true;
       var cid = C.cls.ofStudent(classes, stu[id], div);
       return !!cid && myCids.indexOf(cid) >= 0;
     }
