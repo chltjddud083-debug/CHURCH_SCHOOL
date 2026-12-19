@@ -100,9 +100,9 @@
     function fail(e) { alert('저장 실패: ' + (e && e.message ? e.message : e)); load(); }
     /* 수요 교사모임은 그 주일의 전주 수요일(일요일 4일 전) — 주일 화면 교사모임 날짜와 같게 */
     function dateKey() { return day === 'sun' ? wk : addDays(wk, -4); }
-    /* 일반 교사는 자기 담당 반 교사만 본다(예전 scope 선택은 폐지) — 오너·부관리자·보기 전용은 전체.
+    /* 담당 반 있는 일반 교사는 모든 반 교사를 볼 수 있지만, 교사 출석 체크는 자기 담당 반 교사(와 본인)만.
        담당 반이 없는 교사는 소속 부서 교사 전체가 보이지만 보기만(canEdit 차단, 본인 인적사항 수정은 허용).
-       소속 부서를 알 수 없으면 본인 카드만 보인다 */
+       소속 부서를 알 수 없으면 본인 카드만 보인다. 오너·부관리자·보기 전용은 기존대로 전체 */
     function myDeptOf() {
       if (!user || !C.cls) return '';
       return C.cls.deptOf(user.tid && teachers[user.tid] ? teachers[user.tid].dept : '') || C.cls.deptOf(user.dept);
@@ -122,13 +122,17 @@
         });
         return out2;
       }
-      var out = {};
-      Object.keys(teachers).forEach(function (k) {
-        var t = teachers[k]; if (!t || !t.name) return;
-        var cs = C.cls.teacherCids(classes, t);
-        if (k === user.tid || cs.some(function (cid) { return mine.indexOf(cid) >= 0; })) out[k] = 1;
-      });
-      return out;
+      return null;   /* 담당 반 교사: 보기는 전체 교사, 체크는 attPermTid로 담당 반만 */
+    }
+    /* 교사 출석 체크 가능: 관리자 전체, 일반 교사는 본인과 자기 담당 반 교사만 */
+    function attPermTid(tid) {
+      if (!canEdit) return false;
+      if (canManage) return true;
+      if (!user || C.cls.roleOf(user) !== 'teacher') return false;
+      if (tid === user.tid) return true;
+      var mine = C.cls.myCids(classes, teachers, user);
+      var cs = teachers[tid] ? C.cls.teacherCids(classes, teachers[tid]) : [];
+      return cs.some(function (cid) { return mine.indexOf(cid) >= 0; });
     }
     /* 담당 반 표시값: 실제 담당 반(church_classes)이 있으면 그 반 이름으로 보여준다.
        교사 cids 와 반의 teacherTids 어느 쪽으로 묶여 있어도 담당으로 인정한다(classes.js teachersOf 와 같은 기준).
@@ -177,7 +181,7 @@
     /* 그 날짜의 출석체크로 이동: 탭·주·요일을 그 날짜에 맞추고 그 교사 카드를 잠깐 강조한다
        (달란트 상세 「수정」과 같은 방식 — 창을 닫고 MH 히스토리를 정리한 뒤 이동) */
     function jumpDay(s, tid) {
-      if (!canEdit) return;                    /* 보기 전용은 이동하지 않는다 */
+      if (!attPermTid(tid)) return;            /* 보기만 가능한 교사는 이동하지 않는다 */
       var ty = typeOf(s);
       if (!ty) return;                         /* 수요일·주일 모임 날짜만 출석체크 대상 */
       day = ty;
@@ -204,8 +208,8 @@
         teachers = C.normTeachers(vals[0]); att = vals[1] || {}; absn = vals[2] || {}; off = vals[3] || {};
         classes = C.cls ? C.cls.norm(vals[4]) : {};
         refreshEditGate();
-        if (!fDept && !myFirstDone && user && user.myFirst && C.cls) {
-          myFirstDone = true;
+        if (!fDept && !myFirstDone && user && C.cls && (user.myFirst || C.cls.roleOf(user) === 'teacher')) {
+          myFirstDone = true;   /* 담당 반 교사는 자기 부서가 기본, 전체/다른 부서로 바꿀 수 있다 */
           var ds = {};
           C.cls.myCids(classes, teachers, user).forEach(function (cid) { var c = classes[cid]; if (c) ds[c.dept] = 1; });
           var dk = Object.keys(ds);
@@ -297,7 +301,7 @@
     }
 
     function setStat(tid, st) {
-      if (!canEdit) return;
+      if (!attPermTid(tid)) return;   /* 다른 반 교사는 보기만 */
       if (isOff(dateKey())) return;   /* 미진행 날에는 출석을 찍지 않는다 */
       var d = dateKey(), cur = statAt(d, tid);
       att[d] = att[d] || {}; absn[d] = absn[d] || {};
@@ -359,13 +363,14 @@
         sum.appendChild(el('div', 'font-size:22px;font-weight:800;color:var(--d-ink2,#1d4ed8);', '참석 ' + p + ' · 지각 ' + l + ' · 결석 ' + a + ' / ' + ids.length + '명'));
         sum.appendChild(el('div', 'font-size:13px;color:#64748b;margin-top:2px;', '미체크 ' + none + '명' + (rec ? ' · 출석률 ' + rate + '% (참석+지각 기준)' : '')));
       }
-      if (canEdit && ids.length) {
+      var editIds = ids.filter(attPermTid);
+      if (editIds.length) {
         var bt = el('div', 'margin-top:8px;display:flex;gap:6px;', undefined, 'ch-att-acts');
         var all = el('button', '', '전원 참석', 'ch-btn sm'); all.type = 'button';
         all.onclick = function () {
           var b = {}, nb = {};
           att[d] = att[d] || {};
-          ids.forEach(function (id) {
+          editIds.forEach(function (id) {
             att[d][id] = 'p'; b[id] = 'p';
             if (has(absn[d], id)) { delete absn[d][id]; nb[id] = null; }
           });
@@ -377,7 +382,7 @@
         clr.onclick = function () {
           if (!confirm('이 날짜의 (현재 보이는) 교사 출석을 모두 해제할까요?')) return;
           var b = {};
-          ids.forEach(function (id) {
+          editIds.forEach(function (id) {
             if (has(att[d], id)) { delete att[d][id]; b[id] = null; }
             if (has(absn[d], id)) { delete absn[d][id]; b[id] = null; }
           });
@@ -403,7 +408,7 @@
             req(OP + '/' + d, 'PUT', true).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
           }
         };
-        sum.appendChild(offBtn);
+        if (canManage) sum.appendChild(offBtn);   /* 미진행 표시는 전체에 걸리므로 관리자만 */
       }
       main.appendChild(sum);
 
@@ -426,14 +431,14 @@
           var stBox = el('div', '', undefined, 'ch-tchr-st');
           [['p', '✅ 참석'], ['l', '⏰ 지각'], ['a', '❌ 결석']].forEach(function (x) {
             var b = el('button', '', x[1], 'ch-btn' + (st === x[0] ? ' on-' + x[0] : '')); b.type = 'button';
-            b.disabled = !canEdit || skip;
+            b.disabled = !attPermTid(id) || skip;
             b.onclick = function () { setStat(id, x[0]); };
             stBox.appendChild(b);
           });
           card.appendChild(stBox);
           if (st === 'a' || st === 'l') {
             var why = reasonAt(d, id), late = st === 'l';
-            if (canEdit && !skip) {
+            if (attPermTid(id) && !skip) {
               var ri = el('input', '', undefined, 'ch-input ch-tchr-why' + (late ? ' l' : ''));
               ri.placeholder = late ? '지각 사유 (예: 교통, 늦잠)' : '불참 사유 (예: 병원, 출장)';
               ri.value = why;
@@ -613,7 +618,7 @@
       absRows.forEach(function (x) {
         var late = x.s === 'l';
         var row = el('div', 'display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;padding:5px 0;border-bottom:1px solid #e2e8f0;font-size:13.5px;');
-        var canJ = canEdit && !!typeOf(x.d);
+        var canJ = attPermTid(x.id) && !!typeOf(x.d);
         var dsp = el('span', 'flex:0 0 auto;font-size:12.5px;white-space:nowrap;', short(x.d) + '(' + DOW[parse(x.d).getDay()] + ')');
         if (canJ) {
           dsp.className = 'ch-tchr-dlink';
@@ -719,7 +724,7 @@
             else { tip += ' 미체크'; }
             if (isToday) cls += ' today';
             /* 수정 권한이 있으면 날짜 칸을 누름→그 날 출석체크 (hover·title 로 알린다) */
-            var canJ = canEdit && !!typeOf(k);
+            var canJ = attPermTid(id) && !!typeOf(k);
             if (canJ) { cls += ' jump'; tip += ' — 누르면 이 날 교사 출석체크로 이동'; }
             var cell = el('div', '', undefined, cls);
             cell.title = tip;
@@ -741,7 +746,7 @@
           var nb = el('div', 'margin-top:8px;font-size:12.5px;line-height:1.6;color:#334155;');
           nb.appendChild(el('div', 'font-weight:700;color:#475569;font-size:12px;margin-bottom:2px;', '지각 · 결석 · 미진행 (' + cy + '년)'));
           notes.forEach(function (n) {
-            var canJ2 = canEdit && !!typeOf(n.d);
+            var canJ2 = attPermTid(id) && !!typeOf(n.d);
             var line = el('div', 'display:flex;flex-wrap:wrap;gap:2px 6px;align-items:baseline;');
             var nd = el('span', 'flex:0 0 auto;font-weight:700;', short(n.d) + '(' + DOW[parse(n.d).getDay()] + ')');
             if (canJ2) { nd.className = 'ch-tchr-dlink'; nd.title = '누르면 ' + nice(n.d) + ' 교사 출석체크로 이동'; nd.onclick = pjump(n.d); }

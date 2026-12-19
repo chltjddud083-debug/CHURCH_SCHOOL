@@ -87,7 +87,7 @@
     var TAB_KEY = 'church_stu_tab';
     try { var st0 = sessionStorage.getItem(TAB_KEY); if (st0 && ['att', 'stat', 'roster', 'tal', 'rank'].indexOf(st0) >= 0) tab = st0; } catch (e) {}
     /* 개인 설정 「내 반 먼저 보기」: 담당 반이 기본 필터로 골라진다 (「전체 반」으로 언제든 바꿈) */
-    var myFirst = !!(user && user.myFirst), fPickInit = false;
+    var myFirst = !!(user && user.myFirst), fPickInit = false, fPickTouched = false;
     /* 달란트 현황: 합산 기간(반기 단위 기본)과 정렬 기준. 반기 날짜는 기간 설정(church_talper_*)에서 온다 */
     var PP = 'church_talper_' + div;
     var rkSort = 'grade', rkFrom = '', rkTo = '', perCfg = null;
@@ -126,29 +126,30 @@
         if (C.cacheGet(SP) === undefined) C.retryBox(main, e, function () { main.textContent = '불러오는 중...'; load(); });
       }, [TP, TS, RP, OP, PP, UP, 'church_teachers', 'church_classes']);
     }
-    /* 내 반 먼저 보기: 켜져 있고 이 부서에 내가 맡은 반이 있으면 그 반을 기본 필터로 고른다 (한 번만).
-       관리자·전체 권한 교사도 담당 반(회원 관리에서 받은 반)이 있으면 먼저 그 반을 보여 준다 — 「전체 반」으로 바꿀 수 있다 */
+    /* 기본 반 선택: 담당 반이 있는 일반 교사는 처음 열 때 자기 담당 반이 기본으로 골라진다(계정마다, 출석·달란트 공통).
+       다른 학년/반이나 「전체 반」으로 바꿔 볼 수 있고, 바꾼 뒤에는 다시 덮지 않는다.
+       관리자·보기 전용은 개인 설정 「내 반 먼저 보기」가 켜졌을 때만 담당 반을 먼저 보여 준다 */
     function applyMyFirst() {
-      if (fPickInit) return;
-      fPickInit = true;
-      if (!myFirst || fPick) return;
+      if (fPickInit || fPickTouched || fPick) return;
+      var isTeacher = !!(C.cls && C.cls.roleOf(user) === 'teacher');
+      if (!isTeacher && !myFirst) { fPickInit = true; return; }
       var cid = (ownCids || []).filter(function (c) { return classes[c] && classes[c].dept === div; })[0];
-      if (!cid) return;
+      if (!cid) return;   /* 반 정보가 아직 안 왔을 수 있어 다음 로드에서 다시 시도 */
+      fPickInit = true;
       fPick = 'c:' + cid;
     }
-    /* 보기 범위는 역할로만 정한다(예전 scope 전체/내 반만/없음 선택은 폐지 — 기존 데이터가 있어도 쓰지 않는다):
-       · 오너·부관리자·보기 전용: 전체 학생
-       · 담당 반 있는 일반 교사: 자기 담당 반 학생만, 권한 있으면 수정 가능
+    /* 보기 범위와 수정 범위를 나눈다(예전 scope 전체/내 반만/없음 선택은 폐지 — 기존 데이터가 있어도 쓰지 않는다):
+       · 오너·부관리자·보기 전용: 전체 학생 보기 (수정은 권한대로)
+       · 담당 반 있는 일반 교사: 모든 학년/반 학생을 볼 수 있지만, 출석·달란트·인적사항 수정은 자기 담당 반만(editPerm)
        · 담당 반 없는 일반 교사: 소속 부서 학생 전체가 보이지만 보기만(canEdit 차단).
          소속 부서를 알 수 없으면 지금 보고 있는 부서 전체 보기만 허용한다.
-       ownCids: 내가 맡은 반(관리자 포함) — 「내 반 먼저 보기」가 이 값을 쓴다.
-       출석현황 그래프·출석률·학생별 표가 모두 이 기준(allIds)을 쓴다 */
+       ownCids: 내가 맡은 반(관리자 포함) — 기본 반 선택과 수정 판정이 이 값을 쓴다 */
     function refreshScope() {
       myCids = []; ownCids = []; scopeAll = false; viewDept = false;
       if (!user || !C.cls || !teachers) return;
       ownCids = C.cls.myCids(classes, teachers, user) || [];
       if (C.cls.canAdmin(user) || C.cls.roleOf(user) === 'viewer') { scopeAll = true; }
-      else if (ownCids.length) { myCids = ownCids.slice(); }
+      else if (ownCids.length) { myCids = ownCids.slice(); scopeAll = true; }   /* 보기는 전체 반, 수정은 editPerm으로 담당 반만 */
       else {
         var myDept = C.cls.deptOf(user.tid && teachers[user.tid] ? teachers[user.tid].dept : '') || C.cls.deptOf(user.dept);
         if (!myDept || myDept === div) viewDept = true;
@@ -159,6 +160,13 @@
       if (scopeAll || viewDept) return true;
       var cid = C.cls.ofStudent(classes, stu[id], div);
       return !!cid && myCids.indexOf(cid) >= 0;
+    }
+    /* 수정 가능 학생: 관리자 전체, 일반 교사는 자기 담당 반 학생만 (다른 반은 보기만) */
+    function editPerm(id) {
+      if (!canEdit) return false;
+      if (canManage) return true;
+      var cid = C.cls ? C.cls.ofStudent(classes, stu[id], div) : '';
+      return !!cid && ownCids.indexOf(cid) >= 0;
     }
     function allIds() { return Object.keys(stu).filter(function (id) { return stu[id] && stu[id].name && inScope(id); }); }
     // 달란트 항목 설정: v 가 빈칸(또는 숫자 아님)이면 지급할 때 직접 입력하는 '임의' 항목으로 본다.
@@ -300,7 +308,7 @@
       var o0 = el('option', '', '전체 반'); o0.value = ''; s.appendChild(o0);
       opts.forEach(function (o) { var x = el('option', '', o.t); x.value = o.v; s.appendChild(x); });
       s.value = fPick; s.title = '반(학년) 골라 보기';
-      s.onchange = function () { fPick = s.value; draw(); };
+      s.onchange = function () { fPick = s.value; fPickTouched = true; draw(); };
       return s;
     }
     function drawFilter() {
@@ -538,8 +546,8 @@
             else if (rec) { mark = '❌'; bg = '#fef2f2'; bd = '#fca5a5'; var r = (rsn[k] || {})[id]; if (r) notes.push(short(k) + ' ' + r); }
             var c = el('div', 'width:26px;height:36px;border:1px solid ' + bd + ';background:' + bg + ';border-radius:5px;font-size:10px;color:#64748b;text-align:center;box-sizing:border-box;padding-top:1px;');
             c.appendChild(el('div', '', String(d))); c.appendChild(el('div', 'font-size:13px;line-height:1.1;', mark));
-            /* 날짜를 누르면 그 주일 출석체크로 이동 (수정 권한이 있을 때만 · 확인을 받은 뒤에) */
-            if (canEdit) {
+            /* 날짜를 누르면 그 주일 출석체크로 이동 (그 학생 수정 권한이 있을 때만 · 확인을 받은 뒤에) */
+            if (editPerm(id)) {
               c.style.cursor = 'pointer';
               c.title = nice(k) + ' 출석체크 수정';
               c.onclick = (function (day) {
@@ -555,7 +563,7 @@
           mc.appendChild(mr); yg.appendChild(mc);
         }
         bx.appendChild(yg);
-        bx.appendChild(el('div', 'font-size:11px;color:#94a3b8;margin-top:6px;', '✅ 출석 · ❌ 불참 · 💤 장기결석 · 🚫 제외' + (canEdit ? ' — 날짜를 누르면 확인 후 그 날 출석체크로 이동합니다' : '')));
+        bx.appendChild(el('div', 'font-size:11px;color:#94a3b8;margin-top:6px;', '✅ 출석 · ❌ 불참 · 💤 장기결석 · 🚫 제외' + (editPerm(id) ? ' — 날짜를 누르면 확인 후 그 날 출석체크로 이동합니다' : '')));
         if (notes.length) bx.appendChild(el('div', 'margin-top:6px;font-size:12px;color:#b45309;white-space:pre-wrap;', '불참/제외 사유\n' + notes.join('\n')));
       }
       paint();
@@ -619,7 +627,7 @@
       return (on ? req(p, 'PUT', attVal()) : req(p, 'DELETE')).catch(function (e) { alert('달란트 출석 연동 실패: ' + e.message); load(); });
     }
     function setAtt(id, on) {
-      if (!canEdit) return;
+      if (!editPerm(id)) return;   /* 다른 반 학생은 보기만 — 출석 체크 불가 */
       attSet(wk, id, on);        /* 출석체크 → 달란트 출석 자동 연동 */
       talAttSet(wk, id, on);
       draw();
@@ -744,7 +752,7 @@
                 bb.title = m.name + ' 출석체크로 이동';
                 bb.onclick = function () {
                   tab = 'att'; try { sessionStorage.setItem(TAB_KEY, 'att'); } catch (e) {}
-                  fPick = 'c:' + m.cid; bulkOpen = false; jumpTo = null; hitId = ''; draw();
+                  fPick = 'c:' + m.cid; fPickTouched = true; bulkOpen = false; jumpTo = null; hitId = ''; draw();
                 };
                 chb.appendChild(bb);
               });
@@ -822,16 +830,16 @@
       tg.title = '입력된 사유가 없는 결석까지 모두 보기';
       tg.onclick = function () { statRsnAll = !statRsnAll; draw(); };
       var asec = section('📝 결석 사유 (' + abAll.length + '건)', tg);
-      asec.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin:-2px 0 4px;', '사유 입력 ' + withR.length + '건' + (canEdit ? ' · 날짜를 누르면 그 날 출석체크로 이동해 바로 고칠 수 있습니다.' : '')));
+      asec.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin:-2px 0 4px;', '사유 입력 ' + withR.length + '건' + (canEdit ? ' · 담당 반 학생은 날짜를 눌러 그 날 출석체크로 이동해 바로 고칠 수 있습니다.' : '')));
       if (!shownList.length) asec.appendChild(el('div', 'color:#94a3b8;padding:6px;font-size:13px;', statRsnAll ? '기록된 결석이 없습니다.' : '입력된 결석 사유가 없습니다.'));
       var cap = 200;
       shownList.slice(0, cap).forEach(function (x) {
-        var row = el('div', 'display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;padding:5px 0;border-bottom:1px solid #e2e8f0;font-size:13.5px;' + (canEdit ? 'cursor:pointer;' : ''), undefined, 'ch-ab-row');
+        var row = el('div', 'display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;padding:5px 0;border-bottom:1px solid #e2e8f0;font-size:13.5px;' + (editPerm(x.id) ? 'cursor:pointer;' : ''), undefined, 'ch-ab-row');
         row.appendChild(el('span', 'flex:0 0 auto;color:#64748b;font-size:12.5px;white-space:nowrap;', short(x.k) + '(' + DOW[parse(x.k).getDay()] + ')'));
-        row.appendChild(el('b', 'flex:0 0 auto;color:' + (canEdit ? '#1d4ed8' : '#1e293b') + ';', stu[x.id].name));
+        row.appendChild(el('b', 'flex:0 0 auto;color:' + (editPerm(x.id) ? '#1d4ed8' : '#1e293b') + ';', stu[x.id].name));
         row.appendChild(el('span', 'flex:0 0 auto;font-size:12px;color:#64748b;', stu[x.id].grade || ''));
         row.appendChild(el('span', 'flex:1 1 120px;min-width:0;color:#b91c1c;', x.r || '(사유 미입력)'));
-        if (canEdit) {
+        if (editPerm(x.id)) {
           row.title = nice(x.k) + ' ' + stu[x.id].name + ' 출석체크 수정';
           row.onclick = function () { hitId = x.id; jumpTo = { s: x.k, id: x.id }; jumpAtt(x.k); };
         }
@@ -889,13 +897,14 @@
       var top = el('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;align-items:stretch;margin-bottom:10px;');
       var sum = section('📅 ' + nice(wk) + ' 출석');
       sum.appendChild(el('div', 'font-size:22px;font-weight:800;color:var(--d-ink2,#1d4ed8);', pres + ' / ' + ids.length + '명 (' + (ids.length ? Math.round(pres / ids.length * 100) : 0) + '%)'));
-      if (canEdit && ids.length) {
+      var editIds = ids.filter(editPerm);   /* 전체 출석·초기화는 수정 가능한(담당 반) 학생만 */
+      if (editIds.length) {
         var bt = el('div', 'margin-top:8px;display:flex;gap:6px;', undefined, 'ch-att-acts');
         var all = el('button', '', '✅ 전체 출석', 'ch-btn sm primary'); all.type = 'button';
         all.title = '아래 보이는 학생을 모두 출석으로 한 번에 체크합니다 (결석한 학생만 나중에 빼면 됩니다)';
         all.onclick = function () {
           var body2 = {}, tb2 = {}; (att[wk] = att[wk] || {}); (tal[wk] = tal[wk] || {});
-          ids.forEach(function (id) {
+          editIds.forEach(function (id) {
             att[wk][id] = true; body2[id] = true;
             tal[wk][id] = tal[wk][id] || {}; tal[wk][id].att = attVal(); tb2[id] = { att: attVal() };
           });
@@ -907,7 +916,7 @@
         none.onclick = function () {
           if (!confirm('이 주의 (현재 보이는) 출석을 모두 해제할까요?\n달란트 「출석」 항목도 함께 해제됩니다.')) return;
           var b2 = {}, tb2 = {}; (tal[wk] = tal[wk] || {});
-          ids.forEach(function (id) {
+          editIds.forEach(function (id) {
             if (cur[id]) { delete cur[id]; b2[id] = null; }
             if (tal[wk][id] && tal[wk][id].att != null) { delete tal[wk][id].att; tb2[id] = { att: null }; }
           });
@@ -926,7 +935,7 @@
             off[wk] = why.trim() || true; draw(); req(OP + '/' + wk, 'PUT', off[wk]).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
           }
         };
-        bt.appendChild(all); bt.appendChild(none); bt.appendChild(ob2); sum.appendChild(bt);
+        bt.appendChild(all); bt.appendChild(none); if (canManage) bt.appendChild(ob2); sum.appendChild(bt);   /* 제외일은 부서 전체에 걸리므로 관리자만 */
       }
       if (off[wk]) sum.appendChild(el('div', 'margin-top:6px;padding:6px 10px;background:#f1f5f9;border-radius:8px;font-size:13px;color:#475569;', '🚫 출석 제외일' + (off[wk] !== true ? ' · ' + off[wk] : '') + ' (개근·결석 계산에서 제외됩니다)'));
       top.appendChild(sum);
@@ -953,7 +962,7 @@
       var total = Object.keys(att).filter(function (s) { return s <= wk; });
       groups(ids).forEach(function (grp) { lst.appendChild(gHead(grp.g, grp.ids.length, null, grp.ids)); var gg = el('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:6px;'); lst.appendChild(gg); grp.ids.forEach(function (id) {
         var s = stu[id], stk = streak(id), on = !!cur[id], cnt = total.filter(function (d) { return att[d] && att[d][id]; }).length, abw = on ? 0 : absentWeeks(id);
-        var row = el('div', 'display:flex;align-items:center;gap:6px;padding:6px 8px;margin-bottom:6px;border-radius:10px;border:2px solid ' + (on ? '#16a34a' : abw >= 3 ? '#f97316' : '#e2e8f0') + ';background:' + (on ? '#f0fdf4' : '#fff') + ';cursor:' + (canEdit ? 'pointer' : 'default') + ';');
+        var row = el('div', 'display:flex;align-items:center;gap:6px;padding:6px 8px;margin-bottom:6px;border-radius:10px;border:2px solid ' + (on ? '#16a34a' : abw >= 3 ? '#f97316' : '#e2e8f0') + ';background:' + (on ? '#f0fdf4' : '#fff') + ';cursor:' + (editPerm(id) ? 'pointer' : 'default') + ';');
         row.appendChild(el('div', 'font-size:18px;width:22px;text-align:center;', on ? '✅' : '⬜'));
         var info = el('div', 'flex:1;min-width:0;', undefined, 'ch-att-info');
         var nmRow = el('div', 'font-weight:700;font-size:15.5px;line-height:1.3;');
@@ -969,7 +978,7 @@
         var cell = el('div'); row.setAttribute('data-sid', id); cell.appendChild(row);
         if (!on) {
           var rs = ((rsn[wk] || {})[id]) || '';
-          if (canEdit) {
+          if (editPerm(id)) {
             var ri = el('input', 'width:100%;margin:2px 0 0;box-sizing:border-box;height:24px;min-height:0;padding:0 6px;font-size:12px;border-radius:6px;', undefined, 'ch-input'); ri.placeholder = '비고(사유)'; ri.value = rs;
             ri.onclick = function (e) { e.stopPropagation(); };
             ri.onchange = function () {
@@ -1690,7 +1699,7 @@
         }
       });
       /* 반(클래스) — 고르면 학년/반 글자도 맞춰 넣는다. 관리자가 아니면 자기 담당 반만 고를 수 있다 */
-      var cList = C.cls.list(classes, div).filter(function (c) { return canManage || scopeAll || myCids.indexOf(c.cid) >= 0; }), csel = null;
+      var cList = C.cls.list(classes, div).filter(function (c) { return canManage || ownCids.indexOf(c.cid) >= 0; }), csel = null;
       if (cList.length) {
         box.appendChild(el('label', '', '반', 'ch-flabel'));
         csel = el('select', '', undefined, 'ch-input');
@@ -1711,7 +1720,7 @@
       var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button';
       var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = function () { o.close(); };
       sv.onclick = function () {
-        if (!(canManage || (canEdit && (!id || inScope(id))))) { alert('학생 인적사항은 관리자와 담당 반 교사만 수정할 수 있습니다.'); return; }
+        if (!(canManage || (canEdit && (!id || editPerm(id))))) { alert('학생 인적사항은 관리자와 담당 반 교사만 수정할 수 있습니다.'); return; }
         var out = { updatedBy: user.name, updatedAt: Date.now(), hasPhone: hc.checked || !!f.phone.value.trim() };
         ['name', 'grade', 'teacher', 'birth', 'phone', 'fphone', 'mphone', 'note', 'lta'].forEach(function (k) { out[k] = f[k].value.trim(); });
         /* 옛 보호자 번호는 지우지 않고 그대로 둔다. 부/모 칸에 같은 번호가 들어갔을 때만 중복 저장을 피한다 */
@@ -1903,7 +1912,7 @@
         if (s.lta) item.appendChild(el('div', '', '💤 장기 결석 (' + s.lta + '부터 출석·인원 제외)', 'ch-stu-lta'));
         var actsBox = null;
         /* 수정·장기결석: 관리자 전체, 일반 교사·보기 회원은 자기 담당 반 학생만. 삭제는 관리자만 */
-        var canRow = canManage || (canEdit && inScope(id));
+        var canRow = canManage || editPerm(id);
         if (canRow) {
           var act = el('div', '', undefined, 'ch-actions ch-stu-acts'); actsBox = act;
           var e = el('button', '', '✏️', 'ch-btn sm icon'); e.type = 'button'; e.title = '수정'; e.setAttribute('aria-label', s.name + ' 수정'); e.onclick = function () { stuForm(id, s); };
