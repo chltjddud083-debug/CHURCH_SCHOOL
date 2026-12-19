@@ -790,9 +790,9 @@
           /* 담당 반: 부서 배지(유치부/초등부)가 바로 앞에 있으니 반 이름은 학년만 ('유치부 3세반' → '3세반') */
           var clsNames = classNamesOf(t, id);
           if (clsNames.length) {
-            clsNames.forEach(function (n) { meta.appendChild(el('span', '', n, 'ch-tchr-gr')); });
             var roleLab = roleLabelOf(t);
-            if (roleLab && clsNames.indexOf(roleLab) < 0) meta.appendChild(el('span', '', roleLab, 'ch-tchr-gr'));
+            var grTxt = clsNames.join('·') + (roleLab && clsNames.indexOf(roleLab) < 0 ? '(' + roleLab + ')' : '');
+            meta.appendChild(el('span', '', grTxt, 'ch-tchr-gr'));
           }
           else if (t.grade) meta.appendChild(el('span', '', t.grade, 'ch-tchr-gr'));
           /* 고유번호(tk1·te3)는 화면에 쓰지 않는다 — 내부 데이터 키·연결 관리용 */
