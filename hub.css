@@ -1526,12 +1526,12 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   .ch-tal { table-layout: fixed; }
 }
 
-/* 달란트 합계 이름 옆 고정, 비고 넓게 */
-.ch-tal th.svh, .ch-tal td.sv { position: sticky; left: 70px; z-index: 2; background: #fff7ed; box-shadow: 1px 0 0 #fde68a; }
-.ch-tal th.svh { background: #ffedd5; }
+/* 달란트 비고 넓게 */
 .ch-tal th.nth { width: 160px; }
 @media (max-width: 480px) {
-  .ch-tal th.svh, .ch-tal td.sv { left: 64px; }
   .ch-tal th.nth { width: 150px; }
-  .ch-tal { min-width: 640px; }
+  .ch-tal { min-width: 560px; }
+  .ch-tal .aw { min-width: 34px; height: 36px; }
+  .ch-tal input.num { min-width: 34px; height: 36px; }
+  .ch-tal input.nt { height: 36px; }
 }

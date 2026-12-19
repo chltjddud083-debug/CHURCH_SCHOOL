@@ -387,7 +387,21 @@
       else t = fy === ty ? fy + ' ' + mdy(rkFrom) + '~' + mdy(rkTo) : rkFrom + '~' + rkTo;
       return '📅 ' + t + (perOpen ? ' ▴' : ' ▾');
     }
-    function draw() { if (!C.alive(main)) return; bdMap = allIds().length ? weekBirthdays() : {}; drawTabs(); drawFilter(); main.textContent = ''; ({ att: drawAtt, stat: drawStat, tal: drawTal, rank: drawRank, roster: drawRoster })[tab](); }
+    var lastDrawTab = '';
+    function draw() {
+      if (!C.alive(main)) return;
+      /* 재렌더 시 가로 스크롤·페이지 위치 유지 (같은 탭에서만) */
+      var same = lastDrawTab === tab, talOld = same ? main.querySelector('.ch-tal') : null;
+      var sl = talOld && talOld.parentNode ? talOld.parentNode.scrollLeft : 0, sy = same ? window.scrollY : 0;
+      bdMap = allIds().length ? weekBirthdays() : {}; drawTabs(); drawFilter(); main.textContent = '';
+      ({ att: drawAtt, stat: drawStat, tal: drawTal, rank: drawRank, roster: drawRoster })[tab]();
+      lastDrawTab = tab;
+      if (same) {
+        var talNew = main.querySelector('.ch-tal');
+        if (talNew && talNew.parentNode && sl) talNew.parentNode.scrollLeft = sl;
+        if (sy && window.scrollY !== sy) window.scrollTo(0, sy);
+      }
+    }
 
     function bars(items, max, color, onclick, h) {
       var wrap = el('div', 'display:flex;align-items:flex-end;gap:4px;height:' + (h || 110) + 'px;padding:6px 0;overflow-x:auto;');
