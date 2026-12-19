@@ -42,7 +42,7 @@
     /* 달란트 지급·수정·사용 권한 — 담당 반(및 관리자) 기준으로만 정한다:
        · 관리자(오너·부관리자): 전체
        · 담당 반(여러 반 포함)이 있으면 그 반 학생만. 담당 반이 없으면 지급할 수 없다.
-       예전 달란트 학년 권한·전체 보기(scope='all')·학생의 담당 교사 이름으로는 권한이 생기지 않는다 */
+       예전 달란트 학년 권한·보기 범위(scope)·학생의 담당 교사 이름으로는 권한이 생기지 않는다 */
     function talPerm(id) {
       if (!canEdit) return false;
       if (C.cls && C.cls.canAdmin(user)) return true;
@@ -68,7 +68,6 @@
         user.permAdmin = nu.permAdmin === true;
         myFirst = nu.myFirst === true;
         user.tid = nu.tid || user.tid || '';
-        user.scope = nu.scope || user.scope || '';
         canEdit = C.featEdit(user, 'student');
         canManage = !!(C.cls && C.cls.canAdmin(user));
         refreshScope();
@@ -82,7 +81,7 @@
     var UP = 'church_taluse_' + div;
     var stu = {}, att = {}, tal = {}, rsn = {}, off = {}, uses = {};
     /* 반 중심 구조: 교사(tid)·반(cid) 명단. 못 읽어도 화면은 기존처럼 동작한다 */
-    var teachers = {}, classes = {}, myCids = [], ownCids = [];
+    var teachers = {}, classes = {}, myCids = [], ownCids = [], scopeAll = false;
     var wk = sundayOf(fmt(new Date())), tab = 'att', fGrade = '', fPick = '', fTeacher = '', cMode = 'y', cYear = new Date().getFullYear(), cQ = Math.floor(new Date().getMonth() / 3) + 1, cM = new Date().getMonth() + 1, cH = Math.floor(new Date().getMonth() / 6) + 1, showSet = false, selId = '', bulkOpen = false, statRsnAll = false, missOpen = false;
     /* 부서(유치부↔초등부)를 전환해도 보던 세부탭을 그대로 연다 — 부서 공통 키(교사관리와 같은 방식) */
     var TAB_KEY = 'church_stu_tab';
@@ -137,19 +136,20 @@
       if (!cid) return;
       fPick = 'c:' + cid;
     }
-    /* 담당 반 교사(scope='class' + tid)는 자기 반 학생만 본다. 반이 없으면(기존 데이터) 예전처럼 전체.
-       ownCids: 내가 맡은 반(관리자·전체 권한 교사 포함) — 「내 반 먼저 보기」가 이 값을 쓴다
-       보기(viewer) 회원도 「내 반만」이면 자기 반만 — 출석현황 그래프·출석률·학생별 표가 모두 이 기준(allIds)을 쓴다 */
+    /* 보기 범위는 역할로만 정한다(예전 scope 전체/내 반만/없음 선택은 폐지 — 기존 데이터가 있어도 쓰지 않는다):
+       · 오너·부관리자·보기 전용: 전체 학생
+       · 일반 교사: 자기 담당 반 학생만. 담당 반이 없으면 빈 범위(전체로 열리지 않는다)
+       ownCids: 내가 맡은 반(관리자 포함) — 「내 반 먼저 보기」가 이 값을 쓴다.
+       출석현황 그래프·출석률·학생별 표가 모두 이 기준(allIds)을 쓴다 */
     function refreshScope() {
-      myCids = []; ownCids = [];
+      myCids = []; ownCids = []; scopeAll = false;
       if (!user || !C.cls || !teachers) return;
       ownCids = C.cls.myCids(classes, teachers, user) || [];
-      if (C.cls.canAdmin(user)) return;          /* 관리자(오너·부관리자)는 전체 */
-      if (user.scope === 'all' || user.scope === 'none') return;
+      if (C.cls.canAdmin(user) || C.cls.roleOf(user) === 'viewer') { scopeAll = true; return; }
       myCids = ownCids.slice();
     }
     function inScope(id) {
-      if (!myCids.length) return true;
+      if (scopeAll) return true;
       var cid = C.cls.ofStudent(classes, stu[id], div);
       return !!cid && myCids.indexOf(cid) >= 0;
     }
@@ -1683,7 +1683,7 @@
         }
       });
       /* 반(클래스) — 고르면 학년/반 글자도 맞춰 넣는다. 관리자가 아니면 자기 담당 반만 고를 수 있다 */
-      var cList = C.cls.list(classes, div).filter(function (c) { return canManage || !myCids.length || myCids.indexOf(c.cid) >= 0; }), csel = null;
+      var cList = C.cls.list(classes, div).filter(function (c) { return canManage || scopeAll || myCids.indexOf(c.cid) >= 0; }), csel = null;
       if (cList.length) {
         box.appendChild(el('label', '', '반', 'ch-flabel'));
         csel = el('select', '', undefined, 'ch-input');

@@ -40,10 +40,10 @@
   var PRIV_FIELDS = ['role', 'perms', 'permAdmin', 'scope', 'talentGrades', 'cids', 'myFirst'];
   function approveUserRec(r, ex, uid, tid) {
     var same = !!(ex && ex.uid && ex.uid === uid);
-    var urec = Object.assign({ name: r.name, dept: r.dept, role: 'teacher', scope: 'class', perms: { elem: 'none', mid: 'none' }, createdAt: r.createdAt || Date.now() }, ex || {});
+    var urec = Object.assign({ name: r.name, dept: r.dept, role: 'teacher', perms: { elem: 'none', mid: 'none' }, createdAt: r.createdAt || Date.now() }, ex || {});
     if (ex && !same) {
       PRIV_FIELDS.forEach(function (k) { delete urec[k]; });
-      urec.role = 'teacher'; urec.scope = 'class'; urec.perms = { elem: 'none', mid: 'none' }; urec.cids = [];
+      urec.role = 'teacher'; urec.perms = { elem: 'none', mid: 'none' }; urec.cids = [];
     }
     urec.name = r.name; urec.dept = r.dept;
     urec.uid = uid; urec.salt = null; urec.hash = null; urec.tid = tid;
@@ -199,11 +199,6 @@
   function tabLevel(rec, k) {
     var v = permOf(rec, k);
     return v === 'edit' ? 'edit' : v === 'view' ? 'view' : 'none';
-  }
-  function scopeOf(rec) {
-    var s = rec.scope;
-    if (s === 'all' || s === 'class' || s === 'none') return s;
-    return CLS.canAdmin(rec) ? 'all' : 'class';
   }
 
   function membersView(body, me) {
@@ -388,21 +383,6 @@
         });
         card.appendChild(rr);
 
-        /* 탭 권한: 전체 / 내 반만 / 없음 + 탭 체크박스 한 줄 */
-        var scope = pend(k, 'scope', scopeOf(r));
-        var toggles = el('div', 'display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;');
-        [['all', '전체'], ['class', '내 반만'], ['none', '없음']].forEach(function (x) {
-          toggles.appendChild(chip(x[1], scope === x[0], locked, function () {
-            var p = {};
-            TABS.forEach(function (t) { p[t[0]] = x[0] === 'none' ? (t[0] === 'elem' || t[0] === 'mid' ? 'none' : 'hide') : 'edit'; });
-            p.scope = x[0];
-            setPending(k, { scope: x[0], perms: Object.assign({}, r.perms || {}, p) });
-            var d = dirty[k]; if (d && d.u) { delete d.u.perms; }
-            /* perms 는 한 덩어리로 보낸다 */
-            setPending(k, { perms: Object.assign({}, r.perms || {}, p) });
-          }));
-        });
-        if (!adminRow) card.appendChild(toggles);
         /* 탭 권한 줄 — 관리자 줄도 열어 둔다(관리자도 스스로 탭 권한을 정할 수 있다) */
         var tb = el('div', '', undefined, 'ch-permrows');
         TABS.forEach(function (t) {

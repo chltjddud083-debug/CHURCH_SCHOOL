@@ -179,7 +179,7 @@
             var d = sel.value;
             var perms = { elem: 'none', mid: 'none' };
             perms[SPK[d]] = first ? 'edit' : 'none';
-            var rec = { name: name, dept: d, salt: salt, hash: sha256(salt + p1.value), role: first ? 'owner' : 'teacher', scope: first ? 'all' : 'class', cids: pickCids, perms: perms, createdAt: Date.now() };
+            var rec = { name: name, dept: d, salt: salt, hash: sha256(salt + p1.value), role: first ? 'owner' : 'teacher', cids: pickCids, perms: perms, createdAt: Date.now() };
             return api('/' + key, 'PUT', rec).then(function () {
               storeId(sid2, name);
               setSession(key, rec, kb2.checked);

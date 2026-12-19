@@ -230,7 +230,7 @@
   C.setSession = function (key, rec, keep) {
     var prevS = null; try { prevS = C.getUser(); } catch (e) {}
     if (prevS && prevS.key && prevS.key !== key && C.cacheClear) C.cacheClear();   /* 계정이 바뀌면 이전 계정 캐시를 비운다 */
-    var obj = { key: key, name: rec.name, role: rec.role || 'teacher', perms: rec.perms || {}, permAdmin: rec.permAdmin === true, dept: rec.dept || '', talentGrades: rec.talentGrades || [], tid: rec.tid || '', scope: rec.scope || '', myFirst: rec.myFirst === true };
+    var obj = { key: key, name: rec.name, role: rec.role || 'teacher', perms: rec.perms || {}, permAdmin: rec.permAdmin === true, dept: rec.dept || '', talentGrades: rec.talentGrades || [], tid: rec.tid || '', myFirst: rec.myFirst === true };
     sessionStorage.setItem('church_user', JSON.stringify(obj));
     try {
       var old = JSON.parse(localStorage.getItem('church_user_keep'));
@@ -244,7 +244,7 @@
   C.meSig = function (u) {
     u = u || C.getUser();
     if (!u) return '';
-    return JSON.stringify([u.name || '', u.role || 'teacher', u.perms || {}, u.permAdmin === true, u.dept || '', u.talentGrades || [], u.tid || '', u.scope || '', u.myFirst === true]);
+    return JSON.stringify([u.name || '', u.role || 'teacher', u.perms || {}, u.permAdmin === true, u.dept || '', u.talentGrades || [], u.tid || '', u.myFirst === true]);
   };
   /* 최신 church_users/<key> 를 서버에서 다시 읽어 세션(church_user)을 갱신한다 (관리자가 방금 바꾼 권한도 바로 반영).
      → 바뀐 것이 있으면 'me', 그대로면 '', 회원 기록이 없으면 'gone', 응답 실패·시간 초과는 ''.
@@ -442,7 +442,7 @@
       if (renamed) return C.noticeReadMove(oldKey, newKey);
       return null;
     }).then(function () {
-      C.setSession(newKey, { name: name, role: out.role || role, perms: out.perms || {}, permAdmin: out.permAdmin === true, dept: dept, talentGrades: out.talentGrades || [], tid: out.tid || '', scope: out.scope || '', myFirst: out.myFirst === true }, keep);
+      C.setSession(newKey, { name: name, role: out.role || role, perms: out.perms || {}, permAdmin: out.permAdmin === true, dept: dept, talentGrades: out.talentGrades || [], tid: out.tid || '', myFirst: out.myFirst === true }, keep);
       try { if (localStorage.getItem('church_saved_id') === (rec.name || u.name || '')) localStorage.setItem('church_saved_id', name); } catch (e) {}
       return { key: newKey, name: name, dept: dept, renamed: renamed, changedPw: rePw };
     });

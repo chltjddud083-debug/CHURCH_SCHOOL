@@ -100,11 +100,12 @@
     function fail(e) { alert('저장 실패: ' + (e && e.message ? e.message : e)); load(); }
     /* 수요 교사모임은 그 주일의 전주 수요일(일요일 4일 전) — 주일 화면 교사모임 날짜와 같게 */
     function dateKey() { return day === 'sun' ? wk : addDays(wk, -4); }
-    /* 담당 반 교사(scope='class')는 자기 반 교사만 본다 — 관리자·반 없는 교사는 전체 */
+    /* 일반 교사는 자기 담당 반 교사만 본다(예전 scope 선택은 폐지) — 오너·부관리자·보기 전용은 전체.
+       담당 반이 없는 교사는 본인 카드만 보인다(전 교사 연락처가 열리지 않게) */
     function myTids() {
-      if (!user || !C.cls || C.cls.roleOf(user) !== 'teacher' || (user.scope && user.scope === 'all')) return null;
+      if (!user || !C.cls || C.cls.roleOf(user) !== 'teacher') return null;
       var mine = C.cls.myCids(classes, teachers, user);
-      if (!mine.length) return null;
+      if (!mine.length) { var self = {}; if (user.tid) self[user.tid] = 1; return self; }
       var out = {};
       Object.keys(teachers).forEach(function (k) {
         var t = teachers[k]; if (!t || !t.name) return;
