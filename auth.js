@@ -40,6 +40,7 @@
            uid가 없는 레거시 기록은 기존 전환 흐름을 깨지 않게 그대로 둔다. */
         if (rec.uid && rec.uid !== t.uid) { FBA.clear(); throw new Error('회원 기록과 로그인 계정이 일치하지 않습니다. 관리자에게 문의하세요.'); }
         setSession(key, rec, keep);
+        try { if (window.CH_recordSeen) window.CH_recordSeen(key, true); } catch (e) {}
       });
     });
   }
@@ -115,6 +116,7 @@
             if (!rec || sha256(rec.salt + p.value) !== rec.hash) throw new Error('이름 또는 비밀번호가 올바르지 않습니다.');
             storeId(sid1, name);
             setSession(key, rec, kb1.checked);
+            try { if (window.CH_recordSeen) window.CH_recordSeen(key, true); } catch (e) {}
             location.reload();
           });
         });
@@ -187,6 +189,7 @@
             return api('/' + key, 'PUT', rec).then(function () {
               storeId(sid2, name);
               setSession(key, rec, kb2.checked);
+              try { if (window.CH_recordSeen) window.CH_recordSeen(key, true); } catch (e) {}
               if (first) alert('첫 가입자이므로 관리자로 등록되었습니다.');
               else alert('가입되었습니다. 교회학교 회계 이용·수정 권한은 관리자가 부여해야 합니다.');
               location.reload();

@@ -1,14 +1,15 @@
-/* 관리자 기본 목록(마스터) 관리 — 찬율(찬양하세·전도집회찬율) · 노래로 외우는 성경 · 공과(초등 1·2과정 / 유치부)
+/* 관리자 기본 목록(마스터) 관리 — 찬율(찬양하세·전도집회찬율) · 노래로 외우는 성경 · 공과(초등 1·2과정 / 유치부) · 초등 월암송(1·2과정)
    - 코드 내장 기본값(masters-data.js, weekly.js) 위에 Firebase church_masters 의 수정분/추가분을 덮어쓴다.
    - 저장 경로: church_masters/hymns/<장번호> {title,url}, .../evangelism/<번호> {title,url},
-     .../songs/<버전-번호> {title,url}, .../lessons/<kinder|N · elem|2027|N · elem|2028|N> {title,verse,teach}
+     .../songs/<버전-번호> {title,url}, .../lessons/<kinder|N · elem|2027|N · elem|2028|N> {title,verse,teach},
+     .../monthVerses/<1|2>-<1..12> {verse}
    - 「기본값 복원」 = church_masters 에서 그 항목을 지운다(DELETE) → 코드 기본값으로 돌아간다.
    - 수정이 들어오면 C.masters.version 이 올라가고 onChange 리스너(자동완성 캐시·주일 화면)가 다시 그린다. */
 (function () {
   var C = window.CH = window.CH || {};
   var MD = window.CH_MASTER_DATA || (window.CH_MASTER_DATA = { hymns: [], evangelism: [], songs: [] });
   var PATH = 'church_masters';
-  var GROUPS = ['hymns', 'evangelism', 'songs', 'lessons'];
+  var GROUPS = ['hymns', 'evangelism', 'songs', 'lessons', 'monthVerses'];
 
   /* 코드 내장 기본값 스냅샷 (수정분 병합 전 원본) */
   var DEFAULTS = {
@@ -21,7 +22,7 @@
     DEFAULTS[g].forEach(function (x) { DEFAULT_MAP[g][String(x[0])] = x; });
   });
 
-  var overrides = { hymns: {}, evangelism: {}, songs: {}, lessons: {} };
+  var overrides = { hymns: {}, evangelism: {}, songs: {}, lessons: {}, monthVerses: {} };
   var ver = 0, listeners = [], loaded = false, readyPromise = null;
 
   function setInPlace(arr, next) { arr.length = 0; next.forEach(function (x) { arr.push(x); }); }
@@ -70,7 +71,7 @@
 
   function reload() {
     readyPromise = fb(PATH, 'GET').then(function (d) {
-      var next = { hymns: {}, evangelism: {}, songs: {}, lessons: {} };
+      var next = { hymns: {}, evangelism: {}, songs: {}, lessons: {}, monthVerses: {} };
       if (d && typeof d === 'object') {
         GROUPS.forEach(function (g) { if (d[g] && typeof d[g] === 'object') next[g] = d[g]; });
       }
@@ -85,6 +86,19 @@
     if (no == null || no === '') return null;
     var o = overrides.lessons[lessonKey(div, year, no)];
     return (o && typeof o === 'object') ? o : null;
+  }
+  /* 초등 과정별 월암송: course 1 = 홀수 해(2027·2029~) 1과정, course 2 = 짝수 해(2026·2028~) 2과정. month 1~12 */
+  function monthVerseKey(course, month) { return (String(+course) === '2' ? '2' : '1') + '-' + (+month); }
+  function monthVerseDefault(course, month) {
+    var arr = C.monthVerseDefaults ? C.monthVerseDefaults(+course === 2 ? 2 : 1) : null;
+    return arr ? String(arr[+month - 1] || '') : '';
+  }
+  function monthVerseOverride(course, month) {
+    var o = (overrides.monthVerses || {})[monthVerseKey(course, month)];
+    var s = (o && typeof o === 'object') ? o.verse : o;
+    if (s == null) return null;
+    s = String(s).trim();
+    return s !== '' ? s : null;
   }
   function hymnOverrideTitle(no) {
     var o = overrides.hymns[String(no)];
@@ -115,6 +129,9 @@
     songOverrideTitle: songOverrideTitle,
     lessonOverride: lessonOverride,
     lessonKey: lessonKey,
+    monthVerseOverride: monthVerseOverride,
+    monthVerseKey: monthVerseKey,
+    monthVerseDefault: monthVerseDefault,
     setOverride: setOverride,
     clearOverride: clearOverride
   };
@@ -127,13 +144,14 @@
       body.appendChild(el('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 관리자만 볼 수 있습니다.'));
       return;
     }
-    var cat = 'hymns';   /* hymns | songs | lessons */
+    var cat = 'hymns';   /* hymns | songs | lessons | monthVerses */
     var sub = 'all';     /* lessons: all | kinder | elem2027 | elem2028 */
+    var mcourse = 1;     /* monthVerses: 1 | 2 */
     var query = '', msg = '', adding = false;
 
     var root = el('div', '', undefined, 'ch-mst');
     body.appendChild(root);
-    root.appendChild(el('div', '', '주일 화면·자동완성에 쓰이는 찬율·노래로 외우는 성경·공과 기본 목록을 고칩니다. 저장하면 주일 화면과 자동완성에 바로 반영되고, 「기본값 복원」으로 코드에 들어 있는 원래 값으로 되돌릴 수 있습니다.', 'ch-mst-intro'));
+    root.appendChild(el('div', '', '주일 화면·자동완성에 쓰이는 찬율·노래로 외우는 성경·공과·초등 월암송 기본 목록을 고칩니다. 저장하면 주일 화면과 자동완성에 바로 반영되고, 「기본값 복원」으로 코드에 들어 있는 원래 값으로 되돌릴 수 있습니다.', 'ch-mst-intro'));
 
     var bar = el('div', '', undefined, 'ch-mst-bar');
     var search = el('input', '', undefined, 'ch-input ch-mst-search');
@@ -145,7 +163,7 @@
     root.appendChild(bar);
 
     var tabs = el('div', '', undefined, 'ch-mst-tabs');
-    [['hymns', '🎵 찬율'], ['songs', '🎶 노래로 외우는 성경'], ['lessons', '📖 공과']].forEach(function (t) {
+    [['hymns', '🎵 찬율'], ['songs', '🎶 노래로 외우는 성경'], ['lessons', '📖 공과'], ['monthVerses', '🗓 월암송']].forEach(function (t) {
       var b = el('button', '', t[1], 'ch-btn sm ch-mst-tab' + (cat === t[0] ? ' primary' : ''));
       b.type = 'button'; b.setAttribute('data-cat', t[0]);
       b.onclick = function () { cat = t[0]; adding = false; paint(); };
@@ -270,9 +288,53 @@
       return card;
     }
 
+    function rowMonthVerse(course, month) {
+      var key = C.masters.monthVerseKey(course, month);
+      var def = C.masters.monthVerseDefault(course, month);
+      var ov = (overrides.monthVerses || {})[key];
+      var modified = !!C.masters.monthVerseOverride(course, month);
+      var cur = modified ? C.masters.monthVerseOverride(course, month) : def;
+      var card = el('div', '', undefined, 'ch-mst-item ch-mst-mverse' + (modified ? ' mod' : ''));
+      card.setAttribute('data-kind', 'monthVerses'); card.setAttribute('data-key', key);
+      card.setAttribute('data-course', course); card.setAttribute('data-month', month);
+      var hd = el('div', '', undefined, 'ch-mst-hd');
+      hd.appendChild(el('span', '', month + '월', 'ch-mst-no'));
+      hd.appendChild(el('span', '', course === 2 ? '2과정' : '1과정', 'ch-mst-course'));
+      hd.appendChild(el('span', '', modified ? '수정됨' : '기본', 'ch-mst-flag' + (modified ? ' on' : '')));
+      card.appendChild(hd);
+      var ta = el('textarea', 'margin:0;', undefined, 'ch-input ch-mst-verse ch-mst-mverse-inp');
+      ta.rows = 3;
+      ta.value = cur || '';
+      ta.placeholder = month + '월 월암송 본문';
+      ta.setAttribute('aria-label', course + '과정 ' + month + '월 월암송');
+      card.appendChild(ta);
+      var acts = el('div', '', undefined, 'ch-mst-acts');
+      var sv = el('button', '', '저장', 'ch-btn sm primary ch-mst-save'); sv.type = 'button';
+      var rs = el('button', '', '기본값 복원', 'ch-btn sm ch-mst-restore'); rs.type = 'button';
+      rs.disabled = !modified;
+      sv.onclick = function () {
+        var verse = ta.value.trim();
+        if (!verse) { setMsg('월암송 본문을 입력하세요.', true); return; }
+        var sameAsDef = verse === String(def || '').trim();
+        setMsg('저장 중...');
+        (sameAsDef ? C.masters.clearOverride('monthVerses/' + key) : C.masters.setOverride('monthVerses/' + key, { verse: verse }))
+          .then(function () { paint(); setMsg(sameAsDef ? '기본값으로 되돌렸습니다.' : '저장했습니다.'); })
+          .catch(function (e) { setMsg('저장 실패: ' + e.message, true); });
+      };
+      rs.onclick = function () {
+        setMsg('되돌리는 중...');
+        C.masters.clearOverride('monthVerses/' + key)
+          .then(function () { paint(); setMsg('기본값으로 되돌렸습니다.'); })
+          .catch(function (e) { setMsg('되돌리기 실패: ' + e.message, true); });
+      };
+      acts.appendChild(C.adminMark(sv)); acts.appendChild(C.adminMark(rs));
+      card.appendChild(acts);
+      return card;
+    }
+
     function paintAdd() {
       addBox.textContent = '';
-      if (cat === 'lessons') { addBox.style.display = 'none'; return; }
+      if (cat === 'lessons' || cat === 'monthVerses') { addBox.style.display = 'none'; return; }
       addBox.style.display = '';
       var b = el('button', '', adding ? '✕ 추가 닫기' : (cat === 'hymns' ? '＋ 찬율 추가' : '＋ 성경노래 추가'), 'ch-btn sm ch-mst-addbtn');
       b.type = 'button';
@@ -308,12 +370,19 @@
     function paint() {
       [].forEach.call(tabs.children, function (b) { b.className = 'ch-btn sm ch-mst-tab' + (b.getAttribute('data-cat') === cat ? ' primary' : ''); });
       subRow.textContent = '';
-      subRow.style.display = cat === 'lessons' ? '' : 'none';
+      subRow.style.display = (cat === 'lessons' || cat === 'monthVerses') ? '' : 'none';
       if (cat === 'lessons') {
         [['all', '전체'], ['kinder', '유치부'], ['elem2027', '초등 1과정'], ['elem2028', '초등 2과정']].forEach(function (s) {
           var b = el('button', '', s[1], 'ch-btn sm ch-mst-sub' + (sub === s[0] ? ' primary' : ''));
           b.type = 'button'; b.setAttribute('data-sub', s[0]);
           b.onclick = function () { sub = s[0]; paint(); };
+          subRow.appendChild(b);
+        });
+      } else if (cat === 'monthVerses') {
+        [['1', '1과정 (홀수 해 · 2027~)'], ['2', '2과정 (짝수 해 · 2026·2028~)']].forEach(function (s) {
+          var b = el('button', '', s[1], 'ch-btn sm ch-mst-msub' + (String(mcourse) === s[0] ? ' primary' : ''));
+          b.type = 'button'; b.setAttribute('data-mcourse', s[0]);
+          b.onclick = function () { mcourse = +s[0]; paint(); };
           subRow.appendChild(b);
         });
       }
@@ -332,6 +401,12 @@
           if (!hit(String(item[0]) + ' ' + item[1] + ' ' + item[2])) return;
           listBox.appendChild(rowSimple('songs', item)); count++;
         });
+      } else if (cat === 'monthVerses') {
+        for (var mm = 1; mm <= 12; mm++) {
+          var mv = C.masters.monthVerseOverride(mcourse, mm) || C.masters.monthVerseDefault(mcourse, mm);
+          if (!hit(mm + '월 ' + mv)) continue;
+          listBox.appendChild(rowMonthVerse(mcourse, mm)); count++;
+        }
       } else {
         (C.lessonMaster ? C.lessonMaster() : []).forEach(function (e) {
           if (sub === 'kinder' && e.div !== 'kinder') return;

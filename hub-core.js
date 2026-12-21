@@ -332,6 +332,8 @@
       else if (keep === undefined && old && old.user && old.user.key === key) { old.user = obj; localStorage.setItem('church_user_keep', JSON.stringify(old)); }
       else if (keep === false) localStorage.removeItem('church_user_keep');
     } catch (e) {}
+    /* 로그인·계정 전환 시 최근 접속 시각 기록 (session.js 의 기록기가 15분 중복을 걸러 낸다) */
+    try { if (window.CH_recordSeen) window.CH_recordSeen(key, false); } catch (e) {}
   };
   C.getUser = function () { try { return JSON.parse(sessionStorage.getItem('church_user')); } catch (e) { return null; } };
   /* 내 회원 기록의 서명 — 이름·역할·탭 권한·소속·담당 반 등이 바뀌었는지 비교한다 */
