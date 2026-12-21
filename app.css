@@ -1542,10 +1542,3 @@ body.viewer-mode .status-badge-btn { pointer-events: none; }
 }
 @media print { .report-sheet-wrapper { zoom: 1 !important; width: auto !important; } }
 
-/* PC(넓은 화면): 회계 컨테이너를 넓게 (폰 화면은 그대로) */
-@media (min-width: 1024px) {
-  .container { max-width: 1100px; }
-}
-@media (min-width: 1600px) {
-  .container { max-width: 1320px; }
-}

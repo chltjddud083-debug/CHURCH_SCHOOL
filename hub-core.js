@@ -332,8 +332,6 @@
       else if (keep === undefined && old && old.user && old.user.key === key) { old.user = obj; localStorage.setItem('church_user_keep', JSON.stringify(old)); }
       else if (keep === false) localStorage.removeItem('church_user_keep');
     } catch (e) {}
-    /* 로그인·계정 전환 시 최근 접속 시각 기록 (session.js 의 기록기가 15분 중복을 걸러 낸다) */
-    try { if (window.CH_recordSeen) window.CH_recordSeen(key, false); } catch (e) {}
   };
   C.getUser = function () { try { return JSON.parse(sessionStorage.getItem('church_user')); } catch (e) { return null; } };
   /* 내 회원 기록의 서명 — 이름·역할·탭 권한·소속·담당 반 등이 바뀌었는지 비교한다 */
@@ -357,7 +355,7 @@
     }).then(function (rec) {
       var cur = C.getUser();
       if (!cur || cur.key !== u.key) return '';   /* 확인하는 사이 로그아웃·계정 전환 */
-      if (!rec) return 'gone';
+      if (!rec || rec.deletedAt) return 'gone';
       C.setSession(cur.key, rec);
       return C.meSig(C.getUser()) === before ? '' : 'me';
     }).catch(function () { return ''; });
@@ -655,6 +653,7 @@
         tid: k, dept: dk, grade: t.grade || '', name: String(t.name), phone: t.phone || '', note: t.note || '',
         cids: Array.isArray(t.cids) ? t.cids.map(String).filter(Boolean) : null,
         cidsSet: t.cidsSet === true || Array.isArray(t.cids),
+        deletedAt: t.deletedAt || '', deletedBy: t.deletedBy || '',
         /* 반별 정교사/부교사/보조교사 선택값 { cid: '정'|'부'|'보조'|'' } — 전체 저장 때 사라지지 않게 그대로 실어 둔다 */
         classRoles: (C.cls && C.cls.normClassRoles) ? C.cls.normClassRoles(t.classRoles) : (t.classRoles && typeof t.classRoles === 'object' ? t.classRoles : {})
       };
@@ -670,6 +669,9 @@
     Object.keys(C.TEACHER_DEFAULTS).forEach(function (k) { add(k, C.TEACHER_DEFAULTS[k]); });
     return out;
   };
+  /* 삭제 계정: deletedAt(YYYY-MM-DD)부터 안 보이고, 그 전 날짜 화면에서는 회색으로 남는다 */
+  C.deletedOn = function (rec, dateStr) { return !!(rec && rec.deletedAt && dateStr && dateStr >= rec.deletedAt); };
+  C.deletedPast = function (rec, dateStr) { return !!(rec && rec.deletedAt && dateStr && dateStr < rec.deletedAt); };
   /* 관리자(오너·부관리자)의 탭 권한을 회원 화면에서 직접 정했는지 (permAdmin).
      정하기 전에는 관리자에게 모든 탭의 수정·보기가 열려 있다 — 예전 회원 기록에 남은
      perms(elem:'none' 등) 때문에 관리자가 갑자기 잠기는 일이 없게 한다. */

@@ -6,20 +6,6 @@
   function hubView() { C.hubView(); }
   var DEPT_LABEL = CLS.LABEL;
 
-  /* 최근 접속일 표시: 오늘이면 "오늘 15:30", 같은 해에는 "12/20", 다른 해에는 "2026.12.20". 기록이 없으면 "접속 기록 없음" */
-  function pad2(n) { return (n < 10 ? '0' : '') + n; }
-  function lastSeenInfo(ts) {
-    var t = (ts == null || ts === '') ? 0 : +ts;
-    var d = t > 0 ? new Date(t) : null;
-    if (!d || isNaN(d.getTime())) return { short: '접속 기록 없음', full: '최근 접속 기록이 없습니다', none: true };
-    var now = new Date(), hm = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-    var sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-    var short = sameDay ? ('오늘 ' + hm) : (d.getFullYear() === now.getFullYear() ? ((d.getMonth() + 1) + '/' + d.getDate()) : (d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate()));
-    var full = '최근 접속: ' + d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate() + ' ' + hm;
-    return { short: short, full: full, none: false };
-  }
-  C.lastSeenInfo = lastSeenInfo;
-
   /* 루트 경로 읽기/쓰기 (church_classes · church_stu_* · church_teachers 등) */
   function req(path, method, body) {
     return fetch(FB + '/' + path + '.json' + (method === 'GET' ? '?_=' + Date.now() : ''), {
@@ -165,8 +151,7 @@
           }
           job.then(function () {
             var urec = approveUserRec(r, ex, uid, tid).urec;
-            var oldUid = ex && ex.uid && ex.uid !== uid ? ex.uid : '';
-            return (oldUid ? okSet(oldUid, null).catch(function () {}) : Promise.resolve()).then(function () { return okSet(uid, CLS.okValue(urec, r.key)); }).then(function () { return api('/' + r.key, 'PUT', urec); });
+            return okSet(uid, CLS.okValue(urec, r.key)).then(function () { return api('/' + r.key, 'PUT', urec); });
           }).then(function () { return fetch(FB + '/church_pending/' + uid + '.json', { method: 'DELETE' }); })
             .then(function () { toast('승인했습니다.'); hubView(); })
             .catch(function (e) { ok.disabled = false; alert('실패: ' + e.message); });
@@ -218,7 +203,8 @@
 
   function membersView(body, me) {
     if (!CLS.canAdmin(me)) { body.appendChild(el('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 관리자만 볼 수 있습니다.')); return; }
-    var all = {}, classes = {}, teachers = {}, dirty = {}, openCards = {};
+    var all = {}, classes = {}, teachers = {}, dirty = {}, openCards = {}, showDeleted = false;
+    function todayStr(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
     var listBox = el('div', '', '불러오는 중...');
     var bar = el('div', '', undefined, 'ch-savebar');
     body.appendChild(listBox); body.appendChild(bar);
@@ -341,7 +327,7 @@
     function draw() {
       listBox.textContent = '';
       pendingSection(listBox, me, classes, teachers);
-      var keys = Object.keys(all || {}).sort(function (a, b) { return (all[a].createdAt || 0) - (all[b].createdAt || 0); });
+      var keys = Object.keys(all || {}).filter(function(k){return !(all[k]&&all[k].deletedAt);}).sort(function (a, b) { return (all[a].createdAt || 0) - (all[b].createdAt || 0); });
       if (!keys.length) { listBox.appendChild(el('div', 'color:#94a3b8;', '회원이 없습니다.')); paintBar(); return; }
       keys.forEach(function (k) {
         var r = all[k] || {};
@@ -354,24 +340,16 @@
         var mgLocked = isSelf || (isOwnerRow ? meRole !== 'owner' : !CLS.canManageUser(me, r));
         var card = el('div', '', undefined, 'ch-mcard');
         var isOpen = !!openCards[k];
-        var top = el('div', 'display:flex;align-items:center;gap:5px;flex-wrap:nowrap;cursor:pointer;min-width:0;');
+        var top = el('div', 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;cursor:pointer;');
         top.setAttribute('role', 'button');
         top.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
         top.title = isOpen ? '권한 설정 접기' : '권한 설정 펼치기';
-        top.appendChild(el('span', 'font-weight:800;flex:none;white-space:nowrap;', r.name || '-'));
+        top.appendChild(el('span', 'font-weight:800;', r.name || '-'));
         if (k === me.key) top.appendChild(el('span', '', '나', 'ch-mdept'));
         var roleLabel = { owner: '👑 오너', subadmin: '부관리자', teacher: '교사', viewer: '보기' }[role] || role;
-        var roleEl = el('span', 'font-size:12px;color:#475569;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', roleLabel + (pend(k, 'dept', r.dept || '') ? ' · ' + pend(k, 'dept', r.dept || '') : ''));
-        roleEl.title = roleEl.textContent;
-        top.appendChild(roleEl);
-        if (dirty[k] || (r.tid && dirty[r.tid])) top.appendChild(el('span', 'flex:none;font-size:11.5px;color:#b45309;font-weight:700;', '변경됨'));
-        /* 최근 접속일 — 접혀 있어도 보이는 머리줄에 짧게 표시 (누르면 펼쳐지는 것은 아래 접기/펼치기) */
-        var seenInfo = lastSeenInfo(r.lastSeenAt);
-        var seenEl = el('span', '', seenInfo.short, 'ch-mseen' + (seenInfo.none ? ' none' : ''));
-        seenEl.title = seenInfo.full;
-        seenEl.setAttribute('aria-label', seenInfo.full);
-        top.appendChild(seenEl);
-        top.appendChild(el('span', 'flex:none;font-size:13px;color:#64748b;white-space:nowrap;', isOpen ? '▲ 접기' : '▼ 펼치기'));
+        top.appendChild(el('span', 'font-size:12px;color:#475569;font-weight:700;', roleLabel + (pend(k, 'dept', r.dept || '') ? ' · ' + pend(k, 'dept', r.dept || '') : '')));
+        if (dirty[k] || (r.tid && dirty[r.tid])) top.appendChild(el('span', 'font-size:11.5px;color:#b45309;font-weight:700;', '변경됨'));
+        top.appendChild(el('span', 'margin-left:auto;font-size:13px;color:#64748b;', isOpen ? '▲ 접기' : '▼ 펼치기'));
         top.onclick = function () { openCards[k] = !openCards[k]; draw(); };
         card.appendChild(top);
 
@@ -473,7 +451,7 @@
           var ldept = CLS.deptOf(r.dept);
           Object.keys(teachers || {}).sort(function (a, b) { return String(teachers[a].name).localeCompare(String(teachers[b].name), 'ko'); }).forEach(function (tt) {
             var t2 = teachers[tt];
-            if (tt === '_init' || !t2 || !t2.name || !t2.dept) return;
+            if (tt === '_init' || !t2 || !t2.name || !t2.dept || t2.deletedAt) return;
             if (ldept && t2.dept !== ldept) return;
             var o2 = document.createElement('option'); o2.value = tt;
             o2.textContent = t2.name + (t2.grade ? ' · ' + t2.grade : '');
@@ -502,11 +480,17 @@
             .then(function (ok2) { if (ok2) doDel(); });
         };
         function doDel() {
-          var d = new Date(), ds = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
-          /* 연결된 교사 기록은 지우지 않고 삭제 날짜를 찍어 오늘부터 안 보이게, 과거 출석은 회색으로 남긴다 */
-          var tj = r.tid ? req('church_teachers/' + r.tid, 'PATCH', { deletedAt: ds, deletedBy: (me && me.name) || '' }).catch(function () {}) : Promise.resolve();
-          tj.then(function () { return api('/' + k, 'DELETE'); }).then(function () { return (C.secure && r.uid) ? okSet(r.uid, null).catch(function () {}) : null; })
-            .then(function () { delete all[k]; dirty = {}; toast('삭제했습니다.'); load(); })
+          var td = todayStr();
+          /* 계정은 지우지 않고 삭제 날짜를 찍는다 — 관리자 명단의 삭제 계정 보기에서만 보인다.
+             연결된 교사(또는 같은 이름 교사)도 함께 삭제 처리해 명단·출석·달란트에서 사라지게 한다 */
+          var tids = [];
+          if (r.tid && teachers[r.tid]) tids.push(r.tid);
+          Object.keys(teachers||{}).forEach(function(tt){ var t2=teachers[tt]; if(t2&&t2.name&&CLS.normName&&CLS.normName(t2.name)===CLS.normName(r.name||'')&&tids.indexOf(tt)<0) tids.push(tt); });
+          var jobs = tids.map(function(tt){ return req('church_teachers/'+tt,'PATCH',{deletedAt:td,deletedBy:(me&&me.name)||''}).catch(function(){}); });
+          api('/' + k, 'PATCH', { deletedAt: td, deletedBy: (me && me.name) || '' })
+            .then(function () { return Promise.all(jobs); })
+            .then(function () { return (C.secure && r.uid) ? okSet(r.uid, null).catch(function () {}) : null; })
+            .then(function () { dirty = {}; toast('삭제했습니다.'); load(); })
             .catch(function (e) { toast('실패: ' + e.message, 1); });
         }
         acts.appendChild(C.adminMark(rp)); acts.appendChild(C.adminMark(dl));
@@ -522,7 +506,7 @@
       /* 교사 명단: 계정이 연결되지 않은 교사는 '미가입' — 담당 반·출석은 그대로 동작하고, 관리자가 대신 입력한다 */
       var linked = {};
       Object.keys(all || {}).forEach(function (k) { var u2 = all[k]; if (u2 && u2.tid) linked[u2.tid] = u2; });
-      var tids = Object.keys(teachers || {}).filter(function (k) { return k !== '_init' && teachers[k] && teachers[k].name; });
+      var tids = Object.keys(teachers || {}).filter(function (k) { return k !== '_init' && teachers[k] && teachers[k].name && !teachers[k].deletedAt; });
       if (tids.length) {
         var sec = el('div', 'margin-top:12px;border-top:1px solid #e2e8f0;padding-top:8px;');
         sec.appendChild(el('div', 'font-weight:700;font-size:13px;margin-bottom:4px;', '👩‍🏫 교사 명단 (' + tids.length + '명)'));
@@ -537,9 +521,29 @@
           }).filter(Boolean);
           if (cn.length) row.appendChild(el('span', 'color:#475569;', cn.join(', ')));
           row.appendChild(u2 ? el('span', '', '가입', 'ch-badge ok') : el('span', '', '미가입', 'ch-badge warn'));
+          if (!u2) { var tdb = el('button', '', '삭제', 'ch-btn sm danger'); tdb.type='button'; tdb.title='교사 명단에서 삭제 (과거 기록은 회색으로 남음)';
+            tdb.onclick = function(){ if(!confirm(t.name+' 교사를 삭제할까요?')) return;
+              req('church_teachers/'+tid,'PATCH',{deletedAt:todayStr(),deletedBy:(me&&me.name)||''}).then(function(){toast('삭제했습니다.');load();}).catch(function(e){toast('실패: '+e.message,1);}); };
+            row.appendChild(C.adminMark(tdb)); }
           sec.appendChild(row);
         });
         listBox.appendChild(sec);
+      }
+      /* 삭제된 계정: 관리자 명단에서만 따로 본다 */
+      var delUsers = Object.keys(all||{}).filter(function(k){return all[k]&&all[k].deletedAt;});
+      var delTeachers = Object.keys(teachers||{}).filter(function(k){return k!=='_init'&&teachers[k]&&teachers[k].name&&teachers[k].deletedAt;});
+      if (delUsers.length || delTeachers.length) {
+        var dsec = el('div', 'margin-top:12px;border-top:1px solid #e2e8f0;padding-top:8px;');
+        var dtog = el('button', '', (showDeleted?'▲':'▼')+' 🗑 삭제된 계정 ('+(delUsers.length+delTeachers.length)+'건)', 'ch-btn sm'); dtog.type='button';
+        dtog.onclick=function(){showDeleted=!showDeleted;draw();};
+        dsec.appendChild(dtog);
+        if (showDeleted) {
+          delUsers.forEach(function(k){ var r2=all[k];
+            dsec.appendChild(el('div','padding:3px 0;font-size:12.5px;color:#94a3b8;', (r2.name||'-')+' · 회원 · 삭제 '+(r2.deletedAt||'')+(r2.deletedBy?' · '+r2.deletedBy:''))); });
+          delTeachers.forEach(function(k){ var t3=teachers[k];
+            dsec.appendChild(el('div','padding:3px 0;font-size:12.5px;color:#94a3b8;', t3.name+' · 교사 · 삭제 '+(t3.deletedAt||'')+(t3.deletedBy?' · '+t3.deletedBy:''))); });
+        }
+        listBox.appendChild(dsec);
       }
       paintBar();
     }
@@ -1066,31 +1070,6 @@
       });
     }).catch(function () {});
   }, 6000);
-
-  /* 관리자 탭 전체 수정 이력 — hub-core가 church_log에 쌓은 기록을 최근 순으로 */
-  C.auditView = function (body, user) {
-    if (!user || !CLS.canAdmin(user)) { body.appendChild(el('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 관리자만 볼 수 있습니다.')); return; }
-    body.appendChild(el('div', 'font-weight:700;margin-bottom:6px;', '🧾 수정 이력 (최근 순)'));
-    var box = el('div', '', '불러오는 중...');
-    body.appendChild(box);
-    fetch(FB + '/church_log.json?orderBy=%22at%22&limitToLast=300&_=' + Date.now(), { cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (m) {
-        var rows = Object.keys(m || {}).map(function (k) { return m[k]; }).filter(Boolean).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
-        box.textContent = '';
-        if (!rows.length) { box.appendChild(el('div', 'color:#94a3b8;padding:10px;', '아직 이력이 없습니다. 앞으로의 추가·수정·삭제부터 쌓입니다.')); return; }
-        var ACT = { POST: '추가', PUT: '수정', PATCH: '수정', DELETE: '삭제' };
-        rows.forEach(function (r) {
-          var d = new Date(r.at || 0), p = function (n) { return (n < 10 ? '0' : '') + n; };
-          var when = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
-          var line = el('div', 'padding:6px 2px;border-bottom:1px solid #e2e8f0;font-size:13px;');
-          line.appendChild(el('b', '', (r.by || '') + ' '));
-          line.appendChild(document.createTextNode((ACT[r.m] || r.m || '') + ' · ' + (r.div ? r.div + ' ' : '') + (r.cat || '') + (r.target ? ' (' + r.target + ')' : '') + (r.sum ? ' — ' + r.sum : '')));
-          line.appendChild(el('div', 'font-size:11.5px;color:#94a3b8;', when));
-          box.appendChild(line);
-        });
-      }).catch(function () { box.textContent = '이력을 불러오지 못했습니다.'; });
-  };
   /* 변경 이력이 1500건을 넘으면 오래된 것부터 지워 1000건만 유지 */
   setTimeout(function () {
     var u = C.getUser && C.getUser(); if (!u || !CLS.canAdmin(u)) return;

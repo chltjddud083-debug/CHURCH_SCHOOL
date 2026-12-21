@@ -269,7 +269,7 @@
         ds.forEach(function (d) {
           Object.keys(teachersAll).forEach(function (k) {
             var t = teachersAll[k];
-            if (t && t.name && t.dept === d) tlist.push({ key: 't:' + k, d: d, t: t });
+            if (t && t.name && t.dept === d && !(C.deletedOn && C.deletedOn(t, new Date().toISOString().slice(0,10)))) tlist.push({ key: 't:' + k, d: d, t: t });
           });
         });
         evatt[eid] = evatt[eid] || {};
