@@ -83,7 +83,7 @@ const USER_KEY = 'church_user';
 window.chooseProgramDept = function(d) { sessionStorage.setItem(DEPT_SESSION_KEY, d); try { history.pushState({ ch: 'acct' }, ''); } catch (e) {} location.reload(); };
 window.changeProgramDept = function() { sessionStorage.setItem('church_hub_tab', 'home'); sessionStorage.removeItem(DEPT_SESSION_KEY); location.reload(); };
 window.goHubTab = function(t) { sessionStorage.setItem('church_hub_tab', t); sessionStorage.removeItem(DEPT_SESSION_KEY); location.reload(); };
-window.logoutUser = function() { try { if (window.FBA && FBA.clear) FBA.clear(); } catch (e) {} try { if (window.CH && CH.cacheClear) CH.cacheClear(); } catch (e) {} try { localStorage.removeItem('church_user_keep'); } catch (e) {} sessionStorage.removeItem(USER_KEY); sessionStorage.removeItem(DEPT_SESSION_KEY); sessionStorage.removeItem('church_admin_off'); location.reload(); };
+window.logoutUser = function() { try { if (window.FBA && FBA.clear) FBA.clear(); } catch (e) {} try { if (window.CH && CH.cacheClear) CH.cacheClear(); } catch (e) {} try { localStorage.removeItem('church_user_keep'); } catch (e) {} sessionStorage.removeItem(USER_KEY); sessionStorage.removeItem(DEPT_SESSION_KEY); sessionStorage.removeItem('church_admin_off'); sessionStorage.removeItem('church_last_seen'); location.reload(); };
 window.goLogin = function() { sessionStorage.setItem('church_want_login', '1'); sessionStorage.removeItem(DEPT_SESSION_KEY); location.reload(); };
 window.authBtnClick = function() { if (sessionStorage.getItem(USER_KEY)) window.logoutUser(); else window.goLogin(); };
 const DEPT = sessionStorage.getItem(DEPT_SESSION_KEY);
@@ -94,6 +94,38 @@ try { CUR_USER = JSON.parse(sessionStorage.getItem(USER_KEY)); } catch (e) {}
 if (!CUR_USER || !CUR_USER.key) CUR_USER = null;
 /* 로그인된 상태면 URL(또는 로그인 전 보관)의 딥링크를 바로 적용한다. 로그인 전이면 보관만 해 두었다가 로그인 뒤 적용 */
 CH_DL.apply(CUR_USER);
+/* ---- 최근 접속 시각 기록 (church_users/<key>/lastSeenAt, epoch ms) ----
+   로그인 직후(auth.js 가 force 로 호출) · 자동 로그인/세션 복원(여기) · 오래 뒤 화면을 다시 열 때 기록한다.
+   같은 탭(세션)에서 15분 안에 이미 보낸 기록은 건너뛰어 쓰기를 줄이고, 로그아웃하면 이 기록을 지워
+   같은 사람이 다시 로그인할 때는 곧바로 새로 기록되게 한다. */
+(function () {
+  var FB_URL = 'https://churchschool-7aad6-default-rtdb.firebaseio.com';
+  var K = 'church_last_seen';
+  var MIN_GAP = 15 * 60 * 1000;
+  function meta() { try { return JSON.parse(sessionStorage.getItem(K) || 'null'); } catch (e) { return null; } }
+  function saveMeta(m) { try { sessionStorage.setItem(K, JSON.stringify(m)); } catch (e) {} }
+  function record(key, force) {
+    if (!key) return;
+    var now = Date.now(), m = meta();
+    if (!force && m && m.key === key && now - (m.ts || 0) < MIN_GAP) return;
+    saveMeta({ key: key, ts: now });
+    try {
+      fetch(FB_URL + '/church_users/' + encodeURIComponent(key) + '/lastSeenAt.json', {
+        method: 'PUT', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: String(now)
+      }).then(function (r) { if (r && r.ok === false) throw new Error('fail'); }, function () {
+        var cur = meta();
+        if (cur && cur.key === key && cur.ts === now) { try { sessionStorage.removeItem(K); } catch (e) {} }
+      });
+    } catch (e) {}
+  }
+  window.CH_recordSeen = record;
+  if (CUR_USER && CUR_USER.key) record(CUR_USER.key, false);
+  try {
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && CUR_USER && CUR_USER.key) record(CUR_USER.key, false);
+    });
+  } catch (e) {}
+})();
 function permOf(u, d) {
   if (!u) return 'none';
   /* 관리자(오너·부관리자)도 본인이 탭 권한(permAdmin)을 정했으면 그 설정을 따른다 — hub-core 의 C.perm 과 같은 규칙 */

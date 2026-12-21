@@ -78,6 +78,9 @@ function makeDom(opts) {
   const dom = new JSDOM('<!doctype html><html><head></head><body><div id="authGate" style="display:none"></div><div id="deptLauncher"></div></body></html>',
     { url: 'https://church.example/', runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
+  /* 날짜 고정: 주일 화면 기본 주(2026-12-14 주간 · 주일 2026-12-20)를 기준으로 쓰인 검증이 날이 바뀌어도 같게 동작하도록
+     2026-12-18(금) 12:00 KST 로 창의 시계를 고정한다 */
+  w.eval('(function(){var R=Date,F=' + new Date('2026-12-18T12:00:00+09:00').getTime() + ';function D(){if(!(this instanceof D))return new R(F).toString();var a=[].slice.call(arguments);if(!a.length)return new R(F);return new (Function.prototype.bind.apply(R,[null].concat(a)))();}D.now=function(){return F;};D.parse=R.parse;D.UTC=R.UTC;D.prototype=R.prototype;Object.setPrototypeOf(D,R);Date=D;})();');
   w.__gateMode = 'hub';
   w.HTMLElement.prototype.scrollIntoView = function () {};
   w.__scrolls = 0;
@@ -182,20 +185,23 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('관리자: 저장 후 변경 사항 사라짐', body.querySelector('.ch-savebar').className.indexOf('on') < 0, body.querySelector('.ch-savebar').className);
   }
 
-  /* --- 2-1b) 탭 권한 빠른 버튼(없음/전체) 단계적 저장 --- */
+  /* --- 2-1b) 탭별 3단 권한(접근불가·보기·수정) 단계적 저장 ---
+     (예전에는 「없음/전체」 빠른 버튼 하나로 모든 탭을 숨겼으나, 12/18 3단 권한 개편·12/19 보기 범위 제거로
+      탭마다 따로 정하고 scope 를 쓰지 않는 UI가 의도된 현재 동작이다 — 그에 맞춰 검증을 고쳤다) */
   {
     const w = makeDom({ db: baseDb() });
     const body = w.document.createElement('div'); w.document.body.appendChild(body);
     w.CH.membersView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' });
     await tick(120);
     const km = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('김지훈') >= 0);
-    const offBtn = Array.from(km.querySelectorAll('.ch-pchip')).find((b) => txt(b) === '없음');
+    const offBtn = km.querySelector('.ch-permbtn[data-tab="student"][data-level="none"]');
+    ok('권한: 탭별 3단 버튼(접근불가·보기·수정) 존재', !!offBtn && txt(offBtn) === '접근불가' && km.querySelectorAll('.ch-permbtn[data-tab]').length === 21, km.querySelectorAll('.ch-permbtn[data-tab]').length);
     offBtn.click(); await tick(40);
-    ok('권한: 없음 버튼은 임시 저장만', txt(body.querySelector('.ch-savebar')).indexOf('변경 사항') >= 0 && !w.__db.church_users.u_km.perms.student === false, null);
+    ok('권한: 접근불가 버튼은 임시 저장만', txt(body.querySelector('.ch-savebar')).indexOf('변경 사항') >= 0 && w.__db.church_users.u_km.perms.student === 'edit', w.__db.church_users.u_km.perms);
     btn(body, '저장').click(); await tick(200);
     const p2 = w.__db.church_users.u_km.perms || {};
-    ok('권한: 저장 후 모든 탭 숨김', p2.student === 'hide' && p2.elem === 'none', p2);
-    ok('권한: 저장 후 scope none', w.__db.church_users.u_km.scope === 'none', w.__db.church_users.u_km.scope);
+    ok('권한: 저장 후 학생 탭 숨김(다른 탭은 그대로)', p2.student === 'hide' && p2.elem === 'view', p2);
+    ok('권한: scope 값은 더 이상 쓰지 않음', w.__db.church_users.u_km.scope === undefined, w.__db.church_users.u_km.scope);
   }
 
   /* --- 2-2) 반 관리: 반 개설 + 학생 배정 --- */
@@ -218,7 +224,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('반 관리: 새 반 개설', created.length === 1, Object.keys(w.__db.church_classes));
     /* 학생 배정: 3학년 학생을 4학년 반으로 옮긴다 */
     const c1card = Array.from(body.querySelectorAll('.ch-cls-card')).find((c) => txt(c).indexOf('초등부 3학년') >= 0);
-    Array.from(c1card.querySelectorAll('button')).find((b) => txt(b) === '학생 배정').click();
+    /* 관리자 전용 버튼에 👑 배지가 붙어(12/18) 글자가 '학생 배정👑' 이 된다 */
+    Array.from(c1card.querySelectorAll('button')).find((b) => txt(b).indexOf('학생 배정') >= 0).click();
     await tick(60);
     const panel = body.querySelector('.ch-form, div');
     const cb = Array.from(body.querySelectorAll('input[type=checkbox]')).find((x) => txt(x.parentNode).indexOf('이예승') >= 0);
@@ -709,7 +716,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     await tick(160);
     const card = Array.from(body.querySelectorAll('.ch-cls-card')).find((c) => txt(c).indexOf('유치부 5세반') >= 0);
     ok('담당교사: 반 카드에 기존 담당 표시', !!card && txt(card).indexOf('정행아') >= 0, card ? txt(card).slice(0, 80) : null);
-    Array.from(card.querySelectorAll('button')).find((b) => txt(b) === '담당 교사').click();
+    Array.from(card.querySelectorAll('button')).find((b) => txt(b).indexOf('담당 교사') >= 0).click();
     await tick(80);
     const cb = Array.from(body.querySelectorAll('input[type=checkbox]')).find((x) => txt(x.parentNode).indexOf('정행아') >= 0);
     ok('담당교사: 기존 교사가 체크되어 있음', !!cb && cb.checked, null);
@@ -736,7 +743,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     await tick(220);
     btn(body, '교사 현황').click(); await tick(180);
     const card = Array.from(body.querySelectorAll('.ch-tchr-item')).find((c) => txt(c).indexOf('위하영') >= 0);
-    Array.from(card.querySelectorAll('button')).find((b) => txt(b) === '수정').click();
+    Array.from(card.querySelectorAll('button')).find((b) => txt(b).indexOf('수정') >= 0).click();
     await tick(120);
     const cb = Array.from(body.querySelectorAll('.ch-form input[type=checkbox]')).find((x) => txt(x.parentNode).indexOf('3학년') >= 0);
     ok('교사현황: 담당 반 체크가 현재 담당으로 표시', !!cb && cb.checked, null);
@@ -937,7 +944,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     await tick(200);
     btn(body, '교사 현황').click(); await tick(160);
     const tCard = Array.from(body.querySelectorAll('.ch-tchr-item')).find((c) => txt(c).indexOf('위하영') >= 0);
-    Array.from(tCard.querySelectorAll('button')).find((b) => txt(b) === '삭제').click();
+    Array.from(tCard.querySelectorAll('button')).find((b) => txt(b).indexOf('삭제') >= 0).click();
     await tick(120);
     const pwOv = w.document.getElementById('chPwOverlay');
     ok('삭제: 단순 확인창이 아니라 비밀번호 입력창', !!pwOv && !!pwOv.querySelector('input[type=password]'), !!pwOv);
@@ -956,7 +963,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     w.CH.studentsView(body2, owner, 'elem'); await tick(220);
     btn(body2, '학생 명단').click(); await tick(180);
     const sCard = Array.from(body2.querySelectorAll('.ch-stu-card')).find((c) => txt(c).indexOf('이예승') >= 0);
-    Array.from(sCard.querySelectorAll('button')).find((b) => txt(b) === '🗑').click();
+    Array.from(sCard.querySelectorAll('button')).find((b) => txt(b).indexOf('🗑') >= 0).click();
     await tick(120);
     const pwOv2 = w.document.getElementById('chPwOverlay');
     ok('학생 삭제: 비밀번호 입력창', !!pwOv2 && !!pwOv2.querySelector('input[type=password]'), !!pwOv2);
@@ -1186,24 +1193,22 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const card = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('김지훈') >= 0);
     const permBtns = Array.from(card.querySelectorAll('.ch-permbtn'));
     ok('권한1218: 부관리자 본인 줄 탭 권한 21칸 활성', permBtns.length === 21 && permBtns.every((b) => !b.disabled), permBtns.length + ':' + permBtns.filter((b) => b.disabled).length);
-    ok('권한1218: 부관리자 본인 줄에 달란트 학년 칩', !!Array.from(card.querySelectorAll('button')).find((b) => b.title === '모든 학년의 달란트를 지급·수정'), null);
+    ok('권한1218: 달란트 학년 칩은 담당 반 기준으로 통일되어 없음', !Array.from(card.querySelectorAll('button')).find((b) => b.title === '모든 학년의 달란트를 지급·수정'), null);
     const scopeOn = Array.from(card.querySelectorAll('.ch-pchip')).filter((b) => ['전체', '내 반만', '없음'].indexOf(txt(b)) >= 0 && (b.title || '') === '');
     ok('권한1218: 관리자 줄에는 전체/내 반만/없음 토글이 없음', scopeOn.length === 0, scopeOn.map(txt));
-    /* 학생 탭을 「보기」로, 달란트 학년은 「3학년」 하나 고르고 저장 */
+    /* 학생 탭을 「보기」로 바꾸고 저장 */
     const viewBtn = card.querySelector('.ch-permbtn[data-tab="student"][data-level="view"]');
     viewBtn.click(); await tick(60);
-    const gChip = Array.from(card.querySelectorAll('button')).find((b) => txt(b) === '3학년' && b.title === '3학년 달란트 지급·수정');
-    ok('권한1218: 본인 달란트 학년 칩 있음(3학년)', !!gChip, null);
-    if (gChip) { gChip.click(); await tick(60); }
     ok('권한1218: 저장 전 변경 사항 표시', txt(body.querySelector('.ch-savebar')).indexOf('변경 사항') >= 0, txt(body.querySelector('.ch-savebar')));
     btn(body, '저장').click(); await tick(260);
     const rec = w.__db.church_users.u_km;
     ok('권한1218: 부관리자 본인 탭 권한 저장', (rec.perms || {}).student === 'view', rec.perms);
     ok('권한1218: 관리자 탭 권한을 정했으면 permAdmin 표시', rec.permAdmin === true, rec.permAdmin);
-    ok('권한1218: 본인 달란트 학년 저장', JSON.stringify(rec.talentGrades || []) === JSON.stringify(['3학년']), rec.talentGrades);
+    ok('권한1218: 달란트 학년 값은 이 화면에서 쓰지 않음', rec.talentGrades === undefined, rec.talentGrades);
     ok('권한1218: 저장한 탭 권한이 바로 적용(학생 탭 보기)', w.CH.featEdit(me, 'student') === false && w.CH.featView(me, 'student') === true, w.CH.featEdit(me, 'student'));
-    ok('권한1218: 본인 계정은 삭제 버튼 비활성', Array.from(card.querySelectorAll('button')).filter((b) => txt(b) === '삭제').every((b) => b.disabled), null);
-    const selfRole = Array.from(card.querySelectorAll('.ch-pchip')).filter((b) => !b.classList.contains('ch-permbtn') && ['부관리자', '교사', '보기'].indexOf(txt(b)) >= 0);
+    const card2 = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('김지훈') >= 0);
+    ok('권한1218: 본인 계정은 삭제 버튼 비활성', Array.from(card2.querySelectorAll('button')).filter((b) => txt(b).indexOf('삭제') >= 0).every((b) => b.disabled), null);
+    const selfRole = Array.from(card2.querySelectorAll('.ch-pchip')).filter((b) => !b.classList.contains('ch-permbtn') && ['부관리자', '교사', '보기'].indexOf(txt(b)) >= 0);
     ok('권한1218: 본인 역할 칩은 비활성(위계 유지)', selfRole.length === 3 && selfRole.every((b) => b.disabled), selfRole.map((b) => txt(b) + ':' + b.disabled));
   }
   {
@@ -1218,13 +1223,12 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const card = Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c).indexOf('최성영') >= 0);
     const permBtns = Array.from(card.querySelectorAll('.ch-permbtn'));
     ok('권한1218: 오너 본인 줄 탭 권한 21칸 활성', permBtns.length === 21 && permBtns.every((b) => !b.disabled), permBtns.length + ':' + permBtns.filter((b) => b.disabled).length);
-    ok('권한1218: 오너 본인 줄 담당 반 칩 활성', Array.from(card.querySelectorAll('button')).filter((b) => ['3학년', '5,6학년(남)'].indexOf(txt(b)) >= 0 && b.title.indexOf('달란트') < 0).every((b) => !b.disabled), null);
+    ok('권한1218: 오너 본인 줄 담당 반 칩 활성', Array.from(card.querySelectorAll('button')).filter((b) => ['3학년', '5,6학년(남)'].indexOf(txt(b)) >= 0 && (b.title || '').indexOf('달란트') < 0).every((b) => !b.disabled), null);
     ok('권한1218: 오너 역할 칩은 숨김(강등 불가)', Array.from(card.querySelectorAll('.ch-pchip')).filter((b) => !b.classList.contains('ch-permbtn') && ['부관리자', '교사', '보기'].indexOf(txt(b)) >= 0).every((b) => b.parentNode.style.display === 'none'), null);
-    /* 달란트 학년 「전체」 저장 */
-    const allChip = Array.from(card.querySelectorAll('button')).find((b) => txt(b) === '전체' && b.title === '모든 학년의 달란트를 지급·수정');
-    if (allChip) { allChip.click(); await tick(60); }
+    /* 학생 탭을 「보기」로 바꿔 저장 */
+    card.querySelector('.ch-permbtn[data-tab="student"][data-level="view"]').click(); await tick(60);
     btn(body, '저장').click(); await tick(240);
-    ok('권한1218: 오너 달란트 학년 전체 저장', JSON.stringify(w.__db.church_users.u_owner.talentGrades || []) === JSON.stringify(['*']), w.__db.church_users.u_owner.talentGrades);
+    ok('권한1218: 오너 본인 탭 권한 저장', (w.__db.church_users.u_owner.perms || {}).student === 'view' && w.__db.church_users.u_owner.permAdmin === true, w.__db.church_users.u_owner.perms);
     ok('권한1218: 오너 역할은 저장해도 owner', w.__db.church_users.u_owner.role === 'admin' || w.__db.church_users.u_owner.role === 'owner', w.__db.church_users.u_owner.role);
   }
   {
@@ -1596,7 +1600,10 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 13-4) 교사 매뉴얼 탭: 위치·검색·관리자/교사 권한 분리 --- */
   {
     const db = baseDb();
+    db.church_users.u_t = { name: '박교사', role: 'teacher', dept: '초등부', perms: {}, createdAt: 2 };
     const w = makeDom({ db });
+    /* 비로그인은 메뉴를 볼 수 없게 바뀌어(12/19 접근 차단) 일반 교사로 로그인한 상태로 연다 */
+    w.sessionStorage.setItem('church_user', JSON.stringify({ key: 'u_t', name: '박교사', role: 'teacher', dept: '초등부', perms: {} }));
     ['autocomplete.js', 'modules.js', 'notice.js', 'manual.js'].forEach((f) => w.eval(read(f)));
     w.sessionStorage.setItem('church_hub_tab', 'portal');
     w.eval(read('hub.js'));
@@ -1609,8 +1616,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('매뉴얼: 메뉴 버튼에 manual 색상 class', !!root.querySelector('.ch-menu-item.manual'));
     const mbtn = Array.from(root.querySelectorAll('.ch-menu-item')).find((b) => txt(b).indexOf('교사 매뉴얼') >= 0);
     mbtn.click(); await tick(120);
-    ok('매뉴얼: 비로그인도 열람 가능 + 기본 예시 6개 표시', !!root.querySelector('.ch-manual') && root.querySelectorAll('.ch-mitem').length === 6, root.querySelectorAll('.ch-mitem').length);
-    ok('매뉴얼: 비로그인은 추가·수정·삭제 버튼이 없다', !root.querySelector('#chManualAdd') && !root.querySelector('#chManualSeed') && !root.querySelector('.ch-mitem-edit') && !root.querySelector('.ch-mitem-del'), null);
+    ok('매뉴얼: 일반 교사도 열람 가능 + 기본 예시 6개 표시', !!root.querySelector('.ch-manual') && root.querySelectorAll('.ch-mitem').length === 6, root.querySelectorAll('.ch-mitem').length);
+    ok('매뉴얼: 일반 교사는 추가·수정·삭제 버튼이 없다', !root.querySelector('#chManualAdd') && !root.querySelector('#chManualSeed') && !root.querySelector('.ch-mitem-edit') && !root.querySelector('.ch-mitem-del'), null);
     const search = root.querySelector('.ch-manual-search');
     search.value = '회계·영수증'; search.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(20);
     ok('매뉴얼: 키워드 검색이 제목·본문을 즉시 거른다', root.querySelectorAll('.ch-mitem').length === 1 && txt(root.querySelector('.ch-mitem')).indexOf('회계') >= 0, root.querySelectorAll('.ch-mitem').length);
@@ -2255,7 +2262,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const itemOf = (title) => Array.from(ovA.querySelectorAll('.ch-fb-item')).find((i) => txt(i.querySelector('.ch-fb-title')) === title);
     const itAnon = itemOf('달란트 표 글씨가 작아요');
     ok('개선 건의(관리자): 건의 내용이 보인다', !!itAnon && txt(itAnon).indexOf('휴대폰에서 달란트 표 글씨가 작아서') >= 0, itAnon && txt(itAnon));
-    const stBtn = (it, label) => Array.from(it.querySelectorAll('button')).find((b) => txt(b) === label);
+    const stBtn = (it, label) => Array.from(it.querySelectorAll('button')).find((b) => txt(b).indexOf(label) >= 0);
     stBtn(itAnon, '확인').click(); await tick(260);
     const anonId = itAnon.getAttribute('data-fbid');
     ok('개선 건의(관리자): 「확인」 상태 저장', (w2.__db.church_feedback[anonId] || {}).status === 'check', w2.__db.church_feedback[anonId]);
@@ -2604,7 +2611,12 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       w.CH.studentsView(body, t3, 'elem'); await tick(200);
       btn(body, '달란트 현황').click(); await tick(200);
       const rowOf = (nm) => Array.from(body.querySelectorAll('.ch-rk-row')).find((r) => txt(r).indexOf(nm) >= 0);
-      ok('1218-83 (9) 달란트 학년 권한이 있으면 다른 반 학생도 목록에 보인다', !!rowOf('김은후') && !!rowOf('이예승'), !!rowOf('김은후'));
+      /* 12/19 달란트 권한 담당 반 기준 통일: 교사는 처음에 담당 반(c1=3학년)이 골라져 있고,
+         「전체 반」을 고르면 다른 반 학생도 보기만 된다 */
+      const pickSel = Array.from(body.querySelectorAll('select')).find((s2) => Array.from(s2.options).some((o) => o.value === '' && o.textContent === '전체 반'));
+      ok('1218-83 (9) 담당 반 교사는 처음에 자기 담당 반(3학년)만 보인다', !!pickSel && pickSel.value === 'c:c1' && !!rowOf('이예승') && !rowOf('김은후'), pickSel && pickSel.value);
+      if (pickSel) { pickSel.value = ''; pickSel.dispatchEvent(new w.Event('change', { bubbles: true })); await tick(160); }
+      ok('1218-83 (9) 「전체 반」을 고르면 다른 반 학생도 목록에 보인다', !!rowOf('김은후') && !!rowOf('이예승'), !!rowOf('김은후'));
       rowOf('김은후').click(); await tick(180);
       const ovOther = w.document.body.lastChild;
       ok('1218-83 (9) 다른 반 학생 통장에는 「＋ 사용 추가」가 없다', txt(ovOther).indexOf('달란트 통장') >= 0 && !Array.from(ovOther.querySelectorAll('button')).some((b) => txt(b).indexOf('사용 추가') >= 0), Array.from(ovOther.querySelectorAll('button')).map(txt));
@@ -3102,7 +3114,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       w.document.getElementById('chFbTab-list').click(); await tick(240);
       const ov = w.document.getElementById('chFbOverlay');
       const item1 = Array.from(ov.querySelectorAll('.ch-fb-item')).find((i) => txt(i.querySelector('.ch-fb-title')) === '미확인1');
-      const btnDone = Array.from(item1.querySelectorAll('button')).find((b) => txt(b) === '완료');
+      const btnDone = Array.from(item1.querySelectorAll('button')).find((b) => txt(b).indexOf('완료') >= 0);
       btnDone.click(); await tick(240);
       const fbB2 = w.document.getElementById('chFbBadge');
       ok('1218-86 (5-6) 건의를 완료 처리하면 배지 수가 1로 줄어든다', !!fbB2 && fbB2.textContent === '1' && fbB2.style.display !== 'none', fbB2 && fbB2.textContent);
@@ -3183,6 +3195,98 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1218-87 (6-legacy) permAdmin 이 없는 관리자는 예전처럼 수정 모드', wn.isAdmin === true && wn.canEdit === true && !wn.document.body.classList.contains('viewer-mode') && wn.toasts.length === 0, { isAdmin: wn.isAdmin, toasts: wn.toasts });
     }
 
+  }
+
+  /* --- 1221-129) 최근 접속일 표시·기록 + 초등 과정별 월암송 기본 목록 연동 --- */
+  {
+    /* 1) 회원 관리 머리줄(접힌 상태)의 최근 접속일 */
+    const db = baseDb();
+    db.church_users.u_owner.lastSeenAt = new Date('2026-12-18T15:30:00+09:00').getTime();   /* 창 시계는 2026-12-18 12:00 고정 */
+    delete db.church_users.u_km.lastSeenAt;
+    db.church_users.u_ly.lastSeenAt = new Date('2026-12-10T09:05:00+09:00').getTime();
+    const w = makeDom({ db });
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    w.CH.membersView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' });
+    await tick(140);
+    /* 카드 아래 교사 연결 <select> 옵션에도 이름이 들어가므로 머리줄 기준으로 찾는다 */
+    const cardOf = (nm) => Array.from(body.querySelectorAll('.ch-mcard')).find((c) => txt(c.firstElementChild).indexOf(nm) >= 0);
+    const oc = cardOf('최성영'), kc = cardOf('김지훈'), lc = cardOf('김로운');
+    const seenOf = (c) => c && c.firstElementChild ? c.firstElementChild.querySelector('.ch-mseen') : null;
+    ok('최근접속: 회원 카드는 기본 접힘(상세 none)', !!oc && oc.children.length === 2 && oc.children[1].style.display === 'none', oc && oc.children.length + ':' + (oc.children[1] && oc.children[1].style.display));
+    ok('최근접속: 접힌 머리줄에 오늘 시각(오늘 15:30) 표시', txt(seenOf(oc)) === '오늘 15:30' && seenOf(oc).title === '최근 접속: 2026.12.18 15:30', seenOf(oc) && (txt(seenOf(oc)) + ' / ' + seenOf(oc).title));
+    ok('최근접속: 같은 해 지난 날짜는 12/10', txt(seenOf(lc)) === '12/10', seenOf(lc) && txt(seenOf(lc)));
+    ok('최근접속: 기록 없는 계정은 접속 기록 없음', txt(seenOf(kc)) === '접속 기록 없음' && seenOf(kc).classList.contains('none'), seenOf(kc) && txt(seenOf(kc)));
+    ok('최근접속: 표시는 숨김 상세 밖 머리줄에 있다', !oc.children[1].querySelector('.ch-mseen') && !!seenOf(oc), null);
+    ok('최근접속: 다른 해 날짜는 YYYY.M.D', w.CH.lastSeenInfo(new Date('2025-01-02T08:09:00+09:00').getTime()).short === '2025.1.2', w.CH.lastSeenInfo(new Date('2025-01-02T08:09:00+09:00').getTime()));
+  }
+  {
+    /* 2) session.js 최근 접속 기록: 세션 복원 시 기록 · 15분 중복 생략 · 로그인 직후 강제 기록 */
+    const dom = new JSDOM('<!doctype html><html><body><div id="authGate" style="display:none"></div><div id="deptLauncher"></div></body></html>',
+      { url: 'https://church.example/', runScripts: 'outside-only', pretendToBeVisual: true });
+    const w = dom.window;
+    const calls = [];
+    w.fetch = function (url, opt) {
+      calls.push({ url: String(url), method: (opt && opt.method) || 'GET', body: opt && opt.body });
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(null), text: () => Promise.resolve('null') });
+    };
+    w.sessionStorage.setItem('church_user', JSON.stringify({ key: 'u_km', name: '김지훈', role: 'teacher', dept: '초등부' }));
+    const seenPuts = (from) => calls.slice(from || 0).filter((c) => c.method === 'PUT' && /church_users\/u_km\/lastSeenAt\.json$/.test(c.url));
+    try { w.eval(read('session.js')); } catch (e) {}
+    await tick(40);
+    const p1 = seenPuts(0);
+    ok('최근접속 기록: 세션 복원(진입) 시 lastSeenAt PUT(epoch ms)', p1.length === 1 && /^\d{13}$/.test(p1[0].body) && Math.abs(+p1[0].body - Date.now()) < 5000, p1);
+    const before2 = calls.length;
+    try { w.eval(read('session.js')); } catch (e) {}
+    await tick(40);
+    ok('최근접속 기록: 같은 세션 15분 안에는 다시 쓰지 않는다', seenPuts(before2).length === 0 && w.sessionStorage.getItem('church_last_seen') !== null, seenPuts(before2));
+    const before3 = calls.length;
+    w.__force = w.CH_recordSeen && w.CH_recordSeen('u_km', true);
+    await tick(20);
+    ok('최근접속 기록: 로그인 직후(force)는 곧바로 다시 기록', seenPuts(before3).length === 1, seenPuts(before3));
+    /* 15분이 지난 기록은 다시 보낸다 */
+    const before4 = calls.length;
+    w.sessionStorage.setItem('church_last_seen', JSON.stringify({ key: 'u_km', ts: Date.now() - 16 * 60 * 1000 }));
+    w.CH_recordSeen('u_km', false);
+    await tick(20);
+    ok('최근접속 기록: 15분이 지나면 다시 기록', seenPuts(before4).length === 1, seenPuts(before4));
+    /* 다른 계정으로 바뀌면 바로 기록 */
+    const before5 = calls.length;
+    w.CH_recordSeen('u_other', false);
+    await tick(20);
+    ok('최근접속 기록: 다른 계정은 바로 기록', calls.slice(before5).some((c) => c.method === 'PUT' && /church_users\/u_other\/lastSeenAt\.json$/.test(c.url)), calls.slice(before5));
+  }
+  {
+    /* 3) 초등 과정별 월암송 기본 목록 + C.monthVerseFor 연동 */
+    const db = baseDb();
+    db.church_masters = {};
+    const w = makeDom({ db });
+    ['grid.js', 'scores-data.js', 'masters-data.js', 'masters-admin.js', 'scores.js', 'autocomplete.js', 'weekly.js'].forEach((f) => w.eval(read(f)));
+    await tick(100);
+    const C = w.CH;
+    const def1 = C.monthVerseDefaults(1), def2 = C.monthVerseDefaults(2);
+    ok('월암송 기본값: 2026(짝수 해) 12월 = 2과정 기본값', C.monthVerseFor('2026-12-20') === def2[11] && /골 3:15-17/.test(C.monthVerseFor('2026-12-20')), C.monthVerseFor('2026-12-20').slice(-30));
+    ok('월암송 기본값: 2027(홀수 해) 1월 = 1과정 기본값', C.monthVerseFor('2027-01-03') === def1[0] && /요 1:1-4/.test(C.monthVerseFor('2027-01-03')), C.monthVerseFor('2027-01-03').slice(-30));
+    const body = w.document.createElement('div'); w.document.body.appendChild(body);
+    C.mastersAdminView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' });
+    await tick(140);
+    const mtab = Array.from(body.querySelectorAll('.ch-mst-tab')).find((b) => txt(b).indexOf('월암송') >= 0);
+    ok('기본목록: 「🗓 월암송」 탭이 있다', !!mtab && mtab.getAttribute('data-cat') === 'monthVerses', mtab && txt(mtab));
+    mtab.click(); await tick(60);
+    const msubs = Array.from(body.querySelectorAll('.ch-mst-msub'));
+    ok('기본목록: 월암송 탭에서 1과정·2과정 선택', msubs.length === 2 && txt(msubs[0]).indexOf('1과정') >= 0 && txt(msubs[1]).indexOf('2과정') >= 0, msubs.map(txt));
+    ok('기본목록: 1과정 1~12월 카드 12개', body.querySelectorAll('.ch-mst-mverse').length === 12 && txt(body.querySelector('.ch-mst-mverse[data-key="1-1"]')).indexOf('1월') >= 0, body.querySelectorAll('.ch-mst-mverse').length);
+    msubs[1].click(); await tick(60);
+    const dec = body.querySelector('.ch-mst-mverse[data-key="2-12"]');
+    ok('기본목록: 2과정 12월 카드에 코드 기본값이 들어 있다', !!dec && dec.querySelector('textarea').value === def2[11], dec && dec.querySelector('textarea').value.slice(0, 30));
+    dec.querySelector('textarea').value = '수정된 12월 월암송 (시 1:1)';
+    dec.querySelector('.ch-mst-save').click(); await tick(240);
+    ok('기본목록: 월암송 저장 → church_masters/monthVerses/2-12', !!(w.__db.church_masters && w.__db.church_masters.monthVerses && w.__db.church_masters.monthVerses['2-12']) && w.__db.church_masters.monthVerses['2-12'].verse === '수정된 12월 월암송 (시 1:1)', w.__db.church_masters);
+    ok('월암송 연동: monthVerseFor 가 수정분을 우선 반환(2026-12-20)', C.monthVerseFor('2026-12-20') === '수정된 12월 월암송 (시 1:1)', C.monthVerseFor('2026-12-20'));
+    ok('월암송 연동: 다른 과정(2027 1과정 12월)은 기본값 그대로', C.monthVerseFor('2027-12-19') === def1[11], C.monthVerseFor('2027-12-19').slice(-30));
+    const dec2 = body.querySelector('.ch-mst-mverse[data-key="2-12"]');
+    ok('기본목록: 수정된 카드는 「수정됨」·복원 버튼 활성', dec2 && txt(dec2).indexOf('수정됨') >= 0 && !dec2.querySelector('.ch-mst-restore').disabled, dec2 && txt(dec2.querySelector('.ch-mst-hd')));
+    dec2.querySelector('.ch-mst-restore').click(); await tick(240);
+    ok('기본목록: 기본값 복원 → 저장분 삭제·monthVerseFor 기본값 복귀', !(w.__db.church_masters.monthVerses && w.__db.church_masters.monthVerses['2-12']) && C.monthVerseFor('2026-12-20') === def2[11], w.__db.church_masters);
   }
 
   const pass = results.filter((r) => r.pass).length;

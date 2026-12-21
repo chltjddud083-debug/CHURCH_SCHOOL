@@ -6,6 +6,20 @@
   function hubView() { C.hubView(); }
   var DEPT_LABEL = CLS.LABEL;
 
+  /* 최근 접속일 표시: 오늘이면 "오늘 15:30", 같은 해에는 "12/20", 다른 해에는 "2026.12.20". 기록이 없으면 "접속 기록 없음" */
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function lastSeenInfo(ts) {
+    var t = (ts == null || ts === '') ? 0 : +ts;
+    var d = t > 0 ? new Date(t) : null;
+    if (!d || isNaN(d.getTime())) return { short: '접속 기록 없음', full: '최근 접속 기록이 없습니다', none: true };
+    var now = new Date(), hm = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    var sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    var short = sameDay ? ('오늘 ' + hm) : (d.getFullYear() === now.getFullYear() ? ((d.getMonth() + 1) + '/' + d.getDate()) : (d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate()));
+    var full = '최근 접속: ' + d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate() + ' ' + hm;
+    return { short: short, full: full, none: false };
+  }
+  C.lastSeenInfo = lastSeenInfo;
+
   /* 루트 경로 읽기/쓰기 (church_classes · church_stu_* · church_teachers 등) */
   function req(path, method, body) {
     return fetch(FB + '/' + path + '.json' + (method === 'GET' ? '?_=' + Date.now() : ''), {
@@ -339,16 +353,24 @@
         var mgLocked = isSelf || (isOwnerRow ? meRole !== 'owner' : !CLS.canManageUser(me, r));
         var card = el('div', '', undefined, 'ch-mcard');
         var isOpen = !!openCards[k];
-        var top = el('div', 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;cursor:pointer;');
+        var top = el('div', 'display:flex;align-items:center;gap:5px;flex-wrap:nowrap;cursor:pointer;min-width:0;');
         top.setAttribute('role', 'button');
         top.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
         top.title = isOpen ? '권한 설정 접기' : '권한 설정 펼치기';
-        top.appendChild(el('span', 'font-weight:800;', r.name || '-'));
+        top.appendChild(el('span', 'font-weight:800;flex:none;white-space:nowrap;', r.name || '-'));
         if (k === me.key) top.appendChild(el('span', '', '나', 'ch-mdept'));
         var roleLabel = { owner: '👑 오너', subadmin: '부관리자', teacher: '교사', viewer: '보기' }[role] || role;
-        top.appendChild(el('span', 'font-size:12px;color:#475569;font-weight:700;', roleLabel + (pend(k, 'dept', r.dept || '') ? ' · ' + pend(k, 'dept', r.dept || '') : '')));
-        if (dirty[k] || (r.tid && dirty[r.tid])) top.appendChild(el('span', 'font-size:11.5px;color:#b45309;font-weight:700;', '변경됨'));
-        top.appendChild(el('span', 'margin-left:auto;font-size:13px;color:#64748b;', isOpen ? '▲ 접기' : '▼ 펼치기'));
+        var roleEl = el('span', 'font-size:12px;color:#475569;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', roleLabel + (pend(k, 'dept', r.dept || '') ? ' · ' + pend(k, 'dept', r.dept || '') : ''));
+        roleEl.title = roleEl.textContent;
+        top.appendChild(roleEl);
+        if (dirty[k] || (r.tid && dirty[r.tid])) top.appendChild(el('span', 'flex:none;font-size:11.5px;color:#b45309;font-weight:700;', '변경됨'));
+        /* 최근 접속일 — 접혀 있어도 보이는 머리줄에 짧게 표시 (누르면 펼쳐지는 것은 아래 접기/펼치기) */
+        var seenInfo = lastSeenInfo(r.lastSeenAt);
+        var seenEl = el('span', '', seenInfo.short, 'ch-mseen' + (seenInfo.none ? ' none' : ''));
+        seenEl.title = seenInfo.full;
+        seenEl.setAttribute('aria-label', seenInfo.full);
+        top.appendChild(seenEl);
+        top.appendChild(el('span', 'flex:none;font-size:13px;color:#64748b;white-space:nowrap;', isOpen ? '▲ 접기' : '▼ 펼치기'));
         top.onclick = function () { openCards[k] = !openCards[k]; draw(); };
         card.appendChild(top);
 

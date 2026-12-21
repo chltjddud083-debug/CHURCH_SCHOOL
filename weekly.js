@@ -658,11 +658,19 @@
   }
   /* 그 주일이 속한 달(1월~12월)의 월암송. 과가 없는 53번째 주일에도 달 기준으로 나옴 (초등부 전용)
      초등부는 2년 주기: 홀수 해 = 1과정(5학년) 월암송, 짝수 해 = 2과정(6학년) 월암송 */
+  /* 과정별 월암송 코드 기본값 (1과정 = 홀수 해 MONTH_5TH, 2과정 = 짝수 해 MONTH_6TH) — 관리자 기본 목록 화면에서도 쓴다 */
+  C.monthVerseDefaults = function (course) { return (+course === 2) ? MONTH_6TH : MONTH_5TH; };
   function monthVerseFor(sundayKey) {
     var y = +sundayKey.slice(0, 4);
     if (!(y > 0)) return '';
-    var arr = (y % 2 === 1) ? MONTH_5TH : MONTH_6TH;
-    return arr[+sundayKey.slice(5, 7) - 1] || '';
+    var course = (y % 2 === 1) ? 1 : 2, month = +sundayKey.slice(5, 7);
+    /* 관리자 기본 목록(church_masters/monthVerses)에서 고친 월암송이 있으면 그것을 먼저 쓴다 */
+    if (C.masters && C.masters.monthVerseOverride) {
+      var ov = C.masters.monthVerseOverride(course, month);
+      if (ov) return ov;
+    }
+    var arr = (course === 1) ? MONTH_5TH : MONTH_6TH;
+    return arr[month - 1] || '';
   }
   C.monthVerseFor = monthVerseFor;
   /* 그 해 첫 일요일이 1과, 이후 매 주일이 2~52과 (53번째 주일은 해당 과 없음)

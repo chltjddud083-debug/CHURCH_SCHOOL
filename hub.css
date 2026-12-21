@@ -1024,7 +1024,10 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 
 /* ===== 회원 카드(권한) ===== */
 .ch-mcard { border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }
-.ch-mdept { font-size: 11.5px; color: #475569; background: #f1f5f9; border-radius: 999px; padding: 1px 8px; }
+.ch-mdept { font-size: 11.5px; color: #475569; background: #f1f5f9; border-radius: 999px; padding: 1px 8px; flex: none; white-space: nowrap; }
+/* 회원 카드 머리줄의 최근 접속일 — 접힌 상태에서도 한 줄에 짧게 보이도록 오른쪽에 붙인다 */
+.ch-mseen { margin-left: auto; flex: none; font-size: 11px; font-weight: 700; color: #475569; background: #f1f5f9; border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+.ch-mseen.none { color: #94a3b8; font-weight: 600; background: #f8fafc; }
 .ch-pchip { padding: 5px 10px; min-height: 30px; font-size: 12.5px; font-weight: 700; border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 999px; cursor: pointer; }
 .ch-pchip.on { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
 .ch-pchip.off, .ch-pchip:disabled { opacity: .45; cursor: not-allowed; }
