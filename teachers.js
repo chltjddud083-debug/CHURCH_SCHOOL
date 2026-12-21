@@ -155,9 +155,11 @@
       var role = roleLabelOf(t);
       return names.join('·') + (role ? '(' + role + ')' : '');
     }
+    function ctxDate() { return tab === 'att' ? dateKey() : tab === 'stat' ? wk : fmt(new Date()); }
+    function isDel(k) { var d = teachers[k] && teachers[k].deletedAt; return !!d && ctxDate() < d; }
     function sortedIds() {
       var mine = myTids();
-      return Object.keys(teachers).filter(function (k) { return teachers[k] && teachers[k].name && (!mine || mine[k]) && (!fDept || teachers[k].dept === fDept); })
+      return Object.keys(teachers).filter(function (k) { return teachers[k] && teachers[k].name && (!mine || mine[k]) && (!fDept || teachers[k].dept === fDept) && !(teachers[k].deletedAt && ctxDate() >= teachers[k].deletedAt); })
         .sort(function (a, b) {
           var x = teachers[a], y = teachers[b];
           if (x.dept !== y.dept) return x.dept === 'kinder' ? -1 : 1;
@@ -240,7 +242,8 @@
       if (!canManage) { alert('교사 삭제는 관리자만 할 수 있습니다.'); return; }
       if (!t) return;
       function go() {
-        var next = {}; Object.keys(teachers).forEach(function (k) { if (k !== id) next[k] = teachers[k]; });
+        var next = {}; Object.keys(teachers).forEach(function (k) { next[k] = teachers[k]; });
+        next[id] = Object.assign({}, t, { deletedAt: fmt(new Date()), deletedBy: (user && user.name) || '' });
         var cs = C.cls ? C.cls.teacherCids(classes, t) : [];
         var jobs = cs.map(function (cid) {
           var tids = ((classes[cid] || {}).teacherTids || []).filter(function (x) { return x !== id; });
@@ -248,10 +251,10 @@
         });
         persist(next, function () { Promise.all(jobs).then(function () { draw(); }); });
       }
-      if (!C.pwConfirm) { if (confirm(t.name + ' 교사를 삭제할까요? (출석 기록은 남지만 표시되지 않습니다)')) go(); return; }
+      if (!C.pwConfirm) { if (confirm(t.name + ' 교사를 삭제할까요? (오늘부터 안 보이고, 과거 출석은 회색으로 남습니다)')) go(); return; }
       C.pwConfirm(user, {
         title: '교사 삭제',
-        text: (t.name || '') + ' 교사를 교사 명단에서 삭제합니다.\n출석 기록은 남지만 화면에 표시되지 않습니다.\n계속하려면 지금 로그인한 본인 비밀번호를 입력하세요.',
+        text: (t.name || '') + ' 교사를 교사 명단에서 삭제합니다.\n오늘부터 안 보이고, 과거 출석 기록은 회색으로 남습니다.\n계속하려면 지금 로그인한 본인 비밀번호를 입력하세요.',
         okLabel: '확인하고 삭제'
       }).then(function (ok2) { if (ok2) go(); });
     }
@@ -425,6 +428,7 @@
           var t = teachers[id], st = statAt(d, id);
           var card = el('div', '', undefined, 'ch-tchr-card' + (st ? ' ' + st : '') + (skip ? ' off' : ''));
           card.setAttribute('data-tid', id);
+        if (isDel(id)) { card.style.opacity = '.55'; card.style.filter = 'grayscale(1)'; }
           var top = el('div', 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;');
           top.appendChild(C.nameEl(t.name, 'nm'));
           top.appendChild(el('span', '', NAMES[t.dept] || '미지정', 'ch-dep-badge ' + (t.dept === 'elem' ? 'elem' : 'kinder')));
@@ -776,7 +780,7 @@
 
     function drawRoster() {
       var ids = sortedIds();
-      var allIds = Object.keys(teachers).filter(function (k) { return teachers[k] && teachers[k].name; });
+      var allIds = Object.keys(teachers).filter(function (k) { return teachers[k] && teachers[k].name && !teachers[k].deletedAt; });
       var kc = allIds.filter(function (k) { return teachers[k].dept === 'kinder'; }).length, ec = allIds.length - kc;
       if (canManage) {
         var ab = el('button', '', '+ 교사 추가', 'ch-btn primary'); ab.type = 'button'; ab.style.marginBottom = '8px';

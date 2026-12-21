@@ -190,7 +190,7 @@
       /* 관리자 탭: 권한 · 반 관리 · 기본 목록 · 백업 (가입 승인은 권한 화면 안) */
       var atab = sessionStorage.getItem('church_admin_tab') || 'perm';
       var seg = el('div', '', undefined, 'ch-admintabs');
-      [['perm', '👑 권한'], ['cls', '🏫 반 관리'], ['mst', '📚 기본 목록 관리'], ['bak', '💾 백업']].forEach(function (t) {
+      [['perm', '👑 권한'], ['cls', '🏫 반 관리'], ['mst', '📚 기본 목록 관리'], ['log', '🧾 수정 이력'], ['bak', '💾 백업']].forEach(function (t) {
         var b = el('button', '', t[1], 'ch-btn sm' + (atab === t[0] ? ' primary' : '')); b.type = 'button';
         b.onclick = function () { sessionStorage.setItem('church_admin_tab', t[0]); hubView(); };
         seg.appendChild(b);
@@ -200,6 +200,7 @@
       wrap.appendChild(mc);
       if (atab === 'cls' && C.classesView) C.classesView(mc, u);
       else if (atab === 'mst' && C.mastersAdminView) C.mastersAdminView(mc, u);
+      else if (atab === 'log' && C.auditView) C.auditView(mc, u);
       else if (atab === 'bak' && C.backupSection) C.backupSection(mc);
       else C.membersView(mc, u);
     } else if (tab === 'portal') {

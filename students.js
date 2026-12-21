@@ -171,7 +171,9 @@
       var cid = C.cls ? C.cls.ofStudent(classes, stu[id], div) : '';
       return !!cid && ownCids.indexOf(cid) >= 0;
     }
-    function allIds() { return Object.keys(stu).filter(function (id) { return stu[id] && stu[id].name && inScope(id); }); }
+    function ctxDate() { return (tab === 'att' || tab === 'tal') ? wk : fmt(new Date()); }
+    function isDel(id) { var d = stu[id] && stu[id].deletedAt; return !!d && ctxDate() < d; }
+    function allIds() { return Object.keys(stu).filter(function (id) { return stu[id] && stu[id].name && inScope(id) && !(stu[id].deletedAt && ctxDate() >= stu[id].deletedAt); }); }
     // 달란트 항목 설정: v 가 빈칸(또는 숫자 아님)이면 지급할 때 직접 입력하는 '임의' 항목으로 본다.
     function parseCats(list) {
       if (!list || !list.length) return cats;
@@ -274,6 +276,12 @@
       var md = bdMap[id]; if (!md) return null;
       var b = el('span', 'margin-left:3px;font-size:12px;', '🎂', 'ch-bday');
       b.title = '이번 주 생일 (' + md + ')';
+      return b;
+    }
+    function absBadge(id) {
+      var n = absentWeeks(id); if (n < 2) return null;
+      var b = el('span', 'margin-left:4px;font-size:11px;color:#c2410c;font-weight:700;', n + '주 연속결석');
+      b.title = n + '주 연속 결석 중';
       return b;
     }
     /* ---- 반(학년) 고르기: 실제 반(cid)을 먼저, 반이 없는 예전 학생은 학년 글자 ---- */
@@ -986,6 +994,8 @@
         var nmRow = el('div', 'font-weight:700;font-size:15.5px;line-height:1.3;');
         nmRow.appendChild(document.createTextNode((abw >= 3 ? '❗' : '') + (stk ? '🏅' : '') + s.name));
         var bdB = bdBadge(id); if (bdB) nmRow.appendChild(bdB);
+        var abB = absBadge(id); if (abB) nmRow.appendChild(abB);
+        if (isDel(id)) { row.style.opacity = '.55'; row.style.filter = 'grayscale(1)'; }
         info.appendChild(nmRow);
         info.appendChild(el('div', 'font-size:13px;color:#64748b;', '누적 ' + cnt + '회' + (abw >= 3 ? ' · ' + abw + '주 결석' : '') + (stk ? ' · 개근중 ' + stk + '주' : '')));
         row.appendChild(info);
@@ -1118,6 +1128,7 @@
             var nm = el('td', '', undefined, 'nm');
             nm.appendChild(document.createTextNode(stu[id].name));
             var bdT = bdBadge(id); if (bdT) nm.appendChild(bdT);
+            if (isDel(id)) nm.style.color = '#94a3b8';
             if (abs) nm.appendChild(el('span', '', '💤', 'tal-ico'));
             else if (!ok) nm.appendChild(el('span', '', '🔒', 'tal-ico'));
             nm.title = stu[id].name + (abs ? ' · 장기결석(' + stu[id].lta + '부터) — 달란트 지급에서 제외됩니다'
@@ -1875,7 +1886,7 @@
           sv.disabled = true;
           var first = Object.keys(patch).length ? req(SP, 'PATCH', patch) : Promise.resolve();
           first.then(function () {
-            return Promise.all(dels.map(function (d) { return req(SP + '/' + d.id, 'DELETE'); }));
+            return Promise.all(dels.map(function (d) { return req(SP + '/' + d.id, 'PATCH', { deletedAt: fmt(new Date()), deletedBy: user.name }); }));
           }).then(function () {
             adds.forEach(function (a) { stu[a.id] = a.rec; });
             mods.forEach(function (m) {
@@ -1886,7 +1897,7 @@
               });
               s.updatedBy = user.name; s.updatedAt = now;
             });
-            dels.forEach(function (d) { delete stu[d.id]; });
+            dels.forEach(function (d) { if (stu[d.id]) stu[d.id].deletedAt = fmt(new Date()); });
             draw();
             alert('저장했습니다.' + (mods.length ? ' 수정 ' + mods.length + '명' : '') + (adds.length ? ' · 새로 등록 ' + adds.length + '명' : '') + (dels.length ? ' · 삭제 ' + dels.length + '명' : '') +
               (skipped ? '\n(이미 같은 학년·이름이 있어 건너뛴 새 줄 ' + skipped + '개)' : '') + (noname ? '\n(이름이 비어 건너뛴 새 줄 ' + noname + '개)' : ''));
@@ -1894,18 +1905,46 @@
           }
         };
       }
+      /* 승급: 유치부 학생을 초등부로 옮기며 출석·달란트·불참·사용 이력을 같은 id로 복사한다.
+         유치부 쪽은 오늘부터 안 보이게 deletedAt을 찍어 과거 기록은 회색으로 남긴다. */
+      function promoteStudent(id, s) {
+        if (!confirm(s.name + ' 학생을 초등부로 승급할까요?\n출석·달란트 이력이 초등부로 이어지고, 유치부에서는 오늘부터 안 보입니다.')) return;
+        var pairs = [['church_att_kinder', 'church_att_elem'], ['church_tal_kinder', 'church_tal_elem'], ['church_absn_kinder', 'church_absn_elem']];
+        req('church_stu_elem/' + id, 'GET').then(function (ex) {
+          if (ex && ex.name && !ex.deletedAt) throw new Error('초등부에 같은 학생이 이미 있습니다.');
+          var rec = Object.assign({}, s); delete rec.cid; delete rec.deletedAt; delete rec.deletedBy;
+          rec.grade = ''; rec.promotedFrom = 'kinder'; rec.promotedAt = fmt(new Date());
+          return req('church_stu_elem/' + id, 'PUT', rec);
+        }).then(function () {
+          return Promise.all(pairs.map(function (pr2) {
+            return req(pr2[0], 'GET').then(function (all) {
+              var patch = {};
+              Object.keys(all || {}).forEach(function (d) { if (all[d] && all[d][id] !== undefined) { patch[d] = {}; patch[d][id] = all[d][id]; } });
+              /* 날짜별 하위 키만 병합되도록 날짜마다 PATCH */
+              return Promise.all(Object.keys(patch).map(function (d) { return req(pr2[1] + '/' + d, 'PATCH', patch[d]); }));
+            });
+          }));
+        }).then(function () {
+          return req('church_taluse_kinder/' + id, 'GET').then(function (u2) {
+            return u2 ? req('church_taluse_elem/' + id, 'PUT', u2) : null;
+          }).catch(function () { return null; });
+        }).then(function () {
+          return req(SP + '/' + id, 'PATCH', { deletedAt: fmt(new Date()), deletedBy: user.name, promotedTo: 'elem' });
+        }).then(function () { stu[id].deletedAt = fmt(new Date()); draw(); alert(s.name + ' 학생을 초등부로 승급했습니다.'); })
+          .catch(function (e) { alert('승급 실패: ' + e.message); });
+      }
       /* 학생 삭제 — 관리자(오너·부관리자)만, 본인 비밀번호를 확인한 뒤에만 지운다 */
       function deleteStudent(id, s) {
         if (!canManage) { alert('학생 삭제는 관리자만 할 수 있습니다.'); return; }
         function go() {
-          req(SP + '/' + id, 'DELETE').then(function () { delete stu[id]; draw(); })
+          req(SP + '/' + id, 'PATCH', { deletedAt: fmt(new Date()), deletedBy: user.name }).then(function () { stu[id].deletedAt = fmt(new Date()); draw(); })
             .catch(function (er) { alert('삭제 실패: ' + er.message); });
         }
         var nm2 = (s && s.name) ? s.name + ' 학생을' : '이 학생을';
-        if (!C.pwConfirm) { if (confirm(nm2 + ' 삭제할까요? (출석·달란트 기록은 남지만 표시되지 않습니다)')) go(); return; }
+        if (!C.pwConfirm) { if (confirm(nm2 + ' 삭제할까요? (오늘부터 안 보이고, 과거 기록은 회색으로 남습니다)')) go(); return; }
         C.pwConfirm(user, {
           title: '학생 삭제',
-          text: nm2 + ' 명단에서 삭제합니다.\n출석·달란트 기록은 남지만 화면에 표시되지 않습니다.\n계속하려면 지금 로그인한 본인 비밀번호를 입력하세요.',
+          text: nm2 + ' 명단에서 삭제합니다.\n오늘부터 안 보이고, 과거 출석·달란트 기록은 회색으로 남습니다.\n계속하려면 지금 로그인한 본인 비밀번호를 입력하세요.',
           okLabel: '확인하고 삭제'
         }).then(function (ok2) { if (ok2) go(); });
       }
@@ -1918,6 +1957,7 @@
         var head = el('div', 'display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;');
         var nmEl = el('div', 'flex:1 1 auto;min-width:6.5em;', s.name, 'ch-stu-nm');
         var bdR = bdBadge(id); if (bdR) nmEl.appendChild(bdR);
+        var abR = absBadge(id); if (abR) nmEl.appendChild(abR);
         head.appendChild(nmEl);
         item.appendChild(head);
         if (s.birth) item.appendChild(el('div', '', '생일 ' + s.birth, 'ch-stu-meta'));
@@ -1942,6 +1982,11 @@
             var d = el('button', '', '🗑', 'ch-btn sm icon danger'); d.type = 'button'; d.title = '삭제'; d.setAttribute('aria-label', s.name + ' 삭제');
             d.onclick = function () { deleteStudent(id, s); };
             act.appendChild(C.adminMark(d));
+          }
+          if (canManage && div === 'kinder') {
+            var pr = el('button', '', '⬆ 초등부 승급', 'ch-btn sm'); pr.type = 'button'; pr.title = '초등부로 옮기고 출석·달란트 이력을 이어갑니다';
+            pr.onclick = function () { promoteStudent(id, s); };
+            act.appendChild(C.adminMark(pr));
           }
           var lt = el('button', '', s.lta ? '장기결석 해제' : '장기결석', 'ch-btn sm'); lt.type = 'button'; lt.title = s.lta ? '장기결석 해제' : '장기결석 지정';
           lt.onclick = function () {

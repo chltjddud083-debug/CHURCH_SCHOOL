@@ -20,7 +20,8 @@
       return r.json().catch(function () { return null; });
     });
   }
-  function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, ''); }
+  function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, '').replace(/선생님$/, ''); }
+  function namesOf(s) { return String(s == null ? '' : s).split(/[,·\/&、]+|\s+및\s+/).map(norm).filter(Boolean); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function fmt(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function parse(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
@@ -133,7 +134,7 @@
       var items = [];
       divs.forEach(function (div, i) {
         (res[i].staff || []).forEach(function (s) {
-          if (!s || !s.name || !s.role || !myNames[norm(s.name)]) return;
+          if (!s || !s.name || !s.role || !namesOf(s.name).some(function (n) { return myNames[n]; })) return;
           /* 교사 레코드가 연결돼 있으면 그 교사의 부서와 맞는 담당만 본인 것으로 본다(동명이인 방지).
              부서를 특정할 수 없는 사용자는 양쪽을 모두 확인하므로, 교사 부서가 있으면 그쪽으로 좁힌다. */
           if (myTeacher && myTeacher.dept && myTeacher.dept !== div) return;

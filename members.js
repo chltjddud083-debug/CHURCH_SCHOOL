@@ -165,7 +165,8 @@
           }
           job.then(function () {
             var urec = approveUserRec(r, ex, uid, tid).urec;
-            return okSet(uid, CLS.okValue(urec, r.key)).then(function () { return api('/' + r.key, 'PUT', urec); });
+            var oldUid = ex && ex.uid && ex.uid !== uid ? ex.uid : '';
+            return (oldUid ? okSet(oldUid, null).catch(function () {}) : Promise.resolve()).then(function () { return okSet(uid, CLS.okValue(urec, r.key)); }).then(function () { return api('/' + r.key, 'PUT', urec); });
           }).then(function () { return fetch(FB + '/church_pending/' + uid + '.json', { method: 'DELETE' }); })
             .then(function () { toast('승인했습니다.'); hubView(); })
             .catch(function (e) { ok.disabled = false; alert('실패: ' + e.message); });
@@ -501,7 +502,10 @@
             .then(function (ok2) { if (ok2) doDel(); });
         };
         function doDel() {
-          api('/' + k, 'DELETE').then(function () { return (C.secure && r.uid) ? okSet(r.uid, null).catch(function () {}) : null; })
+          var d = new Date(), ds = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+          /* 연결된 교사 기록은 지우지 않고 삭제 날짜를 찍어 오늘부터 안 보이게, 과거 출석은 회색으로 남긴다 */
+          var tj = r.tid ? req('church_teachers/' + r.tid, 'PATCH', { deletedAt: ds, deletedBy: (me && me.name) || '' }).catch(function () {}) : Promise.resolve();
+          tj.then(function () { return api('/' + k, 'DELETE'); }).then(function () { return (C.secure && r.uid) ? okSet(r.uid, null).catch(function () {}) : null; })
             .then(function () { delete all[k]; dirty = {}; toast('삭제했습니다.'); load(); })
             .catch(function (e) { toast('실패: ' + e.message, 1); });
         }
@@ -1062,6 +1066,31 @@
       });
     }).catch(function () {});
   }, 6000);
+
+  /* 관리자 탭 전체 수정 이력 — hub-core가 church_log에 쌓은 기록을 최근 순으로 */
+  C.auditView = function (body, user) {
+    if (!user || !CLS.canAdmin(user)) { body.appendChild(el('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 관리자만 볼 수 있습니다.')); return; }
+    body.appendChild(el('div', 'font-weight:700;margin-bottom:6px;', '🧾 수정 이력 (최근 순)'));
+    var box = el('div', '', '불러오는 중...');
+    body.appendChild(box);
+    fetch(FB + '/church_log.json?orderBy=%22at%22&limitToLast=300&_=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (m) {
+        var rows = Object.keys(m || {}).map(function (k) { return m[k]; }).filter(Boolean).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+        box.textContent = '';
+        if (!rows.length) { box.appendChild(el('div', 'color:#94a3b8;padding:10px;', '아직 이력이 없습니다. 앞으로의 추가·수정·삭제부터 쌓입니다.')); return; }
+        var ACT = { POST: '추가', PUT: '수정', PATCH: '수정', DELETE: '삭제' };
+        rows.forEach(function (r) {
+          var d = new Date(r.at || 0), p = function (n) { return (n < 10 ? '0' : '') + n; };
+          var when = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+          var line = el('div', 'padding:6px 2px;border-bottom:1px solid #e2e8f0;font-size:13px;');
+          line.appendChild(el('b', '', (r.by || '') + ' '));
+          line.appendChild(document.createTextNode((ACT[r.m] || r.m || '') + ' · ' + (r.div ? r.div + ' ' : '') + (r.cat || '') + (r.target ? ' (' + r.target + ')' : '') + (r.sum ? ' — ' + r.sum : '')));
+          line.appendChild(el('div', 'font-size:11.5px;color:#94a3b8;', when));
+          box.appendChild(line);
+        });
+      }).catch(function () { box.textContent = '이력을 불러오지 못했습니다.'; });
+  };
   /* 변경 이력이 1500건을 넘으면 오래된 것부터 지워 1000건만 유지 */
   setTimeout(function () {
     var u = C.getUser && C.getUser(); if (!u || !CLS.canAdmin(u)) return;
