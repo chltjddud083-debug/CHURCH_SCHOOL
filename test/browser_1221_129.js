@@ -1,7 +1,7 @@
 // 1221-129 검증:
 //  ① 관리자 → 👑 권한: 접힌 회원 카드 머리줄에 최근 접속일 표시 + 로그인 시 lastSeenAt 기록
 //  ② 📚 기본 목록 관리 → 🗓 월암송: 1·2과정 1~12월 편집·저장·기본값 복원
-//  ③ 주일 화면 🗓 월암송 칸·되돌리기·공과표가 수정된 기본 월암송을 반영
+//  ③ 주일 화면 🗓 월암송 칸·되돌리기 반영 · 공과표에는 월암송 열이 없다
 // sizes: 390×844 · 360×640 — 콘솔 에러 0, 가로 넘침 0, 머리줄 한 줄 유지
 // usage: node test/browser_1221_129.js [rootDir] [outDir]
 const fs = require('fs');
@@ -249,7 +249,8 @@ const OVERRIDE = '수정된 12월 월암송 (시 1:1) — 관리자 기본 목�
       }
       const curForm = document.querySelector('.ch-curform');
       const inCurForm = curForm ? Array.from(curForm.querySelectorAll('input')).some((i) => i.value === ov) : false;
-      return { before, disabledBefore, resetVal, disabledAfter, flag, hasCurForm: !!curForm, inCurForm };
+      const curHeads = curForm ? Array.from(curForm.querySelectorAll('thead th')).map((x) => t(x)) : [];
+      return { before, disabledBefore, resetVal, disabledAfter, flag, hasCurForm: !!curForm, inCurForm, hasMonthCol: curHeads.indexOf('월암송') >= 0, curHeads };
     }, OVERRIDE);
     await page.evaluate(() => {
       const t = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
@@ -317,7 +318,8 @@ const OVERRIDE = '수정된 12월 월암송 (시 1:1) — 관리자 기본 목�
     if (s.editState.flag !== true) bad.push(k + '/값을 바꾸면 되돌리기 버튼 활성화 안 됨');
     if (s.editState.resetVal !== OVERRIDE) bad.push(k + '/되돌리기(.ch-reset-month) 결과: ' + String(s.editState.resetVal).slice(0, 40));
     if (s.editState.disabledAfter !== true) bad.push(k + '/되돌린 뒤 버튼 비활성 아님');
-    if (!s.editState.hasCurForm || !s.editState.inCurForm) bad.push(k + '/공과표 월암송 칸에 수정분 없음: cur=' + s.editState.hasCurForm + ' in=' + s.editState.inCurForm);
+    if (!s.editState.hasCurForm) bad.push(k + '/공과표가 수정 화면에 없음');
+    if (s.editState.inCurForm || s.editState.hasMonthCol) bad.push(k + '/공과표에 월암송 열이 남아 있음: ' + JSON.stringify(s.editState.curHeads));
   });
   const assetsOk = report.assets.some((a) => a === 'weekly.js?v=1221-129') && report.assets.some((a) => a === 'hub.css?v=1221-129') && report.assets.some((a) => a === 'app.css?v=1221-129') && report.assets.some((a) => a === 'session.js?v=1221-129');
   if (!assetsOk) bad.push('캐시 버전 에셋 요청 확인 실패: ' + JSON.stringify(Array.from(new Set(report.assets)).slice(0, 10)));

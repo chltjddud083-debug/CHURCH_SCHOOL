@@ -887,8 +887,9 @@
       var f = el('div', '', undefined, 'ch-form ch-curform');
       f.appendChild(el('label', '', '📋 ' + D.name + ' 공과·담당자표', 'ch-flabel'));
       var nr = D.roles.length;
-      var cols = ['날짜', '과', '공과 주제'].concat(D.roles.map(function (r) { return r + ' 담당'; }), ['찬율', D.songCol, '암송 말씀'], D.noMonth ? [] : ['월암송']);
-      var iHymn = 3 + nr, iSong = 4 + nr, iVerse = 5 + nr, iMonth = 6 + nr;
+      /* 월암송은 표에서 빼고 주일 화면의 「🗓 N월 암송」 칸·기본 목록 관리에서만 다룬다 (표 저장이 개별 월암송을 건드리지 않게) */
+      var cols = ['날짜', '과', '공과 주제'].concat(D.roles.map(function (r) { return r + ' 담당'; }), ['찬율', D.songCol, '암송 말씀']);
+      var iHymn = 3 + nr, iSong = 4 + nr, iVerse = 5 + nr;
       var isElem = div === 'elem';
       var init = sundaysOf(year).map(function (sd) {
         var mk = fmt(monday(parse(sd))), w = data[mk] || {}, c = curr[sd] || {}, ls = lessonFor(sd, div) || {}, st = w.staff || [];
@@ -898,7 +899,7 @@
         var noRow = c.no || ls.no || lessonNoFor(sd);
         return [sd, noRow, withLessonNo(w.topic || keepDef(c[div], ls[div]), noRow)].concat(D.roles.map(function (role) {
           var s = st.filter(function (x) { return x.role === role; })[0]; return s ? s.name : '';
-        }), [hy, so, vs].concat(D.noMonth ? [] : [w.monthVerse || (isElem ? monthVerseFor(sd) : '')]));
+        }), [hy, so, vs]);
       });
       var g = C.makeGrid(cols, 10, init, { freeze: 3 });
       f.appendChild(g.el);
@@ -966,10 +967,10 @@
           var dSo = isElem ? (ls.song || '') : '';
           put(wp, mk + '/hymn', r[iHymn] === dHy ? '' : r[iHymn], w.hymn);
           put(wp, mk + '/song', r[iSong] === dSo ? '' : r[iSong], w.song);
-          var v = splitVerse(r[iVerse]), dvs = ls.verse || '', dms = isElem ? monthVerseFor(sk) : '';
+          var v = splitVerse(r[iVerse]), dvs = ls.verse || '';
           put(wp, mk + '/verse', v.verse === dvs && !w.verse ? '' : v.verse, w.verse);
           put(wp, mk + '/verseText', v.verseText, w.verseText);
-          if (!D.noMonth) put(wp, mk + '/monthVerse', r[iMonth] === dms && !w.monthVerse ? '' : r[iMonth], w.monthVerse);
+          /* 월암송(monthVerse)은 표에서 다루지 않는다 — 저장해도 기존에 저장된 개별 월암송을 지우거나 덮지 않는다 */
           if (r.slice(3).some(Boolean) || w.updatedAt) { wp[mk + '/sunday'] = sk; wp[mk + '/updatedAt'] = nowT; wp[mk + '/updatedBy'] = user.name; }
           n++;
         });
