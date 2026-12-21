@@ -59,6 +59,7 @@
       PRIV_FIELDS.forEach(function (k) { delete urec[k]; });
       urec.role = 'teacher'; urec.perms = { elem: 'none', mid: 'none' }; urec.cids = [];
     }
+    delete urec.deletedAt; delete urec.deletedBy;
     urec.name = r.name; urec.dept = r.dept;
     urec.uid = uid; urec.salt = null; urec.hash = null; urec.tid = tid;
     return { urec: urec, same: same, reset: !!(ex && !same) };
@@ -165,7 +166,10 @@
           }
           job.then(function () {
             var urec = approveUserRec(r, ex, uid, tid).urec;
-            return okSet(uid, CLS.okValue(urec, r.key)).then(function () { return api('/' + r.key, 'PUT', urec); });
+            var oldUid = ex && ex.uid && ex.uid !== uid ? ex.uid : '';
+            return (oldUid ? okSet(oldUid, null).catch(function () {}) : Promise.resolve())
+              .then(function () { return okSet(uid, CLS.okValue(urec, r.key)); })
+              .then(function () { return api('/' + r.key, 'PUT', urec); });
           }).then(function () { return fetch(FB + '/church_pending/' + uid + '.json', { method: 'DELETE' }); })
             .then(function () { toast('승인했습니다.'); hubView(); })
             .catch(function (e) { ok.disabled = false; alert('실패: ' + e.message); });
@@ -543,10 +547,6 @@
           }).filter(Boolean);
           if (cn.length) row.appendChild(el('span', 'color:#475569;', cn.join(', ')));
           row.appendChild(u2 ? el('span', '', '가입', 'ch-badge ok') : el('span', '', '미가입', 'ch-badge warn'));
-          if (!u2) { var tdb = el('button', '', '삭제', 'ch-btn sm danger'); tdb.type='button'; tdb.title='교사 명단에서 삭제 (과거 기록은 회색으로 남음)';
-            tdb.onclick = function(){ if(!confirm(t.name+' 교사를 삭제할까요?')) return;
-              req('church_teachers/'+tid,'PATCH',{deletedAt:todayStr(),deletedBy:(me&&me.name)||''}).then(function(){toast('삭제했습니다.');load();}).catch(function(e){toast('실패: '+e.message,1);}); };
-            row.appendChild(C.adminMark(tdb)); }
           sec.appendChild(row);
         });
         listBox.appendChild(sec);
@@ -615,7 +615,7 @@
     }
 
     function studentsIn(div, cid) {
-      return Object.keys(stu[div] || {}).filter(function (id) { var s = stu[div][id]; return s && s.name && CLS.ofStudent(classes, s, div) === cid; });
+      return Object.keys(stu[div] || {}).filter(function (id) { var s = stu[div][id]; return s && s.name && !s.deletedAt && CLS.ofStudent(classes, s, div) === cid; });
     }
     function writeClass(cid, patch) {
       var cur = classes[cid] || {};
@@ -717,7 +717,7 @@
       panel.textContent = '';
       var box = el('div', 'border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin:8px 0;background:#f8fafc;');
       box.appendChild(el('div', 'font-weight:700;margin-bottom:6px;', c.name + ' · 학생 배정'));
-      var ids = Object.keys(stu[div] || {}).filter(function (id) { return stu[div][id] && stu[div][id].name; });
+      var ids = Object.keys(stu[div] || {}).filter(function (id) { return stu[div][id] && stu[div][id].name && !stu[div][id].deletedAt; });
       var checks = [];
       ids.forEach(function (id) {
         var s = stu[div][id], curCid = CLS.ofStudent(classes, s, div);
@@ -757,7 +757,7 @@
       panel.textContent = '';
       var box = el('div', 'border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin:8px 0;background:#f8fafc;');
       box.appendChild(el('div', 'font-weight:700;margin-bottom:6px;', c.name + ' · 담당 교사'));
-      var tids = Object.keys(teachers).filter(function (tid) { return tid !== '_init' && teachers[tid] && teachers[tid].name && CLS.deptOf(teachers[tid].dept) === c.dept; });
+      var tids = Object.keys(teachers).filter(function (tid) { return tid !== '_init' && teachers[tid] && teachers[tid].name && !teachers[tid].deletedAt && CLS.deptOf(teachers[tid].dept) === c.dept; });
       if (!tids.length) box.appendChild(el('div', 'color:#94a3b8;font-size:12.5px;', '이 부서에 등록된 교사가 없습니다.'));
       var checks = [];
       tids.forEach(function (tid) {

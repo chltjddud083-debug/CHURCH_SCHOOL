@@ -128,10 +128,10 @@
   function teachersOf(map, teachers, cid) {
     var out = [], seen = {};
     var cls = (map || {})[cid];
-    (cls && cls.teacherTids || []).forEach(function (tid) { if (teachers[tid] && !seen[tid]) { seen[tid] = 1; out.push({ tid: tid, t: teachers[tid] }); } });
+    (cls && cls.teacherTids || []).forEach(function (tid) { if (teachers[tid] && !teachers[tid].deletedAt && !seen[tid]) { seen[tid] = 1; out.push({ tid: tid, t: teachers[tid] }); } });
     Object.keys(teachers || {}).forEach(function (tid) {
       if (tid === '_init' || seen[tid]) return;
-      var t = teachers[tid]; if (!t || !t.name) return;
+      var t = teachers[tid]; if (!t || !t.name || t.deletedAt) return;
       if (teacherCids(map, t).indexOf(cid) >= 0) { seen[tid] = 1; out.push({ tid: tid, t: t }); }
     });
     return out;
