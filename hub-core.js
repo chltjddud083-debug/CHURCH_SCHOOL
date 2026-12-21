@@ -176,10 +176,49 @@
       return out;
     }).catch(function (e) { fail(e); });
   };
+  /* 저장 성공/실패 작은 표시 — 출석·달란트·학생·교사 정보 저장처럼 표시가 없던 저장에 쓴다 (회계 저장은 기존 표시 유지) */
+  var saveToastTimer = null;
+  C.saveToast = function (ok) {
+    if (ok) C._lastSaveAt = Date.now();
+    var t = document.getElementById('chSaveToast');
+    if (!t) { t = document.createElement('div'); t.id = 'chSaveToast'; document.body.appendChild(t); }
+    t.className = 'ch-toast' + (ok ? '' : ' bad');
+    t.textContent = ok ? '저장됐어요' : '저장 실패, 다시 눌러주세요';
+    clearTimeout(saveToastTimer);
+    saveToastTimer = setTimeout(function () { t.className = 'ch-toast hide'; }, ok ? 1600 : 3200);
+  };
+  /* 입력 폼 닫기 경고: 처음 값과 달라졌는데 저장 없이 닫으려 하면 확인창을 띄운다.
+     방금 저장에 성공한 직후의 닫힘(저장 후 자동으로 닫히는 경우)은 묻지 않는다. */
+  C.guardClose = function (root, closeFn) {
+    var snap = null;
+    function values() {
+      if (!root || !root.querySelectorAll) return '';
+      return [].map.call(root.querySelectorAll('input, select, textarea'), function (i) {
+        return (i.type === 'checkbox' || i.type === 'radio') ? (i.checked ? '1' : '0') : String(i.value == null ? '' : i.value);
+      }).join('\u0001');
+    }
+    function reset() { snap = values(); }
+    setTimeout(reset, 0);   /* 폼이 다 그려진 뒤 처음 값을 찍는다 */
+    var g = {
+      reset: reset,
+      close: function () {
+        var dirty = snap !== null && values() !== snap;
+        var justSaved = C._lastSaveAt && Date.now() - C._lastSaveAt < 3000;
+        if (dirty && !justSaved && !confirm('작성 중인 내용이 사라져요. 닫을까요?')) {
+          if (window.MH && root && root.parentNode) { try { window.MH.open(root, g.close); } catch (e) {} }
+          return false;
+        }
+        closeFn();
+        return true;
+      }
+    };
+    return g;
+  };
   /* 항목 단위 저장 보호: 같은 경로는 순서대로 보내(빠른 연속 터치 순서 역전 방지),
      저장 중이거나 방금 저장한 값은 폴링/새로고침의 옛 서버 값이 덮지 않게 다시 얹는다 */
-  var writeChains = {}, pendingWrites = {};
+  var writeChains = {}, pendingWrites = {}, queuedInFlight = 0;
   C.queuedReq = function (path, method, body) {
+    queuedInFlight++;
     var entry = { method: method, body: body, at: Date.now(), done: false };
     pendingWrites[path] = entry;
     var qk = path.split('/').slice(0, 2).join('/');   /* 같은 주 단위로 순서 보장 (일괄 PATCH와 항목 PUT 역전 방지) */
@@ -192,8 +231,8 @@
       }).then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); return r.json(); });
     });
     writeChains[qk] = run.then(function () {}, function () {});
-    run.then(function () { entry.done = true; entry.at = Date.now(); },
-             function () { if (pendingWrites[path] === entry) delete pendingWrites[path]; });
+    run.then(function () { entry.done = true; entry.at = Date.now(); if (--queuedInFlight <= 0) { queuedInFlight = 0; C.saveToast(true); } },
+             function () { if (pendingWrites[path] === entry) delete pendingWrites[path]; queuedInFlight = Math.max(0, queuedInFlight - 1); C.saveToast(false); });
     return run;
   };
   function mergeInto(dst, src) {

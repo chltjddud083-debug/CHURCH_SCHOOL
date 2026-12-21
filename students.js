@@ -33,7 +33,9 @@
       method: method, cache: 'no-store',
       headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
       body: body !== undefined ? JSON.stringify(body) : undefined
-    }).then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); return r.json(); });
+    }).then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); return r.json(); })
+      .then(function (v) { if (method !== 'GET' && C.saveToast) C.saveToast(true); return v; },
+            function (e) { if (method !== 'GET' && C.saveToast) C.saveToast(false); throw e; });
   }
   C.studentsView = function (body, user, div) {
     var canEdit = C.featEdit(user, 'student');
@@ -469,7 +471,8 @@
       var ov = el('div', 'position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:100001;display:flex;align-items:center;justify-content:center;padding:10px;');
       var bx = el('div', 'background:#fff;border-radius:14px;max-width:' + w + 'px;width:100%;max-height:92vh;overflow:auto;padding:14px;box-sizing:border-box;');
       ov.appendChild(bx);
-      var api = { ov: ov, bx: bx, close: function () { if (window.MH) window.MH.close(ov); if (ov.parentNode) ov.remove(); } };
+      var api = { ov: ov, bx: bx };
+      api.close = C.guardClose(ov, function () { if (window.MH) window.MH.close(ov); if (ov.parentNode) ov.remove(); }).close;
       ov.onclick = function (e) { if (e.target === ov) api.close(); };
       document.body.appendChild(ov);
       if (window.MH) window.MH.open(ov, api.close);   /* 뒤로가기 → 이 창만 닫힘 */
@@ -632,14 +635,14 @@
         att[d][id] = true;
         if ((rsn[d] || {})[id]) { delete rsn[d][id]; C.queuedReq(RP + '/' + d + '/' + id, 'DELETE').catch(function () {}); }
       } else delete att[d][id];
-      return (on ? C.queuedReq(p, 'PUT', true) : C.queuedReq(p, 'DELETE')).catch(function (e) { alert('출석 저장 실패: ' + e.message); load(); });
+      return (on ? C.queuedReq(p, 'PUT', true) : C.queuedReq(p, 'DELETE')).catch(function () { load(); });
     }
     /* 달란트 '출석' 항목 저장 (로컬 반영 + 서버) */
     function talAttSet(d, id, on) {
       var p = TP + '/' + d + '/' + id + '/att';
       (tal[d] = tal[d] || {}); (tal[d][id] = tal[d][id] || {});
       if (on) tal[d][id].att = attVal(); else delete tal[d][id].att;
-      return (on ? C.queuedReq(p, 'PUT', attVal()) : C.queuedReq(p, 'DELETE')).catch(function (e) { alert('달란트 출석 연동 실패: ' + e.message); load(); });
+      return (on ? C.queuedReq(p, 'PUT', attVal()) : C.queuedReq(p, 'DELETE')).catch(function () { load(); });
     }
     function setAtt(id, on) {
       if (!editPerm(id)) return;   /* 다른 반 학생은 보기만 — 출석 체크 불가 */
@@ -924,8 +927,8 @@
             tal[wk][id] = tal[wk][id] || {}; tal[wk][id].att = attVal(); tb2[id] = { att: attVal() };
           });
           draw();
-          C.queuedReq(AP + '/' + wk, 'PATCH', body2).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
-          C.queuedReq(TP + '/' + wk, 'PATCH', tb2).catch(function (e) { alert('달란트 출석 연동 실패: ' + e.message); load(); });   /* 달란트 출석도 함께 */
+          C.queuedReq(AP + '/' + wk, 'PATCH', body2).catch(function () { load(); });
+          C.queuedReq(TP + '/' + wk, 'PATCH', tb2).catch(function () { load(); });   /* 달란트 출석도 함께 */
         };
         var none = el('button', '', '출석 초기화', 'ch-btn sm danger'); none.type = 'button';
         none.onclick = function () {
@@ -936,18 +939,18 @@
             if (tal[wk][id] && tal[wk][id].att != null) { delete tal[wk][id].att; tb2[id] = { att: null }; }
           });
           draw();
-          C.queuedReq(AP + '/' + wk, 'PATCH', b2).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
-          if (Object.keys(tb2).length) C.queuedReq(TP + '/' + wk, 'PATCH', tb2).catch(function (e) { alert('달란트 출석 연동 실패: ' + e.message); load(); });
+          C.queuedReq(AP + '/' + wk, 'PATCH', b2).catch(function () { load(); });
+          if (Object.keys(tb2).length) C.queuedReq(TP + '/' + wk, 'PATCH', tb2).catch(function () { load(); });
         };
         var ob2 = el('button', '', off[wk] ? '🚫 제외일 해제' : '🚫 출석 제외일', 'ch-btn sm'); ob2.type = 'button';
         ob2.title = '명절·행사 등으로 출석을 안 하는 주일 (개근·결석 계산에서 제외)';
         ob2.onclick = function () {
           if (off[wk]) {
             if (!confirm('이 주일의 출석 제외 지정을 해제할까요?')) return;
-            delete off[wk]; draw(); C.queuedReq(OP + '/' + wk, 'DELETE').catch(function (e) { alert('저장 실패: ' + e.message); load(); });
+            delete off[wk]; draw(); C.queuedReq(OP + '/' + wk, 'DELETE').catch(function () { load(); });
           } else {
             var why = prompt('출석을 안 하는 이유 (예: 설날, 추석, 수련회)', ''); if (why === null) return;
-            off[wk] = why.trim() || true; draw(); C.queuedReq(OP + '/' + wk, 'PUT', off[wk]).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
+            off[wk] = why.trim() || true; draw(); C.queuedReq(OP + '/' + wk, 'PUT', off[wk]).catch(function () { load(); });
           }
         };
         bt.appendChild(all); bt.appendChild(none); if (canManage) bt.appendChild(ob2); sum.appendChild(bt);   /* 제외일은 부서 전체에 걸리므로 관리자만 */
@@ -999,7 +1002,7 @@
             ri.onchange = function () {
               var v = ri.value.trim(); rsn[wk] = rsn[wk] || {};
               if (v) rsn[wk][id] = v; else delete rsn[wk][id];
-              (v ? C.queuedReq(RP + '/' + wk + '/' + id, 'PUT', v) : C.queuedReq(RP + '/' + wk + '/' + id, 'DELETE')).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
+              (v ? C.queuedReq(RP + '/' + wk + '/' + id, 'PUT', v) : C.queuedReq(RP + '/' + wk + '/' + id, 'DELETE')).catch(function () { load(); });
             };
             cell.appendChild(ri);
           } else if (rs) cell.appendChild(el('div', 'font-size:11px;color:#b45309;margin:1px 4px;', '비고: ' + rs));
@@ -1031,7 +1034,7 @@
       var p = TP + '/' + wk + '/' + id + '/' + k;
       tal[wk] = tal[wk] || {}; tal[wk][id] = tal[wk][id] || {};
       if (v === '' || v === 0 || v == null) delete tal[wk][id][k]; else tal[wk][id][k] = v;
-      (v === '' || v === 0 || v == null ? C.queuedReq(p, 'DELETE') : C.queuedReq(p, 'PUT', v)).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
+      (v === '' || v === 0 || v == null ? C.queuedReq(p, 'DELETE') : C.queuedReq(p, 'PUT', v)).catch(function () { load(); });
     }
     function saveCats(list) {
       cats = list;
@@ -1797,6 +1800,7 @@
         var act = el('div', 'margin-top:10px;', undefined, 'ch-actions');
         var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button';
         act.appendChild(C.adminMark(g.add)); act.appendChild(C.adminMark(sv)); box.appendChild(act);
+        xb.onclick = C.guardClose(box, function () { bulkOpen = false; fb.textContent = ''; }).close;
         fb.appendChild(box);
         function normDate(v) {
           v = String(v == null ? '' : v).trim();

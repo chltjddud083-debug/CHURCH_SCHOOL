@@ -308,7 +308,7 @@
     ft.appendChild(acts);
     card.appendChild(ft);
 
-    var cur = 'all';
+    var cur = 'all', formGuard = null;
     function applyTarget(t) {
       cur = t;
       var n = map[t] || null;
@@ -330,6 +330,7 @@
     sel.onchange = function () {
       msg.textContent = '';
       applyTarget(sel.value);
+      if (formGuard) formGuard.reset();   /* 대상을 바꾸면 그 공지 내용이 처음 값이 된다 */
       if (window.innerWidth > 420) { try { ti.focus(); } catch (e) {} }
     };
 
@@ -381,6 +382,9 @@
     };
 
     showOverlay('admin', 'notice-admin', card);
+    formGuard = window.CH.guardClose(card, closeOv);
+    cancel.onclick = formGuard.close;
+    if (window.MH) window.MH.open(ov, formGuard.close);   /* 뒤로가기로 닫을 때도 같은 경고 */
     if (!map.all) setTimeout(function () { try { ti.focus(); } catch (e) {} }, 30);
   }
 })();

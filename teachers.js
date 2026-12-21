@@ -20,7 +20,9 @@
       method: method, cache: 'no-store',
       headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
       body: body !== undefined ? JSON.stringify(body) : undefined
-    }).then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); return r.json(); });
+    }).then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); return r.json(); })
+      .then(function (v) { if (method !== 'GET' && C.saveToast) C.saveToast(true); return v; },
+            function (e) { if (method !== 'GET' && C.saveToast) C.saveToast(false); throw e; });
   }
   function bars(items, max, color, onclick, h) {
     var wrap = el('div', 'display:flex;align-items:flex-end;gap:4px;height:' + (h || 110) + 'px;padding:6px 0;overflow-x:auto;');
@@ -97,7 +99,7 @@
     var main = el('div', '', '불러오는 중...');
     body.appendChild(tabs); body.appendChild(filt); body.appendChild(main);
 
-    function fail(e) { alert('저장 실패: ' + (e && e.message ? e.message : e)); load(); }
+    function fail() { load(); }   /* 실패 표시는 queuedReq 의 저장 실패 토스트가 맡는다 */
     /* 수요 교사모임은 그 주일의 전주 수요일(일요일 4일 전) — 주일 화면 교사모임 날짜와 같게 */
     function dateKey() { return day === 'sun' ? wk : addDays(wk, -4); }
     /* 담당 반 있는 일반 교사는 모든 반 교사를 볼 수 있지만, 교사 출석 체크는 자기 담당 반 교사(와 본인)만.
@@ -402,11 +404,11 @@
           if (skip) {
             if (!confirm(nice(d) + ' 교사모임 미진행 표시를 해제할까요?\n(해제하면 이 날 출석이 다시 출석률에 들어갑니다)')) return;
             delete off[d]; draw();
-            C.queuedReq(OP + '/' + d, 'DELETE').catch(function (e) { alert('저장 실패: ' + e.message); load(); });
+            C.queuedReq(OP + '/' + d, 'DELETE').catch(function () { load(); });
           } else {
             if (!confirm(nice(d) + '을(를) 교사모임 미진행으로 표시할까요?\n이 날은 출석현황·개인 달력·출석률 집계에서 빠집니다.')) return;
             off[d] = true; draw();
-            C.queuedReq(OP + '/' + d, 'PUT', true).catch(function (e) { alert('저장 실패: ' + e.message); load(); });
+            C.queuedReq(OP + '/' + d, 'PUT', true).catch(function () { load(); });
           }
         };
         if (canManage) sum.appendChild(offBtn);   /* 미진행 표시는 전체에 걸리므로 관리자만 */
@@ -640,7 +642,8 @@
       var ov = el('div', 'position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:100001;display:flex;align-items:center;justify-content:center;padding:10px;');
       var bx = el('div', 'background:#fff;border-radius:14px;max-width:' + w + 'px;width:100%;max-height:92vh;overflow:auto;padding:14px;box-sizing:border-box;');
       ov.appendChild(bx);
-      var api = { ov: ov, bx: bx, close: function () { if (window.MH) window.MH.close(ov); if (ov.parentNode) ov.remove(); } };
+      var api = { ov: ov, bx: bx };
+      api.close = C.guardClose(ov, function () { if (window.MH) window.MH.close(ov); if (ov.parentNode) ov.remove(); }).close;
       ov.onclick = function (e) { if (e.target === ov) api.close(); };
       document.body.appendChild(ov);
       if (window.MH) window.MH.open(ov, api.close);   /* 뒤로가기 → 이 창만 닫힘 */
@@ -852,7 +855,7 @@
         box.appendChild(nt);
         var act = el('div', 'margin-top:10px;', undefined, 'ch-actions');
         var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button'; sv.id = 'chTchrSelfSave';
-        var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = function () { fb.textContent = ''; };
+        var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = C.guardClose(box, function () { fb.textContent = ''; }).close;
         sv.onclick = function () {
           if (!isMe(id, rec)) { alert('내 인적사항만 수정할 수 있습니다.'); return; }
           var next = {}; Object.keys(teachers).forEach(function (k) { next[k] = teachers[k]; });
@@ -906,7 +909,7 @@
         });
         var act = el('div', 'margin-top:10px;', undefined, 'ch-actions');
         var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button';
-        var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = function () { fb.textContent = ''; };
+        var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = C.guardClose(box, function () { fb.textContent = ''; }).close;
         sv.onclick = function () {
           if (!canManage) { alert('교사 명단은 관리자만 수정할 수 있습니다.'); return; }
           var out = { dept: fv.dept.value === 'elem' ? 'elem' : 'kinder', grade: fv.grade.value.trim(), name: fv.name.value.trim(), phone: fv.phone.value.trim(), note: fv.note.value.trim(), updatedBy: user.name, updatedAt: Date.now() };
