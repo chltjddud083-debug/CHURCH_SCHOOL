@@ -1560,7 +1560,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const curform = body.querySelector('.ch-curform');
     const heads = curform ? Array.from(curform.querySelectorAll('thead th')).map(txt) : [];
     ok('공과표: URL 링크 열(찬율 링크·성경노래 링크·교사공과 링크·분반계획안) 제거', heads.length > 0 && !heads.some((h) => /찬율 링크|노래로 외우는 성경 링크|교사공과 링크|분반계획안/.test(h)), heads);
-    ok('공과표: 날짜·과·공과 주제·담당·찬율·성경노래·암송·월암송 열 유지', ['날짜', '과', '공과 주제', '찬율', '노래로 외우는 성경 제목', '암송 말씀', '월암송'].every((h) => heads.indexOf(h) >= 0) && heads.some((h) => /담당$/.test(h)), heads);
+    ok('공과표: 날짜·과·공과 주제·담당·찬율·성경노래·암송 열 유지 · 월암송 열 없음', ['날짜', '과', '공과 주제', '찬율', '노래로 외우는 성경 제목', '암송 말씀'].every((h) => heads.indexOf(h) >= 0) && heads.indexOf('월암송') < 0 && heads.some((h) => /담당$/.test(h)), heads);
+    ok('공과표: 초등부 모든 행의 칸 수가 머리글 열 수와 같다(월암송 칸 없음)', curform && curform.querySelectorAll('tbody tr').length > 0 && Array.from(curform.querySelectorAll('tbody tr')).every((tr) => tr.children.length === heads.length), curform && curform.querySelector('tbody tr') && curform.querySelector('tbody tr').children.length);
     ok('공과표: 공과 주제·찬율·성경노래 칸에도 자동완성 연결', curform && Array.from(curform.querySelectorAll('tbody tr')).every((tr) => { const td = tr.children; return td[2] && td[2].firstChild && td[2].firstChild.__chAc && td[9] && td[9].firstChild && td[9].firstChild.__chAc && td[10] && td[10].firstChild && td[10].firstChild.__chAc; }), null);
     /* 직접 링크를 저장하면 DB에 남고, 표를 저장해도 URL 링크가 지워지지 않는다 */
     dHymn.value = 'https://youtu.be/CUSTOMhymn1'; dHymn.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(20);
@@ -1575,7 +1576,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 13-3) DB에 저장된 커스텀 링크 4종: 보기 우선 + 수정 화면에서 확인·삭제, 표 저장에도 보존 --- */
   {
     const db = baseDb();
-    db.church_week_elem = { '2026-12-14': { sunday: '2026-12-20', topic: '9과 무지개와 하나님의 약속', hymn: '130장 아름다운 사랑을 나눠요', hymnUrl: 'https://youtu.be/CUSTOM00001', song: '2-11 내가 증거하노니 1', songUrl: 'https://youtu.be/CUSTOM00002', teachUrl: 'https://youtu.be/CUSTOM00003', bandUrl: 'https://band.us/band/86268403/post/999999', updatedAt: 1 } };
+    db.church_week_elem = { '2026-12-14': { sunday: '2026-12-20', topic: '9과 무지개와 하나님의 약속', hymn: '130장 아름다운 사랑을 나눠요', hymnUrl: 'https://youtu.be/CUSTOM00001', song: '2-11 내가 증거하노니 1', songUrl: 'https://youtu.be/CUSTOM00002', teachUrl: 'https://youtu.be/CUSTOM00003', bandUrl: 'https://band.us/band/86268403/post/999999', monthVerse: '직접 저장한 월암송', updatedAt: 1 } };
     const w = makeDom({ db });
     ['grid.js', 'scores-data.js', 'masters-data.js', 'scores.js', 'autocomplete.js', 'weekly.js'].forEach((f) => w.eval(read(f)));
     const body = w.document.createElement('div'); w.document.body.appendChild(body);
@@ -1595,6 +1596,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     await tick(320);
     const rec = (w.__db.church_week_elem || {})['2026-12-14'] || {};
     ok('커스텀 링크: 공과표를 저장해도 기존 직접 링크 4개가 지워지지 않는다', rec.hymnUrl === 'https://youtu.be/CUSTOM00001' && rec.songUrl === 'https://youtu.be/CUSTOM00002' && rec.teachUrl === 'https://youtu.be/CUSTOM00003' && rec.bandUrl === 'https://band.us/band/86268403/post/999999', [rec.hymnUrl, rec.songUrl, rec.teachUrl, rec.bandUrl]);
+    ok('공과표 저장: 기존에 저장된 월암송(monthVerse)을 지우거나 덮지 않는다', rec.monthVerse === '직접 저장한 월암송', rec.monthVerse);
   }
 
   /* --- 13-4) 교사 매뉴얼 탭: 위치·검색·관리자/교사 권한 분리 --- */
