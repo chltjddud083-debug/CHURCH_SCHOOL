@@ -449,8 +449,11 @@
       a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
     }
     function csvBtn(label, fn) { var b = el('button', '', label, 'ch-btn sm'); b.type = 'button'; b.onclick = fn; return b; }
+    /* 장기결석 기준: 가장 최근 지난 주일(오늘이 주일이면 오늘 포함). 아직 오지 않은 주일은 세지 않는다 */
+    function lastSunday() { var d = new Date(); return addDays(sundayOf(fmt(d)), d.getDay() === 0 ? 0 : -7); }
     function absentWeeks(id, w) {
       w = w || wk;
+      var cap = lastSunday(); if (w > cap) w = cap;
       var ws = Object.keys(att).filter(function (s) { return s <= w && !off[s] && att[s] && Object.keys(att[s]).length; }).sort().reverse(), n = 0;
       for (var i = 0; i < ws.length; i++) { if (att[ws[i]][id]) break; n++; }
       return n;
@@ -686,7 +689,7 @@
     }
     /* 장기 결석 계산 기준: 오늘(이번 주일)에 기록이 있으면 오늘, 없으면 최근 기록 주일 */
     function statRef() {
-      var today = sundayOf(fmt(new Date())), ws = recWeeks(), past = ws.filter(function (s) { return s <= today; });
+      var today = lastSunday(), ws = recWeeks(), past = ws.filter(function (s) { return s <= today; });
       return past.length ? past[past.length - 1] : (ws.length ? ws[ws.length - 1] : wk);
     }
     function stuStat(id, wks) {

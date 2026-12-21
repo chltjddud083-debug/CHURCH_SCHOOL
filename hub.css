@@ -1548,3 +1548,37 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 
 /* 달란트 이름 가운데 정렬 */
 .ch-tal td.nm { text-align: center; }
+
+/* ===== PC(넓은 화면) 배치 정리: 폰 화면은 그대로, 1024px 이상에서만 넓게 편다 ===== */
+@media (min-width: 1024px) {
+  /* 상단바와 본문 좌우 끝 맞추기 */
+  .ch-pbar { max-width: 1180px; }
+  /* 회원관리: 12열 표가 눌리지 않게 원래 의도대로 넓게 */
+  .ch-wrap.ch-members { max-width: 1360px; }
+  /* 첫 화면 메뉴: 여러 열로 */
+  .ch-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(110px, 1fr); }
+  .ch-menu-item .sub { white-space: normal; overflow: visible; text-overflow: clip; }
+  /* 교사 현황 카드 여러 열, 교사 출석 카드는 너무 작아지지 않게 */
+  .ch-tchr-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+  .ch-tchr-grid-att { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
+  /* 달란트 표 이름·비고 칸 안 잘리게 */
+  .ch-tal td.nm { width: 120px; max-width: 120px; }
+  .ch-tal th.nmh { width: 120px; }
+  .ch-tal th.nth { width: 240px; }
+  .ch-tal input.nt { min-width: 160px; }
+  /* 주일 화면 이전/다음 버튼 비율: 버튼은 적당한 폭, 날짜가 가운데 */
+  .ch-wrap .ch-wknav, .ch-wrap .ch-wkbar { grid-template-columns: minmax(120px, 220px) minmax(200px, 1fr) minmax(120px, 220px); }
+  /* 공과표 긴 내용 잘림 완화 */
+  .ch-curtbl td { white-space: normal; overflow: visible; text-overflow: clip; word-break: keep-all; }
+  /* 학생 명단 담당 교사 칸 잘림 완화 */
+  .ch-stu-stat td.tch { max-width: 180px; }
+  .ch-att-info > div { white-space: normal; overflow: visible; text-overflow: clip; }
+  /* 달란트 현황 목록·정렬 버튼 PC 정렬 */
+  .ch-rk-row { max-width: none; }
+  .ch-rk-sorts { max-width: 640px; }
+}
+@media (min-width: 1600px) {
+  .ch-pbar { max-width: 1440px; }
+  .ch-wrap.ch-members { max-width: 1440px; }
+  .ch-menu { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
