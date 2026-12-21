@@ -6,6 +6,20 @@
   function hubView() { C.hubView(); }
   var DEPT_LABEL = CLS.LABEL;
 
+  /* 최근 접속일 표시: 오늘이면 "오늘 15:30", 같은 해에는 "12/20", 다른 해에는 "2026.12.20". 기록이 없으면 "접속 기록 없음" */
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function lastSeenInfo(ts) {
+    var t = (ts == null || ts === '') ? 0 : +ts;
+    var d = t > 0 ? new Date(t) : null;
+    if (!d || isNaN(d.getTime())) return { short: '접속 기록 없음', full: '최근 접속 기록이 없습니다', none: true };
+    var now = new Date(), hm = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    var sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    var short = sameDay ? ('오늘 ' + hm) : (d.getFullYear() === now.getFullYear() ? ((d.getMonth() + 1) + '/' + d.getDate()) : (d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate()));
+    var full = '최근 접속: ' + d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate() + ' ' + hm;
+    return { short: short, full: full, none: false };
+  }
+  C.lastSeenInfo = lastSeenInfo;
+
   /* 루트 경로 읽기/쓰기 (church_classes · church_stu_* · church_teachers 등) */
   function req(path, method, body) {
     return fetch(FB + '/' + path + '.json' + (method === 'GET' ? '?_=' + Date.now() : ''), {
@@ -340,16 +354,24 @@
         var mgLocked = isSelf || (isOwnerRow ? meRole !== 'owner' : !CLS.canManageUser(me, r));
         var card = el('div', '', undefined, 'ch-mcard');
         var isOpen = !!openCards[k];
-        var top = el('div', 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;cursor:pointer;');
+        var top = el('div', 'display:flex;align-items:center;gap:5px;flex-wrap:nowrap;cursor:pointer;min-width:0;');
         top.setAttribute('role', 'button');
         top.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
         top.title = isOpen ? '권한 설정 접기' : '권한 설정 펼치기';
-        top.appendChild(el('span', 'font-weight:800;', r.name || '-'));
+        top.appendChild(el('span', 'font-weight:800;flex:none;white-space:nowrap;', r.name || '-'));
         if (k === me.key) top.appendChild(el('span', '', '나', 'ch-mdept'));
         var roleLabel = { owner: '👑 오너', subadmin: '부관리자', teacher: '교사', viewer: '보기' }[role] || role;
-        top.appendChild(el('span', 'font-size:12px;color:#475569;font-weight:700;', roleLabel + (pend(k, 'dept', r.dept || '') ? ' · ' + pend(k, 'dept', r.dept || '') : '')));
-        if (dirty[k] || (r.tid && dirty[r.tid])) top.appendChild(el('span', 'font-size:11.5px;color:#b45309;font-weight:700;', '변경됨'));
-        top.appendChild(el('span', 'margin-left:auto;font-size:13px;color:#64748b;', isOpen ? '▲ 접기' : '▼ 펼치기'));
+        var roleEl = el('span', 'font-size:12px;color:#475569;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', roleLabel + (pend(k, 'dept', r.dept || '') ? ' · ' + pend(k, 'dept', r.dept || '') : ''));
+        roleEl.title = roleEl.textContent;
+        top.appendChild(roleEl);
+        if (dirty[k] || (r.tid && dirty[r.tid])) top.appendChild(el('span', 'flex:none;font-size:11.5px;color:#b45309;font-weight:700;', '변경됨'));
+        /* 최근 접속일 — 접혀 있어도 보이는 머리줄에 짧게 표시 (누르면 펼쳐지는 것은 아래 접기/펼치기) */
+        var seenInfo = lastSeenInfo(r.lastSeenAt);
+        var seenEl = el('span', '', seenInfo.short, 'ch-mseen' + (seenInfo.none ? ' none' : ''));
+        seenEl.title = seenInfo.full;
+        seenEl.setAttribute('aria-label', seenInfo.full);
+        top.appendChild(seenEl);
+        top.appendChild(el('span', 'flex:none;font-size:13px;color:#64748b;white-space:nowrap;', isOpen ? '▲ 접기' : '▼ 펼치기'));
         top.onclick = function () { openCards[k] = !openCards[k]; draw(); };
         card.appendChild(top);
 
@@ -1070,6 +1092,30 @@
       });
     }).catch(function () {});
   }, 6000);
+  /* 관리자 탭 전체 수정 이력 — hub-core가 church_log에 쌓은 기록을 최근 순으로 */
+  C.auditView = function (body, user) {
+    if (!user || !CLS.canAdmin(user)) { body.appendChild(el('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 관리자만 볼 수 있습니다.')); return; }
+    body.appendChild(el('div', 'font-weight:700;margin-bottom:6px;', '🧾 수정 이력 (최근 순)'));
+    var box = el('div', '', '불러오는 중...');
+    body.appendChild(box);
+    fetch(FB + '/church_log.json?orderBy=%22at%22&limitToLast=300&_=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (m) {
+        var rows = Object.keys(m || {}).map(function (k) { return m[k]; }).filter(Boolean).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+        box.textContent = '';
+        if (!rows.length) { box.appendChild(el('div', 'color:#94a3b8;padding:10px;', '아직 이력이 없습니다. 앞으로의 추가·수정·삭제부터 쌓입니다.')); return; }
+        var ACT = { POST: '추가', PUT: '수정', PATCH: '수정', DELETE: '삭제' };
+        rows.forEach(function (r) {
+          var d = new Date(r.at || 0), p = function (n) { return (n < 10 ? '0' : '') + n; };
+          var when = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+          var line = el('div', 'padding:6px 2px;border-bottom:1px solid #e2e8f0;font-size:13px;');
+          line.appendChild(el('b', '', (r.by || '') + ' '));
+          line.appendChild(document.createTextNode((ACT[r.m] || r.m || '') + ' · ' + (r.div ? r.div + ' ' : '') + (r.cat || '') + (r.target ? ' (' + r.target + ')' : '') + (r.sum ? ' — ' + r.sum : '')));
+          line.appendChild(el('div', 'font-size:11.5px;color:#94a3b8;', when));
+          box.appendChild(line);
+        });
+      }).catch(function () { box.textContent = '이력을 불러오지 못했습니다.'; });
+  };
   /* 변경 이력이 1500건을 넘으면 오래된 것부터 지워 1000건만 유지 */
   setTimeout(function () {
     var u = C.getUser && C.getUser(); if (!u || !CLS.canAdmin(u)) return;
