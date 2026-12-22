@@ -1,0 +1,116 @@
+/* 월·수 담당자 폰 푸시 발송 (GitHub Actions에서 실행)
+   - 서비스 계정 키는 환경변수 FIREBASE_SERVICE_ACCOUNT(JSON 문자열)로만 받는다.
+   - 다가오는 주일 담당자(church_week_kinder/elem의 staff)와 이름이 맞는 회원의
+     fcmTokens 로 FCM v1 data 메시지를 보낸다. */
+import crypto from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+
+export const DB = 'https://churchschool-7aad6-default-rtdb.firebaseio.com';
+export const PROJECT = 'churchschool-7aad6';
+
+export function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, ''); }
+/* "홍길동 선생님", "홍길동·김철수" 같은 표기에서 이름만 뽑는다 */
+export function staffNames(raw) {
+  return String(raw || '')
+    .split(/[·,/&+]|\s+및\s+/)
+    .map((x) => norm(x.replace(/선생님/g, '')))
+    .filter(Boolean);
+}
+export function pad(n) { return (n < 10 ? '0' : '') + n; }
+export function fmt(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+/* KST 기준 다가오는 주일이 속한 주의 월요일 키 */
+export function mondayKeyKst(now = new Date()) {
+  const kst = new Date(now.getTime() + 9 * 3600 * 1000);
+  const x = new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate()));
+  x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7));
+  return x.getUTCFullYear() + '-' + pad(x.getUTCMonth() + 1) + '-' + pad(x.getUTCDate());
+}
+export function addDays(key, n) {
+  const p = key.split('-').map(Number);
+  const d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + n));
+  return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+}
+/* 담당자 목록과 회원 목록에서 보낼 대상 [{name, dept, role, tokens[]}] 을 만든다 */
+export function pickTargets(users, weeks) {
+  const byName = new Map();
+  for (const [key, u] of Object.entries(users || {})) {
+    if (!u || u.deletedAt || !u.name) continue;
+    const tokens = Object.values(u.fcmTokens || {}).map((t) => t && t.token).filter(Boolean);
+    if (!tokens.length) continue;
+    byName.set(norm(u.name), { key, name: u.name, dept: u.dept || '', tokens });
+  }
+  const out = [];
+  const DIVS = { kinder: '유치부', elem: '초등부' };
+  for (const [div, staff] of Object.entries(weeks || {})) {
+    for (const s of Array.isArray(staff) ? staff : []) {
+      if (!s || !s.role) continue;
+      for (const name of staffNames(s.name)) {
+        const u = byName.get(name);
+        if (!u) continue;
+        if (u.dept && u.dept !== DIVS[div] && u.dept !== '유초등부') continue;
+        out.push({ name: u.name, dept: DIVS[div], role: s.role, tokens: u.tokens });
+      }
+    }
+  }
+  return out;
+}
+
+async function accessToken(sa) {
+  const now = Math.floor(Date.now() / 1000);
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const unsigned = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({
+    iss: sa.client_email,
+    scope: 'https://www.googleapis.com/auth/firebase.messaging https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email',
+    aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600,
+  });
+  const sig = crypto.createSign('RSA-SHA256').update(unsigned).sign(sa.private_key, 'base64url');
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: unsigned + '.' + sig }),
+  });
+  if (!res.ok) throw new Error('OAuth 실패 ' + res.status);
+  return (await res.json()).access_token;
+}
+async function dbGet(path, tok) {
+  const res = await fetch(DB + '/' + path + '.json', { headers: { Authorization: 'Bearer ' + tok } });
+  if (!res.ok) throw new Error('DB 읽기 실패 ' + path + ' ' + res.status);
+  return res.json();
+}
+async function sendOne(tok, token, title, body) {
+  const res = await fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: { token, data: { title, body, url: './index.html' }, webpush: { headers: { Urgency: 'high' } } } }),
+  });
+  return res.ok;
+}
+
+async function main() {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
+  if (!raw) { console.log('FIREBASE_SERVICE_ACCOUNT 시크릿이 없어 발송을 건너뜁니다.'); return; }
+  const sa = JSON.parse(raw);
+  const tok = await accessToken(sa);
+  const monday = mondayKeyKst();
+  const sunday = addDays(monday, 6);
+  const [users, kinder, elem] = await Promise.all([
+    dbGet('church_users', tok),
+    dbGet('church_week_kinder/' + monday + '/staff', tok),
+    dbGet('church_week_elem/' + monday + '/staff', tok),
+  ]);
+  const targets = pickTargets(users, { kinder, elem });
+  console.log('월요일', monday, '주일', sunday, '대상', targets.length, '건');
+  let sent = 0, failed = 0;
+  for (const t of targets) {
+    const title = '🔔 이번 주일 담당자 알림';
+    const p = sunday.split('-');
+    const body = '이번 주일(' + (+p[1]) + '월 ' + (+p[2]) + '일) ' + t.dept + ' ' + t.role + ' 담당입니다. 확인 부탁드려요.';
+    for (const token of t.tokens) {
+      if (await sendOne(tok, token, title, body)) sent++; else failed++;
+    }
+  }
+  console.log('발송 성공', sent, '실패', failed);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((e) => { console.error(e.message); process.exit(1); });
+}

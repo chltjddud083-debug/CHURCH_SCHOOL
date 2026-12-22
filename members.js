@@ -957,6 +957,7 @@
       '켜 두면 학생관리(출석·달란트·명단)에 들어올 때 내 담당 반이 먼저 골라져 있습니다. 「전체 반」으로 언제든 바꿀 수 있어요.');
     pref.appendChild(phint);
     s1.appendChild(pref);
+    if (C.pushButton) s1.appendChild(C.pushButton(u));
     pcb.onchange = function () {
       var want = !!pcb.checked;
       pcb.disabled = true;
