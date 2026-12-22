@@ -1,7 +1,7 @@
 /* 네트워크 우선: 항상 최신 화면, 오프라인일 때만 저장본. Firebase 요청은 건드리지 않음
    설치할 때 아래 파일 목록을 미리 받아 두어, 한 번도 안 연 화면(교사 매뉴얼 등)도 오프라인에서 열리게 한다. */
 var CACHE = "church-app-v4";
-var VERSION = "1222-146";
+var VERSION = "1222-147";
 var ASSETS = [
   "index.html", "manifest.webmanifest", "app.css", "hub.css",
   "inapp.js", "fbauth.js", "session.js", "modal-history.js", "nav.js",
@@ -48,11 +48,17 @@ self.addEventListener("push", function (e) {
 });
 self.addEventListener("notificationclick", function (e) {
   e.notification.close();
-  var url = (e.notification.data && e.notification.data.url) || "./index.html";
+  /* 앱 스코프 안 절대 주소로 열어야 홈 화면 앱(PWA)으로 열린다.
+     기존 크롬 탭을 navigate로 끌어오면 앱이 아닌 크롬으로 열리므로,
+     이미 앱 화면을 보고 있는 창만 focus하고, 아니면 openWindow으로 앱을 연다. */
+  var scope = self.registration.scope;
+  var target = new URL("index.html", scope).href;
   e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
-    for (var i = 0; i < list.length; i++) {
-      if ("focus" in list[i]) { list[i].navigate(url).catch(function () {}); return list[i].focus(); }
-    }
-    return clients.openWindow(url);
+    var inScope = list.filter(function (c) { return c.url && c.url.indexOf(scope) === 0; });
+    /* 앱 시작 화면과 같은 창이 하나만 있으면 그 창을 앞으로 */
+    var exact = inScope.filter(function (c) { return c.url === target || c.url === scope; });
+    if (exact.length === 1 && "focus" in exact[0]) return exact[0].focus();
+    if (clients.openWindow) return clients.openWindow(target);
+    if (inScope.length && "focus" in inScope[0]) return inScope[0].focus();
   }));
 });
