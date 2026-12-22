@@ -1096,25 +1096,40 @@
   C.auditView = function (body, user) {
     if (!user || !CLS.canAdmin(user)) { body.appendChild(el('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 관리자만 볼 수 있습니다.')); return; }
     body.appendChild(el('div', 'font-weight:700;margin-bottom:6px;', '🧾 수정 이력 (최근 순)'));
+    var filt = el('div', 'display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;');
+    body.appendChild(filt);
     var box = el('div', '', '불러오는 중...');
     body.appendChild(box);
-    fetch(FB + '/church_log.json?orderBy=%22at%22&limitToLast=300&_=' + Date.now(), { cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    /* orderBy="at"는 DB에 인덱스(.indexOn)가 없으면 400으로 거부돼 이력을 못 불러온다.
+       push 키가 시간 순이라 orderBy 없이 limitToLast로 최근 것만 받고 at으로 정렬한다. */
+    fetch(FB + '/church_log.json?limitToLast=1000&_=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error(r.status + ' ' + t.slice(0, 120)); }); return r.json(); })
       .then(function (m) {
-        var rows = Object.keys(m || {}).map(function (k) { return m[k]; }).filter(Boolean).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
-        box.textContent = '';
-        if (!rows.length) { box.appendChild(el('div', 'color:#94a3b8;padding:10px;', '아직 이력이 없습니다. 앞으로의 추가·수정·삭제부터 쌓입니다.')); return; }
+        var all = Object.keys(m || {}).map(function (k) { return m[k]; }).filter(Boolean).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
         var ACT = { POST: '추가', PUT: '수정', PATCH: '수정', DELETE: '삭제' };
-        rows.forEach(function (r) {
+        var cats = ['전체']; all.forEach(function (r) { if (r.cat && cats.indexOf(r.cat) < 0) cats.push(r.cat); });
+        var draw = function (cat) {
+          filt.textContent = '';
+          cats.forEach(function (c) {
+            var b = el('button', '', c, 'ch-btn sm' + (c === cat ? ' primary' : '')); b.type = 'button';
+            b.onclick = function () { draw(c); };
+            filt.appendChild(b);
+          });
+          var rows = (cat === '전체' ? all : all.filter(function (r) { return r.cat === cat; })).slice(0, 300);
+          box.textContent = '';
+          if (!rows.length) { box.appendChild(el('div', 'color:#94a3b8;padding:10px;', '아직 이력이 없습니다. 앞으로의 추가·수정·삭제부터 쌓입니다.')); return; }
+          rows.forEach(function (r) {
           var d = new Date(r.at || 0), p = function (n) { return (n < 10 ? '0' : '') + n; };
           var when = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
           var line = el('div', 'padding:6px 2px;border-bottom:1px solid #e2e8f0;font-size:13px;');
           line.appendChild(el('b', '', (r.by || '') + ' '));
           line.appendChild(document.createTextNode((ACT[r.m] || r.m || '') + ' · ' + (r.div ? r.div + ' ' : '') + (r.cat || '') + (r.target ? ' (' + r.target + ')' : '') + (r.sum ? ' — ' + r.sum : '')));
           line.appendChild(el('div', 'font-size:11.5px;color:#94a3b8;', when));
-          box.appendChild(line);
-        });
-      }).catch(function () { box.textContent = '이력을 불러오지 못했습니다.'; });
+            box.appendChild(line);
+          });
+        };
+        draw('전체');
+      }).catch(function (e) { box.textContent = '이력을 불러오지 못했습니다. (' + (e && e.message ? e.message : '네트워크 오류') + ')'; });
   };
   /* 변경 이력이 1500건을 넘으면 오래된 것부터 지워 1000건만 유지 */
   setTimeout(function () {
