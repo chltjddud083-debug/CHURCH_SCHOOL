@@ -51,3 +51,24 @@ test('pickTargets: div 포함', () => {
   const users = { a: { name: '홍길동', dept: '초등부', fcmTokens: { t1: { token: 'TOK1' } } } };
   assert.equal(pickTargets(users, { elem: [{ role: '공과', name: '홍길동' }] })[0].div, 'elem');
 });
+
+import { pickNoticeTargetsDetailed, queueDecision, QUEUE_MAX_TRIES } from '../tools/send-push.mjs';
+test('pickNoticeTargetsDetailed: 제외 사유별 인원', () => {
+  const users = {
+    a: { name: '홍길동', dept: '초등부', fcmTokens: { t1: { token: 'TOK1' } } },
+    b: { name: '김철수', dept: '유치부', fcmTokens: { t2: { token: 'TOK2' } } },
+    c: { name: '이영희', dept: '초등부', pushPrefs: { notice: false }, fcmTokens: { t3: { token: 'TOK3' } } },
+    d: { name: '박민수', dept: '초등부' },
+    e: { name: '최삭제', dept: '초등부', deletedAt: 1, fcmTokens: { t4: { token: 'TOK4' } } },
+  };
+  const r = pickNoticeTargetsDetailed(users, 'elem');
+  assert.deepEqual(r.targets.map((x) => x.name), ['홍길동']);
+  assert.deepEqual(r.excluded, { deleted: 1, off: 1, dept: 1, noToken: 1 });
+});
+test('queueDecision: 대상 0명/전부 실패는 유지, 한계 초과 시 삭제', () => {
+  assert.equal(queueDecision({ targetCount: 0, sent: 0, failed: 0, tries: 0 }).keep, true);
+  assert.equal(queueDecision({ targetCount: 3, sent: 0, failed: 3, tries: 0 }).keep, true);
+  assert.equal(queueDecision({ targetCount: 0, sent: 0, failed: 0, tries: QUEUE_MAX_TRIES - 1 }).keep, false);
+  assert.equal(queueDecision({ targetCount: 3, sent: 1, failed: 2, tries: 0 }).keep, false);
+  assert.equal(queueDecision({ targetCount: 3, sent: 3, failed: 0, tries: 0 }).tries, 1);
+});

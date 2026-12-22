@@ -345,8 +345,20 @@
     function queuePush(rec) {
       return req('church_push_queue', 'POST', {
         type: 'notice', title: rec.title, body: String(rec.body || '').slice(0, 120),
-        target: rec.target, at: Date.now(), by: rec.updatedBy || ''
-      }).catch(function () {});
+        target: rec.target, at: Date.now(), by: rec.updatedBy || '', tries: 0
+      });
+    }
+    /* 공지 저장 후 푸시 대기 등록까지 기다리고, 실패하면 화면에 알린다 */
+    function finishSave(rec, target) {
+      return queuePush(rec).then(function () {
+        closeOv();
+        toast('📢 ' + TLABEL[target] + ' 공지가 게시되었습니다.');
+      }).catch(function (e) {
+        busy(false);
+        msg.style.color = '#b91c1c';
+        msg.textContent = '공지는 게시됐지만 푸시 알림 등록에 실패했어요. 다시 게시해 주세요. (' + (e && e.message ? e.message : '오류') + ')';
+        toast('⚠️ 공지는 게시됐지만 푸시 알림 등록에 실패했어요.');
+      });
     }
     save.onclick = function () {
       var title = ti.value.trim(), body = bo.value.trim(), target = cur;
@@ -359,15 +371,11 @@
         title: title, body: body, target: target, updatedAt: Date.now(), updatedBy: u.name || ''
       };
       req(NOTICE + '/' + target, 'PUT', rec).then(function () {
-        queuePush(rec);
-        closeOv();
-        toast('📢 ' + TLABEL[target] + ' 공지가 게시되었습니다.');
+        return finishSave(rec, target);
       }).catch(function (e) {
         /* 예전 규칙·자료 구조만 허용되는 경우: 한 건짜리 공지로 저장한다 */
         return req(NOTICE, 'PUT', rec).then(function () {
-          queuePush(rec);
-          closeOv();
-          toast('📢 ' + TLABEL[target] + ' 공지가 게시되었습니다.');
+          return finishSave(rec, target);
         }).catch(function () {
           busy(false);
           msg.style.color = '#b91c1c'; msg.textContent = '저장 실패: ' + e.message;

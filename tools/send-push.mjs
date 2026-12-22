@@ -56,18 +56,36 @@ export function pickTargets(users, weeks) {
   return out;
 }
 
-/* 공지 푸시 대상: 공지 알림 켠(기본 켜짐) 토큰 보유 회원. target이 kinder/elem이면 그 부서+유초등부만 */
-export function pickNoticeTargets(users, target) {
+/* 공지 푸시 대상: 공지 알림 켠(기본 켜짐) 토큰 보유 회원. target이 kinder/elem이면 그 부서+유초등부만.
+   제외 사유별 인원도 함께 세어 발송 로그에 남긴다. */
+export function pickNoticeTargetsDetailed(users, target) {
   const DIVS = { kinder: '유치부', elem: '초등부' };
   const out = [];
+  const excluded = { deleted: 0, off: 0, dept: 0, noToken: 0 };
   for (const [key, u] of Object.entries(users || {})) {
-    if (!u || u.deletedAt || !u.name) continue;
-    if (u.pushPrefs && u.pushPrefs.notice === false) continue;
-    if (target && DIVS[target] && u.dept && u.dept !== DIVS[target] && u.dept !== '유초등부') continue;
+    if (!u || !u.name) continue;
+    if (u.deletedAt) { excluded.deleted++; continue; }
+    if (u.pushPrefs && u.pushPrefs.notice === false) { excluded.off++; continue; }
+    if (target && DIVS[target] && u.dept && u.dept !== DIVS[target] && u.dept !== '유초등부') { excluded.dept++; continue; }
     const tokens = Object.values(u.fcmTokens || {}).map((t) => t && t.token).filter(Boolean);
     if (tokens.length) out.push({ key, name: u.name, tokens });
+    else excluded.noToken++;
   }
-  return out;
+  return { targets: out, excluded };
+}
+export function pickNoticeTargets(users, target) {
+  return pickNoticeTargetsDetailed(users, target).targets;
+}
+
+/* 공지 대기 기록 처리 판단: 대상 0명/전부 실패면 지우지 않고 재시도하되 횟수를 제한한다.
+   워크플로가 10분마다 도므로 12회 = 약 2시간까지 재시도한다. */
+export const QUEUE_MAX_TRIES = 12;
+export function queueDecision({ targetCount, sent, failed, tries }) {
+  const next = (tries || 0) + 1;
+  if (sent > 0) return { keep: false, tries: next, reason: failed ? '일부 실패했지만 발송됨' : '발송 완료' };
+  const why = targetCount === 0 ? '대상 0명' : '전부 실패';
+  if (next >= QUEUE_MAX_TRIES) return { keep: false, tries: next, reason: why + ' — 재시도 ' + next + '회 초과로 포기' };
+  return { keep: true, tries: next, reason: why + ' — 재시도 예정 (' + next + '/' + QUEUE_MAX_TRIES + ')' };
 }
 
 /* 시크릿에 붙여넣을 때 private_key 안 줄바꿈이 실제 줄바꿈(제어문자)으로
@@ -109,8 +127,12 @@ async function accessToken(sa) {
   if (!res.ok) throw new Error('OAuth 실패 ' + res.status);
   return (await res.json()).access_token;
 }
-async function dbReq(path, tok, method) {
-  const res = await fetch(DB + '/' + path + '.json', { method, headers: { Authorization: 'Bearer ' + tok } });
+async function dbReq(path, tok, method, body) {
+  const res = await fetch(DB + '/' + path + '.json', {
+    method,
+    headers: { Authorization: 'Bearer ' + tok, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
   if (!res.ok) throw new Error('DB ' + method + ' 실패 ' + path + ' ' + res.status);
   return res.json();
 }
@@ -140,17 +162,32 @@ async function sendQueue(tok) {
   if (!items.length) { console.log('발송 대기 공지 없음'); return; }
   const users = await dbGet('church_users', tok);
   for (const [qid, q] of items) {
-    if (q && q.type === 'notice') {
-      const targets = pickNoticeTargets(users, q.target);
-      let sent = 0, failed = 0;
-      for (const t of targets) {
-        for (const token of t.tokens) {
-          if (await sendOne(tok, token, '📢 ' + (q.title || '공지사항'), q.body || '', 'notice')) sent++; else failed++;
-        }
-      }
-      console.log('공지 푸시', q.title, '대상', targets.length, '성공', sent, '실패', failed);
+    if (!q || q.type !== 'notice') {
+      console.log('알 수 없는 대기 기록 삭제', qid, q && q.type);
+      await dbReq('church_push_queue/' + qid, tok, 'DELETE');
+      continue;
     }
-    await dbReq('church_push_queue/' + qid, tok, 'DELETE');
+    const { targets, excluded } = pickNoticeTargetsDetailed(users, q.target);
+    let sent = 0, failed = 0;
+    for (const t of targets) {
+      for (const token of t.tokens) {
+        try {
+          if (await sendOne(tok, token, '📢 ' + (q.title || '공지사항'), q.body || '', 'notice')) sent++; else failed++;
+        } catch (e) { failed++; }
+      }
+    }
+    const exTotal = excluded.deleted + excluded.off + excluded.dept + excluded.noToken;
+    console.log('공지 푸시', q.title, '대상', targets.length, '성공', sent, '실패', failed,
+      '| 제외', exTotal, '명 (알림 끔', excluded.off, '/ 토큰 없음', excluded.noToken,
+      '/ 다른 부서', excluded.dept, '/ 삭제 계정', excluded.deleted + ')');
+    const d = queueDecision({ targetCount: targets.length, sent, failed, tries: q.tries });
+    if (d.keep) {
+      await dbReq('church_push_queue/' + qid, tok, 'PATCH', { tries: d.tries, lastTryAt: Date.now(), lastError: d.reason });
+      console.log('대기 기록 유지:', d.reason);
+    } else {
+      if (sent === 0) console.log('대기 기록 삭제:', d.reason);
+      await dbReq('church_push_queue/' + qid, tok, 'DELETE');
+    }
   }
 }
 
