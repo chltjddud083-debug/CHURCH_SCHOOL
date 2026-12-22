@@ -31,10 +31,19 @@
     wrap.querySelector('[data-exit-ok]').addEventListener('click', function () {
       close();
       /* 팝업이 뜬 시점엔 이미 base 항목이라 한 번만 뒤로 가면 앱 밖으로 나간다.
-         (예전 go(-2)는 설치 앱처럼 이전 기록이 없으면 아무 일도 안 일어났다) */
+         빈 화면으로 보내는 fallback은 쓰지 않는다 — 창만 남고 안 꺼진다.
+         window.close()는 클릭 제스처 안에서 바로 불러야 먹히는 브라우저가 있어 지연 없이 부른다. */
       history.back();
-      setTimeout(function () { try { window.close(); } catch (e) {} }, 350);
-      setTimeout(function () { if (!document.hidden) location.replace('about:blank'); }, 900);
+      try { window.close(); } catch (e) {}
+      setTimeout(function () {
+        if (document.hidden) return;
+        /* 그래도 남아 있으면 base 항목에 그대로 있는 상태라, 뒤로가기를 한 번 더 누르면 꺼진다 */
+        var tip = document.createElement('div');
+        tip.textContent = '종료하려면 뒤로가기를 한 번 더 눌러주세요';
+        tip.style.cssText = 'position:fixed;left:50%;bottom:36px;transform:translateX(-50%);z-index:99999;background:rgba(15,23,42,.88);color:#fff;padding:12px 18px;border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.25)';
+        document.body.appendChild(tip);
+        setTimeout(function () { if (tip.parentNode) tip.parentNode.removeChild(tip); }, 2600);
+      }, 700);
     });
     document.body.appendChild(wrap);
     exitPopupEl = wrap;
