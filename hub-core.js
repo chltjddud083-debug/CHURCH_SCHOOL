@@ -772,7 +772,9 @@
     } catch (e) {}
   }
   C.cacheDropPath = cacheDropPath;
-  /* 변경 이력: church_* 데이터에 쓰는 모든 요청을 church_log에 기록한다 (값 전체는 저장하지 않음) */
+  /* 변경 이력: church_* 데이터에 쓰는 모든 요청을 church_log에 기록한다.
+     이전 값 → 새 값을 함께 남기되, 긴 글은 잘라 쓰고 사진·큰 데이터와
+     비밀번호 관련 값(salt/hash 등)은 남기지 않는다. */
   (function () {
     var _f = window.fetch.bind(window);
     var LAB = [[/^church_week_|^church_elem_week|^church_sharefmt/, '주일 교회학교'], [/^church_curriculum/, '공과·담당자표'], [/^church_classes/, '반'], [/^church_teachers/, '교사 현황'], [/^church_teacher_off/, '교사모임 미진행'], [/^church_teacher_att/, '교사 출석'], [/^church_teacher_absn/, '교사 불참 사유'], [/^church_manual/, '교사 매뉴얼'], [/^church_masters/, '기본 목록'], [/^church_events/, '행사관리'], [/^church_stu_/, '학생'], [/^church_att_/, '출석'], [/^church_absn_/, '불참 사유'], [/^church_off_/, '출석 제외일'], [/^church_evatt/, '행사 참가'], [/^church_taluse_/, '달란트 사용'], [/^church_talset_/, '달란트 설정'], [/^church_tal_/, '달란트'], [/^church_budget_system/, '회계'], [/^church_notice/, '공지'], [/^church_feedback/, '개선 건의'], [/^church_users/, '회원']];
@@ -783,7 +785,41 @@
       if (/^church_budget_system/.test(root)) div = /_mid$/.test(root) ? '중고등부' : '유초등부';
       return { cat: lab, div: div, target: seg.slice(1).join('/') };
     };
+    var SENS = /salt|hash|pass|token|secret|credential/i;
+    function fmtVal(v) {
+      if (v === null || v === undefined) return '(없음)';
+      if (typeof v === 'string') {
+        if (/^data:|^https?:\/\/\S{120,}/.test(v) || v.length > 400) return '(긴 내용 ' + v.length + '자)';
+        return v.length > 60 ? v.slice(0, 60) + '…' : (v === '' ? '(빈 값)' : v);
+      }
+      if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+      var j; try { j = JSON.stringify(v); } catch (e) { return '(값)'; }
+      if (!j) return '(없음)';
+      if (j.length > 400) return Array.isArray(v) ? '(' + v.length + '개 항목)' : '(' + Object.keys(v).length + '개 항목)';
+      return j.length > 80 ? j.slice(0, 80) + '…' : j;
+    }
+    function diffText(oldV, newV, isPatch) {
+      var lines = [];
+      if (newV !== null && typeof newV === 'object' && !Array.isArray(newV) &&
+          (isPatch || (oldV !== null && typeof oldV === 'object' && !Array.isArray(oldV)))) {
+        var keys = Object.keys(newV);
+        for (var i = 0; i < keys.length && lines.length < 8; i++) {
+          var k = keys[i];
+          if (SENS.test(k)) continue;
+          var ov = oldV && typeof oldV === 'object' ? oldV[k] : undefined;
+          if (JSON.stringify(ov) === JSON.stringify(newV[k])) continue;
+          lines.push(k + ': ' + fmtVal(ov) + ' → ' + fmtVal(newV[k]));
+        }
+        var changed = keys.filter(function (k) { return !SENS.test(k) && JSON.stringify(oldV && typeof oldV === 'object' ? oldV[k] : undefined) !== JSON.stringify(newV[k]); }).length;
+        if (changed > lines.length) lines.push('…외 ' + (changed - lines.length) + '개 항목');
+        if (!lines.length) return '';
+        return lines.join('\n').slice(0, 700);
+      }
+      if (JSON.stringify(oldV) === JSON.stringify(newV)) return '';
+      return fmtVal(oldV) + ' → ' + fmtVal(newV);
+    }
     window.fetch = function (u, o) {
+      var logIt = null;
       try {
         var m = (o && o.method) || 'GET';
         if (m !== 'GET' && typeof u === 'string' && u.indexOf(C.FB + '/church_') === 0) {
@@ -791,20 +827,34 @@
           cacheDropPath(p);
           /* 익명 건의(church_feedback)는 작성자를 남기지 않는다 — 변경 이력에도 이름을 기록하지 않음 */
           if (!/^church_(log|backup|ok|pending|notice_read|feedback)/.test(p) && !/imageTable/.test(p)) {
-            var usr = C.getUser && C.getUser(), L = C.logLabel(p), b = o && o.body, sum = '';
-            if (m === 'PATCH' || m === 'PUT') {
+            var usr = C.getUser && C.getUser(), L = C.logLabel(p), b = o && o.body, sum = '', newV = null, big = false;
+            if (typeof b === 'string' && b.length > 60000) big = true;
+            if (m === 'PATCH' || m === 'PUT' || m === 'POST') {
               try {
-                var v = JSON.parse(b);
-                if (v !== null && typeof v === 'object') { var ks = Object.keys(v); sum = ks.length + '개 항목' + (ks.length <= 3 ? ' (' + ks.join(', ') + ')' : ''); }
-                else sum = String(v).slice(0, 40);
+                newV = JSON.parse(b);
+                if (newV !== null && typeof newV === 'object') { var ks = Object.keys(newV); sum = ks.length + '개 항목' + (ks.length <= 3 ? ' (' + ks.join(', ') + ')' : ''); }
+                else sum = String(newV).slice(0, 40);
               } catch (e) {}
             }
-            var logBody = JSON.stringify({ at: Date.now(), by: usr ? usr.name : '(비로그인)', m: m, cat: L.cat, div: L.div, target: L.target.slice(0, 80), sum: sum.slice(0, 80) });
-            var postLog = function () { return _f(C.FB + '/church_log.json', { method: 'POST', body: logBody }).then(function (r) { if (!r.ok) throw new Error(r.status); }); };
-            postLog().catch(function () { setTimeout(function () { postLog().catch(function () {}); }, 1500); });
+            var oldP = big ? Promise.resolve(null)
+              : _f(C.FB + '/' + p + '.json?_=' + Date.now(), { cache: 'no-store' })
+                  .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+            logIt = { oldP: oldP, fn: function (ok) {
+              if (!ok) return;
+              oldP.then(function (oldV) {
+                var chg = big ? '(큰 변경이라 상세 생략)' : diffText(oldV, m === 'DELETE' ? null : newV, m === 'PATCH');
+                var logBody = JSON.stringify({ at: Date.now(), by: usr ? usr.name : '(비로그인)', m: m, cat: L.cat, div: L.div, target: L.target.slice(0, 80), sum: sum.slice(0, 80), chg: chg.slice(0, 700) });
+                var postLog = function () { return _f(C.FB + '/church_log.json', { method: 'POST', body: logBody }).then(function (r) { if (!r.ok) throw new Error(r.status); }); };
+                postLog().catch(function () { setTimeout(function () { postLog().catch(function () {}); }, 1500); });
+              }).catch(function () {});
+            } };
           }
         }
       } catch (e) {}
+      if (logIt) {
+        /* 이전 값을 먼저 읽은 뒤에 써야 '이전 → 새' 비교가 정확하다 */
+        return logIt.oldP.then(function () { return _f(u, o); }).then(function (r) { logIt.fn(r && r.ok); return r; });
+      }
       return _f(u, o);
     };
   })();})();

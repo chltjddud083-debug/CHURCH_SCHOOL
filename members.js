@@ -1125,6 +1125,7 @@
           var line = el('div', 'padding:6px 2px;border-bottom:1px solid #e2e8f0;font-size:13px;');
           line.appendChild(el('b', '', (r.by || '') + ' '));
           line.appendChild(document.createTextNode((ACT[r.m] || r.m || '') + ' · ' + (r.div ? r.div + ' ' : '') + (r.cat || '') + (r.target ? ' (' + r.target + ')' : '') + (r.sum ? ' — ' + r.sum : '')));
+          if (r.chg) line.appendChild(el('div', 'font-size:12px;color:#475569;white-space:pre-wrap;word-break:break-all;margin-top:2px;', r.chg));
           line.appendChild(el('div', 'font-size:11.5px;color:#94a3b8;', when));
             box.appendChild(line);
           });
@@ -1132,15 +1133,17 @@
         draw('전체');
       }).catch(function (e) { box.textContent = '이력을 불러오지 못했습니다. (' + (e && e.message ? e.message : '네트워크 오류') + ')'; });
   };
-  /* 변경 이력이 1500건을 넘으면 오래된 것부터 지워 1000건만 유지 */
+  /* 변경 이력은 최근 2주치만 남기고 오래된 것은 지운다 (관리자 접속 시 정리) */
   setTimeout(function () {
     var u = C.getUser && C.getUser(); if (!u || !CLS.canAdmin(u)) return;
-    var base = C.FB + '/church_log';
-    fetch(base + '.json?shallow=true&_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (m) {
-      var ks = Object.keys(m || {}).sort();
-      if (ks.length <= 1500) return;
-      var b = {}; ks.slice(0, ks.length - 1000).forEach(function (k) { b[k] = null; });
-      return fetch(base + '.json', { method: 'PATCH', body: JSON.stringify(b) });
-    }).catch(function () {});
+    var base = C.FB + '/church_log', cut = Date.now() - 14 * 86400000;
+    fetch(base + '.json?orderBy=%22%24key%22&limitToFirst=1000&_=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      .then(function (m) {
+        var b = {}, n = 0;
+        Object.keys(m || {}).forEach(function (k) { if (m[k] && (m[k].at || 0) < cut) { b[k] = null; n++; } });
+        if (!n) return;
+        return fetch(base + '.json', { method: 'PATCH', body: JSON.stringify(b) });
+      }).catch(function () {});
   }, 12000);
 })();
