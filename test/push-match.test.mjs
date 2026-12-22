@@ -39,3 +39,15 @@ test('pickNoticeTargets: 공지 끈 회원·다른 부서 제외', () => {
   assert.deepEqual(pickNoticeTargets(users, 'elem').map((x) => x.name), ['홍길동']);
   assert.equal(pickNoticeTargets(users, 'all').length, 2);
 });
+
+import { pushLink } from '../tools/send-push.mjs';
+test('pushLink: 공지/담당자 딥링크', () => {
+  assert.equal(pushLink('notice'), './index.html?push=notice');
+  assert.equal(pushLink('duty', 'elem', '2026-12-27'), './index.html?tab=weekly&div=elem&date=2026-12-27');
+  assert.equal(pushLink('duty', 'kinder', '2026-12-27'), './index.html?tab=weekly&div=kinder&date=2026-12-27');
+  assert.equal(pushLink(''), './index.html');
+});
+test('pickTargets: div 포함', () => {
+  const users = { a: { name: '홍길동', dept: '초등부', fcmTokens: { t1: { token: 'TOK1' } } } };
+  assert.equal(pickTargets(users, { elem: [{ role: '공과', name: '홍길동' }] })[0].div, 'elem');
+});

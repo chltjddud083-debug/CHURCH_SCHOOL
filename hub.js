@@ -256,7 +256,9 @@
       }
     }
     /* 유초등부 화면에 들어오면 아직 확인하지 않은 전체공지를 팝업으로 보여준다 */
-    if (u && tab !== 'home' && tab !== 'members' && C.noticeCheck) C.noticeCheck(u);
+    var pushNotice = !!(dap && dap.push === 'notice');
+    if (u && tab !== 'home' && tab !== 'members' && C.noticeCheck) C.noticeCheck(u, pushNotice);
+    if (pushNotice && C.clearDeeplinkApplied) C.clearDeeplinkApplied();
     if (u && tab !== 'home' && tab !== 'members' && C.notifyCheck) C.notifyCheck(u);
     if (u && C.pushSync) C.pushSync(u);
     if (u && C.pushIntro) setTimeout(function () { C.pushIntro(u); }, 600);

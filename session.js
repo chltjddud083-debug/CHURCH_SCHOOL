@@ -42,13 +42,16 @@ var CH_DL = (function () {
     var q;
     try { q = new URLSearchParams(location.search); } catch (e) { return null; }
     var rawTab = q.get('tab'), rawDiv = q.get('div'), rawDate = q.get('date');
-    if (rawTab == null && rawDiv == null && rawDate == null) return null;
+    var push = String(q.get('push') || '').trim().toLowerCase();
+    if (rawTab == null && rawDiv == null && rawDate == null && !push) return null;
     var tab = normTab(rawTab);
+    /* 공지 알림 클릭: 유초등부 메뉴로 열고 공지 팝업을 바로 띄운다 */
+    if (push === 'notice') return { tab: 'portal', div: '', date: '', push: 'notice' };
     if (!tab) { if (rawDiv || rawDate) tab = 'sunday'; else return null; }
-    return { tab: tab, div: normDiv(rawDiv), date: normDate(rawDate) };
+    return { tab: tab, div: normDiv(rawDiv), date: normDate(rawDate), push: '' };
   }
   function savePending(dl) {
-    try { sessionStorage.setItem(PEND_KEY, JSON.stringify({ tab: dl.tab, div: dl.div || '', date: dl.date || '', ts: Date.now() })); } catch (e) {}
+    try { sessionStorage.setItem(PEND_KEY, JSON.stringify({ tab: dl.tab, div: dl.div || '', date: dl.date || '', push: dl.push || '', ts: Date.now() })); } catch (e) {}
   }
   function readPending() {
     try { var x = JSON.parse(sessionStorage.getItem(PEND_KEY)); if (x && x.tab) return x; } catch (e) {}
@@ -63,7 +66,7 @@ var CH_DL = (function () {
     sessionStorage.setItem('church_hub_tab', dl.tab || 'home');
     var div = (dl.div === 'kinder' || dl.div === 'elem') ? dl.div : '';
     if (div) sessionStorage.setItem('church_div', div);
-    try { sessionStorage.setItem(APPLIED_KEY, JSON.stringify({ tab: dl.tab || 'home', div: div, date: dl.date || '' })); } catch (e) {}
+    try { sessionStorage.setItem(APPLIED_KEY, JSON.stringify({ tab: dl.tab || 'home', div: div, date: dl.date || '', push: dl.push || '' })); } catch (e) {}
     clearPending();
     cleanUrl();
     return true;

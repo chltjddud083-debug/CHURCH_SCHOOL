@@ -197,7 +197,7 @@
     }
   }
 
-  C.noticeCheck = function (u) {
+  C.noticeCheck = function (u, force) {
     if (!u || !u.key) return;
     if (ov) return; /* 팝업·관리자 모달이 떠 있으면 건드리지 않는다 */
     req(NOTICE, 'GET').then(function (data) {
@@ -208,11 +208,13 @@
         list.forEach(function (it) {
           var id = noticeId(it.n);
           if (!id) return;
-          if (local[id] || remote[id]) return;
+          /* 공지 알림을 눌러 들어온 경우(force)에는 이미 확인했어도 팝업을 다시 띄운다 */
+          if (!force && (local[id] || remote[id])) return;
           pend.push(it);
         });
         if (!pend.length) return;
         remoteSeen = remote;
+        if (force) presented = {};
         queue = pend;
         nextNotice(u);
       });

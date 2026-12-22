@@ -49,7 +49,7 @@ export function pickTargets(users, weeks) {
         const u = byName.get(name);
         if (!u) continue;
         if (u.dept && u.dept !== DIVS[div] && u.dept !== '유초등부') continue;
-        out.push({ name: u.name, dept: DIVS[div], role: s.role, tokens: u.tokens });
+        out.push({ name: u.name, dept: DIVS[div], div, role: s.role, tokens: u.tokens });
       }
     }
   }
@@ -119,11 +119,17 @@ async function dbGet(path, tok) {
   if (!res.ok) throw new Error('DB 읽기 실패 ' + path + ' ' + res.status);
   return res.json();
 }
-async function sendOne(tok, token, title, body) {
+/* 알림 클릭 딥링크: 공지는 공지 팝업, 담당자는 주일 교회학교 화면으로 */
+export function pushLink(kind, div, date) {
+  if (kind === 'notice') return './index.html?push=notice';
+  if (kind === 'duty') return './index.html?tab=weekly&div=' + (div === 'kinder' ? 'kinder' : 'elem') + (date ? '&date=' + date : '');
+  return './index.html';
+}
+async function sendOne(tok, token, title, body, kind, div, date) {
   const res = await fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message: { token, data: { title, body, url: './index.html' }, webpush: { headers: { Urgency: 'high' } } } }),
+    body: JSON.stringify({ message: { token, data: { title, body, kind: kind || '', url: pushLink(kind, div, date) }, webpush: { headers: { Urgency: 'high' } } } }),
   });
   return res.ok;
 }
@@ -139,7 +145,7 @@ async function sendQueue(tok) {
       let sent = 0, failed = 0;
       for (const t of targets) {
         for (const token of t.tokens) {
-          if (await sendOne(tok, token, '📢 ' + (q.title || '공지사항'), q.body || '')) sent++; else failed++;
+          if (await sendOne(tok, token, '📢 ' + (q.title || '공지사항'), q.body || '', 'notice')) sent++; else failed++;
         }
       }
       console.log('공지 푸시', q.title, '대상', targets.length, '성공', sent, '실패', failed);
@@ -154,6 +160,7 @@ async function main() {
   const sa = parseServiceAccount(raw);
   const tok = await accessToken(sa);
   if (process.argv.includes('--queue')) { await sendQueue(tok); return; }
+  /* --duty 또는 인자 없음: 담당자 알림 발송 (수동 테스트 실행용) */
   const monday = mondayKeyKst();
   const sunday = addDays(monday, 6);
   const [users, kinder, elem] = await Promise.all([
@@ -169,7 +176,7 @@ async function main() {
     const p = sunday.split('-');
     const body = '이번 주일(' + (+p[1]) + '월 ' + (+p[2]) + '일) ' + t.dept + ' ' + t.role + ' 담당입니다. 확인 부탁드려요.';
     for (const token of t.tokens) {
-      if (await sendOne(tok, token, title, body)) sent++; else failed++;
+      if (await sendOne(tok, token, title, body, 'duty', t.div, sunday)) sent++; else failed++;
     }
   }
   console.log('발송 성공', sent, '실패', failed);
