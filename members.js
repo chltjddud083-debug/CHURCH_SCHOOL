@@ -1100,9 +1100,10 @@
     body.appendChild(filt);
     var box = el('div', '', '불러오는 중...');
     body.appendChild(box);
-    /* orderBy="at"는 DB에 인덱스(.indexOn)가 없으면 400으로 거부돼 이력을 못 불러온다.
-       push 키가 시간 순이라 orderBy 없이 limitToLast로 최근 것만 받고 at으로 정렬한다. */
-    fetch(FB + '/church_log.json?limitToLast=1000&_=' + Date.now(), { cache: 'no-store' })
+    /* orderBy="at"는 DB에 인덱스(.indexOn)가 없으면 거부되고, limitToLast만 써도
+       "orderBy must be defined" 400으로 거부된다. push 키가 시간 순이라
+       orderBy="$key"로 최근 것만 받고 at으로 정렬한다. */
+    fetch(FB + '/church_log.json?orderBy=%22%24key%22&limitToLast=1000&_=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error(r.status + ' ' + t.slice(0, 120)); }); return r.json(); })
       .then(function (m) {
         var all = Object.keys(m || {}).map(function (k) { return m[k]; }).filter(Boolean).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
