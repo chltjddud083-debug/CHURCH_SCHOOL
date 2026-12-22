@@ -52,6 +52,50 @@ test('pickTargets: div 포함', () => {
   assert.equal(pickTargets(users, { elem: [{ role: '공과', name: '홍길동' }] })[0].div, 'elem');
 });
 
+import { parseFcmError, isExpiredToken, tokenDeletePath, tokenItemsOf } from '../tools/send-push.mjs';
+test('pickTargets: 같은 이름이 여러 명이면 부서에 맞는 모두에게 보낸다', () => {
+  const users = {
+    a1: { name: '홍길동', dept: '초등부', fcmTokens: { t1: { token: 'TOK_E1', ua: 'UA-E1' } } },
+    a2: { name: '홍길동', dept: '초등부', fcmTokens: { t2: { token: 'TOK_E2', ua: 'UA-E2' } } },
+    a3: { name: '홍길동', dept: '유치부', fcmTokens: { t3: { token: 'TOK_K1', ua: 'UA-K1' } } },
+  };
+  const out = pickTargets(users, { elem: [{ role: '공과', name: '홍길동 선생님' }] });
+  assert.equal(out.length, 2);
+  assert.deepEqual(out.map((x) => x.tokens[0]).sort(), ['TOK_E1', 'TOK_E2']);
+  assert.ok(out.every((x) => x.userKey && x.tokenItems.length === 1 && x.tokenItems[0].key));
+  const kid = pickTargets(users, { kinder: [{ role: '공과', name: '홍길동' }] });
+  assert.equal(kid.length, 1);
+  assert.equal(kid[0].tokens[0], 'TOK_K1');
+});
+test('pickNoticeTargetsDetailed: 토큰키·UA 를 함께 넘긴다', () => {
+  const users = { a: { name: '홍길동', dept: '초등부', fcmTokens: { tkA: { token: 'TOK1', ua: 'SamsungBrowser/1' } } } };
+  const { targets } = pickNoticeTargetsDetailed(users, 'elem');
+  assert.equal(targets[0].tokenItems[0].key, 'tkA');
+  assert.equal(targets[0].tokenItems[0].ua, 'SamsungBrowser/1');
+  assert.equal(tokenItemsOf(users.a)[0].token, 'TOK1');
+});
+test('parseFcmError: UNREGISTERED / 404 / NOT_FOUND 는 만료 토큰으로 판단', () => {
+  const body = JSON.stringify({
+    error: {
+      code: 404, status: 'NOT_FOUND', message: 'Requested entity was not found.',
+      details: [{ '@type': 'type.googleapis.com/google.firebase.fcm.v1.FcmError', errorCode: 'UNREGISTERED' }],
+    },
+  });
+  const p = parseFcmError(404, body);
+  assert.equal(p.code, 'UNREGISTERED');
+  assert.equal(p.message, 'Requested entity was not found.');
+  assert.equal(p.unregistered, true);
+  assert.equal(parseFcmError(400, { error: { status: 'INVALID_ARGUMENT', details: [{ errorCode: 'INVALID_ARGUMENT' }], message: 'bad' } }).unregistered, false);
+  assert.equal(parseFcmError(500, 'Internal error').unregistered, false);
+  assert.equal(isExpiredToken(404, '', ''), true);
+  assert.equal(isExpiredToken(400, '', 'NOT_FOUND'), true);
+  assert.equal(isExpiredToken(400, 'UNREGISTERED', ''), true);
+  assert.equal(isExpiredToken(401, '', 'UNAUTHENTICATED'), false);
+});
+test('tokenDeletePath: 회원 키와 토큰 키를 인코딩해 경로를 만든다', () => {
+  assert.equal(tokenDeletePath('u_ab', 'tk1'), 'church_users/u_ab/fcmTokens/tk1');
+});
+
 import { pickNoticeTargetsDetailed, queueDecision, QUEUE_MAX_TRIES } from '../tools/send-push.mjs';
 test('pickNoticeTargetsDetailed: 제외 사유별 인원', () => {
   const users = {

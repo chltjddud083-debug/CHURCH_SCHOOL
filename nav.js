@@ -1,53 +1,56 @@
-/* 뒤로가기 처리: 화면 단계 이동 + 첫 화면에서 종료 확인 */
+/* 뒤로가기 처리: 화면 단계 이동 + 첫 화면에서 두 번 눌러 종료 */
 (function () {
   var hubMode = !!window.__gateMode;
   var TAB_KEY = 'church_hub_tab';
   function tabNow() { return sessionStorage.getItem(TAB_KEY) || 'home'; }
   var st = history.state;
 
-  window.NAV = {
-    push: function (tab) { history.pushState({ ch: 1, tab: tab }, ''); },
-    replace: function (tab) { history.replaceState({ ch: 1, tab: tab }, ''); }
-  };
+  var EXIT_TIP_MS = 2500;
+  var exitTip = null, exitTipTimer = null, exitArmTimer = null;
 
-
-  var exitPopupEl = null;
-  function showExitPopup() {
-    if (exitPopupEl) return;
-    var wrap = document.createElement('div');
-    wrap.setAttribute('role', 'dialog');
-    wrap.setAttribute('aria-modal', 'true');
-    wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box';
-    wrap.innerHTML = '<div style="background:#fff;border-radius:20px;padding:26px 22px 18px;max-width:340px;width:100%;box-sizing:border-box;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.25);font-family:inherit">'
-      + '<div style="font-size:18px;font-weight:700;color:#1e293b;margin-bottom:22px">앱을 종료하시겠습니까?</div>'
-      + '<div style="display:flex;gap:10px">'
-      + '<button type="button" data-exit-cancel style="flex:1;padding:13px 0;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#334155;font-size:16px;font-weight:600;cursor:pointer">취소</button>'
-      + '<button type="button" data-exit-ok style="flex:1;padding:13px 0;border:0;border-radius:12px;background:#2563eb;color:#fff;font-size:16px;font-weight:700;cursor:pointer">확인</button>'
-      + '</div></div>';
-    function close() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); exitPopupEl = null; }
-    function cancel() { close(); history.pushState({ ch: 1, tab: 'home' }, ''); }
-    wrap.addEventListener('click', function (ev) { if (ev.target === wrap) cancel(); });
-    wrap.querySelector('[data-exit-cancel]').addEventListener('click', cancel);
-    wrap.querySelector('[data-exit-ok]').addEventListener('click', function () {
-      close();
-      /* 팝업이 뜬 시점엔 이미 base 항목이라 한 번만 뒤로 가면 앱 밖으로 나간다.
-         빈 화면으로 보내는 fallback은 쓰지 않는다 — 창만 남고 안 꺼진다.
-         window.close()는 클릭 제스처 안에서 바로 불러야 먹히는 브라우저가 있어 지연 없이 부른다. */
-      history.back();
-      try { window.close(); } catch (e) {}
-      setTimeout(function () {
-        if (document.hidden) return;
-        /* 그래도 남아 있으면 base 항목에 그대로 있는 상태라, 뒤로가기를 한 번 더 누르면 꺼진다 */
-        var tip = document.createElement('div');
-        tip.textContent = '종료하려면 뒤로가기를 한 번 더 눌러주세요';
-        tip.style.cssText = 'position:fixed;left:50%;bottom:36px;transform:translateX(-50%);z-index:99999;background:rgba(15,23,42,.88);color:#fff;padding:12px 18px;border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.25)';
-        document.body.appendChild(tip);
-        setTimeout(function () { if (tip.parentNode) tip.parentNode.removeChild(tip); }, 2600);
-      }, 700);
-    });
-    document.body.appendChild(wrap);
-    exitPopupEl = wrap;
+  function clearExitTip() {
+    if (exitTipTimer) { clearTimeout(exitTipTimer); exitTipTimer = null; }
+    if (exitTip && exitTip.parentNode) exitTip.parentNode.removeChild(exitTip);
+    exitTip = null;
   }
+  function cancelExitArm() {
+    if (exitArmTimer) { clearTimeout(exitArmTimer); exitArmTimer = null; }
+  }
+  function showExitTip() {
+    if (exitTip) return;
+    var tip = document.createElement('div');
+    tip.id = 'chExitTip';
+    tip.setAttribute('role', 'status');
+    tip.textContent = '뒤로가기를 한 번 더 누르면 종료됩니다';
+    tip.style.cssText = 'position:fixed;left:50%;bottom:36px;transform:translateX(-50%);z-index:99999;background:rgba(15,23,42,.88);color:#fff;padding:12px 18px;border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.25);pointer-events:none';
+    document.body.appendChild(tip);
+    exitTip = tip;
+  }
+  /* 첫 화면(base)에서 뒤로가기 1회: 팝업 없이 토스트만 띄운다.
+     이때 바로 pushState 하지 않는다 — 2.5초 안에 뒤로가기를 한 번 더 누르면
+     첫 히스토리 엔트리에서 OS/브라우저가 앱을 실제로 종료한다.
+     2.5초 동안 앱에 머물러 있으면(화면이 보이고, 아직 base 상태일 때만) home 항목을 다시 쌓아 안전장치를 복구한다. */
+  function onBaseBack() {
+    cancelExitArm();
+    clearExitTip();
+    showExitTip();
+    exitTipTimer = setTimeout(function () {
+      exitTipTimer = null;
+      if (exitTip && exitTip.parentNode) exitTip.parentNode.removeChild(exitTip);
+      exitTip = null;
+    }, EXIT_TIP_MS);
+    exitArmTimer = setTimeout(function () {
+      exitArmTimer = null;
+      if (document.hidden) return;
+      if (!(history.state && history.state.ch === 'base')) return;   /* 다른 탭으로 이동했거나 스택이 바뀌었으면 복구하지 않는다 */
+      history.pushState({ ch: 1, tab: 'home' }, '');
+    }, EXIT_TIP_MS);
+  }
+
+  window.NAV = {
+    push: function (tab) { cancelExitArm(); clearExitTip(); history.pushState({ ch: 1, tab: tab }, ''); },
+    replace: function (tab) { cancelExitArm(); clearExitTip(); history.replaceState({ ch: 1, tab: tab }, ''); }
+  };
 
   if (hubMode) {
     if (st && st.ch === 1) {
@@ -62,14 +65,13 @@
       if (window.MH && window.MH.holding()) return; /* 팝업이 떠 있으면 뒤로가기는 팝업 닫기에 쓴다 */
       var s = e.state;
       if (s && s.ch === 'base') {
-        /* 여기서 home을 다시 쌓으면 확인을 눌러도 나갈 기록이 없어진다.
-           취소할 때만 home을 다시 쌓는다(showExitPopup의 cancel). */
         sessionStorage.setItem(TAB_KEY, 'home');
         if (window.CH) window.CH.hubView();
-        showExitPopup();
+        onBaseBack();
         return;
       }
       if (s && s.ch === 1) {
+        cancelExitArm();
         var g = document.getElementById('authGate');
         if (g) g.style.display = 'none';
         sessionStorage.setItem(TAB_KEY, s.tab || 'home');

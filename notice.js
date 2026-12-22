@@ -65,6 +65,45 @@
     return list;
   }
 
+  /* ---------- 공지 캐시(localStorage): 서버 응답을 기다리지 않고 바로 보여 주기 위한 것 ----------
+     · 공지 내용은 church_notice_cache_v1, 서버 읽음 기록은 회원별로 따로 저장한다.
+     · 캐시가 낡았을 수 있으므로 서버 응답이 오면 항상 다시 확인하고,
+       캐시로 띄운 팝업이 서버 읽음 기록에 이미 읽은 것으로 나오면 바로 닫는다. */
+  var NOTICE_CACHE = 'church_notice_cache_v1';
+  var READ_CACHE_PREFIX = 'church_notice_read_cache_';
+  function cacheNoticeGet() {
+    try {
+      var raw = localStorage.getItem(NOTICE_CACHE);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      return o && typeof o === 'object' ? o : null;
+    } catch (e) { return null; }
+  }
+  function cacheNoticeSet(data) {
+    try { if (data && typeof data === 'object') localStorage.setItem(NOTICE_CACHE, JSON.stringify(data)); } catch (e) {}
+  }
+  function noticeCachePut(target, rec) {
+    var m = parseNotices(cacheNoticeGet());
+    m[target] = rec;
+    cacheNoticeSet(m);
+  }
+  function noticeCacheDel(target) {
+    var m = parseNotices(cacheNoticeGet());
+    delete m[target];
+    cacheNoticeSet(m);
+  }
+  function readCacheGet(u) {
+    try {
+      var raw = localStorage.getItem(READ_CACHE_PREFIX + u.key);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      return o && typeof o === 'object' ? o : null;
+    } catch (e) { return null; }
+  }
+  function readCacheSet(u, ids) {
+    try { if (ids && typeof ids === 'object') localStorage.setItem(READ_CACHE_PREFIX + u.key, JSON.stringify(ids)); } catch (e) {}
+  }
+
   /* ---------- 확인한 공지 기록 ---------- */
   function getSeenMap(u) {
     try {
@@ -115,12 +154,12 @@
     return ov;
   }
   var toastTimer = null;
-  function toast(msg) {
+  function toast(msg, ms) {
     var t = document.getElementById('chNoticeToast');
     if (!t) { t = el('div', '', undefined, 'ch-notice-toast'); t.id = 'chNoticeToast'; document.body.appendChild(t); }
     t.textContent = msg;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 2400);
+    toastTimer = setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, ms || 2400);
   }
 
   /* ---------- 회원에게 보여줄 공지 팝업 ---------- */
@@ -167,6 +206,7 @@
     ids[id] = Date.now();
     remoteSeen = ids;
     setSeen(u, id);
+    readCacheSet(u, ids);
     req(READ + '/' + encodeURIComponent(u.key), 'PUT', { id: id, ids: ids, at: Date.now(), name: u.name || '' })
       .then(function () { if (cb) cb(); })
       .catch(function () { toast('확인을 서버에 저장하지 못했습니다(이 기기에는 저장됨)'); if (cb) cb(); });
@@ -197,27 +237,60 @@
     }
   }
 
+  function mergeSeen(a, b) {
+    var out = {};
+    Object.keys(b || {}).forEach(function (k) { out[k] = b[k]; });
+    Object.keys(a || {}).forEach(function (k) { out[k] = a[k]; });
+    return out;
+  }
   C.noticeCheck = function (u, force) {
     if (!u || !u.key) return;
     if (ov) return; /* 팝업·관리자 모달이 떠 있으면 건드리지 않는다 */
-    req(NOTICE, 'GET').then(function (data) {
-      var list = visibleNotices(parseNotices(data), u);
+    if (force) presented = {};
+    var cachedN = cacheNoticeGet(), cachedR = readCacheGet(u);
+    function consider(list, remote) {
       if (!list.length) return;
-      return req(READ + '/' + encodeURIComponent(u.key), 'GET').then(function (rec) {
-        var remote = seenIds(rec), local = getSeenMap(u), pend = [];
-        list.forEach(function (it) {
-          var id = noticeId(it.n);
-          if (!id) return;
-          /* 공지 알림을 눌러 들어온 경우(force)에는 이미 확인했어도 팝업을 다시 띄운다 */
-          if (!force && (local[id] || remote[id])) return;
-          pend.push(it);
-        });
-        if (!pend.length) return;
-        remoteSeen = remote;
-        if (force) presented = {};
-        queue = pend;
-        nextNotice(u);
+      var local = getSeenMap(u), pend = [];
+      list.forEach(function (it) {
+        var id = noticeId(it.n);
+        if (!id || presented[id]) return;
+        /* 공지 알림을 눌러 들어온 경우(force)에는 이미 확인했어도 팝업을 다시 띄운다 */
+        if (!force && (local[id] || (remote && remote[id]))) return;
+        pend.push(it);
       });
+      if (!pend.length) return;
+      if (remote) remoteSeen = mergeSeen(remote, remoteSeen);
+      if (ov) {
+        pend.forEach(function (it) {
+          var id = noticeId(it.n);
+          if (!queue.some(function (q) { return noticeId(q.n) === id; })) queue.push(it);
+        });
+        return;
+      }
+      queue = pend;
+      nextNotice(u);
+    }
+    /* 캐시 우선: 이전에 받아 둔 공지와 읽음 스냅샷이 있으면 서버 응답을 기다리지 않고 바로 띄운다 */
+    if (cachedN && cachedR) consider(visibleNotices(parseNotices(cachedN), u), cachedR);
+    /* 공지 내용과 내 읽음 기록을 병렬로 요청한다 */
+    var pNotice = req(NOTICE, 'GET').then(function (data) { cacheNoticeSet(data); return data; });
+    var pRead = req(READ + '/' + encodeURIComponent(u.key), 'GET')
+      .then(function (rec) { var s = seenIds(rec); readCacheSet(u, s); return { ok: true, seen: s }; },
+            function () { return { ok: false, seen: cachedR || null }; });
+    Promise.all([pNotice, pRead]).then(function (res) {
+      var list = visibleNotices(parseNotices(res[0]), u);
+      var r = res[1], remote = r.seen;
+      if (!r.ok && !remote) return;   /* 읽음 기록을 확인할 수 없으면 이미 읽은 공지가 다시 뜨지 않게 띄우지 않는다 */
+      /* 캐시로 띄운 팝업이 서버 기준으로 이미 읽은 공지면 바로 닫는다 (다시 뜨는 회귀 방지) */
+      if (!force && remote && ov && ovKey.indexOf('n:') === 0) {
+        var curId = ovKey.slice(2), local = getSeenMap(u);
+        if (local[curId] || remote[curId]) {
+          presented[curId] = 1;
+          closeOv();
+          setTimeout(function () { nextNotice(u); }, 0);
+        }
+      }
+      consider(list, remote);
     }).catch(function () {});
   };
 
@@ -348,16 +421,16 @@
         target: rec.target, at: Date.now(), by: rec.updatedBy || '', tries: 0
       });
     }
-    /* 공지 저장 후 푸시 대기 등록까지 기다리고, 실패하면 화면에 알린다 */
+    /* 공지 저장이 끝나면 곧바로 모달을 닫고 완료 토스트를 띄운다.
+       푸시 대기열 등록은 백그라운드로 보내고, 실패하면 한 번 더 시도한 뒤 경고 토스트만 띄운다 */
     function finishSave(rec, target) {
-      return queuePush(rec).then(function () {
-        closeOv();
-        toast('📢 ' + TLABEL[target] + ' 공지가 게시되었습니다.');
-      }).catch(function (e) {
-        busy(false);
-        msg.style.color = '#b91c1c';
-        msg.textContent = '공지는 게시됐지만 푸시 알림 등록에 실패했어요. 다시 게시해 주세요. (' + (e && e.message ? e.message : '오류') + ')';
-        toast('⚠️ 공지는 게시됐지만 푸시 알림 등록에 실패했어요.');
+      closeOv();
+      toast('📢 ' + TLABEL[target] + ' 공지가 게시되었습니다.');
+      busy(false);
+      queuePush(rec).catch(function () {
+        return new Promise(function (res) { setTimeout(res, 600); }).then(function () { return queuePush(rec); });
+      }).catch(function () {
+        toast('⚠️ 공지는 게시됐지만 푸시 알림 등록에 실패했어요.', 4200);
       });
     }
     save.onclick = function () {
@@ -371,11 +444,13 @@
         title: title, body: body, target: target, updatedAt: Date.now(), updatedBy: u.name || ''
       };
       req(NOTICE + '/' + target, 'PUT', rec).then(function () {
-        return finishSave(rec, target);
+        noticeCachePut(target, rec);
+        finishSave(rec, target);
       }).catch(function (e) {
         /* 예전 규칙·자료 구조만 허용되는 경우: 한 건짜리 공지로 저장한다 */
         return req(NOTICE, 'PUT', rec).then(function () {
-          return finishSave(rec, target);
+          cacheNoticeSet(rec);
+          finishSave(rec, target);
         }).catch(function () {
           busy(false);
           msg.style.color = '#b91c1c'; msg.textContent = '저장 실패: ' + e.message;
@@ -389,10 +464,12 @@
       busy(true);
       msg.style.color = '#64748b'; msg.textContent = '내리는 중...';
       req(NOTICE + '/' + target, 'DELETE').then(function () {
+        noticeCacheDel(target);
         closeOv();
         toast('📢 ' + TLABEL[target] + ' 공지를 내렸습니다.');
       }).catch(function (e) {
         return req(NOTICE, 'DELETE').then(function () {
+          noticeCacheDel(target);
           closeOv();
           toast('📢 ' + TLABEL[target] + ' 공지를 내렸습니다.');
         }).catch(function () {

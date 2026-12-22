@@ -785,11 +785,27 @@
       if (/^church_budget_system/.test(root)) div = /_mid$/.test(root) ? '중고등부' : '유초등부';
       return { cat: lab, div: div, target: seg.slice(1).join('/') };
     };
-    var SENS = /salt|hash|pass|token|secret|credential/i;
-    /* 자동 기록되는 메타 항목은 이력에 남기지 않는다 */
-    var META = /^(updatedAt|updatedBy|createdAt|createdBy|lastSeenAt|sunday)$/;
-    var KLAB = { staff: '담당자', topic: '주제', verse: '말씀', verseText: '말씀 본문', hymn: '찬양', hymnUrl: '찬양 링크', song: '찬양곡', songUrl: '찬양곡 링크', teachUrl: '공과 링크', bandUrl: '밴드 링크', monthVerse: '이달의 말씀', name: '이름', role: '역할', title: '제목', text: '내용', memo: '메모', note: '비고', amount: '금액', date: '날짜', dept: '부서', classId: '반', phone: '전화번호', birth: '생일' };
-    function isMeta(k) { var last = String(k).split('/').pop(); return SENS.test(last) || META.test(last); }
+    /* 사람이 읽을 내용이 아닌 비밀값·자동 기록·내부 설정 항목 */
+    var SENS = /salt|hash|pass|token|secret|credential|fcm|prefs|pushPrefs|permAdmin|cidsSet|device|notify|seen|unread|readAt|ackAt/i;
+    var META = /^(updatedAt|updatedBy|createdAt|createdBy|lastSeenAt|lastSeen|lastSeenBy|sunday|id|ts|at|ua|userAgent|seen|read|ack|notify|notifyPrefs|prefs|pushPrefs|fcmTokens|fcmToken|token|tokens|device|permAdmin|cidsSet|deletedAt)$/i;
+    /* 이력에 아예 남기지 않는 경로: 공지 확인/푸시 대기열/백업/로그/건의 같은 시스템 기록과
+       회원의 푸시 토큰·알림 설정·최근 접속 시각 같은 자동/설정 경로 */
+    var LOG_SKIP_ROOT = /^church_(log|backup|ok|pending|notice_read|feedback|push_queue)(\/|$)/;
+    var SYS_SEG = /^(fcmTokens|fcmToken|pushPrefs|lastSeenAt|lastSeen|seen|read|ack|notify|notifyPrefs|prefs|device|ua|userAgent|token|tokens|permAdmin|cidsSet|imageTable)$/i;
+    function sysPath(p) {
+      if (LOG_SKIP_ROOT.test(p) || /imageTable/.test(p)) return true;
+      var segs = String(p).split('/');
+      for (var i = 1; i < segs.length; i++) if (SYS_SEG.test(segs[i])) return true;
+      return false;
+    }
+    var KLAB = { staff: '담당자', topic: '주제', verse: '말씀', verseText: '말씀 본문', hymn: '찬양', hymnUrl: '찬양 링크', song: '찬양곡', songUrl: '찬양곡 링크', teachUrl: '공과 링크', bandUrl: '밴드 링크', monthVerse: '이달의 말씀', name: '이름', role: '역할', title: '제목', body: '내용', text: '내용', target: '대상', memo: '메모', note: '비고', amount: '금액', date: '날짜', dept: '부서', classId: '반', phone: '전화번호', birth: '생일' };
+    function isMeta(k) {
+      var segs = String(k).split('/');
+      for (var i = 0; i < segs.length; i++) {
+        if (META.test(segs[i]) || SENS.test(segs[i]) || SYS_SEG.test(segs[i])) return true;
+      }
+      return false;
+    }
     function fmtVal(v) {
       if (v === null || v === undefined) return '(없음)';
       if (typeof v === 'string') {
@@ -827,7 +843,7 @@
     function diffText(oldV, newV, isPatch) {
       var lines = [];
       if (newV !== null && typeof newV === 'object' && !Array.isArray(newV) &&
-          (isPatch || (oldV !== null && typeof oldV === 'object' && !Array.isArray(oldV)))) {
+          (isPatch || oldV === null || oldV === undefined || (typeof oldV === 'object' && !Array.isArray(oldV)))) {
         var keys = Object.keys(newV).filter(function (k) { return !isMeta(k); });
         /* 여러 주를 한 번에 저장하면 날짜를 붙여 구분한다 */
         var dates = {};
@@ -855,45 +871,110 @@
       return fmtVal(oldV) + ' >>> ' + fmtVal(newV);
     }
     C._diffText = diffText;
+    /* 마지막으로 성공한 GET 응답 값(경로 → 값). 쓰기 이력의 '이전 값'을
+       추가 GET 없이 바로 읽기 위한 메모리 스냅샷이다. */
+    var SNAP = {};
+    function fbPath(u) { return String(u).slice(C.FB.length + 1).split('.json')[0].split('?')[0]; }
+    function snapMatch(k, p) { return k === p || p.indexOf(k + '/') === 0 || k.indexOf(p + '/') === 0; }
+    function snapDrop(p) { Object.keys(SNAP).forEach(function (k) { if (snapMatch(k, p)) delete SNAP[k]; }); }
+    function snapLookup(p) {
+      var segs = String(p).split('/');
+      for (var i = segs.length; i >= 1; i--) {
+        var key = segs.slice(0, i).join('/'), v;
+        if (Object.prototype.hasOwnProperty.call(SNAP, key)) v = SNAP[key];
+        else { try { v = C.cacheGet ? C.cacheGet(key) : undefined; } catch (e) { v = undefined; } }
+        if (v === undefined) continue;
+        for (var j = i; j < segs.length; j++) {
+          if (v === null || typeof v !== 'object') return null;
+          v = v[segs[j]];
+        }
+        return v === undefined ? null : v;
+      }
+      return undefined;
+    }
     window.fetch = function (u, o) {
+      var m = String((o && o.method) || 'GET').toUpperCase();
+      var isChurch = typeof u === 'string' && u.indexOf(C.FB + '/church_') === 0;
+      /* GET 응답을 스냅샷에 저장 (이력 비교용 — 실패해도 원래 요청에 영향 없음) */
+      if (isChurch && m === 'GET') {
+        return _f(u, o).then(function (r) {
+          if (r && r.ok && typeof r.clone === 'function') {
+            try {
+              var gp = fbPath(u);
+              if (gp && !sysPath(gp)) {
+                r.clone().json().then(function (j) { SNAP[gp] = j; }).catch(function () {});
+              }
+            } catch (e) {}
+          }
+          return r;
+        });
+      }
       var logIt = null;
-      try {
-        var m = (o && o.method) || 'GET';
-        if (m !== 'GET' && typeof u === 'string' && u.indexOf(C.FB + '/church_') === 0) {
-          var p = u.slice(C.FB.length + 1).split('.json')[0];
-          cacheDropPath(p);
-          /* 익명 건의(church_feedback)는 작성자를 남기지 않는다 — 변경 이력에도 이름을 기록하지 않음 */
-          if (!/^church_(log|backup|ok|pending|notice_read|feedback|push_queue)/.test(p) && !/imageTable/.test(p) && !/\/lastSeenAt$/.test(p)) {
-            var usr = C.getUser && C.getUser(), L = C.logLabel(p), b = o && o.body, sum = '', newV = null, big = false;
-            if (typeof b === 'string' && b.length > 60000) big = true;
-            if (m === 'PATCH' || m === 'PUT' || m === 'POST') {
-              try {
-                newV = JSON.parse(b);
-                if (newV !== null && typeof newV === 'object') { var ks = Object.keys(newV); sum = ks.length + '개 항목' + (ks.length <= 3 ? ' (' + ks.join(', ') + ')' : ''); }
-                else sum = String(newV).slice(0, 40);
-              } catch (e) {}
+      if (isChurch && m !== 'GET') {
+        try {
+          var p = fbPath(u);
+          var doLog = !!p && !sysPath(p);
+          var usr = C.getUser && C.getUser(), L = p ? C.logLabel(p) : null, b = o && o.body;
+          var newV = null, parseOk = false, big = typeof b === 'string' && b.length > 60000;
+          if (doLog && !big && (m === 'PATCH' || m === 'PUT' || m === 'POST')) {
+            try { newV = JSON.parse(b); parseOk = true; } catch (e) { parseOk = false; }
+            if (parseOk && newV && typeof newV === 'object' && !Array.isArray(newV)) {
+              var realKeys = Object.keys(newV).filter(function (k) { return !isMeta(k); });
+              if (!realKeys.length) doLog = false;   /* 내부·설정 항목만 바뀐 쓰기는 기록도, 이전 값 조회도 하지 않는다 */
             }
-            var oldP = big ? Promise.resolve(null)
-              : _f(C.FB + '/' + p + '.json?_=' + Date.now(), { cache: 'no-store' })
-                  .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
-            logIt = { oldP: oldP, fn: function (ok) {
-              if (!ok) return;
-              oldP.then(function (oldV) {
-                var chg = big ? '(큰 변경이라 상세 생략)' : diffText(oldV, m === 'DELETE' ? null : newV, m === 'PATCH');
-                if (!chg && m !== 'DELETE') return;
-                var logBody = JSON.stringify({ at: Date.now(), by: usr ? usr.name : '(비로그인)', m: m, cat: L.cat, div: L.div, target: L.target.slice(0, 80), sum: (chg && !big ? '' : sum.slice(0, 80)), chg: chg.slice(0, 700) });
+          }
+          var oldSnap = doLog ? snapLookup(p) : undefined;   /* cacheDropPath 전에 캐시에서 이전 값 확보 */
+          cacheDropPath(p);
+          snapDrop(p);
+          if (doLog) {
+            logIt = { p: p, needOld: oldSnap === undefined && !big };
+            logIt.send = function (oldP) {
+              function emit(oldV, known) {
+                var chg = '';
+                if (big) {
+                  /* 사진·긴 글처럼 큰 변경은 상세 비교 대신 카테고리명과 함께 한글로만 안내 */
+                  chg = L.cat + ' 내용이 크게 바뀌어 상세 비교는 생략했습니다 (사진·긴 글 포함)';
+                } else if (m === 'DELETE') {
+                  if (!known) return;
+                  chg = diffText(oldV, null, false);
+                  if (!chg || chg === '(없음)' || chg === '(없음) >>> (없음)') return;
+                } else if (!parseOk) {
+                  return;
+                } else if (known) {
+                  chg = diffText(oldV, newV, m === 'PATCH');
+                  if (!chg) return;
+                } else {
+                  /* 이전 값을 확인하지 못했을 때도 새 값만 읽기 쉬운 한글로 남긴다 */
+                  chg = '새 값: ' + fmtVal(newV);
+                  if (chg === '새 값: (없음)') return;
+                }
+                var logBody = JSON.stringify({ at: Date.now(), by: usr ? usr.name : '(비로그인)', m: m, cat: L.cat, div: L.div, target: L.target.slice(0, 80), sum: '', chg: chg.slice(0, 700) });
                 var postLog = function () { return _f(C.FB + '/church_log.json', { method: 'POST', body: logBody }).then(function (r) { if (!r.ok) throw new Error(r.status); }); };
                 postLog().catch(function () { setTimeout(function () { postLog().catch(function () {}); }, 1500); });
-              }).catch(function () {});
-            } };
+              }
+              if (big || oldSnap !== undefined) { emit(oldSnap, true); return; }
+              /* 캐시에 이전 값이 없을 때만: 쓰기와 동시에 이전 값을 백그라운드로 읽되(최대 500ms)
+                 쓰기 응답을 이 GET 이 끝날 때까지 막지 않는다 */
+              var done = false;
+              function once(v, known) { if (done) return; done = true; clearTimeout(timer); emit(v, known); }
+              var timer = setTimeout(function () { once(null, false); }, 500);
+              if (!oldP) { once(null, false); return; }
+              oldP.then(function (v) { once(v, true); });
+            };
           }
-        }
-      } catch (e) {}
-      if (logIt) {
-        /* 이전 값을 먼저 읽은 뒤에 써야 '이전 → 새' 비교가 정확하다 */
-        return logIt.oldP.then(function () { return _f(u, o); }).then(function (r) { logIt.fn(r && r.ok); return r; });
+        } catch (e) { logIt = null; }
       }
-      return _f(u, o);
+      if (!logIt) return _f(u, o);
+      /* 쓰기 요청은 곧바로 보낸다. 사전 GET 이 끝나길 기다리지 않는다 */
+      var oldP = null;
+      if (logIt.needOld) {
+        oldP = _f(C.FB + '/' + logIt.p + '.json?_=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json().catch(function () { return null; }) : null; })
+          .catch(function () { return null; });
+      }
+      var wp = _f(u, o);
+      wp.then(function (r) { if (r && r.ok) logIt.send(oldP); }, function () {});
+      return wp;
     };
   })();})();
 
