@@ -30,15 +30,25 @@ export function addDays(key, n) {
   const d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + n));
   return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
 }
-/* 담당자 목록과 회원 목록에서 보낼 대상 [{name, dept, role, tokens[]}] 을 만든다 */
+/* 회원의 fcmTokens 에서 [{ key(토큰키), token, ua }] 를 만든다 */
+export function tokenItemsOf(u) {
+  return Object.entries((u && u.fcmTokens) || {})
+    .map(([key, t]) => ({ key, token: t && t.token ? String(t.token) : '', ua: t && t.ua ? String(t.ua) : '' }))
+    .filter((t) => t.token);
+}
+/* 담당자 목록과 회원 목록에서 보낼 대상 [{name, dept, role, tokens[], tokenItems[]}] 을 만든다.
+   같은 이름의 회원이 여러 명이면 모두 후보로 두고 부서 조건에 맞는 사람 전부에게 보낸다(덮어쓰기 방지). */
 export function pickTargets(users, weeks) {
   const byName = new Map();
   for (const [key, u] of Object.entries(users || {})) {
     if (!u || u.deletedAt || !u.name) continue;
     if (u.pushPrefs && u.pushPrefs.duty === false) continue;
-    const tokens = Object.values(u.fcmTokens || {}).map((t) => t && t.token).filter(Boolean);
-    if (!tokens.length) continue;
-    byName.set(norm(u.name), { key, name: u.name, dept: u.dept || '', tokens });
+    const tokenItems = tokenItemsOf(u);
+    if (!tokenItems.length) continue;
+    const nn = norm(u.name);
+    const arr = byName.get(nn) || [];
+    arr.push({ key, name: u.name, dept: u.dept || '', tokens: tokenItems.map((t) => t.token), tokenItems });
+    byName.set(nn, arr);
   }
   const out = [];
   const DIVS = { kinder: '유치부', elem: '초등부' };
@@ -46,10 +56,10 @@ export function pickTargets(users, weeks) {
     for (const s of Array.isArray(staff) ? staff : []) {
       if (!s || !s.role) continue;
       for (const name of staffNames(s.name)) {
-        const u = byName.get(name);
-        if (!u) continue;
-        if (u.dept && u.dept !== DIVS[div] && u.dept !== '유초등부') continue;
-        out.push({ name: u.name, dept: DIVS[div], div, role: s.role, tokens: u.tokens });
+        for (const u of byName.get(name) || []) {
+          if (u.dept && u.dept !== DIVS[div] && u.dept !== '유초등부') continue;
+          out.push({ key: u.key, userKey: u.key, name: u.name, dept: DIVS[div], div, role: s.role, tokens: u.tokens, tokenItems: u.tokenItems });
+        }
       }
     }
   }
@@ -67,8 +77,8 @@ export function pickNoticeTargetsDetailed(users, target) {
     if (u.deletedAt) { excluded.deleted++; continue; }
     if (u.pushPrefs && u.pushPrefs.notice === false) { excluded.off++; continue; }
     if (target && DIVS[target] && u.dept && u.dept !== DIVS[target] && u.dept !== '유초등부') { excluded.dept++; continue; }
-    const tokens = Object.values(u.fcmTokens || {}).map((t) => t && t.token).filter(Boolean);
-    if (tokens.length) out.push({ key, name: u.name, tokens });
+    const tokenItems = tokenItemsOf(u);
+    if (tokenItems.length) out.push({ key, name: u.name, tokens: tokenItems.map((t) => t.token), tokenItems });
     else excluded.noToken++;
   }
   return { targets: out, excluded };
@@ -147,13 +157,94 @@ export function pushLink(kind, div, date) {
   if (kind === 'duty') return './index.html?tab=weekly&div=' + (div === 'kinder' ? 'kinder' : 'elem') + (date ? '&date=' + date : '');
   return './index.html';
 }
+/* FCM v1 오류 응답을 해석한다: { status, statusName, errorCode, code, message, unregistered }.
+   만료/무효 토큰: errorCode UNREGISTERED 또는 HTTP 404 / status NOT_FOUND */
+export function isExpiredToken(status, errorCode, statusName) {
+  const ec = String(errorCode || '').toUpperCase();
+  const sn = String(statusName || '').toUpperCase();
+  return ec === 'UNREGISTERED' || ec === 'NOT_REGISTERED' || Number(status) === 404 || sn === 'NOT_FOUND';
+}
+export function parseFcmError(status, body) {
+  let j = null;
+  if (body && typeof body === 'object') j = body;
+  else if (typeof body === 'string' && body.trim()) {
+    try { j = JSON.parse(body); } catch (e) { j = null; }
+  }
+  const err = j && typeof j === 'object' && j.error && typeof j.error === 'object' ? j.error : {};
+  let errorCode = '';
+  for (const d of Array.isArray(err.details) ? err.details : []) {
+    if (d && d.errorCode) { errorCode = String(d.errorCode); break; }
+  }
+  const statusName = err.status ? String(err.status) : '';
+  let message = err.message ? String(err.message) : '';
+  if (!message && typeof body === 'string') message = body.trim().slice(0, 200);
+  const code = errorCode || statusName || '';
+  return {
+    status: Number(status) || 0,
+    statusName,
+    errorCode,
+    code,
+    message,
+    unregistered: isExpiredToken(status, errorCode, statusName),
+  };
+}
+/* 민감한 토큰 원문은 로그에 남기지 않는다 (메시지 안에 섞여 있을 때도 앞뒤만 남김) */
+export function maskToken(token) {
+  const t = String(token || '');
+  if (t.length <= 12) return t.slice(0, 2) + '…';
+  return t.slice(0, 6) + '…' + t.slice(-4);
+}
+/* 삭제할 토큰 경로: church_users/<userKey>/fcmTokens/<tokenKey> */
+export function tokenDeletePath(userKey, tokenKey) {
+  return 'church_users/' + encodeURIComponent(userKey) + '/fcmTokens/' + encodeURIComponent(tokenKey);
+}
 async function sendOne(tok, token, title, body, kind, div, date) {
-  const res = await fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message: { token, data: { title, body, kind: kind || '', url: pushLink(kind, div, date) }, webpush: { headers: { Urgency: 'high' } } } }),
-  });
-  return res.ok;
+  let res;
+  try {
+    res = await fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: { token, data: { title, body, kind: kind || '', url: pushLink(kind, div, date) }, webpush: { headers: { Urgency: 'high' } } } }),
+    });
+  } catch (e) {
+    return { ok: false, status: 0, code: 'NETWORK', message: (e && e.message) || String(e), unregistered: false };
+  }
+  if (res.ok) return { ok: true, status: res.status, code: '', message: '', unregistered: false };
+  let text = '';
+  try { text = await res.text(); } catch (e) {}
+  const p = parseFcmError(res.status, text);
+  return { ok: false, status: res.status, code: p.code, message: p.message, unregistered: p.unregistered };
+}
+
+function logFailure(kindLabel, userKey, item, r) {
+  const ua = String((item && item.ua) || '').slice(0, 120);
+  let message = String((r && r.message) || '').slice(0, 200);
+  if (item && item.token) message = message.split(item.token).join(maskToken(item.token));
+  console.log('  ✗ ' + kindLabel + ' 실패 — 회원', userKey || '?', '/ 토큰키', (item && item.key) || '?',
+    '| 상태', (r && r.status) || '-', (r && r.code ? '(' + r.code + ')' : ''),
+    '| 메시지:', message || '(없음)',
+    '| UA:', ua || '(없음)', /SamsungBrowser/i.test(ua) ? '[SamsungBrowser]' : '');
+}
+/* 만료/무효 토큰은 해당 회원의 fcmTokens 에서 지운다 */
+async function deleteToken(tok, userKey, tokenKey) {
+  if (!userKey || !tokenKey) return false;
+  try {
+    await dbReq(tokenDeletePath(userKey, tokenKey), tok, 'DELETE');
+    console.log('  ↳ 만료/무효 토큰 삭제 완료:', userKey + '/' + tokenKey);
+    return true;
+  } catch (e) {
+    console.log('  ↳ 만료/무효 토큰 삭제 실패:', userKey + '/' + tokenKey, e && e.message ? e.message : e);
+    return false;
+  }
+}
+async function sendAll(tok, userKey, item, title, body, kind, div, date) {
+  let r;
+  try { r = await sendOne(tok, item.token, title, body, kind, div, date); }
+  catch (e) { r = { ok: false, status: 0, code: 'ERROR', message: (e && e.message) || String(e), unregistered: false }; }
+  if (r.ok) return true;
+  logFailure(kind === 'notice' ? '공지 푸시' : '담당자 푸시', userKey, item, r);
+  if (r.unregistered) await deleteToken(tok, userKey, item.key);
+  return false;
 }
 
 async function sendQueue(tok) {
@@ -170,10 +261,9 @@ async function sendQueue(tok) {
     const { targets, excluded } = pickNoticeTargetsDetailed(users, q.target);
     let sent = 0, failed = 0;
     for (const t of targets) {
-      for (const token of t.tokens) {
-        try {
-          if (await sendOne(tok, token, '📢 ' + (q.title || '공지사항'), q.body || '', 'notice')) sent++; else failed++;
-        } catch (e) { failed++; }
+      for (const item of t.tokenItems || []) {
+        const ok = await sendAll(tok, t.key, item, '📢 ' + (q.title || '공지사항'), q.body || '', 'notice');
+        if (ok) sent++; else failed++;
       }
     }
     const exTotal = excluded.deleted + excluded.off + excluded.dept + excluded.noToken;
@@ -212,8 +302,9 @@ async function main() {
     const title = '🔔 이번 주일 담당자 알림';
     const p = sunday.split('-');
     const body = '이번 주일(' + (+p[1]) + '월 ' + (+p[2]) + '일) ' + t.dept + ' ' + t.role + ' 담당입니다. 확인 부탁드려요.';
-    for (const token of t.tokens) {
-      if (await sendOne(tok, token, title, body, 'duty', t.div, sunday)) sent++; else failed++;
+    for (const item of t.tokenItems || []) {
+      const ok = await sendAll(tok, t.userKey || t.key, item, title, body, 'duty', t.div, sunday);
+      if (ok) sent++; else failed++;
     }
   }
   console.log('발송 성공', sent, '실패', failed);
