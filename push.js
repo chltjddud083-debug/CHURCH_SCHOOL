@@ -9,8 +9,8 @@
   var CFG = {
     apiKey: 'AIzaSyDTjsV1y_fkb5Hisvv5wv1NqAWp5876uqI',
     projectId: 'churchschool-7aad6',
-    messagingSenderId: '',
-    appId: ''
+    messagingSenderId: '437775893145',
+    appId: '1:437775893145:web:83f42ad17d3295532f6e08'
   };
   var VAPID = 'BHfgPaOhLlQQkZx87_8TJ24wEXi3_hsK_fdNQj_VITno5nov_16bQVu7PkZV-jf9g-4kfZxtSzLMabcAQHQGV6Q';
   var SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
