@@ -259,6 +259,7 @@
     if (u && tab !== 'home' && tab !== 'members' && C.noticeCheck) C.noticeCheck(u);
     if (u && tab !== 'home' && tab !== 'members' && C.notifyCheck) C.notifyCheck(u);
     if (u && C.pushSync) C.pushSync(u);
+    if (u && C.pushIntro) setTimeout(function () { C.pushIntro(u); }, 600);
     if (isAdminUser) paintPendingBadge();
     /* 화면 전환·초기 진입 때마다 최신 권한을 조용히 확인한다 (바뀌었으면 위 화면을 다시 그림) */
     if (!soft) queueMeRefresh();

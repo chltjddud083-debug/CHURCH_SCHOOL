@@ -184,4 +184,88 @@
     };
     return wrap;
   };
+
+  /* 처음 로그인 안내 팝업: 기기·계정당 1회만. 이미 허용한 사람은 띄우지 않는다. */
+  function introKey(u) { return 'ch_push_intro_' + u.key; }
+  C.pushIntroShouldShow = function (seen, perm) { return !seen && perm !== 'granted'; };
+  var introDone = false;
+  C.pushIntro = function (u, tries) {
+    if (introDone || !u || !u.key || !configured()) return;
+    var seen = false;
+    try { seen = !!localStorage.getItem(introKey(u)); } catch (e) {}
+    var perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+    if (!C.pushIntroShouldShow(seen, perm)) { introDone = true; return; }
+    /* 공지·담당자 팝업과 겹치지 않게 잠시 뒤 다시 시도한다 */
+    if (document.getElementById('chNoticeOverlay') || document.getElementById('chNotifyOverlay')) {
+      if ((tries || 0) < 10) setTimeout(function () { C.pushIntro(u, (tries || 0) + 1); }, 1500);
+      return;
+    }
+    introDone = true;
+    function markSeen() { try { localStorage.setItem(introKey(u), String(Date.now())); } catch (e) {} }
+    var ov = el('div', '', undefined, 'ch-modal-ov');
+    ov.id = 'chPushIntroOverlay';
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-modal', 'true');
+    var card = el('div', '', undefined, 'ch-notice-card');
+    var hd = el('div', '', undefined, 'ch-notice-hd');
+    var tag = el('div', '', undefined, 'ch-notice-tag');
+    tag.appendChild(el('span', '', '🔔 폰 알림 안내'));
+    hd.appendChild(tag);
+    card.appendChild(hd);
+    var bw = el('div', '', undefined, 'ch-notice-bodywrap');
+    bw.appendChild(el('h2', '', '공지·담당자 알림을 폰으로 받으세요', 'ch-notice-title'));
+    var lines = [
+      '1. 크롬으로 이 사이트를 열어 주세요. (삼성 브라우저에서는 알림 허용 창이 안 뜰 수 있어요)',
+      '2. 크롬 ⋮ 메뉴 → 「홈 화면에 추가」 또는 「앱 설치」를 눌러 앱으로 추가해 주세요.',
+      '3. 홈 화면 아이콘으로 앱을 열고, 아래 「알림 켜기」를 눌러 허용해 주세요.',
+      '켜 두면 공지사항과 월·수 담당자 알림이 폰 상태창으로 와요. 내 정보에서 각각 켜고 끌 수 있어요.'
+    ];
+    lines.forEach(function (t) {
+      bw.appendChild(el('div', 'font-size:14px;line-height:1.55;color:#334155;margin-top:6px;', t));
+    });
+    var msg = el('div', 'font-size:13px;line-height:1.45;margin-top:10px;');
+    bw.appendChild(msg);
+    card.appendChild(bw);
+    var ft = el('div', '', undefined, 'ch-notice-foot');
+    var acts = el('div', 'display:flex;gap:6px;align-items:stretch;');
+    var ok = el('button', '', '🔔 알림 켜기', 'ch-notice-ok');
+    ok.type = 'button'; ok.style.flex = '1 1 auto';
+    var later = el('button', '', '나중에', 'ch-btn sm');
+    later.type = 'button'; later.style.flex = '0 0 auto';
+    function close() {
+      markSeen();
+      if (window.MH) window.MH.close(ov);
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+    }
+    later.onclick = close;
+    ok.onclick = function () {
+      if (!supported()) {
+        msg.style.color = '#b91c1c';
+        msg.textContent = '이 기기·브라우저에서는 폰 알림을 쓸 수 없어요. 크롬으로 열어 홈 화면에 앱을 추가한 뒤 다시 시도해 주세요. (아이폰은 홈 화면 추가가 필요해요)';
+        return;
+      }
+      ok.disabled = true; later.disabled = true;
+      msg.style.color = '#64748b';
+      msg.textContent = '알림 허용 창에서 「허용」을 눌러 주세요...';
+      register(u, function (s) {
+        msg.textContent = s === 'perm' ? '알림 허용 창에서 「허용」을 눌러 주세요...'
+          : s === 'sdk' ? '알림 기능을 준비하고 있어요...'
+          : s === 'token' ? '알림 토큰을 받고 있어요...' : '알림 정보를 저장하고 있어요...';
+      }).then(function () {
+        msg.style.color = '#15803d';
+        msg.textContent = '켜졌어요. 이제 공지·담당자 알림이 폰으로 와요.';
+        setTimeout(close, 900);
+      }).catch(function (e) {
+        ok.disabled = false; later.disabled = false;
+        msg.style.color = '#b91c1c';
+        msg.textContent = e && e.message ? e.message : '알림 등록에 실패했어요. 다시 시도해 주세요.';
+      });
+    };
+    acts.appendChild(ok); acts.appendChild(later);
+    ft.appendChild(acts);
+    card.appendChild(ft);
+    ov.appendChild(card);
+    document.body.appendChild(ov);
+    if (window.MH) window.MH.open(ov, markSeen);
+  };
 })();
