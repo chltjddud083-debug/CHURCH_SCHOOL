@@ -786,6 +786,10 @@
       return { cat: lab, div: div, target: seg.slice(1).join('/') };
     };
     var SENS = /salt|hash|pass|token|secret|credential/i;
+    /* 자동 기록되는 메타 항목은 이력에 남기지 않는다 */
+    var META = /^(updatedAt|updatedBy|createdAt|createdBy|lastSeenAt|sunday)$/;
+    var KLAB = { staff: '담당자', topic: '주제', verse: '말씀', verseText: '말씀 본문', hymn: '찬양', hymnUrl: '찬양 링크', song: '찬양곡', songUrl: '찬양곡 링크', teachUrl: '공과 링크', bandUrl: '밴드 링크', monthVerse: '이달의 말씀', name: '이름', role: '역할', title: '제목', text: '내용', memo: '메모', note: '비고', amount: '금액', date: '날짜', dept: '부서', classId: '반', phone: '전화번호', birth: '생일' };
+    function isMeta(k) { var last = String(k).split('/').pop(); return SENS.test(last) || META.test(last); }
     function fmtVal(v) {
       if (v === null || v === undefined) return '(없음)';
       if (typeof v === 'string') {
@@ -793,31 +797,64 @@
         return v.length > 30 ? v.slice(0, 30) + '…' : (v === '' ? '(빈 값)' : v);
       }
       if (typeof v === 'number' || typeof v === 'boolean') return String(v);
-      var j; try { j = JSON.stringify(v); } catch (e) { return '(값)'; }
-      if (!j) return '(없음)';
-      if (j.length > 400) return Array.isArray(v) ? '(' + v.length + '개 항목)' : '(' + Object.keys(v).length + '개 항목)';
-      return j.length > 40 ? j.slice(0, 40) + '…' : j;
+      if (Array.isArray(v)) {
+        if (!v.length) return '(없음)';
+        /* 담당자 목록 [{role,name}]은 "공과 졸, 찬율 입"으로 푼다 */
+        var parts = v.slice(0, 8).map(function (x) {
+          if (x && typeof x === 'object' && (x.role !== undefined || x.name !== undefined)) return ((x.role || '') + ' ' + (x.name || '')).trim();
+          return fmtVal(x);
+        });
+        return parts.join(', ') + (v.length > 8 ? ' 외 ' + (v.length - 8) + '개' : '');
+      }
+      var ks = Object.keys(v).filter(function (k) { return !isMeta(k); });
+      if (!ks.length) return '(없음)';
+      var ps = ks.slice(0, 6).map(function (k) { return (KLAB[k] || k) + ' ' + fmtVal(v[k]); });
+      return ps.join(', ') + (ks.length > 6 ? ' 외 ' + (ks.length - 6) + '개' : '');
     }
+    /* 담당자 배열은 역할별로 비교해 바뀐 역할만 한 줄씩 */
+    function staffLines(oldV, newV, prefix) {
+      var om = {}, nm = {}, roles = [];
+      (Array.isArray(oldV) ? oldV : []).forEach(function (x) { if (x && x.role) { om[x.role] = x.name || ''; if (roles.indexOf(x.role) < 0) roles.push(x.role); } });
+      (Array.isArray(newV) ? newV : []).forEach(function (x) { if (x && x.role) { nm[x.role] = x.name || ''; if (roles.indexOf(x.role) < 0) roles.push(x.role); } });
+      var lines = [];
+      roles.forEach(function (r) {
+        if ((om[r] || '') === (nm[r] || '')) return;
+        lines.push(prefix + ' ' + r + ': ' + (om[r] || '(없음)') + ' >>> ' + (nm[r] || '(없음)'));
+      });
+      return lines;
+    }
+    function isStaffArr(v) { return Array.isArray(v) && v.length && v.every(function (x) { return x && typeof x === 'object' && x.role !== undefined && x.name !== undefined; }); }
     function diffText(oldV, newV, isPatch) {
       var lines = [];
       if (newV !== null && typeof newV === 'object' && !Array.isArray(newV) &&
           (isPatch || (oldV !== null && typeof oldV === 'object' && !Array.isArray(oldV)))) {
-        var keys = Object.keys(newV);
-        for (var i = 0; i < keys.length && lines.length < 8; i++) {
-          var k = keys[i];
-          if (SENS.test(k) || k === 'lastSeenAt') continue;
-          var ov = oldV && typeof oldV === 'object' ? oldV[k] : undefined;
+        var keys = Object.keys(newV).filter(function (k) { return !isMeta(k); });
+        /* 여러 주를 한 번에 저장하면 날짜를 붙여 구분한다 */
+        var dates = {};
+        keys.forEach(function (k) { var d = k.split('/')[0]; if (/^\d{4}-\d{2}-\d{2}$/.test(d)) dates[d] = 1; });
+        var multiDate = Object.keys(dates).length > 1;
+        var changed = 0;
+        for (var i = 0; i < keys.length; i++) {
+          var k = keys[i], seg = k.split('/'), last = seg[seg.length - 1];
+          /* PATCH 키가 "2026-12-21/staff" 같은 경로면 이전 값도 그 경로로 찾는다 */
+          var ov = oldV;
+          for (var j = 0; j < seg.length && ov !== null && typeof ov === 'object'; j++) ov = ov[seg[j]];
           if (JSON.stringify(ov) === JSON.stringify(newV[k])) continue;
-          lines.push(k + ': ' + fmtVal(ov) + ' >>> ' + fmtVal(newV[k]));
+          changed++;
+          if (lines.length >= 8) continue;
+          var lab = (multiDate && /^\d{4}-\d{2}-\d{2}$/.test(seg[0]) ? seg[0].slice(5).replace('-', '/') + '주 ' : '') + (KLAB[last] || last);
+          if (last === 'staff' && (isStaffArr(ov) || isStaffArr(newV[k]))) lines = lines.concat(staffLines(ov, newV[k], lab));
+          else lines.push(lab + ': ' + fmtVal(ov) + ' >>> ' + fmtVal(newV[k]));
         }
-        var changed = keys.filter(function (k) { return !SENS.test(k) && k !== 'lastSeenAt' && JSON.stringify(oldV && typeof oldV === 'object' ? oldV[k] : undefined) !== JSON.stringify(newV[k]); }).length;
-        if (changed > lines.length) lines.push('…외 ' + (changed - lines.length) + '개 항목');
+        if (changed > 8) lines.push('…외 ' + (changed - 8) + '개 항목');
         if (!lines.length) return '';
         return lines.join('\n').slice(0, 700);
       }
       if (JSON.stringify(oldV) === JSON.stringify(newV)) return '';
+      if (isStaffArr(oldV) || isStaffArr(newV)) return staffLines(oldV, newV, '담당자').join('\n').slice(0, 700);
       return fmtVal(oldV) + ' >>> ' + fmtVal(newV);
     }
+    C._diffText = diffText;
     window.fetch = function (u, o) {
       var logIt = null;
       try {
@@ -844,7 +881,7 @@
               oldP.then(function (oldV) {
                 var chg = big ? '(큰 변경이라 상세 생략)' : diffText(oldV, m === 'DELETE' ? null : newV, m === 'PATCH');
                 if (!chg && m !== 'DELETE') return;
-                var logBody = JSON.stringify({ at: Date.now(), by: usr ? usr.name : '(비로그인)', m: m, cat: L.cat, div: L.div, target: L.target.slice(0, 80), sum: sum.slice(0, 80), chg: chg.slice(0, 700) });
+                var logBody = JSON.stringify({ at: Date.now(), by: usr ? usr.name : '(비로그인)', m: m, cat: L.cat, div: L.div, target: L.target.slice(0, 80), sum: (chg && !big ? '' : sum.slice(0, 80)), chg: chg.slice(0, 700) });
                 var postLog = function () { return _f(C.FB + '/church_log.json', { method: 'POST', body: logBody }).then(function (r) { if (!r.ok) throw new Error(r.status); }); };
                 postLog().catch(function () { setTimeout(function () { postLog().catch(function () {}); }, 1500); });
               }).catch(function () {});
