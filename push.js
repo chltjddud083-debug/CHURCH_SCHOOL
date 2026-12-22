@@ -48,15 +48,49 @@
     body[tokenKey(tok)] = { token: tok, at: Date.now(), ua: String(navigator.userAgent || '').slice(0, 120) };
     return C.api('/' + u.key + '/fcmTokens', 'PATCH', body);
   }
-  function register(u) {
-    return Notification.requestPermission().then(function (perm) {
-      if (perm !== 'granted') throw new Error('알림이 허용되지 않았어요. 폰 설정에서 이 사이트 알림을 허용해 주세요.');
-      return Promise.all([loadSdk(), navigator.serviceWorker.ready]);
+  var DENIED_MSG = '알림이 차단돼 있어요. 주소창 자물쇠(또는 ⋮ 메뉴) → 사이트 설정 → 알림을 「허용」으로 바꾸고 다시 눌러 주세요.';
+  function withTimeout(p, ms, msg) {
+    return new Promise(function (res, rej) {
+      var done = false;
+      var t = setTimeout(function () { if (!done) { done = true; rej(new Error(msg)); } }, ms);
+      Promise.resolve(p).then(function (v) { if (!done) { done = true; clearTimeout(t); res(v); } },
+        function (e) { if (!done) { done = true; clearTimeout(t); rej(e); } });
+    });
+  }
+  /* 삼성 인터넷 등 일부 브라우저는 콜백 방식이거나 응답이 없을 수 있어 양쪽 다 처리한다 */
+  function askPermission() {
+    if (Notification.permission === 'denied') return Promise.reject(new Error(DENIED_MSG));
+    if (Notification.permission === 'granted') return Promise.resolve('granted');
+    var p = new Promise(function (res, rej) {
+      var settled = false;
+      function done(v) { if (!settled) { settled = true; res(v || Notification.permission); } }
+      try {
+        var r = Notification.requestPermission(done);
+        if (r && typeof r.then === 'function') r.then(done, function (e) { if (!settled) { settled = true; rej(e); } });
+      } catch (e) { if (!settled) { settled = true; rej(e); } }
+    });
+    return withTimeout(p, 20000,
+      '알림 허용 창이 뜨지 않았어요. 주소창 자물쇠(또는 ⋮ 메뉴) → 사이트 설정 → 알림을 「허용」으로 바꾸고 다시 눌러 주세요. 크롬으로 열어도 돼요.');
+  }
+  function register(u, onStage) {
+    function stage(s) { if (onStage) onStage(s); }
+    stage('perm');
+    return askPermission().then(function (perm) {
+      if (perm === 'denied') throw new Error(DENIED_MSG);
+      if (perm !== 'granted') throw new Error('알림 허용이 취소됐어요. 다시 눌러 「허용」을 선택해 주세요.');
+      stage('sdk');
+      return Promise.all([
+        withTimeout(loadSdk(), 20000, '알림 기능 불러오기가 늦어지고 있어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'),
+        withTimeout(navigator.serviceWorker.ready, 20000, '앱 준비가 늦어지고 있어요. 새로고침 후 다시 눌러 주세요.')
+      ]);
     }).then(function (r) {
-      return r[0].getToken({ vapidKey: VAPID, serviceWorkerRegistration: r[1] });
+      stage('token');
+      return withTimeout(r[0].getToken({ vapidKey: VAPID, serviceWorkerRegistration: r[1] }), 20000,
+        '알림 토큰 발급이 늦어지고 있어요. 다시 눌러 주세요.');
     }).then(function (tok) {
       if (!tok) throw new Error('알림 토큰을 받지 못했어요. 다시 시도해 주세요.');
-      return saveToken(u, tok);
+      stage('save');
+      return withTimeout(saveToken(u, tok), 20000, '알림 정보 저장이 늦어지고 있어요. 다시 눌러 주세요.');
     });
   }
 
@@ -120,6 +154,10 @@
       return wrap;
     }
     if (Notification.permission === 'granted') btn.textContent = '🔔 폰 알림 켜짐 (다시 등록)';
+    if (Notification.permission === 'denied') {
+      hint.style.color = '#b91c1c';
+      hint.textContent = '알림이 차단돼 있어요. 주소창 자물쇠(또는 ⋮ 메뉴) → 사이트 설정 → 알림을 「허용」으로 바꾸고 다시 눌러 주세요.';
+    }
     btn.onclick = function () {
       if (!configured()) {
         hint.style.color = '#b91c1c';
@@ -129,7 +167,11 @@
       btn.disabled = true;
       hint.style.color = '#64748b';
       hint.textContent = '알림 허용 창에서 「허용」을 눌러 주세요...';
-      register(u).then(function () {
+      register(u, function (s) {
+        hint.textContent = s === 'perm' ? '알림 허용 창에서 「허용」을 눌러 주세요...'
+          : s === 'sdk' ? '알림 기능을 준비하고 있어요...'
+          : s === 'token' ? '알림 토큰을 받고 있어요...' : '알림 정보를 저장하고 있어요...';
+      }).then(function () {
         btn.disabled = false;
         btn.textContent = '🔔 폰 알림 켜짐 (다시 등록)';
         hint.style.color = '#15803d';
