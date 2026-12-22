@@ -790,13 +790,13 @@
       if (v === null || v === undefined) return '(없음)';
       if (typeof v === 'string') {
         if (/^data:|^https?:\/\/\S{120,}/.test(v) || v.length > 400) return '(긴 내용 ' + v.length + '자)';
-        return v.length > 60 ? v.slice(0, 60) + '…' : (v === '' ? '(빈 값)' : v);
+        return v.length > 30 ? v.slice(0, 30) + '…' : (v === '' ? '(빈 값)' : v);
       }
       if (typeof v === 'number' || typeof v === 'boolean') return String(v);
       var j; try { j = JSON.stringify(v); } catch (e) { return '(값)'; }
       if (!j) return '(없음)';
       if (j.length > 400) return Array.isArray(v) ? '(' + v.length + '개 항목)' : '(' + Object.keys(v).length + '개 항목)';
-      return j.length > 80 ? j.slice(0, 80) + '…' : j;
+      return j.length > 40 ? j.slice(0, 40) + '…' : j;
     }
     function diffText(oldV, newV, isPatch) {
       var lines = [];
@@ -805,18 +805,18 @@
         var keys = Object.keys(newV);
         for (var i = 0; i < keys.length && lines.length < 8; i++) {
           var k = keys[i];
-          if (SENS.test(k)) continue;
+          if (SENS.test(k) || k === 'lastSeenAt') continue;
           var ov = oldV && typeof oldV === 'object' ? oldV[k] : undefined;
           if (JSON.stringify(ov) === JSON.stringify(newV[k])) continue;
-          lines.push(k + ': ' + fmtVal(ov) + ' → ' + fmtVal(newV[k]));
+          lines.push(k + ': ' + fmtVal(ov) + ' >>> ' + fmtVal(newV[k]));
         }
-        var changed = keys.filter(function (k) { return !SENS.test(k) && JSON.stringify(oldV && typeof oldV === 'object' ? oldV[k] : undefined) !== JSON.stringify(newV[k]); }).length;
+        var changed = keys.filter(function (k) { return !SENS.test(k) && k !== 'lastSeenAt' && JSON.stringify(oldV && typeof oldV === 'object' ? oldV[k] : undefined) !== JSON.stringify(newV[k]); }).length;
         if (changed > lines.length) lines.push('…외 ' + (changed - lines.length) + '개 항목');
         if (!lines.length) return '';
         return lines.join('\n').slice(0, 700);
       }
       if (JSON.stringify(oldV) === JSON.stringify(newV)) return '';
-      return fmtVal(oldV) + ' → ' + fmtVal(newV);
+      return fmtVal(oldV) + ' >>> ' + fmtVal(newV);
     }
     window.fetch = function (u, o) {
       var logIt = null;
@@ -826,7 +826,7 @@
           var p = u.slice(C.FB.length + 1).split('.json')[0];
           cacheDropPath(p);
           /* 익명 건의(church_feedback)는 작성자를 남기지 않는다 — 변경 이력에도 이름을 기록하지 않음 */
-          if (!/^church_(log|backup|ok|pending|notice_read|feedback)/.test(p) && !/imageTable/.test(p)) {
+          if (!/^church_(log|backup|ok|pending|notice_read|feedback)/.test(p) && !/imageTable/.test(p) && !/\/lastSeenAt$/.test(p)) {
             var usr = C.getUser && C.getUser(), L = C.logLabel(p), b = o && o.body, sum = '', newV = null, big = false;
             if (typeof b === 'string' && b.length > 60000) big = true;
             if (m === 'PATCH' || m === 'PUT' || m === 'POST') {
@@ -843,6 +843,7 @@
               if (!ok) return;
               oldP.then(function (oldV) {
                 var chg = big ? '(큰 변경이라 상세 생략)' : diffText(oldV, m === 'DELETE' ? null : newV, m === 'PATCH');
+                if (!chg && m !== 'DELETE') return;
                 var logBody = JSON.stringify({ at: Date.now(), by: usr ? usr.name : '(비로그인)', m: m, cat: L.cat, div: L.div, target: L.target.slice(0, 80), sum: sum.slice(0, 80), chg: chg.slice(0, 700) });
                 var postLog = function () { return _f(C.FB + '/church_log.json', { method: 'POST', body: logBody }).then(function (r) { if (!r.ok) throw new Error(r.status); }); };
                 postLog().catch(function () { setTimeout(function () { postLog().catch(function () {}); }, 1500); });

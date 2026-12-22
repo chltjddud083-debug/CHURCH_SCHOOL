@@ -1106,7 +1106,7 @@
     fetch(FB + '/church_log.json?orderBy=%22%24key%22&limitToLast=1000&_=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error(r.status + ' ' + t.slice(0, 120)); }); return r.json(); })
       .then(function (m) {
-        var all = Object.keys(m || {}).map(function (k) { return m[k]; }).filter(Boolean).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+        var all = Object.keys(m || {}).map(function (k) { return m[k]; }).filter(function (r) { return r && !/\/lastSeenAt$/.test(r.target || ''); }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
         var ACT = { POST: '추가', PUT: '수정', PATCH: '수정', DELETE: '삭제' };
         var cats = ['전체']; all.forEach(function (r) { if (r.cat && cats.indexOf(r.cat) < 0) cats.push(r.cat); });
         var draw = function (cat) {
@@ -1125,7 +1125,7 @@
           var line = el('div', 'padding:6px 2px;border-bottom:1px solid #e2e8f0;font-size:13px;');
           line.appendChild(el('b', '', (r.by || '') + ' '));
           line.appendChild(document.createTextNode((ACT[r.m] || r.m || '') + ' · ' + (r.div ? r.div + ' ' : '') + (r.cat || '') + (r.target ? ' (' + r.target + ')' : '') + (r.sum ? ' — ' + r.sum : '')));
-          if (r.chg) line.appendChild(el('div', 'font-size:12px;color:#475569;white-space:pre-wrap;word-break:break-all;margin-top:2px;', r.chg));
+          if (r.chg) line.appendChild(el('div', 'font-size:12px;color:#475569;white-space:pre-wrap;word-break:break-all;margin-top:2px;', String(r.chg).replace(/ → /g, ' >>> ')));
           line.appendChild(el('div', 'font-size:11.5px;color:#94a3b8;', when));
             box.appendChild(line);
           });
