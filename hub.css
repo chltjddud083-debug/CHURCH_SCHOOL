@@ -993,8 +993,9 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 
 /* ===== PC·태블릿 대응 (390 모바일은 지금 크기 유지) ===== */
 @media (min-width: 768px) {
-  .ch-wrap { max-width: 960px; }
-  .ch-wrap.ch-members { max-width: 860px; }
+  /* 태블릿(768~1023px)은 폰처럼 화면 폭에 꽉 차게 — 본문·회원관리·상단바 폭 제한 해제 (1024px 이상 PC는 아래 규칙대로) */
+  .ch-wrap, .ch-wrap.ch-members, .ch-pbar { max-width: none; }
+  .ch-wrap.ch-portal > .ch-menu { max-height: none; }
   .ch-wrap .ch-btn { font-size: 14.5px; min-height: 34px; }
   .ch-wrap .ch-btn.sm { font-size: 13.5px; min-height: 32px; padding: 6px 12px; }
   .ch-h2 { font-size: 1.08em; }
@@ -1002,6 +1003,7 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 @media (min-width: 1024px) {
   .ch-wrap { max-width: 1180px; }
   .ch-wrap.ch-members { max-width: 1100px; }
+  .ch-wrap.ch-portal > .ch-menu { max-height: 600px; }
   body { font-size: 15.5px; }
   .ch-wrap .ch-btn { font-size: 15px; min-height: 34px; }
   .ch-wrap .ch-btn.sm { font-size: 14px; min-height: 30px; }
