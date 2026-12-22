@@ -70,6 +70,29 @@ export function pickNoticeTargets(users, target) {
   return out;
 }
 
+/* 시크릿에 붙여넣을 때 private_key 안 줄바꿈이 실제 줄바꿈(제어문자)으로
+   들어가 JSON 파싱이 깨질 수 있어, 문자열 안 제어문자를 이스케이프해 다시 파싱한다 */
+export function parseServiceAccount(raw) {
+  let sa;
+  try { sa = JSON.parse(raw); } catch (e) {
+    let out = '', inStr = false, esc = false;
+    for (const ch of String(raw)) {
+      if (inStr && !esc && ch < ' ') {
+        out += ch === '\n' ? '\\n' : ch === '\r' ? '\\r' : ch === '\t' ? '\\t'
+          : '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0');
+        continue;
+      }
+      out += ch;
+      if (esc) esc = false;
+      else if (ch === '\\' && inStr) esc = true;
+      else if (ch === '"') inStr = !inStr;
+    }
+    sa = JSON.parse(out);
+  }
+  if (sa && typeof sa.private_key === 'string') sa.private_key = sa.private_key.replace(/\\n/g, '\n');
+  return sa;
+}
+
 async function accessToken(sa) {
   const now = Math.floor(Date.now() / 1000);
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -128,7 +151,7 @@ async function sendQueue(tok) {
 async function main() {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
   if (!raw) { console.log('FIREBASE_SERVICE_ACCOUNT 시크릿이 없어 발송을 건너뜁니다.'); return; }
-  const sa = JSON.parse(raw);
+  const sa = parseServiceAccount(raw);
   const tok = await accessToken(sa);
   if (process.argv.includes('--queue')) { await sendQueue(tok); return; }
   const monday = mondayKeyKst();
