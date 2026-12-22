@@ -2118,7 +2118,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('담당자 자동완성(초등부): 초성 ㅇㅎㅇ → 초등부 교사 위하영만 나온다', !!acList() && acTexts().some((t) => t.indexOf('위하영') >= 0) && !acTexts().some((t) => t.indexOf('김로운') >= 0), acTexts());
     C.ac.close();
     nameInpE.value = 'ㄱㄹㅇ'; nameInpE.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(40);
-    ok('담당자 자동완성(초등부): 유치부 교사 김로운은 초등부 후보에 없다', !!acList() && !acTexts().some((t) => t.indexOf('김로운') >= 0), acTexts());
+    ok('담당자 자동완성(초등부): 유치부 교사 김로운은 초등부 후보에 없고 빈 목록은 숨긴다', !acList(), acList() && acTexts());
     C.ac.close();
     /* 공과표 담당 교사 열에도 연결 */
     const cur = bE.querySelector('.ch-curform');
@@ -2139,7 +2139,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('담당자 자동완성(유치부): 초성 ㄱㄹㅇ → 유치부 교사 김로운만 나온다', !!acList() && acTexts().some((t) => t.indexOf('김로운') >= 0) && !acTexts().some((t) => t.indexOf('위하영') >= 0), acTexts());
     C.ac.close();
     nameInpK.value = 'ㅈㅎㅇ'; nameInpK.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(40);
-    ok('담당자 자동완성(유치부): 초등부 교사 정행아는 유치부 후보에 없다', !!acList() && !acTexts().some((t) => t.indexOf('정행아') >= 0), acTexts());
+    ok('담당자 자동완성(유치부): 초등부 교사 정행아는 유치부 후보에 없고 빈 목록은 숨긴다', !acList(), acList() && acTexts());
     C.ac.close();
     const curK = bK.querySelector('.ch-curform');
     const trK = curK.querySelector('tbody tr');
