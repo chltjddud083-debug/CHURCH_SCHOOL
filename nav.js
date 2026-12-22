@@ -25,9 +25,17 @@
       + '<button type="button" data-exit-ok style="flex:1;padding:13px 0;border:0;border-radius:12px;background:#2563eb;color:#fff;font-size:16px;font-weight:700;cursor:pointer">확인</button>'
       + '</div></div>';
     function close() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); exitPopupEl = null; }
-    wrap.addEventListener('click', function (ev) { if (ev.target === wrap) close(); });
-    wrap.querySelector('[data-exit-cancel]').addEventListener('click', close);
-    wrap.querySelector('[data-exit-ok]').addEventListener('click', function () { close(); history.go(-2); });
+    function cancel() { close(); history.pushState({ ch: 1, tab: 'home' }, ''); }
+    wrap.addEventListener('click', function (ev) { if (ev.target === wrap) cancel(); });
+    wrap.querySelector('[data-exit-cancel]').addEventListener('click', cancel);
+    wrap.querySelector('[data-exit-ok]').addEventListener('click', function () {
+      close();
+      /* 팝업이 뜬 시점엔 이미 base 항목이라 한 번만 뒤로 가면 앱 밖으로 나간다.
+         (예전 go(-2)는 설치 앱처럼 이전 기록이 없으면 아무 일도 안 일어났다) */
+      history.back();
+      setTimeout(function () { try { window.close(); } catch (e) {} }, 350);
+      setTimeout(function () { if (!document.hidden) location.replace('about:blank'); }, 900);
+    });
     document.body.appendChild(wrap);
     exitPopupEl = wrap;
   }
@@ -45,7 +53,8 @@
       if (window.MH && window.MH.holding()) return; /* 팝업이 떠 있으면 뒤로가기는 팝업 닫기에 쓴다 */
       var s = e.state;
       if (s && s.ch === 'base') {
-        history.pushState({ ch: 1, tab: 'home' }, '');
+        /* 여기서 home을 다시 쌓으면 확인을 눌러도 나갈 기록이 없어진다.
+           취소할 때만 home을 다시 쌓는다(showExitPopup의 cancel). */
         sessionStorage.setItem(TAB_KEY, 'home');
         if (window.CH) window.CH.hubView();
         showExitPopup();
