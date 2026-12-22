@@ -863,7 +863,7 @@
           var p = u.slice(C.FB.length + 1).split('.json')[0];
           cacheDropPath(p);
           /* 익명 건의(church_feedback)는 작성자를 남기지 않는다 — 변경 이력에도 이름을 기록하지 않음 */
-          if (!/^church_(log|backup|ok|pending|notice_read|feedback)/.test(p) && !/imageTable/.test(p) && !/\/lastSeenAt$/.test(p)) {
+          if (!/^church_(log|backup|ok|pending|notice_read|feedback|push_queue)/.test(p) && !/imageTable/.test(p) && !/\/lastSeenAt$/.test(p)) {
             var usr = C.getUser && C.getUser(), L = C.logLabel(p), b = o && o.body, sum = '', newV = null, big = false;
             if (typeof b === 'string' && b.length > 60000) big = true;
             if (m === 'PATCH' || m === 'PUT' || m === 'POST') {

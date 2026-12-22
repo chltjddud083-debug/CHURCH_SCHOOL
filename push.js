@@ -75,9 +75,45 @@
     var btn = el('button', '', '🔔 폰 알림 받기', 'ch-btn sm');
     btn.type = 'button';
     var hint = el('div', 'font-size:11.5px;color:#64748b;margin-top:3px;line-height:1.4;',
-      '켜 두면 주일 담당자 알림이 월요일·수요일에 폰 상태창으로 와요.');
+      '켜 두면 공지사항과 주일 담당자 알림이 폰 상태창으로 와요. 아래에서 각각 켜고 끌 수 있어요.');
     wrap.appendChild(btn);
     wrap.appendChild(hint);
+    /* 개인 푸시 설정: 공지사항 / 담당자 각각 온·오프 (church_users/<key>/pushPrefs) */
+    var prefs = { notice: true, duty: true };
+    function prefRow(label, field) {
+      var row = el('label', 'display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#334155;cursor:pointer;margin-top:8px;');
+      var cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = true;
+      cb.style.cssText = 'width:18px;height:18px;margin:0;flex:none;';
+      row.appendChild(cb);
+      row.appendChild(el('span', 'flex:1;min-width:0;', label));
+      cb.onchange = function () {
+        var want = !!cb.checked;
+        cb.disabled = true;
+        var body = {}; body[field] = want;
+        C.api('/' + u.key + '/pushPrefs', 'PATCH', body).then(function () {
+          cb.disabled = false; prefs[field] = want;
+          hint.style.color = '#15803d';
+          hint.textContent = label + (want ? ' 켜졌어요.' : ' 꺼졌어요.');
+        }).catch(function (e) {
+          cb.disabled = false; cb.checked = !want;
+          hint.style.color = '#b91c1c';
+          hint.textContent = '저장 실패: ' + (e && e.message ? e.message : '다시 시도해 주세요.');
+        });
+      };
+      row._cb = cb; row._field = field;
+      return row;
+    }
+    var rowNotice = prefRow('📢 공지사항 알림', 'notice');
+    var rowDuty = prefRow('🔔 담당자 알림 (월·수)', 'duty');
+    wrap.appendChild(rowNotice);
+    wrap.appendChild(rowDuty);
+    C.api('/' + u.key + '/pushPrefs', 'GET').then(function (p) {
+      if (p) { prefs.notice = p.notice !== false; prefs.duty = p.duty !== false; }
+      rowNotice._cb.checked = prefs.notice;
+      rowDuty._cb.checked = prefs.duty;
+    }).catch(function () {});
+
     if (!supported()) {
       btn.disabled = true;
       hint.textContent = '이 기기·브라우저에서는 폰 알림을 쓸 수 없어요. 아이폰은 홈 화면에 앱을 추가한 뒤 열어 주세요.';

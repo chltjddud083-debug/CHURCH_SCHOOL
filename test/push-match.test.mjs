@@ -24,3 +24,18 @@ test('pickTargets: 토큰 있는 담당자만, 부서 일치', () => {
   assert.equal(out[0].tokens[0], 'TOK1');
   assert.equal(out[1].dept, '유치부');
 });
+
+import { pickNoticeTargets } from '../tools/send-push.mjs';
+test('pickTargets: 담당자 알림 끈 회원 제외', () => {
+  const users = { a: { name: '홍길동', dept: '초등부', pushPrefs: { duty: false }, fcmTokens: { t1: { token: 'TOK1' } } } };
+  assert.equal(pickTargets(users, { elem: [{ role: '공과', name: '홍길동' }] }).length, 0);
+});
+test('pickNoticeTargets: 공지 끈 회원·다른 부서 제외', () => {
+  const users = {
+    a: { name: '홍길동', dept: '초등부', fcmTokens: { t1: { token: 'TOK1' } } },
+    b: { name: '김철수', dept: '유치부', fcmTokens: { t2: { token: 'TOK2' } } },
+    c: { name: '이영희', dept: '초등부', pushPrefs: { notice: false }, fcmTokens: { t3: { token: 'TOK3' } } },
+  };
+  assert.deepEqual(pickNoticeTargets(users, 'elem').map((x) => x.name), ['홍길동']);
+  assert.equal(pickNoticeTargets(users, 'all').length, 2);
+});

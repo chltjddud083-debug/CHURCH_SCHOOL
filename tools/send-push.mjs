@@ -35,6 +35,7 @@ export function pickTargets(users, weeks) {
   const byName = new Map();
   for (const [key, u] of Object.entries(users || {})) {
     if (!u || u.deletedAt || !u.name) continue;
+    if (u.pushPrefs && u.pushPrefs.duty === false) continue;
     const tokens = Object.values(u.fcmTokens || {}).map((t) => t && t.token).filter(Boolean);
     if (!tokens.length) continue;
     byName.set(norm(u.name), { key, name: u.name, dept: u.dept || '', tokens });
@@ -55,6 +56,20 @@ export function pickTargets(users, weeks) {
   return out;
 }
 
+/* 공지 푸시 대상: 공지 알림 켠(기본 켜짐) 토큰 보유 회원. target이 kinder/elem이면 그 부서+유초등부만 */
+export function pickNoticeTargets(users, target) {
+  const DIVS = { kinder: '유치부', elem: '초등부' };
+  const out = [];
+  for (const [key, u] of Object.entries(users || {})) {
+    if (!u || u.deletedAt || !u.name) continue;
+    if (u.pushPrefs && u.pushPrefs.notice === false) continue;
+    if (target && DIVS[target] && u.dept && u.dept !== DIVS[target] && u.dept !== '유초등부') continue;
+    const tokens = Object.values(u.fcmTokens || {}).map((t) => t && t.token).filter(Boolean);
+    if (tokens.length) out.push({ key, name: u.name, tokens });
+  }
+  return out;
+}
+
 async function accessToken(sa) {
   const now = Math.floor(Date.now() / 1000);
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -71,6 +86,11 @@ async function accessToken(sa) {
   if (!res.ok) throw new Error('OAuth 실패 ' + res.status);
   return (await res.json()).access_token;
 }
+async function dbReq(path, tok, method) {
+  const res = await fetch(DB + '/' + path + '.json', { method, headers: { Authorization: 'Bearer ' + tok } });
+  if (!res.ok) throw new Error('DB ' + method + ' 실패 ' + path + ' ' + res.status);
+  return res.json();
+}
 async function dbGet(path, tok) {
   const res = await fetch(DB + '/' + path + '.json', { headers: { Authorization: 'Bearer ' + tok } });
   if (!res.ok) throw new Error('DB 읽기 실패 ' + path + ' ' + res.status);
@@ -85,11 +105,32 @@ async function sendOne(tok, token, title, body) {
   return res.ok;
 }
 
+async function sendQueue(tok) {
+  const queue = await dbGet('church_push_queue', tok);
+  const items = Object.entries(queue || {}).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
+  if (!items.length) { console.log('발송 대기 공지 없음'); return; }
+  const users = await dbGet('church_users', tok);
+  for (const [qid, q] of items) {
+    if (q && q.type === 'notice') {
+      const targets = pickNoticeTargets(users, q.target);
+      let sent = 0, failed = 0;
+      for (const t of targets) {
+        for (const token of t.tokens) {
+          if (await sendOne(tok, token, '📢 ' + (q.title || '공지사항'), q.body || '')) sent++; else failed++;
+        }
+      }
+      console.log('공지 푸시', q.title, '대상', targets.length, '성공', sent, '실패', failed);
+    }
+    await dbReq('church_push_queue/' + qid, tok, 'DELETE');
+  }
+}
+
 async function main() {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
   if (!raw) { console.log('FIREBASE_SERVICE_ACCOUNT 시크릿이 없어 발송을 건너뜁니다.'); return; }
   const sa = JSON.parse(raw);
   const tok = await accessToken(sa);
+  if (process.argv.includes('--queue')) { await sendQueue(tok); return; }
   const monday = mondayKeyKst();
   const sunday = addDays(monday, 6);
   const [users, kinder, elem] = await Promise.all([

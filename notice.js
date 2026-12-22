@@ -337,6 +337,15 @@
     function busy(on) {
       save.disabled = on; del.disabled = on; cancel.disabled = on;
     }
+
+    /* 공지 게시 시 푸시 발송 대기 기록을 남긴다. 실제 발송은 GitHub Actions가
+       church_push_queue를 주기적으로 확인해 공지 알림 켠 회원에게 보낸다. */
+    function queuePush(rec) {
+      return req('church_push_queue', 'POST', {
+        type: 'notice', title: rec.title, body: String(rec.body || '').slice(0, 120),
+        target: rec.target, at: Date.now(), by: rec.updatedBy || ''
+      }).catch(function () {});
+    }
     save.onclick = function () {
       var title = ti.value.trim(), body = bo.value.trim(), target = cur;
       if (!title) { msg.style.color = '#b91c1c'; msg.textContent = '제목을 입력하세요.'; ti.focus(); return; }
@@ -348,11 +357,13 @@
         title: title, body: body, target: target, updatedAt: Date.now(), updatedBy: u.name || ''
       };
       req(NOTICE + '/' + target, 'PUT', rec).then(function () {
+        queuePush(rec);
         closeOv();
         toast('📢 ' + TLABEL[target] + ' 공지가 게시되었습니다.');
       }).catch(function (e) {
         /* 예전 규칙·자료 구조만 허용되는 경우: 한 건짜리 공지로 저장한다 */
         return req(NOTICE, 'PUT', rec).then(function () {
+          queuePush(rec);
           closeOv();
           toast('📢 ' + TLABEL[target] + ' 공지가 게시되었습니다.');
         }).catch(function () {
