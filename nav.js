@@ -10,6 +10,28 @@
     replace: function (tab) { history.replaceState({ ch: 1, tab: tab }, ''); }
   };
 
+
+  var exitPopupEl = null;
+  function showExitPopup() {
+    if (exitPopupEl) return;
+    var wrap = document.createElement('div');
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box';
+    wrap.innerHTML = '<div style="background:#fff;border-radius:20px;padding:26px 22px 18px;max-width:340px;width:100%;box-sizing:border-box;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.25);font-family:inherit">'
+      + '<div style="font-size:18px;font-weight:700;color:#1e293b;margin-bottom:22px">앱을 종료하시겠습니까?</div>'
+      + '<div style="display:flex;gap:10px">'
+      + '<button type="button" data-exit-cancel style="flex:1;padding:13px 0;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#334155;font-size:16px;font-weight:600;cursor:pointer">취소</button>'
+      + '<button type="button" data-exit-ok style="flex:1;padding:13px 0;border:0;border-radius:12px;background:#2563eb;color:#fff;font-size:16px;font-weight:700;cursor:pointer">확인</button>'
+      + '</div></div>';
+    function close() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); exitPopupEl = null; }
+    wrap.addEventListener('click', function (ev) { if (ev.target === wrap) close(); });
+    wrap.querySelector('[data-exit-cancel]').addEventListener('click', close);
+    wrap.querySelector('[data-exit-ok]').addEventListener('click', function () { close(); history.go(-2); });
+    document.body.appendChild(wrap);
+    exitPopupEl = wrap;
+  }
+
   if (hubMode) {
     if (st && st.ch === 1) {
       history.replaceState({ ch: 1, tab: tabNow() }, '');
@@ -23,10 +45,10 @@
       if (window.MH && window.MH.holding()) return; /* 팝업이 떠 있으면 뒤로가기는 팝업 닫기에 쓴다 */
       var s = e.state;
       if (s && s.ch === 'base') {
-        if (confirm('앱을 종료하시겠습니까?')) { history.back(); return; }
         history.pushState({ ch: 1, tab: 'home' }, '');
         sessionStorage.setItem(TAB_KEY, 'home');
         if (window.CH) window.CH.hubView();
+        showExitPopup();
         return;
       }
       if (s && s.ch === 1) {
