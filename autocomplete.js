@@ -178,6 +178,7 @@
     if (!cfg) return;
     var listIn = typeof cfg.entries === 'function' ? cfg.entries(input.value) : cfg.entries;
     var items = rank(listIn || [], input.value, cfg.max || 12);
+    if (!items.length) { closeList(); return; }
     if (!cur || cur.input !== input) {
       closeList();
       var box = C.el('div', '', undefined, 'ch-ac-list');
@@ -196,19 +197,15 @@
     var list = cur.list;
     while (list.firstChild) list.removeChild(list.firstChild);
     cur.items = items; cur.active = 0;
-    if (!items.length) {
-      list.appendChild(C.el('div', '', '맞는 항목이 없습니다.', 'ch-ac-empty'));
-    } else {
-      items.forEach(function (e, i) {
-        var b = C.el('button', '', undefined, 'ch-ac-item' + (i === 0 ? ' on' : ''));
-        b.type = 'button'; b.setAttribute('role', 'option');
-        b.appendChild(C.el('span', '', String(e.label == null ? e.value : e.label), 'ch-ac-v'));
-        if (e.sub) b.appendChild(C.el('span', '', String(e.sub), 'ch-ac-s'));
-        b.onmousedown = function (ev) { ev.preventDefault(); };
-        b.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); pick(e); };
-        list.appendChild(b);
-      });
-    }
+    items.forEach(function (e, i) {
+      var b = C.el('button', '', undefined, 'ch-ac-item' + (i === 0 ? ' on' : ''));
+      b.type = 'button'; b.setAttribute('role', 'option');
+      b.appendChild(C.el('span', '', String(e.label == null ? e.value : e.label), 'ch-ac-v'));
+      if (e.sub) b.appendChild(C.el('span', '', String(e.sub), 'ch-ac-s'));
+      b.onmousedown = function (ev) { ev.preventDefault(); };
+      b.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); pick(e); };
+      list.appendChild(b);
+    });
     place();
   }
 
