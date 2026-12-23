@@ -192,7 +192,7 @@
   }
 
   /* ================= 관리자: 회원 · 권한 ================= */
-  var TABS = [['sunday', '주일'], ['event', '행사'], ['student', '학생'], ['teacher', '교사출석'], ['manual', '교사 매뉴얼'], ['elem', '회계(유초)'], ['mid', '회계(중고)']];
+  var TABS = [['sunday', '주일'], ['event', '행사'], ['student', '학생'], ['teacher', '교사모임'], ['manual', '교사 매뉴얼'], ['elem', '회계(유초)'], ['mid', '회계(중고)']];
   /* 탭마다 3단: 접근불가 · 보기 · 수정 (저장 값은 예전 그대로 — 회계는 none/view/edit, 나머지는 hide/view/edit) */
   var TAB_LEVELS = [['none', '접근불가'], ['view', '보기'], ['edit', '수정']];
   function isAcctTab(k) { return k === 'elem' || k === 'mid'; }

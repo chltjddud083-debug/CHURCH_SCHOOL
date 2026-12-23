@@ -327,8 +327,8 @@
 .ch-ev-range { font-size: 14px; font-weight: 700; color: #1d4ed8; margin: 0 0 6px; }
 
 /* ===== 교사 출석체크 ===== */
-.ch-wrap .ch-tchr-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; }
-.ch-wrap .ch-tchr-tabs .ch-btn { min-height: 36px; padding: 4px 0; font-size: 13.5px; line-height: 1.2; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 3px; overflow: hidden; }
+.ch-wrap .ch-tchr-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; }
+.ch-wrap .ch-tchr-tabs .ch-btn { min-height: 36px; padding: 4px 0; font-size: 13px; line-height: 1.2; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 3px; overflow: hidden; }
 .ch-wrap .ch-tchr-tabs .ch-btn .ic { font-size: 14px; line-height: 1; }
 .ch-tchr-day { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
 .ch-tchr-dept { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
@@ -397,6 +397,55 @@
 @media (max-width: 420px) {
   .ch-wrap .ch-tchr-tabs .ch-btn .ic { display: none; }
 }
+
+
+/* ===== 교사모임 · 교제록 (유치부/초등부) ===== */
+.ch-wrap .ch-tf-div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+.ch-wrap .ch-tf-div .ch-btn { min-height: 36px; padding: 4px 4px; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+.ch-tf-tools { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; min-width: 0; }
+.ch-tf-tools .ch-tf-search { flex: 1 1 auto; min-width: 0; height: 36px; min-height: 0; margin: 0; padding: 0 10px; font-size: 13.5px; box-sizing: border-box; }
+.ch-tf-tools .ch-tf-new { flex: 0 0 auto; min-height: 36px; padding: 4px 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.ch-tf-list { display: flex; flex-direction: column; gap: 7px; }
+.ch-tf-card { border: 1px solid #dbe7f5; border-radius: 10px; background: #fff; overflow: hidden; }
+.ch-tf-card.open { border-color: #93c5fd; box-shadow: 0 1px 4px rgba(37, 99, 235, .1); }
+.ch-tf-sum { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; background: #f8fbff; border: 0; padding: 8px 9px; cursor: pointer; font-family: inherit; box-sizing: border-box; }
+.ch-tf-card.open .ch-tf-sum { background: #eff6ff; }
+.ch-tf-sum-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; }
+.ch-tf-sum-top { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+.ch-tf-title { font-size: 14.5px; font-weight: 800; color: #1e293b; line-height: 1.3; overflow-wrap: anywhere; }
+.ch-tf-sumline { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12px; color: #64748b; line-height: 1.3; }
+.ch-tf-date { font-weight: 700; color: #1d4ed8; white-space: nowrap; }
+.ch-tf-cnt { font-weight: 600; color: #475569; white-space: nowrap; }
+.ch-tf-author { color: #64748b; overflow-wrap: anywhere; }
+.ch-tf-chev { flex: 0 0 auto; font-size: 14px; color: #64748b; width: 18px; text-align: center; }
+.ch-tf-detail { padding: 8px 9px 9px; border-top: 1px solid #e2e8f0; background: #fff; }
+.ch-tf-atts { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 6px; }
+.ch-tf-atchip { font-size: 12px; font-weight: 700; color: #1e40af; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+.ch-tf-body { font-size: 13.5px; color: #334155; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; word-break: keep-all; margin-bottom: 7px; }
+.ch-tf-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ch-tf-meta { flex: 1; min-width: 0; font-size: 11.5px; color: #94a3b8; }
+.ch-tf-acts { display: flex; gap: 4px; flex: 0 0 auto; margin-left: auto; }
+.ch-wrap .ch-tf-acts .ch-btn { min-height: 26px; padding: 2px 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+/* 추가/수정 모달 (window.MH 등록) */
+.ch-modal-ov.ch-tf-ov { padding: 10px; }
+.ch-tf-form { background: #fff; border-radius: 14px; width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; overflow-x: hidden; padding: 12px; box-sizing: border-box; }
+.ch-tf-form .ch-input { width: 100%; box-sizing: border-box; min-width: 0; }
+.ch-tf-form-hd { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.ch-tf-frow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-width: 0; }
+.ch-tf-fl { display: flex; flex-direction: column; min-width: 0; }
+.ch-tf-fl .ch-input { height: 36px; min-height: 0; margin: 0; padding: 0 8px; font-size: 13.5px; }
+.ch-tf-fl .ch-flabel { margin: 4px 0 3px; font-size: 12px; font-weight: 700; color: #475569; }
+.ch-tf-form > .ch-flabel { display: block; margin: 6px 0 3px; font-size: 12.5px; font-weight: 700; color: #475569; }
+.ch-tf-form > input.ch-input { height: 36px; min-height: 0; margin: 0; padding: 0 9px; font-size: 14px; }
+.ch-tf-atthead { display: flex; align-items: center; gap: 6px; margin: 7px 0 3px; }
+.ch-tf-attools { display: flex; gap: 5px; margin-bottom: 5px; }
+.ch-wrap .ch-tf-attools .ch-btn { min-height: 28px; padding: 2px 9px; font-size: 12px; font-weight: 700; }
+.ch-tf-chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; max-height: 150px; overflow-y: auto; }
+.ch-tf-chip { font-family: inherit; font-size: 12.5px; font-weight: 700; color: #334155; background: #fff; border: 1px solid #cbd5e1; border-radius: 999px; padding: 4px 9px; cursor: pointer; white-space: nowrap; }
+.ch-tf-chip.on { background: #2563eb; border-color: #1d4ed8; color: #fff; }
+.ch-tf-textarea { margin-top: 2px; padding: 7px 9px; font-size: 14px; line-height: 1.5; resize: vertical; font-family: inherit; }
+.ch-tf-acts2 { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
+.ch-wrap .ch-tf-acts2 .ch-btn { min-height: 36px; padding: 4px 14px; font-size: 13.5px; font-weight: 700; }
 
 /* 출석체크 상단 버튼 줄(전원 출석·초기화·제외일) 한 줄 유지 */
 .ch-att-acts { flex-wrap: wrap; }

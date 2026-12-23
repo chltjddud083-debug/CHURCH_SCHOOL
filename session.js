@@ -16,7 +16,7 @@ var CH_DL = (function () {
     if (v === 'weekly' || v === 'sunday' || v === '주일' || v === '주일교회학교') return 'sunday';
     if (v === 'events' || v === 'event' || v === '행사' || v === '행사관리') return 'event';
     if (v === 'students' || v === 'student' || v === '학생' || v === '학생관리') return 'student';
-    if (v === 'teachers' || v === 'teacher' || v === '교사' || v === '교사출석체크' || v === '교사출석') return 'teacher';
+    if (v === 'teachers' || v === 'teacher' || v === '교사' || v === '교사출석체크' || v === '교사출석' || v === '교사모임') return 'teacher';
     if (v === 'portal' || v === 'menu' || v === '메뉴' || v === '유초등부') return 'portal';
     if (v === 'acct' || v === 'accounting' || v === '회계' || v === '교회학교회계') return 'acct';
     if (v === 'home' || v === 'dept' || v === '부서' || v === '부서선택') return 'home';

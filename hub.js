@@ -1,8 +1,8 @@
-/* 첫 화면: 부서 선택 → 유초등부는 메뉴(주일 교회학교 / 행사관리 / 학생관리 / 교사 출석체크 / 교회학교 회계) */
+/* 첫 화면: 부서 선택 → 유초등부는 메뉴(주일 교회학교 / 행사관리 / 학생관리 / 교사모임 / 교회학교 회계) */
 (function () {
   if (!window.__gateMode) return;
   var C = window.CH, el = C.el, getUser = C.getUser;
-  var TABS = [['sunday', '⛪', '주일 교회학교'], ['event', '🎉', '행사관리'], ['student', '🧑‍🎓', '학생관리'], ['teacher', '👩‍🏫', '교사 출석체크'], ['manual', '📘', '교사 매뉴얼'], ['acct', '💰', '교회학교 회계']];
+  var TABS = [['sunday', '⛪', '주일 교회학교'], ['event', '🎉', '행사관리'], ['student', '🧑‍🎓', '학생관리'], ['teacher', '👩‍🏫', '교사모임'], ['manual', '📘', '교사 매뉴얼'], ['acct', '💰', '교회학교 회계']];
   var bootKey = (getUser() || {}).key || '';
   var softNext = false, meBusy = false, meRetry = null;
 
@@ -212,7 +212,7 @@
     if (tab === 'portal') {
       /* 5개 메뉴를 1열 세로(1×5)로 크게 나열 — 부서 선택 후 첫 화면 */
       wrap.className += ' ch-portal'; /* 화면 높이에 맞춰 메뉴가 남은 높이를 채우게(hub.css) */
-      var SUB = { sunday: '이번 주 공과 · 찬율 · 암송 · 담당자', event: '행사 일정 · 준비물 체크', student: '출석 · 달란트 · 생일 · 결석', teacher: '주일·수요 출석 · 교사 현황', manual: '운영 기준 · 교사 안내', acct: '지출 · 수입 · 영수증' };
+      var SUB = { sunday: '이번 주 공과 · 찬율 · 암송 · 담당자', event: '행사 일정 · 준비물 체크', student: '출석 · 달란트 · 생일 · 결석', teacher: '주일·수요 출석 · 교사 현황 · 교제록', manual: '운영 기준 · 교사 안내', acct: '지출 · 수입 · 영수증' };
       var bar = el('div', '', undefined, 'ch-menu');
       TABS.forEach(function (t) {
         /* 교사 매뉴얼도 탭별 권한(featView 'manual')을 따른다 — 권한을 따로 정하지 않은 회원은 열람 가능 */
@@ -277,7 +277,7 @@
     var tab = sessionStorage.getItem(C.HUB_TAB_KEY) || 'home';
     if (tab !== 'home' && tab !== 'portal') return;
     prefetched = true;
-    var paths = ['church_teachers', 'church_classes', 'church_curriculum', 'church_sharefmt', 'church_teacher_att', 'church_teacher_absn', 'church_teacher_off', 'church_events', 'church_evatt', 'church_manual', 'church_manual_cats'];
+    var paths = ['church_teachers', 'church_classes', 'church_curriculum', 'church_sharefmt', 'church_teacher_att', 'church_teacher_absn', 'church_teacher_off', 'church_teacher_fellowship', 'church_events', 'church_evatt', 'church_manual', 'church_manual_cats'];
     ['elem', 'kinder'].forEach(function (d) {
       paths.push('church_week_' + d, 'church_stu_' + d, 'church_att_' + d, 'church_tal_' + d, 'church_talset_' + d, 'church_absn_' + d, 'church_off_' + d, 'church_talper_' + d, 'church_taluse_' + d);
     });
