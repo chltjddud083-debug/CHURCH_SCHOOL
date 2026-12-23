@@ -20,6 +20,67 @@
   var DOW = ['일', '월', '화', '수', '목', '금', '토'];
   function nice(s) { var d = parse(s); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + DOW[d.getDay()] + ')'; }
   function endOf(e) { return e.end || e.start || ''; }
+
+  /* 대한민국 공휴일 · 대체공휴일 (2026~2027, 우주항공청 2026-06-29 월력요항 기준 — 노동절 5/1 · 제헌절 7/17 포함) */
+  var HOLIDAYS = {
+    '2026-01-01': '신정',
+    '2026-02-16': '설연휴', '2026-02-17': '설날', '2026-02-18': '설연휴',
+    '2026-03-01': '3·1절', '2026-03-02': '대체(3·1)',
+    '2026-05-01': '노동절', '2026-05-05': '어린이날',
+    '2026-05-24': '부처님오신날', '2026-05-25': '대체(부처님)',
+    '2026-06-06': '현충일', '2026-07-17': '제헌절',
+    '2026-08-15': '광복절', '2026-08-17': '대체(광복절)',
+    '2026-09-24': '추석연휴', '2026-09-25': '추석', '2026-09-26': '추석연휴',
+    '2026-10-03': '개천절', '2026-10-05': '대체(개천절)', '2026-10-09': '한글날', '2026-12-25': '성탄절',
+    '2027-01-01': '신정',
+    '2027-02-06': '설연휴', '2027-02-07': '설날', '2027-02-08': '설연휴', '2027-02-09': '대체(설)',
+    '2027-03-01': '3·1절',
+    '2027-05-01': '노동절', '2027-05-03': '대체(노동절)', '2027-05-05': '어린이날', '2027-05-13': '부처님오신날',
+    '2027-06-06': '현충일',
+    '2027-07-17': '제헌절', '2027-07-19': '대체(제헌절)',
+    '2027-08-15': '광복절', '2027-08-16': '대체(광복절)',
+    '2027-09-14': '추석연휴', '2027-09-15': '추석', '2027-09-16': '추석연휴',
+    '2027-10-03': '개천절', '2027-10-04': '대체(개천절)', '2027-10-09': '한글날', '2027-10-11': '대체(한글날)',
+    '2027-12-25': '성탄절', '2027-12-27': '대체(성탄절)'
+  };
+  function holidayOf(k) { return (k && HOLIDAYS[k]) ? HOLIDAYS[k] : ''; }
+  C.EV_HOLIDAYS = HOLIDAYS;
+  C.evHoliday = holidayOf;
+  /* 한 달 날짜 칸(앞뒤 빈칸 null 포함, 7일 단위로 딱 맞춤) */
+  function calDays(y, m) {
+    var firstDow = new Date(y, m - 1, 1).getDay(), lastDay = new Date(y, m, 0).getDate(), cells = [], d;
+    for (d = 0; d < firstDow; d++) cells.push(null);
+    for (d = 1; d <= lastDay; d++) cells.push(y + '-' + pad(m) + '-' + pad(d));
+    while (cells.length % 7) cells.push(null);
+    return cells;
+  }
+  /* 한 주(7칸)에 걸치는 일정을 가로 막대로: colStart(1~7)·colSpan·lane(겹침 회피)·좌우 이어짐(contL/contR) */
+  function calWeekBars(weekDays, ids, evData) {
+    var bars = [];
+    (ids || []).forEach(function (id, idx) {
+      var e = evData[id]; if (!e) return;
+      var st = e.start || '', en = endOf(e); if (!st) return;
+      var cols = [];
+      weekDays.forEach(function (k, i) { if (k && st <= k && k <= en) cols.push(i); });
+      if (!cols.length) return;
+      var c0 = cols[0], c1 = cols[cols.length - 1];
+      var segFirst = weekDays[c0], segLast = weekDays[c1];
+      bars.push({ id: id, ev: e, idx: idx, colStart: c0 + 1, colSpan: c1 - c0 + 1, startK: segFirst, endK: segLast, contL: st < segFirst, contR: en > segLast });
+    });
+    bars.sort(function (a, b) { return (a.colStart - b.colStart) || (b.colSpan - a.colSpan) || (a.idx - b.idx); });
+    var lanes = [];
+    bars.forEach(function (b) {
+      var lane = 0, c;
+      while (true) {
+        if (!lanes[lane]) lanes[lane] = [];
+        var occ = lanes[lane], clash = false;
+        for (c = b.colStart; c < b.colStart + b.colSpan; c++) if (occ[c]) clash = true;
+        if (!clash) { for (c = b.colStart; c < b.colStart + b.colSpan; c++) occ[c] = true; b.lane = lane; break; }
+        lane++;
+      }
+    });
+    return { bars: bars, laneCount: lanes.length };
+  }
   function req(path, method, body) {
     return fetch(C.FB + '/' + path + '.json' + (method === 'GET' ? '?_=' + Date.now() : ''), {
       method: method, cache: 'no-store',
@@ -69,6 +130,9 @@
     bar.appendChild(cb0);
     body.appendChild(formBox); body.appendChild(calBox); body.appendChild(list);
     var calIds = [];
+    /* 홈 '다가오는 일정'에서 항목을 눌러 들어온 경우: 그 행사 카드로 이동·강조 */
+    var pendingFocus = '';
+    try { pendingFocus = sessionStorage.getItem('church_ev_focus') || ''; } catch (e) {}
     /* 달력에서 날짜 칸·잘린 행사 칩을 누르면 그 날 행사 전체 내용을 팝업으로 보여 준다 (이동하기 → 아래 카드로 스크롤) */
     function openDay(k, focusId) {
       var dayIds = calIds.filter(function (id) {
@@ -85,8 +149,10 @@
       function closeDaySheet() { if (window.MH) window.MH.close(ov); if (ov.parentNode) ov.remove(); }
       ov.onclick = function (ev) { if (ev.target === ov) closeDaySheet(); };
       if (window.MH) window.MH.open(ov, closeDaySheet);
-      var hd = el('div', 'display:flex;align-items:center;gap:8px;margin-bottom:4px;');
-      hd.appendChild(el('b', 'flex:1;font-size:16px;', '📅 ' + nice(k) + ' 행사' + (dayIds.length > 1 ? ' ' + dayIds.length + '건' : '')));
+      var hd = el('div', 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;');
+      hd.appendChild(el('b', 'flex:1 1 auto;font-size:16px;', '📅 ' + nice(k) + ' 행사' + (dayIds.length > 1 ? ' ' + dayIds.length + '건' : '')));
+      var hol = holidayOf(k);
+      if (hol) hd.appendChild(el('span', '', hol, 'ch-ev-holi-badge'));
       var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { closeDaySheet(); };
       hd.appendChild(cl); bx.appendChild(hd);
       dayIds.forEach(function (id) {
@@ -110,6 +176,16 @@
         acts.appendChild(go); box.appendChild(acts);
         bx.appendChild(box);
       });
+      if (canEdit) {
+        var addDay = el('button', '', '＋ 이 날 행사 추가', 'ch-btn primary ch-ev-dayadd');
+        addDay.type = 'button'; addDay.id = 'chEvDayAdd';
+        addDay.onclick = function () {
+          closeDaySheet();
+          var dv = {}; dv[div] = 1;
+          form(null, { start: k, end: k, divs: dv, checklist: [] }, false);
+        };
+        bx.appendChild(addDay);
+      }
     }
     /* 아래 등록된 행사 카드로 부드럽게 이동 + 잠깐 강조. 검색어 때문에 안 보이면 검색을 풀어서 찾는다 */
     function goToCard(id) {
@@ -126,36 +202,68 @@
       calIds = ids || [];
       calBox.textContent = '';
       if (!showCal) return;
-      var box = el('div', 'background:var(--d-tint,#f8fbff);border:1px solid var(--d-edge,#bfdbfe);border-radius:12px;padding:10px;margin-bottom:12px;');
-      var hd = el('div', 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;');
+      var box = el('div', 'background:var(--d-tint,#f8fbff);border:1px solid var(--d-edge,#bfdbfe);border-radius:12px;padding:8px;margin-bottom:12px;', undefined, 'ch-ev-calwrap');
+      var hd = el('div', 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;');
       var pv = el('button', '', '◀', 'ch-btn sm'), nx = el('button', '', '▶', 'ch-btn sm'); pv.type = nx.type = 'button';
+      pv.setAttribute('aria-label', '이전 달'); nx.setAttribute('aria-label', '다음 달');
       pv.onclick = function () { cm.setMonth(cm.getMonth() - 1); render(); };
       nx.onclick = function () { cm.setMonth(cm.getMonth() + 1); render(); };
       hd.appendChild(pv); hd.appendChild(el('b', 'font-size:15px;', cm.getFullYear() + '년 ' + (cm.getMonth() + 1) + '월')); hd.appendChild(nx);
       box.appendChild(hd);
-      var g = el('div', 'display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;');
-      DOW.forEach(function (n, i) { g.appendChild(el('div', 'text-align:center;font-size:12px;font-weight:700;color:' + (i === 0 ? '#dc2626' : i === 6 ? '#2563eb' : '#475569') + ';', n)); });
-      var first = new Date(cm.getFullYear(), cm.getMonth(), 1), last = new Date(cm.getFullYear(), cm.getMonth() + 1, 0), today = fmt(new Date());
-      for (var i = 0; i < first.getDay(); i++) g.appendChild(el('div'));
-      for (var day = 1; day <= last.getDate(); day++) {
-        var k = fmt(new Date(cm.getFullYear(), cm.getMonth(), day));
-        var cell = el('div', 'min-height:62px;background:#fff;border:1px solid ' + (k === today ? '#2563eb' : '#e2e8f0') + ';border-radius:6px;padding:2px 3px;overflow:hidden;', undefined, 'ch-ev-cell');
-        var cellN = 0;
-        cell.appendChild(el('div', 'font-size:11px;color:#64748b;' + (k === today ? 'font-weight:800;color:#2563eb;' : ''), String(day)));
-        ids.forEach(function (id) {
-          var e = data[id], st = e.start || '', en = endOf(e);
-          if (st && st <= k && k <= en) {
-            var kd = evKind(e), kc = EVCLR[kd];
-            var ch = el('div', 'font-size:10px;line-height:1.3;margin-top:1px;padding:1px 4px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;border-left:3px solid ' + (en < today ? '#94a3b8' : kc.line) + ';background:' + (en < today ? '#e2e8f0;color:#475569' : kc.chip + ';color:' + kc.chipInk) + ';', e.title || '', 'ch-ev-chip ev-' + kd);
-            ch.title = (kc.label + ' · ' + (e.title || ''));
-            ch.onclick = (function (dayKey, eid) { return function (ev) { ev.stopPropagation(); openDay(dayKey, eid); }; })(k, id);
-            cell.appendChild(ch); cellN++;
-          }
+      var dows = el('div', '', undefined, 'ch-ev-dows');
+      DOW.forEach(function (n, i) { dows.appendChild(el('div', '', n, 'ch-ev-dow2' + (i === 0 ? ' sun' : i === 6 ? ' sat' : ''))); });
+      box.appendChild(dows);
+      var weeks = el('div', '', undefined, 'ch-ev-weeks');
+      var y = cm.getFullYear(), m = cm.getMonth() + 1, today = fmt(new Date());
+      var days = calDays(y, m);
+      for (var wi = 0; wi < days.length; wi += 7) {
+        var wk = days.slice(wi, wi + 7);
+        var weekEl = el('div', '', undefined, 'ch-ev-week');
+        var daysEl = el('div', '', undefined, 'ch-ev-days');
+        wk.forEach(function (k) {
+          if (!k) { daysEl.appendChild(el('div', '', undefined, 'ch-ev-cell ch-ev-cell-empty')); return; }
+          var dw = parse(k).getDay(), hol = holidayOf(k);
+          var has = ids.some(function (id) { var e = data[id]; if (!e) return false; var st = e.start || ''; return !!st && st <= k && k <= endOf(e); });
+          var cls = 'ch-ev-cell' + (k === today ? ' today' : '') + (dw === 0 ? ' sun' : dw === 6 ? ' sat' : '') + (hol ? ' holiday' : '') + (has ? ' has-ev' : '');
+          var cell = el('div', '', undefined, cls);
+          cell.dataset.date = k;
+          cell.appendChild(el('div', '', String(+k.slice(8, 10)), 'ch-ev-num'));
+          if (hol) { var h = el('div', '', hol, 'ch-ev-holi'); h.title = hol; cell.appendChild(h); }
+          cell.onclick = (function (dayKey, dayHas) {
+            return function () {
+              if (dayHas) { openDay(dayKey); return; }
+              /* 빈 칸: 수정 권한이 있으면 그 날짜가 채워진 행사 추가 폼을 바로 연다 */
+              if (canEdit) {
+                var dv = {}; dv[div] = 1;
+                form(null, { start: dayKey, end: dayKey, divs: dv, checklist: [] }, false);
+              } else {
+                alert(user ? '이 날에는 등록된 행사가 없습니다. 행사 추가는 수정 권한이 있는 교사만 할 수 있습니다.' : '이 날에는 등록된 행사가 없습니다. 행사를 추가하려면 로그인하세요.');
+              }
+            };
+          })(k, has);
+          daysEl.appendChild(cell);
         });
-        if (cellN) cell.onclick = (function (dayKey) { return function () { openDay(dayKey); }; })(k);
-        g.appendChild(cell);
+        weekEl.appendChild(daysEl);
+        var wb = calWeekBars(wk, ids, data);
+        if (wb.bars.length) {
+          var lanes = el('div', 'grid-template-rows:repeat(' + wb.laneCount + ',auto)', undefined, 'ch-ev-lanes');
+          wb.bars.forEach(function (b) {
+            var e = b.ev, kd = evKind(e), kc = EVCLR[kd], en = endOf(e), past = en < today;
+            var bcls = 'ch-ev-bar ev-' + kd + (b.contL ? ' cont-l' : '') + (b.contR ? ' cont-r' : '') + (past ? ' past' : '');
+            var css = 'grid-column:' + b.colStart + ' / span ' + b.colSpan + ';grid-row:' + (b.lane + 1) + ';background:' + (past ? '#e2e8f0' : kc.chip) + ';border-left-color:' + (past ? '#94a3b8' : kc.line) + ';color:' + (past ? '#475569' : kc.chipInk) + ';';
+            var bar = el('button', css, e.title || '(제목 없음)', bcls);
+            bar.type = 'button'; bar.dataset.date = b.startK; bar.dataset.eid = b.id;
+            bar.title = kc.label + ' · ' + (e.title || '') + ' · ' + b.startK + (en !== b.startK ? ' ~ ' + en : '');
+            bar.onclick = (function (dayKey, eid) { return function (ev) { ev.stopPropagation(); openDay(dayKey, eid); }; })(b.startK, b.id);
+            lanes.appendChild(bar);
+          });
+          weekEl.appendChild(lanes);
+        }
+        weeks.appendChild(weekEl);
       }
-      box.appendChild(g); calBox.appendChild(box);
+      box.appendChild(weeks);
+      box.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin-top:6px;', canEdit ? '날짜 칸을 누르면 그 날 행사 추가 · 일정 막대를 누르면 자세히' : '일정 막대를 누르면 그날 행사 자세히'));
+      calBox.appendChild(box);
     }
 
     function load() {
@@ -242,6 +350,12 @@
       if (past.length) {
         list.appendChild(el('div', 'grid-column:1/-1;margin:14px 0 4px;font-weight:700;color:#475569;border-top:3px dashed #94a3b8;padding-top:10px;', '🗂 지난 행사 (' + past.length + ')'));
         past.forEach(function (id) { list.appendChild(card(id, data[id], true)); });
+      }
+      /* 홈 '다가오는 일정'에서 넘어온 행사: 카드로 스크롤 + 잠깐 강조 */
+      if (pendingFocus && data[pendingFocus]) {
+        var pf = pendingFocus; pendingFocus = '';
+        try { sessionStorage.removeItem('church_ev_focus'); } catch (e) {}
+        setTimeout(function () { goToCard(pf); }, 80);
       }
     }
 
@@ -462,5 +576,126 @@
     search.oninput = render;
     load();
     C.watch(list, ['church_events', 'church_evatt'], load, function () { return !!formBox.firstChild; });
+  };
+
+  /* ---------- 홈(유초등부 메뉴) '📅 다가오는 일정 (2주)' 기본 접힘 카드 ---------- */
+  var upOpen = false;
+  function ymdAdd(k, n) { var d = parse(k); d.setDate(d.getDate() + n); return fmt(d); }
+  function shortDate(k) { var d = parse(k); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + DOW[d.getDay()] + ')'; }
+  function upBadge(e, today) {
+    var st = e.start || '', en = endOf(e);
+    if (!st) return { text: '', cls: '' };
+    if (st <= today && today <= en) return st === today ? { text: 'D-day', cls: 'today' } : { text: '진행 중', cls: 'ongoing' };
+    var dd = Math.round((parse(st) - parse(today)) / 86400000);
+    return { text: 'D-' + dd, cls: 'upcoming' };
+  }
+  C.EV_UPCOMING_DAYS = 14;
+  /* 오늘 ~ 오늘+14일과 겹치는 일정(종료일 >= 오늘, 시작일 <= 오늘+14).
+     부서가 정해진 회원(유치부/초등부)은 그 부서 + 공통만, 부서가 없는 관리자(유초등부)는 전체 부서. */
+  C.eventsUpcomingList = function (events, user, today) {
+    var t = today || fmt(new Date()), until = ymdAdd(t, C.EV_UPCOMING_DAYS);
+    var d = C.divOf ? C.divOf(user || {}) : '';
+    var ids = Object.keys(events || {}).filter(function (id) {
+      var e = events[id]; if (!e || !e.start) return false;
+      var en = endOf(e);
+      if (!(e.start <= until && en >= t)) return false;
+      if (d) return !!(e.divs && e.divs[d]);
+      return true;
+    });
+    ids.sort(function (a, b) {
+      var A = events[a], B = events[b];
+      var ao = (A.start < t && endOf(A) >= t) ? 0 : 1, bo = (B.start < t && endOf(B) >= t) ? 0 : 1;
+      if (ao !== bo) return ao - bo;
+      return String(A.start).localeCompare(String(B.start)) || String(A.title || '').localeCompare(String(B.title || ''), 'ko');
+    });
+    return ids;
+  };
+  /* 유초등부 메뉴(portal) 상단에 다가오는 일정 접힘 카드를 붙인다. go 는 hub.js 의 탭 이동 콜백 */
+  C.eventsUpcomingBar = function (wrap, user, go) {
+    if (!C.featView || !C.featView(user, 'event')) return;
+    var host = el('div');
+    wrap.appendChild(host);
+    var UP_MAX = 3, events = {};
+    function draw() {
+      if (!C.alive(host)) return;
+      host.textContent = '';
+      var today = fmt(new Date());
+      var ids = C.eventsUpcomingList(events, user, today);
+      var card = el('div', '', undefined, 'ch-upcard');
+      card.id = 'chUpcomingEvents';
+      card.setAttribute('data-open', upOpen ? '1' : '0');
+      if (!ids.length) {
+        var emptySum = el('div', '', undefined, 'ch-up-sum ch-up-static');
+        emptySum.appendChild(el('span', '', '📅 다가오는 일정 (2주) · 없음', 'ch-up-title'));
+        card.appendChild(emptySum);
+        host.appendChild(card);
+        return;
+      }
+      var near = events[ids[0]], nb = upBadge(near, today);
+      var sum = el('button', '', undefined, 'ch-up-sum');
+      sum.type = 'button'; sum.id = 'chUpSum';
+      sum.setAttribute('aria-expanded', upOpen ? 'true' : 'false');
+      sum.setAttribute('aria-controls', 'chUpBody');
+      var main = el('span', '', undefined, 'ch-up-main');
+      main.appendChild(el('span', '', '📅 다가오는 일정 (2주) · ' + ids.length + '건', 'ch-up-title'));
+      main.appendChild(el('span', '', '· ' + (near.title || '(제목 없음)') + ' ' + shortDate(near.start) + (nb.text ? ' ' + nb.text : ''), 'ch-up-preview'));
+      sum.appendChild(main);
+      sum.appendChild(el('span', '', upOpen ? '▴' : '▾', 'ch-up-chev'));
+      sum.onclick = function () {
+        upOpen = !upOpen;
+        card.setAttribute('data-open', upOpen ? '1' : '0');
+        var bodyEl = document.getElementById('chUpBody');
+        if (bodyEl) bodyEl.hidden = !upOpen;
+        sum.setAttribute('aria-expanded', upOpen ? 'true' : 'false');
+        var cv = sum.querySelector('.ch-up-chev'); if (cv) cv.textContent = upOpen ? '▴' : '▾';
+      };
+      card.appendChild(sum);
+      var body = el('div', '', undefined, 'ch-up-body');
+      body.id = 'chUpBody'; body.hidden = !upOpen;
+      var listEl = el('div', '', undefined, 'ch-up-list');
+      ids.slice(0, UP_MAX).forEach(function (id) {
+        var e = events[id], kd = evKind(e), kc = EVCLR[kd], en = endOf(e), sb = upBadge(e, today);
+        var row = el('button', '', undefined, 'ch-up-row');
+        row.type = 'button'; row.id = 'chUpEv_' + id; row.dataset.eid = id;
+        var dot = el('i', '', undefined, 'ch-up-dot'); dot.style.background = kc.line; dot.title = kc.label; row.appendChild(dot);
+        row.appendChild(el('span', '', shortDate(e.start) + (en && en !== e.start ? '~' + shortDate(en) : ''), 'ch-up-date'));
+        row.appendChild(el('span', '', e.title || '(제목 없음)', 'ch-up-name'));
+        if (sb.text) row.appendChild(el('span', '', sb.text, 'ch-up-dd ' + sb.cls));
+        row.onclick = function () {
+          try {
+            sessionStorage.setItem('church_ev_focus', id);
+            /* 한쪽 부서 일정이면 행사관리 탭이 그 부서로 열리게 맞춰 둔다 */
+            if (e.divs && e.divs.elem && !e.divs.kinder) sessionStorage.setItem('church_div', 'elem');
+            else if (e.divs && e.divs.kinder && !e.divs.elem) sessionStorage.setItem('church_div', 'kinder');
+          } catch (er) {}
+          if (go) go('event');
+        };
+        listEl.appendChild(row);
+      });
+      body.appendChild(listEl);
+      if (ids.length > UP_MAX) {
+        var more = el('button', '', '+' + (ids.length - UP_MAX) + '건 더 보기 →', 'ch-up-more');
+        more.type = 'button'; more.id = 'chUpMore';
+        more.onclick = function () { if (go) go('event'); };
+        body.appendChild(more);
+      }
+      card.appendChild(body);
+      host.appendChild(card);
+    }
+    var cached = C.cacheGet('church_events');
+    if (cached !== undefined) { events = cached || {}; draw(); }
+    C.loadPaths(['church_events'], function (vals) {
+      if (!C.alive(host)) return;
+      events = vals[0] || {}; draw();
+    }, function () {
+      if (C.cacheGet('church_events') !== undefined) return;
+      if (!C.alive(host)) return;
+      host.textContent = '';
+      var card = el('div', '', undefined, 'ch-upcard');
+      card.id = 'chUpcomingEvents';
+      var sum = el('div', '', undefined, 'ch-up-sum ch-up-static');
+      sum.appendChild(el('span', '', '📅 다가오는 일정 (2주) · 불러오지 못함', 'ch-up-title'));
+      card.appendChild(sum); host.appendChild(card);
+    }, ['church_events']);
   };
 })();
