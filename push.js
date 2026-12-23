@@ -185,8 +185,9 @@
     return wrap;
   };
 
-  /* 처음 로그인 안내 팝업: 기기·계정당 1회만. 이미 허용한 사람은 띄우지 않는다. */
-  function introKey(u) { return 'ch_push_intro_' + u.key; }
+  /* 알림 안내 팝업: 기기·계정당 1회만. 키 버전을 올려 기존 설치자에게도 한 번 더 띄운다.
+     이미 허용한 사람은 띄우지 않는다. */
+  function introKey(u) { return 'ch_push_intro_v2_' + u.key; }
   C.pushIntroShouldShow = function (seen, perm) { return !seen && perm !== 'granted'; };
   var introDone = false;
   C.pushIntro = function (u, tries) {
