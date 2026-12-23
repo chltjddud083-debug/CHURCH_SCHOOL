@@ -9,11 +9,19 @@ export const DB = 'https://churchschool-7aad6-default-rtdb.firebaseio.com';
 export const PROJECT = 'churchschool-7aad6';
 
 export function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, ''); }
-/* "홍길동 선생님", "홍길동·김철수" 같은 표기에서 이름만 뽑는다 */
+/* 이름 비교용: 공백·괄호 설명·선생님/교사 호칭·끝의 b/s 표시를 뗀다 */
+export function nameKey(raw) {
+  return norm(String(raw || '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/선생님|교사/g, '')
+    .replace(/[·.,]/g, ''))
+    .replace(/([가-힣])[bs]$/i, '$1');
+}
+/* "홍길동 선생님", "홍길동·김철수", "홍길동 김철수" 같은 표기에서 이름만 뽑는다 */
 export function staffNames(raw) {
   return String(raw || '')
-    .split(/[·,/&+]|\s+및\s+/)
-    .map((x) => norm(x.replace(/선생님/g, '')))
+    .split(/[·,/&+]|\s+및\s+|\s+/)
+    .map((x) => nameKey(x))
     .filter(Boolean);
 }
 export function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -30,40 +38,87 @@ export function addDays(key, n) {
   const d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + n));
   return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
 }
-/* 회원의 fcmTokens 에서 [{ key(토큰키), token, ua }] 를 만든다 */
+/* 회원의 fcmTokens 에서 [{ key(토큰키), token, ua }] 를 만든다.
+   옛 기록처럼 토큰이 문자열이거나 배열이어도 읽는다. */
 export function tokenItemsOf(u) {
-  return Object.entries((u && u.fcmTokens) || {})
-    .map(([key, t]) => ({ key, token: t && t.token ? String(t.token) : '', ua: t && t.ua ? String(t.ua) : '' }))
+  const raw = (u && u.fcmTokens) || {};
+  const entries = Array.isArray(raw) ? raw.map((t, i) => [String(i), t]) : Object.entries(raw);
+  return entries
+    .map(([key, t]) => ({
+      key,
+      token: typeof t === 'string' ? t : (t && t.token ? String(t.token) : ''),
+      ua: t && t.ua ? String(t.ua) : '',
+    }))
     .filter((t) => t.token);
 }
-/* 담당자 목록과 회원 목록에서 보낼 대상 [{name, dept, role, tokens[], tokenItems[]}] 을 만든다.
-   같은 이름의 회원이 여러 명이면 모두 후보로 두고 부서 조건에 맞는 사람 전부에게 보낸다(덮어쓰기 방지). */
-export function pickTargets(users, weeks) {
+/* Firebase는 배열을 숫자 키 객체로 돌려줄 수 있어 담당자 목록을 배열로 맞춘다 */
+export function staffList(raw) {
+  if (Array.isArray(raw)) return raw.filter(Boolean);
+  if (raw && typeof raw === 'object') {
+    if (raw.role || raw.name) return [raw];
+    return Object.entries(raw)
+      .sort((a, b) => (Number(a[0]) - Number(b[0])) || String(a[0]).localeCompare(String(b[0])))
+      .map(([, v]) => v)
+      .filter(Boolean);
+  }
+  return [];
+}
+/* 소속을 부서 코드로: 유치/초등이 분명할 때만 그 부서, 유초등·중고등·미지정·코드값은
+   앱 안 담당자 알림(notify.js)과 같이 양쪽 모두 본다. 코드값(elem/kinder)도 읽는다. */
+export function deptDiv(dept) {
+  const d = norm(dept).toLowerCase();
+  if (!d || d.includes('유초등') || d.includes('중고등')) return '';
+  if (d === 'kinder' || d.includes('유치')) return 'kinder';
+  if (d === 'elem' || d.includes('초등')) return 'elem';
+  return '';
+}
+function prefOff(v) { return v === false || v === 'false' || v === 0; }
+/* 담당자 목록과 회원 목록에서 보낼 대상을 만든다. 제외 사유도 함께 세어 로그에 남긴다.
+   같은 이름의 회원이 여러 명이면 부서가 분명히 반대인 사람만 빼고 모두에게 보낸다. */
+export function pickTargetsDetailed(users, weeks) {
   const byName = new Map();
   for (const [key, u] of Object.entries(users || {})) {
     if (!u || u.deletedAt || !u.name) continue;
-    if (u.pushPrefs && u.pushPrefs.duty === false) continue;
     const tokenItems = tokenItemsOf(u);
-    if (!tokenItems.length) continue;
-    const nn = norm(u.name);
+    const nn = nameKey(u.name);
     const arr = byName.get(nn) || [];
-    arr.push({ key, name: u.name, dept: u.dept || '', tokens: tokenItems.map((t) => t.token), tokenItems });
+    arr.push({
+      key, name: u.name, dept: u.dept || '', div: deptDiv(u.dept),
+      off: !!(u.pushPrefs && prefOff(u.pushPrefs.duty)),
+      tokens: tokenItems.map((t) => t.token), tokenItems,
+    });
     byName.set(nn, arr);
   }
   const out = [];
+  const seen = new Set();
+  const excluded = { noMatch: 0, off: 0, dept: 0, noToken: 0 };
+  const staffCounts = {};
   const DIVS = { kinder: '유치부', elem: '초등부' };
-  for (const [div, staff] of Object.entries(weeks || {})) {
-    for (const s of Array.isArray(staff) ? staff : []) {
-      if (!s || !s.role) continue;
+  for (const [div, rawStaff] of Object.entries(weeks || {})) {
+    const staff = staffList(rawStaff);
+    staffCounts[div] = staff.length;
+    for (const s of staff) {
+      if (!s || !s.name) continue;
+      const role = String(s.role || '담당').trim() || '담당';
       for (const name of staffNames(s.name)) {
-        for (const u of byName.get(name) || []) {
-          if (u.dept && u.dept !== DIVS[div] && u.dept !== '유초등부') continue;
-          out.push({ key: u.key, userKey: u.key, name: u.name, dept: DIVS[div], div, role: s.role, tokens: u.tokens, tokenItems: u.tokenItems });
+        const cands = byName.get(name) || [];
+        if (!cands.length) { excluded.noMatch++; continue; }
+        for (const u of cands) {
+          if (u.off) { excluded.off++; continue; }
+          if (u.div && u.div !== div) { excluded.dept++; continue; }
+          if (!u.tokenItems.length) { excluded.noToken++; continue; }
+          const id = u.key + '|' + div + '|' + role + '|' + name;
+          if (seen.has(id)) continue;
+          seen.add(id);
+          out.push({ key: u.key, userKey: u.key, name: u.name, dept: DIVS[div], div, role, tokens: u.tokens, tokenItems: u.tokenItems });
         }
       }
     }
   }
-  return out;
+  return { targets: out, excluded, staffCounts };
+}
+export function pickTargets(users, weeks) {
+  return pickTargetsDetailed(users, weeks).targets;
 }
 
 /* 공지 푸시 대상: 공지 알림 켠(기본 켜짐) 토큰 보유 회원. target이 kinder/elem이면 그 부서+유초등부만.
@@ -75,8 +130,8 @@ export function pickNoticeTargetsDetailed(users, target) {
   for (const [key, u] of Object.entries(users || {})) {
     if (!u || !u.name) continue;
     if (u.deletedAt) { excluded.deleted++; continue; }
-    if (u.pushPrefs && u.pushPrefs.notice === false) { excluded.off++; continue; }
-    if (target && DIVS[target] && u.dept && u.dept !== DIVS[target] && u.dept !== '유초등부') { excluded.dept++; continue; }
+    if (u.pushPrefs && prefOff(u.pushPrefs.notice)) { excluded.off++; continue; }
+    const ud = deptDiv(u.dept); if (target && DIVS[target] && ud && ud !== target) { excluded.dept++; continue; }
     const tokenItems = tokenItemsOf(u);
     if (tokenItems.length) out.push({ key, name: u.name, tokens: tokenItems.map((t) => t.token), tokenItems });
     else excluded.noToken++;
@@ -334,8 +389,11 @@ async function sendDuty(tok, force) {
     dbGet('church_week_kinder/' + monday + '/staff', tok),
     dbGet('church_week_elem/' + monday + '/staff', tok),
   ]);
-  const targets = pickTargets(users, { kinder, elem });
-  console.log('월요일', monday, '주일', sunday, '대상', targets.length, '건');
+  const { targets, excluded, staffCounts } = pickTargetsDetailed(users, { kinder, elem });
+  console.log('월요일', monday, '주일', sunday, '대상', targets.length, '건',
+    '| 담당자 유치부', staffCounts.kinder || 0, '초등부', staffCounts.elem || 0,
+    '| 제외 이름일치회원없음', excluded.noMatch, '/ 알림끔', excluded.off,
+    '/ 다른부서', excluded.dept, '/ 토큰없음', excluded.noToken);
   const jobs = [];
   for (const t of targets) {
     const title = '🔔 이번 주일 담당자 알림';

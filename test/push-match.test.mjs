@@ -136,3 +136,26 @@ test('dutyDecision: 성공하면 완료, 0명이면 재시도 후 포기', () =>
   assert.equal(dutyDecision({ record: null, targetCount: 0, sent: 0, failed: 0 }).done, false);
   assert.equal(dutyDecision({ record: { tries: 11 }, targetCount: 0, sent: 0, failed: 0 }).done, true);
 });
+
+import { pickTargetsDetailed, staffList, deptDiv } from '../tools/send-push.mjs';
+test('pickTargets: 중고등부·유초등부·코드 부서도 담당이면 대상', () => {
+  for (const dept of ['중고등부', '유초등부', 'elem', '초등부', '']) {
+    const users = { a: { name: '홍길동', dept, fcmTokens: { t1: { token: 'TOK1' } } } };
+    assert.equal(pickTargets(users, { elem: [{ role: '공과', name: '홍길동' }] }).length, 1, dept);
+  }
+  assert.equal(deptDiv('kinder'), 'kinder');
+  assert.equal(deptDiv('유치부'), 'kinder');
+  assert.equal(deptDiv('중고등부'), '');
+});
+test('pickTargets: 담당자가 숫자 키 객체여도 읽는다', () => {
+  const users = { a: { name: '홍길동', dept: '초등부', fcmTokens: { t1: 'TOK1' } } };
+  const staff = { 1: { role: '찬양', name: '김철수' }, 0: { role: '공과', name: '홍길동 선생님' } };
+  assert.equal(staffList(staff).length, 2);
+  const r = pickTargetsDetailed(users, { elem: staff });
+  assert.equal(r.targets.length, 1);
+  assert.equal(r.staffCounts.elem, 2);
+  assert.equal(r.excluded.noMatch, 1);
+});
+test('staffNames: 공백으로 쓴 두 명', () => {
+  assert.deepEqual(staffNames('홍길동 김철수'), ['홍길동', '김철수']);
+});
