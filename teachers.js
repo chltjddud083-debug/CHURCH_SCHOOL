@@ -292,7 +292,7 @@
         }));
         var trow = el('div', '', undefined, 'ch-tf-tools');
         var si = el('input', '', undefined, 'ch-input ch-tf-search'); si.type = 'search';
-        si.placeholder = '🔍 제목·내용·참석자 검색'; si.value = fq[fDiv] || ''; si.setAttribute('aria-label', '교제록 검색');
+        si.placeholder = '🔍 모임명·내용·참석자 검색'; si.value = fq[fDiv] || ''; si.setAttribute('aria-label', '교제록 검색');
         var applyQ = function () { fq[fDiv] = si.value; if (renderFellowList) renderFellowList(); };
         si.oninput = applyQ; si.onchange = applyQ;
         trow.appendChild(si);
@@ -986,6 +986,20 @@
       var d = new Date(ms); if (isNaN(d.getTime())) return '';
       return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
     }
+    /* 교제록 모임 종류: 'wed' 수요 교사모임 · 'sun' 주일 교사모임.
+       날짜가 수요일이면 wed, 일요일이면 sun — 그 밖의 날은 '' (직전 선택을 그대로 둔다) */
+    var FELL_TYPE_NAME = { wed: '수요 교사모임', sun: '주일 교사모임' };
+    function fellowTypeOfDate(s) {
+      var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return '';
+      var w = new Date(+m[1], +m[2] - 1, +m[3]).getDay();
+      return w === 3 ? 'wed' : w === 0 ? 'sun' : '';
+    }
+    /* 카드 제목: meetingType 이 있는 기록은 모임명, 예전 기록(meetingType 없음)은 저장된 title 그대로 */
+    function fellowTitleOf(e) {
+      if (e && (e.meetingType === 'wed' || e.meetingType === 'sun')) return FELL_TYPE_NAME[e.meetingType];
+      return (e && e.title) || '(제목 없음)';
+    }
     function fellowPool(dept) {
       return Object.keys(teachers).filter(function (id) {
         var t = teachers[id]; return t && t.name && t.dept === dept && !C.deletedOn(t, fmt(new Date()));
@@ -1001,7 +1015,7 @@
         .filter(function (e) {
           if (!q) return true;
           var names = (Array.isArray(e.attendees) ? e.attendees : []).map(function (tid) { return teachers[tid] && teachers[tid].name ? teachers[tid].name : ''; });
-          var hay = [e.title, e.content, names.join(' '), e.author].join(' ').toLowerCase();
+          var hay = [e.title, e.meetingType ? FELL_TYPE_NAME[e.meetingType] : '', e.content, names.join(' '), e.author].join(' ').toLowerCase();
           return hay.indexOf(q) >= 0;
         })
         .sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')) || ((b.createdAt || 0) - (a.createdAt || 0)); });
@@ -1025,7 +1039,7 @@
       sum.setAttribute('aria-expanded', open ? 'true' : 'false');
       var sm = el('span', '', undefined, 'ch-tf-sum-main');
       var top = el('span', '', undefined, 'ch-tf-sum-top');
-      top.appendChild(el('span', '', e.title || '(제목 없음)', 'ch-tf-title'));
+      top.appendChild(el('span', '', fellowTitleOf(e), 'ch-tf-title'));
       var dk = e.dept === 'elem' ? 'elem' : 'kinder';
       top.appendChild(el('span', '', NAMES[dk], 'ch-dep-badge ' + dk));
       sm.appendChild(top);
@@ -1087,7 +1101,7 @@
     function deleteFellow(id) {
       var e = fellow[id];
       if (!fellowCanEditEntry(e)) { alert('본인이 작성한 교제록만 삭제할 수 있습니다.'); return; }
-      if (!confirm('교제록 「' + ((e && e.title) || '') + '」을(를) 삭제할까요?\n삭제하면 되돌릴 수 없습니다.')) return;
+      if (!confirm('교제록 「' + (e ? fellowTitleOf(e) : '') + '」을(를) 삭제할까요?\n삭제하면 되돌릴 수 없습니다.')) return;
       req(FP + '/' + id, 'DELETE').then(function () {
         delete fellow[id]; delete fellowOpen[id];
         C.cacheSet(FP, fellow);
@@ -1120,6 +1134,11 @@
       var dateInp = el('input', '', undefined, 'ch-input'); dateInp.type = 'date'; dateInp.id = 'chTfDate';
       dateInp.value = (orig && /^\d{4}-\d{2}-\d{2}$/.test(orig.date || '')) ? orig.date : fmt(new Date());
       c1.appendChild(dateInp);
+      /* 모임 종류: 새 기록은 오늘(기본 날짜) 요일 기준 — 수요일 wed · 일요일 sun · 그 밖은 sun 기본.
+         수정은 저장된 meetingType, 없으면 기록 날짜 요일 기준 */
+      var mt = orig
+        ? ((orig.meetingType === 'wed' || orig.meetingType === 'sun') ? orig.meetingType : (fellowTypeOfDate(orig.date) || 'sun'))
+        : (fellowTypeOfDate(dateInp.value) || 'sun');
       var c2 = el('label', '', undefined, 'ch-tf-fl');
       c2.appendChild(el('span', '', '부서', 'ch-flabel'));
       var deptSel = el('select', '', undefined, 'ch-input'); deptSel.id = 'chTfDept';
@@ -1128,10 +1147,24 @@
       c2.appendChild(deptSel);
       row1.appendChild(c1); row1.appendChild(c2); bx.appendChild(row1);
 
-      bx.appendChild(el('label', '', '제목', 'ch-flabel'));
-      var titleInp = el('input', '', undefined, 'ch-input'); titleInp.type = 'text'; titleInp.id = 'chTfTitle';
-      titleInp.placeholder = '예: 12월 유치부 교사 교제의 밤'; titleInp.value = orig ? (orig.title || '') : '';
-      bx.appendChild(titleInp);
+      bx.appendChild(el('div', '', '모임', 'ch-flabel'));
+      var mtBox = el('div', '', undefined, 'ch-tf-mtype'); mtBox.id = 'chTfType';
+      mtBox.setAttribute('role', 'group'); mtBox.setAttribute('aria-label', '교사모임 종류 선택');
+      function renderMt() {
+        mtBox.textContent = '';
+        [['wed', '수요 교사모임'], ['sun', '주일 교사모임']].forEach(function (o) {
+          var on = mt === o[0];
+          var b = el('button', '', o[1], 'ch-btn ch-tf-mt-btn' + (on ? ' primary' : '')); b.type = 'button';
+          b.setAttribute('data-mtype', o[0]); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          b.onclick = function () { mt = o[0]; renderMt(); };
+          mtBox.appendChild(b);
+        });
+      }
+      renderMt();
+      bx.appendChild(mtBox);
+      /* 날짜를 바꾸면 그 날짜 요일을 따른다 — 수요일이면 수요 교사모임, 일요일이면 주일 교사모임 (다른 날은 유지) */
+      var syncMtFromDate = function () { var t = fellowTypeOfDate(dateInp.value); if (t && t !== mt) { mt = t; renderMt(); } };
+      dateInp.onchange = syncMtFromDate; dateInp.oninput = syncMtFromDate;
 
       var attHead = el('div', '', undefined, 'ch-tf-atthead');
       attHead.appendChild(el('span', 'font-size:12.5px;font-weight:700;color:#475569;flex:1;min-width:0;', '참석 교사'));
@@ -1182,13 +1215,14 @@
       act.appendChild(cancelB); act.appendChild(saveB); bx.appendChild(act);
 
       saveB.onclick = function () {
-        var dv = String(dateInp.value || '').trim(), tv = String(titleInp.value || '').trim(), cv = String(bodyInp.value || '').trim();
+        var dv = String(dateInp.value || '').trim(), cv = String(bodyInp.value || '').trim();
         var dm = dv.match(/^(\d{4})-(\d{2})-(\d{2})$/);
         if (!dm || fmt(new Date(+dm[1], +dm[2] - 1, +dm[3])) !== dv) { alert('날짜를 선택하세요.'); return; }
-        if (!tv) { alert('제목을 입력하세요.'); return; }
+        var mtV = (mt === 'wed' || mt === 'sun') ? mt : 'sun';
+        var tv = FELL_TYPE_NAME[mtV];   /* title 은 모임명으로 자동 생성 (기존 데이터 구조 호환) */
         var rid = orig ? id : ('tf' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
         var rec = {
-          dept: fd, date: dv, title: tv, attendees: sel.slice(), content: cv,
+          dept: fd, date: dv, meetingType: mtV, title: tv, attendees: sel.slice(), content: cv,
           author: orig ? (orig.author || '') : ((user && user.name) || ''),
           authorKey: orig ? (orig.authorKey || '') : ((user && user.key) || ''),
           createdAt: orig ? (orig.createdAt || Date.now()) : Date.now()
