@@ -3,6 +3,21 @@
   if (!window.__gateMode) return;
   var C = window.CH, el = C.el, getUser = C.getUser;
   var TABS = [['sunday', '⛪', '주일 교회학교'], ['event', '🎉', '행사관리'], ['student', '🧑‍🎓', '학생관리'], ['teacher', '👩‍🏫', '교사모임'], ['manual', '📘', '교사 매뉴얼'], ['acct', '💰', '교회학교 회계']];
+  /* 하단 고정 6탭 바 — 유초등부 진입 뒤 어느 화면에서도 같은 자리에 보인다 (TOGETHER .bnav 와 같은 모양) */
+  var BTMS = [['sunday', '⛪', '주일'], ['event', '🎉', '행사'], ['student', '🧑‍🎓', '학생'], ['teacher', '👩‍🏫', '교사'], ['manual', '📘', '매뉴얼'], ['acct', '💰', '회계']];
+  var btmToastTimer = null;
+  function btmToast(msg) {
+    var t = document.getElementById('chBtmToast');
+    if (!t) {
+      t = document.createElement('div'); t.id = 'chBtmToast'; t.className = 'ch-btm-toast';
+      t.setAttribute('role', 'status');
+      var host = document.getElementById('deptLauncher') || document.body;
+      host.appendChild(t);
+    }
+    t.textContent = msg; t.classList.remove('hide');
+    clearTimeout(btmToastTimer);
+    btmToastTimer = setTimeout(function () { t.classList.add('hide'); }, 1600);
+  }
   var bootKey = (getUser() || {}).key || '';
   var softNext = false, meBusy = false, meRetry = null;
 
@@ -61,6 +76,7 @@
     var u = getUser();
     if (!u) { /* 비로그인은 아무것도 못 본다 — 로그인 화면만 표시 */
       root.innerHTML = ''; root.style.display = 'none';
+      try { document.body.classList.remove('ch-has-btmbar'); } catch (e) {}
       if (C.authView) C.authView('login');
       return;
     }
@@ -255,6 +271,36 @@
       } else {
         C.moduleView(body, tab, u);
       }
+    }
+    /* ---- 하단 고정 6탭 바 (TOGETHER .bnav 스타일) ----------------------------
+       로그인 전·부서 선택(home) 화면에서는 숨긴다. 권한 없는 탭도 숨기지 않고 잠금(🔒) 상태로 두고,
+       누르면 화면을 옮기지 않고 짧은 안내 토스트만 띄운다. */
+    if (tab !== 'home') {
+      var bnav = el('nav', '', undefined, 'ch-btmbar'); bnav.id = 'chBtmBar'; bnav.setAttribute('aria-label', '유초등부 주요 메뉴');
+      BTMS.forEach(function (t) {
+        var on = tab === t[0];
+        /* 회계는 부서(유초등부) 회계 권한, 나머지는 탭별 featView — 메뉴(portal) 카드와 같은 규칙 */
+        var locked = t[0] === 'acct' ? (C.perm(u, '유초등부') === 'none') : !!(C.featView && !C.featView(u, t[0]));
+        var b = el('button', '', undefined, 'ch-btm-item' + (on ? ' active' : '') + (locked ? ' locked' : ''));
+        b.type = 'button'; b.setAttribute('data-tab', t[0]);
+        if (on) b.setAttribute('aria-current', 'page');
+        if (locked) { b.setAttribute('aria-label', t[2] + ' (잠김)'); b.title = '접근 권한이 없습니다'; }
+        var ico = el('span', '', t[1], 'ch-btm-ico');
+        if (locked) ico.appendChild(el('span', '', '🔒', 'ch-btm-lock'));
+        b.appendChild(ico);
+        b.appendChild(el('span', '', t[2], 'ch-btm-lb'));
+        b.onclick = function () {
+          if (locked) { btmToast('접근 권한이 없습니다'); return; }
+          if (t[0] === tab) { try { root.scrollTop = 0; window.scrollTo(0, 0); } catch (e) {} return; }
+          go(t[0]);
+        };
+        bnav.appendChild(b);
+      });
+      root.appendChild(bnav);
+      wrap.className += ' has-btmbar';
+      try { document.body.classList.add('ch-has-btmbar'); } catch (e) {}
+    } else {
+      try { document.body.classList.remove('ch-has-btmbar'); } catch (e) {}
     }
     /* 유초등부 화면에 들어오면 아직 확인하지 않은 전체공지를 팝업으로 보여준다 */
     var pushNotice = !!(dap && dap.push === 'notice');
