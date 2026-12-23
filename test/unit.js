@@ -132,7 +132,7 @@ function makeDom(opts) {
     } else if (m === 'DELETE') { setPath(p, null); out = null; }
     return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(out), text: () => Promise.resolve('') });
   };
-  ['hub-core.js', 'classes.js', 'members.js', 'auth.js', 'students.js', 'teachers.js'].forEach((f) => w.eval(read(f)));
+  ['modal-history.js', 'hub-core.js', 'classes.js', 'members.js', 'auth.js', 'students.js', 'teachers.js'].forEach((f) => w.eval(read(f)));
   return w;
 }
 
@@ -2424,27 +2424,99 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     };
     const owner = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', scope: 'all', perms: { elem: 'edit', student: 'edit', teacher: 'edit' } };
 
-    /* 1) 학생 개별 달력: 날짜를 누르면 확인 창 → 확인해야 이동 */
+    /* 1) 학생 개별 달력: 날짜를 누르면 그 학생·그날 출석 확인·수정 팝업(두 번째 레이어) */
     {
-      const w = makeDom({ db: db0() });
+      const db = db0();
+      db.church_absn_elem = {}; db.church_off_elem = {};
+      const w = makeDom({ db });
       const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      const D = w.document;
+      const calOv = () => Array.from(D.body.children).find((e) => e.style.position === 'fixed' && e.style.zIndex === '100001');
       w.CH.studentsView(body, owner, 'elem'); await tick(200);
       btn(body, '출석체크').click(); await tick(120);
       const calB = Array.from(body.querySelectorAll('button')).find((b) => txt(b) === '📅');
       ok('1218-83 (1) 출석체크 줄에 개인 달력 버튼', !!calB, null);
       calB.click(); await tick(120);
-      const ov = w.document.body.lastChild;
-      const cells = Array.from(ov.querySelectorAll('div')).filter((d) => /width:\s*26px/.test(d.getAttribute('style') || ''));
-      ok('1218-83 (1) 개인 달력 날짜 칸이 그려진다', cells.length > 0 && cells.some((c) => !!c.onclick), cells.length);
-      const msgs = [];
-      w.confirm = (m) => { msgs.push(String(m)); return false; };
-      const cell = cells.find((c) => !!c.onclick);
-      cell.click(); await tick(60);
-      ok('1218-83 (1) 날짜를 누르면 「M월 D일 출석체크로 이동하시겠습니까?」 확인 창', msgs.length === 1 && /^\d+월 \d+일 출석체크로 이동하시겠습니까\?$/.test(msgs[0]), msgs);
-      ok('1218-83 (1) 취소하면 달력을 그대로 둔다', !!ov.parentNode && !body.querySelector('.ch-att-jump'), !!ov.parentNode);
-      w.confirm = (m) => { msgs.push(String(m)); return true; };
-      cell.click(); await tick(160);
-      ok('1218-83 (1) 확인하면 달력을 닫고 그 날 출석체크로 이동', !ov.parentNode && !!body.querySelector('.ch-att-jump'), { closed: !ov.parentNode, jump: !!body.querySelector('.ch-att-jump') });
+      const ov = calOv();
+      const cells = ov ? Array.from(ov.querySelectorAll('.ch-stu-cal-cell')) : [];
+      ok('1223-155 (1) 개인 달력 날짜 칸이 버튼으로 그려지고 모두 누를 수 있다(보기 전용도 확인 가능)', cells.length >= 50 && cells.every((c) => c.tagName === 'BUTTON' && !!c.onclick), cells.length);
+      const cell = cells.find((c) => c.getAttribute('data-date') === Y + '-12-13');
+      if (cell) cell.click();
+      await tick(80);
+      ok('1223-155 (2) 날짜 칸을 누르면 확인 창 없이 달력 위에 두 번째 레이어 #stuDayEdit 가 열린다', !!cell && !!D.getElementById('stuDayEdit') && !!calOv(), !!D.getElementById('stuDayEdit'));
+      const dayEl = D.getElementById('stuDayEdit');
+      const dtxt = txt(dayEl);
+      ok('1223-155 (3) 팝업에 그 학생 이름·날짜·현재 상태(출석)가 보인다', dtxt.indexOf('이예승') >= 0 && dtxt.indexOf(Y + '년 12월 13일(일)') >= 0 && txt(D.getElementById('stuDayStatusPill')).indexOf('출석') >= 0, dtxt.slice(0, 120));
+      ok('1223-155 (4) 상태 버튼 3개(출석·결석·미체크)와 하단 「전체 출석체크로 열기 →」 링크', !!D.getElementById('stuDaySt_present') && !!D.getElementById('stuDaySt_absent') && !!D.getElementById('stuDaySt_none') && txt(D.getElementById('stuDayOpenCheck')) === '전체 출석체크로 열기 →', null);
+      /* 결석 → church_att=false 로 기록 + 사유 입력칸 등장 + 달력 즉시 반영 */
+      D.getElementById('stuDaySt_absent').click(); await tick(120);
+      ok('1223-155 (5) 결석: church_att 에 false 로 저장되고 달란트 출석은 해제된다', w.__db.church_att_elem[Y + '-12-13'].s1 === false && !!(w.__db.church_att_elem[Y + '-12-13']) && !(w.__db.church_tal_elem[Y + '-12-13'].s1 && w.__db.church_tal_elem[Y + '-12-13'].s1.att), { att: w.__db.church_att_elem[Y + '-12-13'], tal: w.__db.church_tal_elem[Y + '-12-13'] });
+      ok('1223-155 (6) 결석 상태 표시 + 사유 입력칸·빠른 선택 칩 등장', txt(D.getElementById('stuDayStatusPill')).indexOf('결석') >= 0 && !!D.getElementById('stuDayReason') && dayEl.querySelectorAll('.ch-studay-chips button').length >= 3, null);
+      ok('1223-155 (7) 열린 달력 칸이 즉시 ❌ 로 바뀐다', txt(calOv().querySelector('[data-date="' + Y + '-12-13"]')).indexOf('❌') >= 0, txt(calOv().querySelector('[data-date="' + Y + '-12-13"]')));
+      /* 사유 저장 */
+      const ri = D.getElementById('stuDayReason'); ri.value = '감기'; D.getElementById('stuDayReasonSave').click(); await tick(120);
+      ok('1223-155 (8) 사유 저장: church_absn 에 저장되고 달력 사유 목록에 즉시 보인다', w.__db.church_absn_elem[Y + '-12-13'].s1 === '감기' && txt(calOv()).indexOf('감기') >= 0 && !!D.getElementById('stuDayEdit'), { rsn: w.__db.church_absn_elem[Y + '-12-13'], hasNote: txt(calOv()).indexOf('감기') });
+      /* 빠른 사유 칩 */
+      const chip = Array.from(dayEl.querySelectorAll('.ch-studay-chips button')).find((b) => txt(b) === '여행');
+      chip.click(); await tick(120);
+      ok('1223-155 (9) 사유 칩을 누르면 그 사유로 바로 저장', w.__db.church_absn_elem[Y + '-12-13'].s1 === '여행' && D.getElementById('stuDayReason').value === '여행', w.__db.church_absn_elem[Y + '-12-13']);
+      /* 출석으로 되돌리기 */
+      D.getElementById('stuDaySt_present').click(); await tick(120);
+      ok('1223-155 (10) 출석: church_att=true·사유 삭제·달란트 출석 연동·달력 즉시 ✅', w.__db.church_att_elem[Y + '-12-13'].s1 === true && !(w.__db.church_absn_elem[Y + '-12-13'] || {}).s1 && !!(w.__db.church_tal_elem[Y + '-12-13'].s1 && w.__db.church_tal_elem[Y + '-12-13'].s1.att === 1) && txt(calOv().querySelector('[data-date="' + Y + '-12-13"]')).indexOf('✅') >= 0, { att: w.__db.church_att_elem[Y + '-12-13'], rsn: w.__db.church_absn_elem[Y + '-12-13'] });
+      /* 뒤로가기(popstate) → 이 팝업만 닫히고 달력 유지 */
+      w.dispatchEvent(new w.Event('popstate')); await tick(60);
+      ok('1223-155 (11) popstate(뒤로가기)로 날짜 팝업만 닫히고 학생 달력은 유지된다', !D.getElementById('stuDayEdit') && !!calOv(), { day: !!D.getElementById('stuDayEdit'), cal: !!calOv() });
+      /* 닫기 버튼 */
+      calOv().querySelector('[data-date="' + Y + '-12-13"]').click(); await tick(60);
+      D.getElementById('stuDayCloseBtn').click(); await tick(60);
+      ok('1223-155 (12) ✕ 닫기 버튼으로 날짜 팝업만 닫힌다', !D.getElementById('stuDayEdit') && !!calOv(), null);
+      /* 전체 출석체크로 열기 */
+      calOv().querySelector('[data-date="' + Y + '-12-13"]').click(); await tick(60);
+      D.getElementById('stuDayOpenCheck').click(); await tick(140);
+      ok('1223-155 (13) 「전체 출석체크로 열기 →」: 팝업·달력을 닫고 그 주일 출석체크로 이동 + 그 학생 안내', !calOv() && !D.getElementById('stuDayEdit') && !!body.querySelector('.ch-att-jump') && txt(body.querySelector('.ch-att-jump')).indexOf('이예승') >= 0, body.querySelector('.ch-att-jump') && txt(body.querySelector('.ch-att-jump')));
+      /* 미체크(삭제): 기록 없는 주일에서 결석 → 다시 미체크로 지우면 key·사유가 사라진다 */
+      btn(body, '📅').click(); await tick(120);
+      const emptyCell = calOv().querySelector('[data-date="' + Y + '-12-20"]');
+      emptyCell.click(); await tick(60);
+      ok('1223-155 (14) 기록 없는 주일은 미체크로 표시된다', txt(D.getElementById('stuDayStatusPill')).indexOf('미체크') >= 0, txt(D.getElementById('stuDayStatusPill')));
+      D.getElementById('stuDaySt_absent').click(); await tick(120);
+      ok('1223-155 (15) 기록 없는 주일에서 결석을 누르면 false 로 저장되고 그 주일이 기록된 주일이 된다', w.__db.church_att_elem[Y + '-12-20'] && w.__db.church_att_elem[Y + '-12-20'].s1 === false, w.__db.church_att_elem[Y + '-12-20']);
+      D.getElementById('stuDaySt_none').click(); await tick(120);
+      ok('1223-155 (16) 미체크(삭제): 출석 key·사유가 지워지고 상태가 미체크로 돌아간다', !((w.__db.church_att_elem[Y + '-12-20'] || {}).s1) && !Object.prototype.hasOwnProperty.call(w.__db.church_att_elem[Y + '-12-20'] || {}, 's1') && txt(D.getElementById('stuDayStatusPill')).indexOf('미체크') >= 0, w.__db.church_att_elem[Y + '-12-20']);
+      /* 달력 닫기 버튼(닫기)을 누르면 그 위 날짜 팝업도 함께 정리 */
+      const clb = Array.from(calOv().querySelectorAll('button')).find((b) => txt(b) === '닫기');
+      clb.click(); await tick(60);
+      ok('1223-155 (17) 달력의 닫기를 누르면 위 날짜 팝업도 함께 닫힌다', !calOv() && !D.getElementById('stuDayEdit'), null);
+    }
+
+    /* 1-b) 보기 전용(수정 권한 없음): 날짜를 누르면 확인 전용 팝업 — 상태 버튼·사유 입력 없음 */
+    {
+      const dbR = db0(); dbR.church_absn_elem = { [Y + '-12-13']: { s1: '감기' } }; dbR.church_off_elem = {};
+      dbR.church_teachers.te7 = { dept: 'elem', grade: '5,6학년(남)', name: '손탁안', cids: ['c2'] };
+      const wR = makeDom({ db: dbR });
+      const bodyR = wR.document.createElement('div'); wR.document.body.appendChild(bodyR);
+      const DR = wR.document;
+      const other = { key: 'u_t7', name: '손탁안', role: 'teacher', dept: '초등부', tid: 'te7', scope: 'all', perms: { elem: 'edit', student: 'edit' } };
+      wR.CH.studentsView(bodyR, other, 'elem'); await tick(200);
+      btn(bodyR, '출석체크').click(); await tick(120);
+      /* 기본 반 선택을 「전체 반」으로 바꿔 다른 반 학생( s1 )의 달력을 연다 */
+      const pkR = bodyR.querySelector('.ch-stu-filt select.ch-stu-pick');
+      if (pkR) { pkR.value = ''; if (pkR.onchange) pkR.onchange(); }
+      await tick(160);
+      const rowS1 = bodyR.querySelector('[data-sid="s1"]');
+      const calB2 = rowS1 ? Array.from(rowS1.querySelectorAll('button')).find((b) => txt(b) === '📅') : null;
+      ok('1223-155 (18) 수정 권한 없는 교사도 📅 달력을 열 수 있다', !!calB2, !!rowS1);
+      if (calB2) {
+        calB2.click(); await tick(120);
+        const ovR = Array.from(DR.body.children).find((e) => e.style.position === 'fixed' && e.style.zIndex === '100001');
+        const cR = ovR && ovR.querySelector('.ch-stu-cal-cell[data-date="' + Y + '-12-13"]');
+        ok('1223-155 (19) 보기 전용 달력 날짜 칸도 눌러서 확인할 수 있다', !!cR && !!cR.onclick, !!cR);
+        if (cR) {
+          cR.click(); await tick(80);
+          const deR = DR.getElementById('stuDayEdit');
+          ok('1223-155 (20) 보기 전용 팝업: 상태 버튼·저장 버튼 없이 🔒 안내와 저장된 사유를 보여 준다', !!deR && !DR.getElementById('stuDaySt_present') && !DR.getElementById('stuDayReasonSave') && txt(deR).indexOf('🔒 출석 수정은 담당 반 교사·관리자만 할 수 있습니다.') >= 0 && txt(deR).indexOf('감기') >= 0 && !!DR.getElementById('stuDayOpenCheck'), txt(deR).slice(0, 150));
+        }
+      }
     }
 
     /* 2) 1218-88) 학생 명단: 📋 일괄 · + 학생 추가 · 전체 반 — 서브탭처럼 한 줄을 1:1:1로 꽉 채운다 */
