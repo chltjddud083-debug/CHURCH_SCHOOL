@@ -116,3 +116,46 @@ test('queueDecision: 대상 0명/전부 실패는 유지, 한계 초과 시 삭�
   assert.equal(queueDecision({ targetCount: 3, sent: 1, failed: 2, tries: 0 }).keep, false);
   assert.equal(queueDecision({ targetCount: 3, sent: 3, failed: 0, tries: 0 }).tries, 1);
 });
+
+import { buildMessage, dutyRetryWindow, dutyDecision, kstDateKey } from '../tools/send-push.mjs';
+test('buildMessage: 모든 플랫폼 최고 우선순위', () => {
+  const m = buildMessage('TOK', '제목', '본문', 'duty', 'elem', '2026-12-27').message;
+  assert.equal(m.android.priority, 'high');
+  assert.equal(m.apns.headers['apns-priority'], '10');
+  assert.equal(m.webpush.headers.Urgency, 'high');
+  assert.equal(m.data.url, './index.html?tab=weekly&div=elem&date=2026-12-27');
+});
+test('dutyRetryWindow: 월·수 09:05~12:00 KST만', () => {
+  assert.equal(dutyRetryWindow(new Date('2026-12-23T00:10:00Z')), true);  // 수 09:10 KST
+  assert.equal(dutyRetryWindow(new Date('2026-12-23T03:00:00Z')), false); // 수 12:00 KST
+  assert.equal(dutyRetryWindow(new Date('2026-12-24T00:10:00Z')), false); // 목
+  assert.equal(kstDateKey(new Date('2026-12-23T00:10:00Z')), '2026-12-23');
+});
+test('dutyDecision: 성공하면 완료, 0명이면 재시도 후 포기', () => {
+  assert.equal(dutyDecision({ record: null, targetCount: 1, sent: 2, failed: 0 }).done, true);
+  assert.equal(dutyDecision({ record: null, targetCount: 0, sent: 0, failed: 0 }).done, false);
+  assert.equal(dutyDecision({ record: { tries: 11 }, targetCount: 0, sent: 0, failed: 0 }).done, true);
+});
+
+import { pickTargetsDetailed, staffList, deptDiv } from '../tools/send-push.mjs';
+test('pickTargets: 중고등부·유초등부·코드 부서도 담당이면 대상', () => {
+  for (const dept of ['중고등부', '유초등부', 'elem', '초등부', '']) {
+    const users = { a: { name: '홍길동', dept, fcmTokens: { t1: { token: 'TOK1' } } } };
+    assert.equal(pickTargets(users, { elem: [{ role: '공과', name: '홍길동' }] }).length, 1, dept);
+  }
+  assert.equal(deptDiv('kinder'), 'kinder');
+  assert.equal(deptDiv('유치부'), 'kinder');
+  assert.equal(deptDiv('중고등부'), '');
+});
+test('pickTargets: 담당자가 숫자 키 객체여도 읽는다', () => {
+  const users = { a: { name: '홍길동', dept: '초등부', fcmTokens: { t1: 'TOK1' } } };
+  const staff = { 1: { role: '찬양', name: '김철수' }, 0: { role: '공과', name: '홍길동 선생님' } };
+  assert.equal(staffList(staff).length, 2);
+  const r = pickTargetsDetailed(users, { elem: staff });
+  assert.equal(r.targets.length, 1);
+  assert.equal(r.staffCounts.elem, 2);
+  assert.equal(r.excluded.noMatch, 1);
+});
+test('staffNames: 공백으로 쓴 두 명', () => {
+  assert.deepEqual(staffNames('홍길동 김철수'), ['홍길동', '김철수']);
+});

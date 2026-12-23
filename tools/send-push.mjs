@@ -9,11 +9,19 @@ export const DB = 'https://churchschool-7aad6-default-rtdb.firebaseio.com';
 export const PROJECT = 'churchschool-7aad6';
 
 export function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, ''); }
-/* "홍길동 선생님", "홍길동·김철수" 같은 표기에서 이름만 뽑는다 */
+/* 이름 비교용: 공백·괄호 설명·선생님/교사 호칭·끝의 b/s 표시를 뗀다 */
+export function nameKey(raw) {
+  return norm(String(raw || '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/선생님|교사/g, '')
+    .replace(/[·.,]/g, ''))
+    .replace(/([가-힣])[bs]$/i, '$1');
+}
+/* "홍길동 선생님", "홍길동·김철수", "홍길동 김철수" 같은 표기에서 이름만 뽑는다 */
 export function staffNames(raw) {
   return String(raw || '')
-    .split(/[·,/&+]|\s+및\s+/)
-    .map((x) => norm(x.replace(/선생님/g, '')))
+    .split(/[·,/&+]|\s+및\s+|\s+/)
+    .map((x) => nameKey(x))
     .filter(Boolean);
 }
 export function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -30,40 +38,87 @@ export function addDays(key, n) {
   const d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + n));
   return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
 }
-/* 회원의 fcmTokens 에서 [{ key(토큰키), token, ua }] 를 만든다 */
+/* 회원의 fcmTokens 에서 [{ key(토큰키), token, ua }] 를 만든다.
+   옛 기록처럼 토큰이 문자열이거나 배열이어도 읽는다. */
 export function tokenItemsOf(u) {
-  return Object.entries((u && u.fcmTokens) || {})
-    .map(([key, t]) => ({ key, token: t && t.token ? String(t.token) : '', ua: t && t.ua ? String(t.ua) : '' }))
+  const raw = (u && u.fcmTokens) || {};
+  const entries = Array.isArray(raw) ? raw.map((t, i) => [String(i), t]) : Object.entries(raw);
+  return entries
+    .map(([key, t]) => ({
+      key,
+      token: typeof t === 'string' ? t : (t && t.token ? String(t.token) : ''),
+      ua: t && t.ua ? String(t.ua) : '',
+    }))
     .filter((t) => t.token);
 }
-/* 담당자 목록과 회원 목록에서 보낼 대상 [{name, dept, role, tokens[], tokenItems[]}] 을 만든다.
-   같은 이름의 회원이 여러 명이면 모두 후보로 두고 부서 조건에 맞는 사람 전부에게 보낸다(덮어쓰기 방지). */
-export function pickTargets(users, weeks) {
+/* Firebase는 배열을 숫자 키 객체로 돌려줄 수 있어 담당자 목록을 배열로 맞춘다 */
+export function staffList(raw) {
+  if (Array.isArray(raw)) return raw.filter(Boolean);
+  if (raw && typeof raw === 'object') {
+    if (raw.role || raw.name) return [raw];
+    return Object.entries(raw)
+      .sort((a, b) => (Number(a[0]) - Number(b[0])) || String(a[0]).localeCompare(String(b[0])))
+      .map(([, v]) => v)
+      .filter(Boolean);
+  }
+  return [];
+}
+/* 소속을 부서 코드로: 유치/초등이 분명할 때만 그 부서, 유초등·중고등·미지정·코드값은
+   앱 안 담당자 알림(notify.js)과 같이 양쪽 모두 본다. 코드값(elem/kinder)도 읽는다. */
+export function deptDiv(dept) {
+  const d = norm(dept).toLowerCase();
+  if (!d || d.includes('유초등') || d.includes('중고등')) return '';
+  if (d === 'kinder' || d.includes('유치')) return 'kinder';
+  if (d === 'elem' || d.includes('초등')) return 'elem';
+  return '';
+}
+function prefOff(v) { return v === false || v === 'false' || v === 0; }
+/* 담당자 목록과 회원 목록에서 보낼 대상을 만든다. 제외 사유도 함께 세어 로그에 남긴다.
+   같은 이름의 회원이 여러 명이면 부서가 분명히 반대인 사람만 빼고 모두에게 보낸다. */
+export function pickTargetsDetailed(users, weeks) {
   const byName = new Map();
   for (const [key, u] of Object.entries(users || {})) {
     if (!u || u.deletedAt || !u.name) continue;
-    if (u.pushPrefs && u.pushPrefs.duty === false) continue;
     const tokenItems = tokenItemsOf(u);
-    if (!tokenItems.length) continue;
-    const nn = norm(u.name);
+    const nn = nameKey(u.name);
     const arr = byName.get(nn) || [];
-    arr.push({ key, name: u.name, dept: u.dept || '', tokens: tokenItems.map((t) => t.token), tokenItems });
+    arr.push({
+      key, name: u.name, dept: u.dept || '', div: deptDiv(u.dept),
+      off: !!(u.pushPrefs && prefOff(u.pushPrefs.duty)),
+      tokens: tokenItems.map((t) => t.token), tokenItems,
+    });
     byName.set(nn, arr);
   }
   const out = [];
+  const seen = new Set();
+  const excluded = { noMatch: 0, off: 0, dept: 0, noToken: 0 };
+  const staffCounts = {};
   const DIVS = { kinder: '유치부', elem: '초등부' };
-  for (const [div, staff] of Object.entries(weeks || {})) {
-    for (const s of Array.isArray(staff) ? staff : []) {
-      if (!s || !s.role) continue;
+  for (const [div, rawStaff] of Object.entries(weeks || {})) {
+    const staff = staffList(rawStaff);
+    staffCounts[div] = staff.length;
+    for (const s of staff) {
+      if (!s || !s.name) continue;
+      const role = String(s.role || '담당').trim() || '담당';
       for (const name of staffNames(s.name)) {
-        for (const u of byName.get(name) || []) {
-          if (u.dept && u.dept !== DIVS[div] && u.dept !== '유초등부') continue;
-          out.push({ key: u.key, userKey: u.key, name: u.name, dept: DIVS[div], div, role: s.role, tokens: u.tokens, tokenItems: u.tokenItems });
+        const cands = byName.get(name) || [];
+        if (!cands.length) { excluded.noMatch++; continue; }
+        for (const u of cands) {
+          if (u.off) { excluded.off++; continue; }
+          if (u.div && u.div !== div) { excluded.dept++; continue; }
+          if (!u.tokenItems.length) { excluded.noToken++; continue; }
+          const id = u.key + '|' + div + '|' + role + '|' + name;
+          if (seen.has(id)) continue;
+          seen.add(id);
+          out.push({ key: u.key, userKey: u.key, name: u.name, dept: DIVS[div], div, role, tokens: u.tokens, tokenItems: u.tokenItems });
         }
       }
     }
   }
-  return out;
+  return { targets: out, excluded, staffCounts };
+}
+export function pickTargets(users, weeks) {
+  return pickTargetsDetailed(users, weeks).targets;
 }
 
 /* 공지 푸시 대상: 공지 알림 켠(기본 켜짐) 토큰 보유 회원. target이 kinder/elem이면 그 부서+유초등부만.
@@ -75,8 +130,8 @@ export function pickNoticeTargetsDetailed(users, target) {
   for (const [key, u] of Object.entries(users || {})) {
     if (!u || !u.name) continue;
     if (u.deletedAt) { excluded.deleted++; continue; }
-    if (u.pushPrefs && u.pushPrefs.notice === false) { excluded.off++; continue; }
-    if (target && DIVS[target] && u.dept && u.dept !== DIVS[target] && u.dept !== '유초등부') { excluded.dept++; continue; }
+    if (u.pushPrefs && prefOff(u.pushPrefs.notice)) { excluded.off++; continue; }
+    const ud = deptDiv(u.dept); if (target && DIVS[target] && ud && ud !== target) { excluded.dept++; continue; }
     const tokenItems = tokenItemsOf(u);
     if (tokenItems.length) out.push({ key, name: u.name, tokens: tokenItems.map((t) => t.token), tokenItems });
     else excluded.noToken++;
@@ -96,6 +151,28 @@ export function queueDecision({ targetCount, sent, failed, tries }) {
   const why = targetCount === 0 ? '대상 0명' : '전부 실패';
   if (next >= QUEUE_MAX_TRIES) return { keep: false, tries: next, reason: why + ' — 재시도 ' + next + '회 초과로 포기' };
   return { keep: true, tries: next, reason: why + ' — 재시도 예정 (' + next + '/' + QUEUE_MAX_TRIES + ')' };
+}
+
+/* 담당자 알림 지연 방지: 월·수 09:00 예약(GitHub cron)이 밀리거나 빠지면
+   5분마다 도는 공지 대기열 실행에서 09:05~12:00(KST) 사이에 다시 보낸다.
+   발송 기록(church_push_duty_sent/<날짜>)이 완료면 다시 보내지 않아 중복이 없다. */
+export function kstDateKey(now = new Date()) {
+  const kst = new Date(now.getTime() + 9 * 3600 * 1000);
+  return kst.getUTCFullYear() + '-' + pad(kst.getUTCMonth() + 1) + '-' + pad(kst.getUTCDate());
+}
+export function dutyRetryWindow(now = new Date()) {
+  const kst = new Date(now.getTime() + 9 * 3600 * 1000);
+  const day = kst.getUTCDay();
+  const mins = kst.getUTCHours() * 60 + kst.getUTCMinutes();
+  return (day === 1 || day === 3) && mins >= 9 * 60 + 5 && mins < 12 * 60;
+}
+export const DUTY_MAX_TRIES = 12;
+export function dutyDecision({ record, targetCount, sent, failed }) {
+  const tries = ((record && record.tries) || 0) + 1;
+  if (sent > 0) return { done: true, tries, reason: failed ? '일부 실패했지만 발송됨' : '발송 완료' };
+  const why = targetCount === 0 ? '대상 0명' : '전부 실패';
+  if (tries >= DUTY_MAX_TRIES) return { done: true, tries, reason: why + ' — 재시도 ' + tries + '회 초과로 포기' };
+  return { done: false, tries, reason: why + ' — 재시도 예정 (' + tries + '/' + DUTY_MAX_TRIES + ')' };
 }
 
 /* 시크릿에 붙여넣을 때 private_key 안 줄바꿈이 실제 줄바꿈(제어문자)으로
@@ -198,13 +275,24 @@ export function maskToken(token) {
 export function tokenDeletePath(userKey, tokenKey) {
   return 'church_users/' + encodeURIComponent(userKey) + '/fcmTokens/' + encodeURIComponent(tokenKey);
 }
+/* 지연 없이 닿게 모든 플랫폼 최고 우선순위로 보낸다.
+   webpush Urgency high + TTL, Android priority high, iOS apns-priority 10. */
+export function buildMessage(token, title, body, kind, div, date) {
+  return { message: {
+    token,
+    data: { title, body, kind: kind || '', url: pushLink(kind, div, date) },
+    android: { priority: 'high', ttl: '86400s' },
+    apns: { headers: { 'apns-priority': '10', 'apns-push-type': 'alert' } },
+    webpush: { headers: { Urgency: 'high', TTL: '86400' } },
+  } };
+}
 async function sendOne(tok, token, title, body, kind, div, date) {
   let res;
   try {
     res = await fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: { token, data: { title, body, kind: kind || '', url: pushLink(kind, div, date) }, webpush: { headers: { Urgency: 'high' } } } }),
+      body: JSON.stringify(buildMessage(token, title, body, kind, div, date)),
     });
   } catch (e) {
     return { ok: false, status: 0, code: 'NETWORK', message: (e && e.message) || String(e), unregistered: false };
@@ -250,8 +338,8 @@ async function sendAll(tok, userKey, item, title, body, kind, div, date) {
 async function sendQueue(tok) {
   const queue = await dbGet('church_push_queue', tok);
   const items = Object.entries(queue || {}).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
-  if (!items.length) { console.log('발송 대기 공지 없음'); return; }
-  const users = await dbGet('church_users', tok);
+  if (!items.length) console.log('발송 대기 공지 없음');
+  const users = items.length ? await dbGet('church_users', tok) : null;
   for (const [qid, q] of items) {
     if (!q || q.type !== 'notice') {
       console.log('알 수 없는 대기 기록 삭제', qid, q && q.type);
@@ -259,13 +347,11 @@ async function sendQueue(tok) {
       continue;
     }
     const { targets, excluded } = pickNoticeTargetsDetailed(users, q.target);
-    let sent = 0, failed = 0;
-    for (const t of targets) {
-      for (const item of t.tokenItems || []) {
-        const ok = await sendAll(tok, t.key, item, '📢 ' + (q.title || '공지사항'), q.body || '', 'notice');
-        if (ok) sent++; else failed++;
-      }
-    }
+    const jobs = [];
+    for (const t of targets) for (const item of t.tokenItems || [])
+      jobs.push(sendAll(tok, t.key, item, '📢 ' + (q.title || '공지사항'), q.body || '', 'notice'));
+    const results = await Promise.all(jobs);
+    const sent = results.filter(Boolean).length, failed = results.length - sent;
     const exTotal = excluded.deleted + excluded.off + excluded.dept + excluded.noToken;
     console.log('공지 푸시', q.title, '대상', targets.length, '성공', sent, '실패', failed,
       '| 제외', exTotal, '명 (알림 끔', excluded.off, '/ 토큰 없음', excluded.noToken,
@@ -279,6 +365,50 @@ async function sendQueue(tok) {
       await dbReq('church_push_queue/' + qid, tok, 'DELETE');
     }
   }
+  /* 월·수 오전에는 담당자 알림이 아직 안 갔으면 여기서 바로 다시 보낸다 */
+  if (dutyRetryWindow()) await sendDuty(tok, false);
+}
+
+async function sendDuty(tok, force) {
+  const monday = mondayKeyKst();
+  const sunday = addDays(monday, 6);
+  const dateKey = kstDateKey();
+  const record = await dbGet('church_push_duty_sent/' + dateKey, tok).catch(() => null);
+  if (!force && record && record.done) {
+    console.log('담당자 푸시 오늘 이미 발송됨 (' + dateKey + ') — 건너뜀');
+    return;
+  }
+  if (!force && record && record.claimed && Date.now() - (record.at || 0) < 5 * 60 * 1000) {
+    console.log('담당자 푸시 다른 실행이 발송 중 — 건너뜀');
+    return;
+  }
+  await dbReq('church_push_duty_sent/' + dateKey, tok, 'PUT',
+    { at: Date.now(), monday, sunday, tries: (record && record.tries) || 0, done: false, claimed: true }).catch(() => {});
+  const [users, kinder, elem] = await Promise.all([
+    dbGet('church_users', tok),
+    dbGet('church_week_kinder/' + monday + '/staff', tok),
+    dbGet('church_week_elem/' + monday + '/staff', tok),
+  ]);
+  const { targets, excluded, staffCounts } = pickTargetsDetailed(users, { kinder, elem });
+  console.log('월요일', monday, '주일', sunday, '대상', targets.length, '건',
+    '| 담당자 유치부', staffCounts.kinder || 0, '초등부', staffCounts.elem || 0,
+    '| 제외 이름일치회원없음', excluded.noMatch, '/ 알림끔', excluded.off,
+    '/ 다른부서', excluded.dept, '/ 토큰없음', excluded.noToken);
+  const jobs = [];
+  for (const t of targets) {
+    const title = '🔔 이번 주일 담당자 알림';
+    const p = sunday.split('-');
+    const body = '이번 주일(' + (+p[1]) + '월 ' + (+p[2]) + '일) ' + t.dept + ' ' + t.role + ' 담당입니다. 확인 부탁드려요.';
+    for (const item of t.tokenItems || [])
+      jobs.push(sendAll(tok, t.userKey || t.key, item, title, body, 'duty', t.div, sunday));
+  }
+  const results = await Promise.all(jobs);
+  const sent = results.filter(Boolean).length, failed = results.length - sent;
+  console.log('발송 성공', sent, '실패', failed);
+  const d = dutyDecision({ record, targetCount: targets.length, sent, failed });
+  await dbReq('church_push_duty_sent/' + dateKey, tok, 'PUT',
+    { at: Date.now(), monday, sunday, tries: d.tries, done: d.done, claimed: false, reason: d.reason }).catch(() => {});
+  console.log('담당자 발송 기록:', d.reason);
 }
 
 async function main() {
@@ -287,29 +417,11 @@ async function main() {
   const sa = parseServiceAccount(raw);
   const tok = await accessToken(sa);
   if (process.argv.includes('--queue')) { await sendQueue(tok); return; }
-  /* --duty 또는 인자 없음: 담당자 알림 발송 (수동 테스트 실행용) */
-  const monday = mondayKeyKst();
-  const sunday = addDays(monday, 6);
-  const [users, kinder, elem] = await Promise.all([
-    dbGet('church_users', tok),
-    dbGet('church_week_kinder/' + monday + '/staff', tok),
-    dbGet('church_week_elem/' + monday + '/staff', tok),
-  ]);
-  const targets = pickTargets(users, { kinder, elem });
-  console.log('월요일', monday, '주일', sunday, '대상', targets.length, '건');
-  let sent = 0, failed = 0;
-  for (const t of targets) {
-    const title = '🔔 이번 주일 담당자 알림';
-    const p = sunday.split('-');
-    const body = '이번 주일(' + (+p[1]) + '월 ' + (+p[2]) + '일) ' + t.dept + ' ' + t.role + ' 담당입니다. 확인 부탁드려요.';
-    for (const item of t.tokenItems || []) {
-      const ok = await sendAll(tok, t.userKey || t.key, item, title, body, 'duty', t.div, sunday);
-      if (ok) sent++; else failed++;
-    }
-  }
-  console.log('발송 성공', sent, '실패', failed);
+  /* --duty 또는 인자 없음: 담당자 알림. 수동 실행(workflow_dispatch)은 테스트라
+     오늘 이미 보냈어도 다시 보내고, 예약 실행은 발송 기록이 있으면 건너뛴다. */
+  const force = process.argv.includes('--force') || process.env.GITHUB_EVENT_NAME === 'workflow_dispatch';
+  await sendDuty(tok, force);
 }
-
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((e) => { console.error(e.message); process.exit(1); });
 }
