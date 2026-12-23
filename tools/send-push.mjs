@@ -98,6 +98,28 @@ export function queueDecision({ targetCount, sent, failed, tries }) {
   return { keep: true, tries: next, reason: why + ' — 재시도 예정 (' + next + '/' + QUEUE_MAX_TRIES + ')' };
 }
 
+/* 담당자 알림 지연 방지: 월·수 09:00 예약(GitHub cron)이 밀리거나 빠지면
+   5분마다 도는 공지 대기열 실행에서 09:05~12:00(KST) 사이에 다시 보낸다.
+   발송 기록(church_push_duty_sent/<날짜>)이 완료면 다시 보내지 않아 중복이 없다. */
+export function kstDateKey(now = new Date()) {
+  const kst = new Date(now.getTime() + 9 * 3600 * 1000);
+  return kst.getUTCFullYear() + '-' + pad(kst.getUTCMonth() + 1) + '-' + pad(kst.getUTCDate());
+}
+export function dutyRetryWindow(now = new Date()) {
+  const kst = new Date(now.getTime() + 9 * 3600 * 1000);
+  const day = kst.getUTCDay();
+  const mins = kst.getUTCHours() * 60 + kst.getUTCMinutes();
+  return (day === 1 || day === 3) && mins >= 9 * 60 + 5 && mins < 12 * 60;
+}
+export const DUTY_MAX_TRIES = 12;
+export function dutyDecision({ record, targetCount, sent, failed }) {
+  const tries = ((record && record.tries) || 0) + 1;
+  if (sent > 0) return { done: true, tries, reason: failed ? '일부 실패했지만 발송됨' : '발송 완료' };
+  const why = targetCount === 0 ? '대상 0명' : '전부 실패';
+  if (tries >= DUTY_MAX_TRIES) return { done: true, tries, reason: why + ' — 재시도 ' + tries + '회 초과로 포기' };
+  return { done: false, tries, reason: why + ' — 재시도 예정 (' + tries + '/' + DUTY_MAX_TRIES + ')' };
+}
+
 /* 시크릿에 붙여넣을 때 private_key 안 줄바꿈이 실제 줄바꿈(제어문자)으로
    들어가 JSON 파싱이 깨질 수 있어, 문자열 안 제어문자를 이스케이프해 다시 파싱한다 */
 export function parseServiceAccount(raw) {
@@ -198,13 +220,24 @@ export function maskToken(token) {
 export function tokenDeletePath(userKey, tokenKey) {
   return 'church_users/' + encodeURIComponent(userKey) + '/fcmTokens/' + encodeURIComponent(tokenKey);
 }
+/* 지연 없이 닿게 모든 플랫폼 최고 우선순위로 보낸다.
+   webpush Urgency high + TTL, Android priority high, iOS apns-priority 10. */
+export function buildMessage(token, title, body, kind, div, date) {
+  return { message: {
+    token,
+    data: { title, body, kind: kind || '', url: pushLink(kind, div, date) },
+    android: { priority: 'high', ttl: '86400s' },
+    apns: { headers: { 'apns-priority': '10', 'apns-push-type': 'alert' } },
+    webpush: { headers: { Urgency: 'high', TTL: '86400' } },
+  } };
+}
 async function sendOne(tok, token, title, body, kind, div, date) {
   let res;
   try {
     res = await fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: { token, data: { title, body, kind: kind || '', url: pushLink(kind, div, date) }, webpush: { headers: { Urgency: 'high' } } } }),
+      body: JSON.stringify(buildMessage(token, title, body, kind, div, date)),
     });
   } catch (e) {
     return { ok: false, status: 0, code: 'NETWORK', message: (e && e.message) || String(e), unregistered: false };
@@ -250,8 +283,8 @@ async function sendAll(tok, userKey, item, title, body, kind, div, date) {
 async function sendQueue(tok) {
   const queue = await dbGet('church_push_queue', tok);
   const items = Object.entries(queue || {}).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
-  if (!items.length) { console.log('발송 대기 공지 없음'); return; }
-  const users = await dbGet('church_users', tok);
+  if (!items.length) console.log('발송 대기 공지 없음');
+  const users = items.length ? await dbGet('church_users', tok) : null;
   for (const [qid, q] of items) {
     if (!q || q.type !== 'notice') {
       console.log('알 수 없는 대기 기록 삭제', qid, q && q.type);
@@ -259,13 +292,11 @@ async function sendQueue(tok) {
       continue;
     }
     const { targets, excluded } = pickNoticeTargetsDetailed(users, q.target);
-    let sent = 0, failed = 0;
-    for (const t of targets) {
-      for (const item of t.tokenItems || []) {
-        const ok = await sendAll(tok, t.key, item, '📢 ' + (q.title || '공지사항'), q.body || '', 'notice');
-        if (ok) sent++; else failed++;
-      }
-    }
+    const jobs = [];
+    for (const t of targets) for (const item of t.tokenItems || [])
+      jobs.push(sendAll(tok, t.key, item, '📢 ' + (q.title || '공지사항'), q.body || '', 'notice'));
+    const results = await Promise.all(jobs);
+    const sent = results.filter(Boolean).length, failed = results.length - sent;
     const exTotal = excluded.deleted + excluded.off + excluded.dept + excluded.noToken;
     console.log('공지 푸시', q.title, '대상', targets.length, '성공', sent, '실패', failed,
       '| 제외', exTotal, '명 (알림 끔', excluded.off, '/ 토큰 없음', excluded.noToken,
@@ -279,6 +310,47 @@ async function sendQueue(tok) {
       await dbReq('church_push_queue/' + qid, tok, 'DELETE');
     }
   }
+  /* 월·수 오전에는 담당자 알림이 아직 안 갔으면 여기서 바로 다시 보낸다 */
+  if (dutyRetryWindow()) await sendDuty(tok, false);
+}
+
+async function sendDuty(tok, force) {
+  const monday = mondayKeyKst();
+  const sunday = addDays(monday, 6);
+  const dateKey = kstDateKey();
+  const record = await dbGet('church_push_duty_sent/' + dateKey, tok).catch(() => null);
+  if (!force && record && record.done) {
+    console.log('담당자 푸시 오늘 이미 발송됨 (' + dateKey + ') — 건너뜀');
+    return;
+  }
+  if (!force && record && record.claimed && Date.now() - (record.at || 0) < 5 * 60 * 1000) {
+    console.log('담당자 푸시 다른 실행이 발송 중 — 건너뜀');
+    return;
+  }
+  await dbReq('church_push_duty_sent/' + dateKey, tok, 'PUT',
+    { at: Date.now(), monday, sunday, tries: (record && record.tries) || 0, done: false, claimed: true }).catch(() => {});
+  const [users, kinder, elem] = await Promise.all([
+    dbGet('church_users', tok),
+    dbGet('church_week_kinder/' + monday + '/staff', tok),
+    dbGet('church_week_elem/' + monday + '/staff', tok),
+  ]);
+  const targets = pickTargets(users, { kinder, elem });
+  console.log('월요일', monday, '주일', sunday, '대상', targets.length, '건');
+  const jobs = [];
+  for (const t of targets) {
+    const title = '🔔 이번 주일 담당자 알림';
+    const p = sunday.split('-');
+    const body = '이번 주일(' + (+p[1]) + '월 ' + (+p[2]) + '일) ' + t.dept + ' ' + t.role + ' 담당입니다. 확인 부탁드려요.';
+    for (const item of t.tokenItems || [])
+      jobs.push(sendAll(tok, t.userKey || t.key, item, title, body, 'duty', t.div, sunday));
+  }
+  const results = await Promise.all(jobs);
+  const sent = results.filter(Boolean).length, failed = results.length - sent;
+  console.log('발송 성공', sent, '실패', failed);
+  const d = dutyDecision({ record, targetCount: targets.length, sent, failed });
+  await dbReq('church_push_duty_sent/' + dateKey, tok, 'PUT',
+    { at: Date.now(), monday, sunday, tries: d.tries, done: d.done, claimed: false, reason: d.reason }).catch(() => {});
+  console.log('담당자 발송 기록:', d.reason);
 }
 
 async function main() {
@@ -287,29 +359,11 @@ async function main() {
   const sa = parseServiceAccount(raw);
   const tok = await accessToken(sa);
   if (process.argv.includes('--queue')) { await sendQueue(tok); return; }
-  /* --duty 또는 인자 없음: 담당자 알림 발송 (수동 테스트 실행용) */
-  const monday = mondayKeyKst();
-  const sunday = addDays(monday, 6);
-  const [users, kinder, elem] = await Promise.all([
-    dbGet('church_users', tok),
-    dbGet('church_week_kinder/' + monday + '/staff', tok),
-    dbGet('church_week_elem/' + monday + '/staff', tok),
-  ]);
-  const targets = pickTargets(users, { kinder, elem });
-  console.log('월요일', monday, '주일', sunday, '대상', targets.length, '건');
-  let sent = 0, failed = 0;
-  for (const t of targets) {
-    const title = '🔔 이번 주일 담당자 알림';
-    const p = sunday.split('-');
-    const body = '이번 주일(' + (+p[1]) + '월 ' + (+p[2]) + '일) ' + t.dept + ' ' + t.role + ' 담당입니다. 확인 부탁드려요.';
-    for (const item of t.tokenItems || []) {
-      const ok = await sendAll(tok, t.userKey || t.key, item, title, body, 'duty', t.div, sunday);
-      if (ok) sent++; else failed++;
-    }
-  }
-  console.log('발송 성공', sent, '실패', failed);
+  /* --duty 또는 인자 없음: 담당자 알림. 수동 실행(workflow_dispatch)은 테스트라
+     오늘 이미 보냈어도 다시 보내고, 예약 실행은 발송 기록이 있으면 건너뛴다. */
+  const force = process.argv.includes('--force') || process.env.GITHUB_EVENT_NAME === 'workflow_dispatch';
+  await sendDuty(tok, force);
 }
-
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((e) => { console.error(e.message); process.exit(1); });
 }

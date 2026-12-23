@@ -116,3 +116,23 @@ test('queueDecision: 대상 0명/전부 실패는 유지, 한계 초과 시 삭�
   assert.equal(queueDecision({ targetCount: 3, sent: 1, failed: 2, tries: 0 }).keep, false);
   assert.equal(queueDecision({ targetCount: 3, sent: 3, failed: 0, tries: 0 }).tries, 1);
 });
+
+import { buildMessage, dutyRetryWindow, dutyDecision, kstDateKey } from '../tools/send-push.mjs';
+test('buildMessage: 모든 플랫폼 최고 우선순위', () => {
+  const m = buildMessage('TOK', '제목', '본문', 'duty', 'elem', '2026-12-27').message;
+  assert.equal(m.android.priority, 'high');
+  assert.equal(m.apns.headers['apns-priority'], '10');
+  assert.equal(m.webpush.headers.Urgency, 'high');
+  assert.equal(m.data.url, './index.html?tab=weekly&div=elem&date=2026-12-27');
+});
+test('dutyRetryWindow: 월·수 09:05~12:00 KST만', () => {
+  assert.equal(dutyRetryWindow(new Date('2026-12-23T00:10:00Z')), true);  // 수 09:10 KST
+  assert.equal(dutyRetryWindow(new Date('2026-12-23T03:00:00Z')), false); // 수 12:00 KST
+  assert.equal(dutyRetryWindow(new Date('2026-12-24T00:10:00Z')), false); // 목
+  assert.equal(kstDateKey(new Date('2026-12-23T00:10:00Z')), '2026-12-23');
+});
+test('dutyDecision: 성공하면 완료, 0명이면 재시도 후 포기', () => {
+  assert.equal(dutyDecision({ record: null, targetCount: 1, sent: 2, failed: 0 }).done, true);
+  assert.equal(dutyDecision({ record: null, targetCount: 0, sent: 0, failed: 0 }).done, false);
+  assert.equal(dutyDecision({ record: { tries: 11 }, targetCount: 0, sent: 0, failed: 0 }).done, true);
+});
