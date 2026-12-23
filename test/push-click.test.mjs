@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const swSrc = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 const SCOPE = 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/';
 
-function loadSw(clientsStub) {
+function loadSw(clientsStub, onNotify) {
   const handlers = {};
   const sandbox = {
     console, URL, Promise,
@@ -16,7 +16,7 @@ function loadSw(clientsStub) {
     clients: clientsStub,
   };
   sandbox.self = sandbox;
-  sandbox.self.registration = { scope: SCOPE, showNotification: async () => {} };
+  sandbox.self.registration = { scope: SCOPE, showNotification: async (t, o) => { if (onNotify) onNotify(t, o); } };
   sandbox.self.addEventListener = (name, fn) => { handlers[name] = fn; };
   sandbox.self.skipWaiting = () => {};
   sandbox.self.clients = clientsStub;
@@ -78,4 +78,21 @@ test('알림 클릭: openWindow가 막히면( null ) 열려 있는 앱 창을 �
   });
   await click(handlers, './index.html?push=notice');
   assert.deepEqual(calls, ['focus']);
+});
+
+test('푸시 수신: 상태바 배지는 투명 실루엣 badge-96.png, 큰 아이콘은 icon-192.png', async () => {
+  const shown = [];
+  const handlers = loadSw(
+    { matchAll: async () => [], openWindow: async () => null },
+    (title, opts) => shown.push([title, opts])
+  );
+  let waited;
+  handlers.push({
+    data: { json: () => ({ data: { title: '담당자 알림', body: '주일 담당이에요', url: './index.html?tab=weekly', kind: 'duty' } }) },
+    waitUntil(p) { waited = p; },
+  });
+  await waited;
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0][1].badge, 'badge-96.png');
+  assert.equal(shown[0][1].icon, 'icon-192.png');
 });
