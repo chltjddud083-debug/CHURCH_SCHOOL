@@ -1,10 +1,11 @@
-/* 교사 출석체크 - 교사 현황(church_teachers) · 주일/수요(교사모임) 출석(church_teacher_att) · 불참 사유(church_teacher_absn)
-   · 교사모임 미진행(휴) 날(church_teacher_off) — 미진행 날은 출석·출석률 집계에서 통째로 빠진다 */
+/* 교사모임 - 교사 현황(church_teachers) · 주일/수요(교사모임) 출석(church_teacher_att) · 불참 사유(church_teacher_absn)
+   · 교사모임 미진행(휴) 날(church_teacher_off) — 미진행 날은 출석·출석률 집계에서 통째로 빠진다
+   · 교제록(church_teacher_fellowship) — 유치부/초등부 교제 기록(기본 접힘 카드) */
 (function () {
   if (!window.__gateMode) return;
   var C = window.CH, el = C.el;
   var NAMES = { kinder: '유치부', elem: '초등부' };
-  var TP = 'church_teachers', AP = 'church_teacher_att', RP = 'church_teacher_absn', OP = 'church_teacher_off';
+  var TP = 'church_teachers', AP = 'church_teacher_att', RP = 'church_teacher_absn', OP = 'church_teacher_off', FP = 'church_teacher_fellowship';
   var DOW = ['일', '월', '화', '수', '목', '금', '토'];
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -68,7 +69,7 @@
       body.appendChild(el('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 이 메뉴는 접근 권한이 없습니다. 관리자에게 요청하세요.'));
       return;
     }
-    var teachers = C.normTeachers(null), att = {}, absn = {}, off = {}, classes = {};
+    var teachers = C.normTeachers(null), att = {}, absn = {}, off = {}, classes = {}, fellow = {};
     /* off = { 'YYYY-MM-DD': true | '사유' } — 교사모임이 없는 날. 출석현황·개인 달력·출석률에서 그 날을 뺀다 */
     /* 교사 출석체크는 부서와 상관없이 항상 '전체'로 시작한다 (학생·주일·행사 화면만 가입 부서를 따른다) */
     /* 처음 들어올 때의 탭: 수요일(교사모임)이 아직 지나지 않았으면(월·화·수) 수요일, 지났으면(목~일) 주일.
@@ -80,7 +81,11 @@
     var tab = 'att', day = defaultDay(), fDept = (initDiv === 'kinder' || initDiv === 'elem') ? initDiv : '', wk = sundayOf(fmt(new Date()));
     /* 부서·화면을 오가도 보던 세부탭(출석체크/출석현황/교사 현황)을 그대로 연다 */
     var TCH_TAB_KEY = 'church_tchr_tab';
-    try { var st0 = sessionStorage.getItem(TCH_TAB_KEY); if (st0 === 'att' || st0 === 'stat' || st0 === 'roster') tab = st0; } catch (e) {}
+    try { var st0 = sessionStorage.getItem(TCH_TAB_KEY); if (st0 === 'att' || st0 === 'stat' || st0 === 'roster' || st0 === 'fellow') tab = st0; } catch (e) {}
+    /* 교제록: 부서 서브탭(kinder/elem)과 검색어를 기억한다 */
+    var FELL_DIV_KEY = 'church_tchr_fell_div';
+    var fDiv = 'kinder', fellowOpen = {}, fq = { kinder: '', elem: '' };
+    try { var fd0 = sessionStorage.getItem(FELL_DIV_KEY); if (fd0 === 'kinder' || fd0 === 'elem') fDiv = fd0; } catch (e) {}
     /* 내 반 먼저 보기: 교사의 담당 반 부서가 하나면 그 부서로 시작 (한 번만) */
     var myFirstDone = false;
     /* 출석현황 보기: '' 전체(수요+주일) · 'wed' 수요일만 · 'sun' 주일만 */
@@ -93,7 +98,7 @@
     function clearJump() { jump = null; hitTid = ''; }
     var nowD = new Date(), cMode = 'q', cYear = nowD.getFullYear(), cQ = Math.floor(nowD.getMonth() / 3) + 1;
 
-    body.appendChild(el('div', '', '교사 출석체크', 'ch-h2'));
+    body.appendChild(el('div', '', '교사모임', 'ch-h2'));
     var tabs = el('div', '', undefined, 'ch-tchr-tabs');
     var filt = el('div');
     var main = el('div', '', '불러오는 중...');
@@ -206,10 +211,10 @@
 
     function load() {
       /* 받아 둔 값이 있으면 「불러오는 중...」 없이 바로 그리고, 서버 응답이 오면 달라졌을 때만 다시 그린다 */
-      C.loadPaths([TP, AP, RP, OP, 'church_classes'], function (vals, fromCache) {
+      C.loadPaths([TP, AP, RP, OP, 'church_classes', FP], function (vals, fromCache) {
         if (!C.alive(main)) return;
-        teachers = C.normTeachers(vals[0]); att = vals[1] || {}; absn = vals[2] || {}; off = vals[3] || {};
-        if (C.replayPending) { var roots = {}; roots[AP] = att; roots[RP] = absn; roots[OP] = off; C.replayPending(roots); }
+        teachers = C.normTeachers(vals[0]); att = vals[1] || {}; absn = vals[2] || {}; off = vals[3] || {}; fellow = vals[5] || {};
+        if (C.replayPending) { var roots = {}; roots[AP] = att; roots[RP] = absn; roots[OP] = off; roots[FP] = fellow; C.replayPending(roots); }
         classes = C.cls ? C.cls.norm(vals[4]) : {};
         refreshEditGate();
         if (!fDept && !myFirstDone && user && C.cls && (user.myFirst || C.cls.roleOf(user) === 'teacher')) {
@@ -260,7 +265,7 @@
 
     function drawTabs() {
       tabs.textContent = '';
-      [['att', '✅', '출석체크'], ['stat', '📊', '출석현황'], ['roster', '👩‍🏫', '교사 현황']].forEach(function (t) {
+      [['att', '✅', '출석체크'], ['stat', '📊', '출석현황'], ['roster', '👩‍🏫', '교사 현황'], ['fellow', '📖', '교제록']].forEach(function (t) {
         var b = el('button', '', undefined, 'ch-btn' + (tab === t[0] ? ' primary' : '')); b.type = 'button';
         b.appendChild(el('span', '', t[1], 'ic')); b.appendChild(el('span', '', t[2], 'tx'));
         b.onclick = function () { tab = t[0]; clearJump(); try { sessionStorage.setItem(TCH_TAB_KEY, tab); } catch (e) {} draw(); };
@@ -279,6 +284,26 @@
     }
     function drawFilter() {
       filt.textContent = '';
+      if (tab === 'fellow') {
+        /* 교제록: 부서 서브탭(유치부/초등부) + 한 줄 도구(검색창 · + 새 기록) — 날짜 범위 필터 없음 */
+        filt.appendChild(seg('ch-tchr-dept ch-tf-div', [['kinder', '🐥 유치부 교제록', 'kinder'], ['elem', '🎒 초등부 교제록', 'elem']], fDiv, function (v) {
+          fDiv = v === 'elem' ? 'elem' : 'kinder'; fellowOpen = {};
+          try { sessionStorage.setItem(FELL_DIV_KEY, fDiv); } catch (e) {}
+        }));
+        var trow = el('div', '', undefined, 'ch-tf-tools');
+        var si = el('input', '', undefined, 'ch-input ch-tf-search'); si.type = 'search';
+        si.placeholder = '🔍 제목·내용·참석자 검색'; si.value = fq[fDiv] || ''; si.setAttribute('aria-label', '교제록 검색');
+        var applyQ = function () { fq[fDiv] = si.value; if (renderFellowList) renderFellowList(); };
+        si.oninput = applyQ; si.onchange = applyQ;
+        trow.appendChild(si);
+        if (fellowCanWrite()) {
+          var nbtn = el('button', '', '+ 새 기록', 'ch-btn primary ch-tf-new'); nbtn.type = 'button'; nbtn.id = 'chTfNew';
+          nbtn.onclick = function () { openFellowForm(null); };
+          trow.appendChild(nbtn);
+        }
+        filt.appendChild(trow);
+        return;
+      }
       if (tab === 'att') {
         /* 날짜 줄: 전 탭 공통 모양 — 왼쪽 「이번 주」 / 가운데 ◀ 12월 16일(수) ▶ / 오른쪽 비어 있음(대전) */
         var tb = el('button', '', '이번 주', 'ch-btn sm'); tb.type = 'button';
@@ -302,7 +327,7 @@
           if (v === 'wed' || v === 'sun') day = v;
         }));
       }
-      if (tab !== 'att') filt.appendChild(seg('ch-tchr-dept', [['', '전체'], ['kinder', '🐣 유치부', 'kinder'], ['elem', '🎒 초등부', 'elem']], fDept, function (v) { fDept = v; clearJump(); }));
+      if (tab === 'stat' || tab === 'roster') filt.appendChild(seg('ch-tchr-dept', [['', '전체'], ['kinder', '🐣 유치부', 'kinder'], ['elem', '🎒 초등부', 'elem']], fDept, function (v) { fDept = v; clearJump(); }));
     }
 
     function setStat(tid, st) {
@@ -942,9 +967,249 @@
       }
     }
 
-    function draw() { if (!C.alive(main)) return; body.className = 'ch-card ch-deptscope ' + (fDept === 'kinder' ? 'dept-kinder' : 'dept-elem'); drawTabs(); drawFilter(); main.textContent = ''; if (tab === 'att') drawAtt(); else if (tab === 'stat') drawStat(); else drawRoster(); }
+    /* ======================= 교제록 (church_teacher_fellowship) =======================
+       유치부/초등부 교제 기록. 목록 카드는 기본 접힘 → 누르면 펼침(참석 교사·본문·수정/삭제).
+       작성·수정은 teacher 수정 권한, 수정·삭제는 관리자 또는 본인 작성 글만. */
+    function fellowCanWrite() { return !!(user && C.featEdit && C.featEdit(user, 'teacher')); }
+    function fellowIsAdmin() { return !!(user && C.cls && C.cls.canAdmin(user)); }
+    function fellowCanEditEntry(e) {
+      if (!e || !fellowCanWrite()) return false;
+      if (fellowIsAdmin()) return true;
+      return !!(e.authorKey && user && user.key && String(e.authorKey) === String(user.key));
+    }
+    function fellowDay(s) {
+      var v = String(s || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+      return v + '(' + DOW[parse(v).getDay()] + ')';
+    }
+    function fellowTs(ms) {
+      if (!ms) return '';
+      var d = new Date(ms); if (isNaN(d.getTime())) return '';
+      return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+    function fellowPool(dept) {
+      return Object.keys(teachers).filter(function (id) {
+        var t = teachers[id]; return t && t.name && t.dept === dept && !C.deletedOn(t, fmt(new Date()));
+      }).sort(function (a, b) {
+        var x = teachers[a], y = teachers[b];
+        return labelOf(x, a).localeCompare(labelOf(y, b), 'ko', { numeric: true }) || String(x.name).localeCompare(String(y.name), 'ko');
+      });
+    }
+    function fellowFiltered(dept) {
+      var q = String(fq[dept] || '').trim().toLowerCase();
+      return Object.keys(fellow).filter(function (id) { var e = fellow[id]; return e && (e.dept === 'elem' ? 'elem' : 'kinder') === dept; })
+        .map(function (id) { var o = { id: id }; Object.keys(fellow[id] || {}).forEach(function (k) { o[k] = fellow[id][k]; }); return o; })
+        .filter(function (e) {
+          if (!q) return true;
+          var names = (Array.isArray(e.attendees) ? e.attendees : []).map(function (tid) { return teachers[tid] && teachers[tid].name ? teachers[tid].name : ''; });
+          var hay = [e.title, e.content, names.join(' '), e.author].join(' ').toLowerCase();
+          return hay.indexOf(q) >= 0;
+        })
+        .sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')) || ((b.createdAt || 0) - (a.createdAt || 0)); });
+    }
+    var fellowListBox = null;
+    function toggleFellowCard(card, id, sum) {
+      var open = !card.classList.contains('open');
+      if (open) fellowOpen[id] = true; else delete fellowOpen[id];
+      var det = card.querySelector('.ch-tf-detail');
+      if (det) det.hidden = !open;
+      card.classList.toggle('open', open); card.classList.toggle('collapsed', !open);
+      if (sum) sum.setAttribute('aria-expanded', open ? 'true' : 'false');
+      var ch = card.querySelector('.ch-tf-chev'); if (ch) ch.textContent = open ? '▴' : '▾';
+    }
+    function fellowCard(e) {
+      var open = !!fellowOpen[e.id];
+      var card = el('div', '', undefined, 'ch-tf-card ' + (open ? 'open' : 'collapsed'));
+      card.setAttribute('data-fid', e.id);
+      var atts = Array.isArray(e.attendees) ? e.attendees.filter(Boolean) : [];
+      var sum = el('button', '', undefined, 'ch-tf-sum'); sum.type = 'button';
+      sum.setAttribute('aria-expanded', open ? 'true' : 'false');
+      var sm = el('span', '', undefined, 'ch-tf-sum-main');
+      var top = el('span', '', undefined, 'ch-tf-sum-top');
+      top.appendChild(el('span', '', e.title || '(제목 없음)', 'ch-tf-title'));
+      var dk = e.dept === 'elem' ? 'elem' : 'kinder';
+      top.appendChild(el('span', '', NAMES[dk], 'ch-dep-badge ' + dk));
+      sm.appendChild(top);
+      var line = el('span', '', undefined, 'ch-tf-sumline');
+      line.appendChild(el('span', '', fellowDay(e.date), 'ch-tf-date'));
+      line.appendChild(el('span', '', '👤 ' + atts.length + '명', 'ch-tf-cnt'));
+      if (e.author) line.appendChild(el('span', '', '· ' + e.author, 'ch-tf-author'));
+      sm.appendChild(line);
+      sum.appendChild(sm);
+      sum.appendChild(el('span', '', open ? '▴' : '▾', 'ch-tf-chev'));
+      sum.onclick = function () { toggleFellowCard(card, e.id, sum); };
+      card.appendChild(sum);
+
+      var det = el('div', '', undefined, 'ch-tf-detail'); det.hidden = !open;
+      var ab = el('div', '', undefined, 'ch-tf-atts');
+      if (atts.length) {
+        ab.appendChild(el('span', 'font-size:12px;color:#64748b;font-weight:700;flex:0 0 auto;', '참석 ' + atts.length + '명'));
+        atts.forEach(function (tid) {
+          var t = teachers[tid];
+          ab.appendChild(el('span', '', '👤 ' + (t && t.name ? t.name : tid), 'ch-tf-atchip'));
+        });
+      } else ab.appendChild(el('span', 'font-size:12.5px;color:#94a3b8;', '참석 교사 기록 없음'));
+      det.appendChild(ab);
+      if (e.content) det.appendChild(el('div', '', e.content, 'ch-tf-body'));
+      var foot = el('div', '', undefined, 'ch-tf-foot');
+      var meta = [];
+      if (e.author) meta.push(e.author);
+      if (e.updatedAt) meta.push('수정 ' + fellowTs(e.updatedAt));
+      else if (e.createdAt) meta.push(fellowTs(e.createdAt));
+      foot.appendChild(el('span', '', meta.join(' · '), 'ch-tf-meta'));
+      if (fellowCanEditEntry(e)) {
+        var acts = el('span', '', undefined, 'ch-tf-acts');
+        var eb = el('button', '', '✏️ 수정', 'ch-btn sm'); eb.type = 'button';
+        eb.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); openFellowForm(e.id); };
+        var db = el('button', '', '🗑 삭제', 'ch-btn sm danger'); db.type = 'button';
+        db.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); deleteFellow(e.id); };
+        acts.appendChild(eb); acts.appendChild(db); foot.appendChild(acts);
+      }
+      det.appendChild(foot);
+      card.appendChild(det);
+      return card;
+    }
+    function renderFellowList() {
+      if (!fellowListBox || !C.alive(main)) return;
+      fellowListBox.textContent = '';
+      var list = fellowFiltered(fDiv), q = String(fq[fDiv] || '').trim();
+      if (!list.length) {
+        fellowListBox.appendChild(el('div', 'padding:16px 8px;text-align:center;color:#94a3b8;font-size:13.5px;line-height:1.5;',
+          q ? '검색 조건에 맞는 교제록이 없습니다.' : '아직 ' + NAMES[fDiv] + ' 교제록이 없습니다.' + (fellowCanWrite() ? ' 「+ 새 기록」으로 첫 교제를 남겨 보세요.' : '')));
+        return;
+      }
+      list.forEach(function (e) { fellowListBox.appendChild(fellowCard(e)); });
+    }
+    function drawFellow() {
+      fellowListBox = el('div', '', undefined, 'ch-tf-list');
+      main.appendChild(fellowListBox);
+      renderFellowList();
+    }
+    function deleteFellow(id) {
+      var e = fellow[id];
+      if (!fellowCanEditEntry(e)) { alert('본인이 작성한 교제록만 삭제할 수 있습니다.'); return; }
+      if (!confirm('교제록 「' + ((e && e.title) || '') + '」을(를) 삭제할까요?\n삭제하면 되돌릴 수 없습니다.')) return;
+      req(FP + '/' + id, 'DELETE').then(function () {
+        delete fellow[id]; delete fellowOpen[id];
+        C.cacheSet(FP, fellow);
+        if (tab === 'fellow') draw();
+      }).catch(function (err) { alert('삭제 실패: ' + err.message); });
+    }
+    /* 교제록 추가/수정 폼 모달 — window.MH 등록: 뒤로가기(popstate)면 이 팝업만 닫힌다 */
+    function openFellowForm(id) {
+      if (!fellowCanWrite()) { alert('교제록 작성·수정은 수정 권한이 있는 교사만 할 수 있습니다.'); return; }
+      var orig = id && fellow[id] ? fellow[id] : null;
+      if (id && !orig) return;
+      if (orig && !fellowCanEditEntry(orig)) { alert('본인이 작성한 교제록만 수정할 수 있습니다.'); return; }
+      var fd = orig ? (orig.dept === 'elem' ? 'elem' : 'kinder') : fDiv;
+      var sel = orig && Array.isArray(orig.attendees) ? orig.attendees.filter(Boolean).slice() : [];
+      var ov = el('div', '', undefined, 'ch-modal-ov ch-tf-ov');
+      var bx = el('div', '', undefined, 'ch-tf-form'); ov.appendChild(bx);
+      function closeNow() { if (window.MH) window.MH.close(ov); if (ov.parentNode) ov.remove(); }
+      var guard = C.guardClose(bx, closeNow);
+      ov.onclick = function (ev) { if (ev.target === ov) guard.close(); };
+      document.body.appendChild(ov);
+      if (window.MH) window.MH.open(ov, guard.close);
+
+      var hd = el('div', '', undefined, 'ch-tf-form-hd');
+      hd.appendChild(el('div', 'flex:1;min-width:0;font-weight:800;font-size:16px;color:#1e293b;', orig ? '✏️ 교제록 수정' : '➕ 새 교제록'));
+      bx.appendChild(hd);
+
+      var row1 = el('div', '', undefined, 'ch-tf-frow');
+      var c1 = el('label', '', undefined, 'ch-tf-fl');
+      c1.appendChild(el('span', '', '날짜', 'ch-flabel'));
+      var dateInp = el('input', '', undefined, 'ch-input'); dateInp.type = 'date'; dateInp.id = 'chTfDate';
+      dateInp.value = (orig && /^\d{4}-\d{2}-\d{2}$/.test(orig.date || '')) ? orig.date : fmt(new Date());
+      c1.appendChild(dateInp);
+      var c2 = el('label', '', undefined, 'ch-tf-fl');
+      c2.appendChild(el('span', '', '부서', 'ch-flabel'));
+      var deptSel = el('select', '', undefined, 'ch-input'); deptSel.id = 'chTfDept';
+      [['kinder', '🐥 유치부'], ['elem', '🎒 초등부']].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; deptSel.appendChild(op); });
+      deptSel.value = fd;
+      c2.appendChild(deptSel);
+      row1.appendChild(c1); row1.appendChild(c2); bx.appendChild(row1);
+
+      bx.appendChild(el('label', '', '제목', 'ch-flabel'));
+      var titleInp = el('input', '', undefined, 'ch-input'); titleInp.type = 'text'; titleInp.id = 'chTfTitle';
+      titleInp.placeholder = '예: 12월 유치부 교사 교제의 밤'; titleInp.value = orig ? (orig.title || '') : '';
+      bx.appendChild(titleInp);
+
+      var attHead = el('div', '', undefined, 'ch-tf-atthead');
+      attHead.appendChild(el('span', 'font-size:12.5px;font-weight:700;color:#475569;flex:1;min-width:0;', '참석 교사'));
+      var cnt = el('span', 'font-size:12px;color:#64748b;font-weight:600;', (sel.length) + '명 선택');
+      attHead.appendChild(cnt);
+      bx.appendChild(attHead);
+      var atools = el('div', '', undefined, 'ch-tf-attools');
+      var allBtn = el('button', '', '✓ 전체 선택', 'ch-btn sm'); allBtn.type = 'button';
+      var noneBtn = el('button', '', '전체 해제', 'ch-btn sm'); noneBtn.type = 'button';
+      atools.appendChild(allBtn); atools.appendChild(noneBtn); bx.appendChild(atools);
+      var chipsBox = el('div', '', undefined, 'ch-tf-chips'); chipsBox.id = 'chTfChips';
+      bx.appendChild(chipsBox);
+      function chipIds() {
+        var p = fellowPool(fd).slice();
+        sel.forEach(function (tid) { if (p.indexOf(tid) < 0) p.push(tid); });
+        return p;
+      }
+      function renderChips() {
+        chipsBox.textContent = '';
+        var ids = chipIds();
+        ids.forEach(function (tid) {
+          var t = teachers[tid], on = sel.indexOf(tid) >= 0;
+          var b = el('button', '', (on ? '✓ ' : '') + (t && t.name ? t.name : tid), 'ch-tf-chip' + (on ? ' on' : '')); b.type = 'button';
+          b.setAttribute('data-tid', tid); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          b.onclick = function () { var i = sel.indexOf(tid); if (i >= 0) sel.splice(i, 1); else sel.push(tid); renderChips(); };
+          chipsBox.appendChild(b);
+        });
+        if (!ids.length) chipsBox.appendChild(el('div', 'font-size:12.5px;color:#94a3b8;padding:4px;', NAMES[fd] + '에 등록된 교사가 없습니다.'));
+        cnt.textContent = sel.length + '명 선택';
+      }
+      allBtn.onclick = function () { sel = chipIds(); renderChips(); };
+      noneBtn.onclick = function () { sel = []; renderChips(); };
+      deptSel.onchange = function () {
+        fd = deptSel.value === 'elem' ? 'elem' : 'kinder';
+        sel = sel.filter(function (tid) { return teachers[tid] && teachers[tid].dept === fd; });
+        renderChips();
+      };
+      renderChips();
+
+      bx.appendChild(el('label', '', '본문 (나눔 · 기도제목)', 'ch-flabel'));
+      var bodyInp = el('textarea', '', undefined, 'ch-input ch-tf-textarea'); bodyInp.id = 'chTfContent'; bodyInp.rows = 5;
+      bodyInp.placeholder = '나눈 이야기, 은혜, 기도제목을 적어 주세요'; bodyInp.value = orig ? (orig.content || '') : '';
+      bx.appendChild(bodyInp);
+
+      var act = el('div', '', undefined, 'ch-tf-acts2');
+      var cancelB = el('button', '', '취소', 'ch-btn'); cancelB.type = 'button'; cancelB.onclick = function () { guard.close(); };
+      var saveB = el('button', '', orig ? '수정 저장' : '저장', 'ch-btn primary'); saveB.type = 'button'; saveB.id = 'chTfSave';
+      act.appendChild(cancelB); act.appendChild(saveB); bx.appendChild(act);
+
+      saveB.onclick = function () {
+        var dv = String(dateInp.value || '').trim(), tv = String(titleInp.value || '').trim(), cv = String(bodyInp.value || '').trim();
+        var dm = dv.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!dm || fmt(new Date(+dm[1], +dm[2] - 1, +dm[3])) !== dv) { alert('날짜를 선택하세요.'); return; }
+        if (!tv) { alert('제목을 입력하세요.'); return; }
+        var rid = orig ? id : ('tf' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
+        var rec = {
+          dept: fd, date: dv, title: tv, attendees: sel.slice(), content: cv,
+          author: orig ? (orig.author || '') : ((user && user.name) || ''),
+          authorKey: orig ? (orig.authorKey || '') : ((user && user.key) || ''),
+          createdAt: orig ? (orig.createdAt || Date.now()) : Date.now()
+        };
+        if (orig) { rec.updatedAt = Date.now(); rec.updatedBy = (user && user.name) || ''; }
+        saveB.disabled = true;
+        req(FP + '/' + rid, 'PUT', rec).then(function () {
+          fellow[rid] = rec;
+          C.cacheSet(FP, fellow);
+          fDiv = fd; try { sessionStorage.setItem(FELL_DIV_KEY, fDiv); } catch (e) {}
+          closeNow();
+          if (tab === 'fellow') draw();
+        }).catch(function (err) { alert('저장 실패: ' + err.message); saveB.disabled = false; });
+      };
+      try { bx.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    }
+
+    function draw() { if (!C.alive(main)) return; body.className = 'ch-card ch-deptscope ' + (fDept === 'kinder' ? 'dept-kinder' : 'dept-elem'); drawTabs(); drawFilter(); main.textContent = ''; if (tab === 'att') drawAtt(); else if (tab === 'stat') drawStat(); else if (tab === 'roster') drawRoster(); else drawFellow(); }
 
     load();
-    C.watch(main, ['church_teachers', 'church_teacher_att', 'church_teacher_absn', 'church_teacher_off', 'church_classes'], load, function () { return !!main.querySelector('.ch-form'); });
+    C.watch(main, ['church_teachers', 'church_teacher_att', 'church_teacher_absn', 'church_teacher_off', 'church_classes', 'church_teacher_fellowship'], load, function () { return !!main.querySelector('.ch-form, .ch-tf-form'); });
+
   };
 })();
