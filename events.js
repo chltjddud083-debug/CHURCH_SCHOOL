@@ -119,6 +119,14 @@
     body.appendChild(lg);
     var formBox = el('div'), list = el('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;align-items:start;', '불러오는 중...', 'ch-list');
     var calBox = el('div'), showCal = false, cm = new Date(); cm.setDate(1);
+    /* 1223-158: 달력 좌우 스와이프 달 이동 — 왼쪽으로 밀기 = 다음 달, 오른쪽으로 밀기 = 이전 달 (TOGETHER와 같은 UX) */
+    var calAnim = '', tchX = 0, tchY = 0, tchAt = 0, tchOn = false;
+    function moveCal(d) {
+      calAnim = d > 0 ? 'next' : 'prev';
+      cm.setMonth(cm.getMonth() + d);
+      render();
+      if (C.haptic) { try { C.haptic('tap'); } catch (e) {} }
+    }
     var cb0 = el('button', '', '📆 달력', 'ch-btn sm'); cb0.type = 'button'; cb0.id = 'chEvCal';
     cb0.title = '달력으로 보기';
     cb0.onclick = function () {
@@ -201,19 +209,20 @@
     function drawCal(ids) {
       calIds = ids || [];
       calBox.textContent = '';
-      if (!showCal) return;
+      if (!showCal) { calAnim = ''; return; }
+      var animNow = calAnim; calAnim = '';
       var box = el('div', 'background:var(--d-tint,#f8fbff);border:1px solid var(--d-edge,#bfdbfe);border-radius:12px;padding:8px;margin-bottom:12px;', undefined, 'ch-ev-calwrap');
       var hd = el('div', 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;');
       var pv = el('button', '', '◀', 'ch-btn sm'), nx = el('button', '', '▶', 'ch-btn sm'); pv.type = nx.type = 'button';
       pv.setAttribute('aria-label', '이전 달'); nx.setAttribute('aria-label', '다음 달');
-      pv.onclick = function () { cm.setMonth(cm.getMonth() - 1); render(); };
-      nx.onclick = function () { cm.setMonth(cm.getMonth() + 1); render(); };
+      pv.onclick = function () { moveCal(-1); };
+      nx.onclick = function () { moveCal(1); };
       hd.appendChild(pv); hd.appendChild(el('b', 'font-size:15px;', cm.getFullYear() + '년 ' + (cm.getMonth() + 1) + '월')); hd.appendChild(nx);
       box.appendChild(hd);
       var dows = el('div', '', undefined, 'ch-ev-dows');
       DOW.forEach(function (n, i) { dows.appendChild(el('div', '', n, 'ch-ev-dow2' + (i === 0 ? ' sun' : i === 6 ? ' sat' : ''))); });
       box.appendChild(dows);
-      var weeks = el('div', '', undefined, 'ch-ev-weeks');
+      var weeks = el('div', '', undefined, 'ch-ev-weeks' + (animNow === 'next' ? ' ch-ev-slide-next' : animNow === 'prev' ? ' ch-ev-slide-prev' : ''));
       var y = cm.getFullYear(), m = cm.getMonth() + 1, today = fmt(new Date());
       var days = calDays(y, m);
       for (var wi = 0; wi < days.length; wi += 7) {
@@ -262,7 +271,22 @@
         weeks.appendChild(weekEl);
       }
       box.appendChild(weeks);
-      box.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin-top:6px;', canEdit ? '날짜 칸을 누르면 그 날 행사 추가 · 일정 막대를 누르면 자세히' : '일정 막대를 누르면 그날 행사 자세히'));
+      box.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin-top:6px;', canEdit ? '날짜 칸을 누르면 그 날 행사 추가 · 일정 막대를 누르면 자세히 · 좌우로 밀면 달 이동' : '일정 막대를 누르면 그날 행사 자세히 · 좌우로 밀면 달 이동'));
+      /* 달력 영역 좌우 스와이프: 가로 이동이 분명하고 빠른 터치만 달을 넘긴다(세로 스크롤은 그대로) */
+      box.addEventListener('touchstart', function (ev) {
+        var t = ev.touches && ev.touches[0]; if (!t) { tchOn = false; return; }
+        tchX = t.clientX; tchY = t.clientY; tchAt = Date.now(); tchOn = true;
+      }, { passive: true });
+      box.addEventListener('touchcancel', function () { tchOn = false; }, { passive: true });
+      box.addEventListener('touchend', function (ev) {
+        if (!tchOn) return; tchOn = false;
+        var t = (ev.changedTouches && ev.changedTouches[0]) || (ev.touches && ev.touches[0]); if (!t) return;
+        var dx = t.clientX - tchX, dy = t.clientY - tchY, dt = Date.now() - tchAt;
+        if (dt > 600) return;
+        if (Math.abs(dx) < 48) return;
+        if (Math.abs(dx) < Math.abs(dy) * 1.3) return;
+        moveCal(dx < 0 ? 1 : -1);
+      }, { passive: true });
       calBox.appendChild(box);
     }
 
@@ -473,8 +497,19 @@
 
     function form(id, rec, isCopy) {
       formBox.textContent = '';
-      var box = el('div', '', undefined, 'ch-form');
-      box.appendChild(el('div', 'font-weight:700;margin-bottom:6px;', isCopy ? '📄 행사 복사 (날짜 등을 고쳐서 저장하세요)' : id ? '행사 수정' : '행사 추가'));
+      /* 행사 추가·수정은 페이지 안 인라인 폼 대신 팝업(모달)으로 띄운다. 뒤로가기(popstate)로도 닫힌다(MH) */
+      var ov = el('div', '', undefined, 'ch-ev-formov');
+      var box = el('div', '', undefined, 'ch-ev-formbx ch-form');
+      function closeForm() {
+        if (window.MH) { try { window.MH.close(ov); } catch (e) {} }
+        if (ov.parentNode) ov.parentNode.removeChild(ov);
+      }
+      ov.onclick = function (ev) { if (ev.target === ov) closeForm(); };
+      var fhd = el('div', '', undefined, 'ch-ev-form-hd');
+      fhd.appendChild(el('div', '', isCopy ? '📄 행사 복사 (날짜 등을 고쳐서 저장하세요)' : id ? '행사 수정' : '행사 추가'));
+      var fxb = el('button', '', '✕ 닫기', 'ch-btn sm'); fxb.type = 'button'; fxb.id = 'chEvFormClose'; fxb.setAttribute('aria-label', '닫기');
+      fxb.onclick = closeForm; fhd.appendChild(fxb);
+      box.appendChild(fhd);
       var f = {};
       function addIn(k, label, ty) {
         box.appendChild(el('label', '', label, 'ch-flabel'));
@@ -556,7 +591,7 @@
       box.appendChild(add);
       var act = el('div', 'margin-top:10px;', undefined, 'ch-actions');
       var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button';
-      var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = function () { formBox.textContent = ''; };
+      var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = closeForm;
       sv.onclick = function () {
         var out = { title: f.title.value.trim(), start: selStart, end: (selEnd && selEnd !== selStart) ? selEnd : '', place: f.place.value.trim(), owner: f.owner.value.trim(), note: f.note.value.trim(), updatedBy: user.name, updatedAt: Date.now() };
         if (!out.title) { alert('행사명을 입력하세요.'); return; }
@@ -566,11 +601,13 @@
         out.checklist = rows.filter(function (o) { return o.i.value.trim(); }).map(function (o) { return { t: o.i.value.trim(), d: o.d }; });
         var nid = id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
         sv.disabled = true;
-        req(P + '/' + nid, 'PUT', out).then(function () { formBox.textContent = ''; load(); })
+        req(P + '/' + nid, 'PUT', out).then(function () { closeForm(); load(); })
           .catch(function (e) { sv.disabled = false; alert('저장 실패: ' + e.message); });
       };
       act.appendChild(sv); act.appendChild(cn); box.appendChild(act);
-      formBox.appendChild(box); box.scrollIntoView({ block: 'nearest' });
+      ov.appendChild(box);
+      document.body.appendChild(ov);
+      if (window.MH) window.MH.open(ov, closeForm);   /* 뒤로가기 → 이 팝업만 닫힘 */
     }
 
     search.oninput = render;

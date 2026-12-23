@@ -3367,7 +3367,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 17-1) 1223-157: 행사관리 달력 고도화(주 단위 연속 막대 · 주말/공휴일 · 빈 칸 클릭 추가 · 날짜 팝업) --- */
   {
     const html = read('index.html'), sw = read('sw.js'), hcss = read('hub.css');
-    ok('1223-157 (0-1) 캐시 버전 1223-157 (index.html·sw.js)', /\?v=1223-157/.test(html) && !/\?v=1223-156/.test(html) && /var VERSION = "1223-157"/.test(sw), null);
+    ok('1223-157 (0-1) 캐시 버전 1223-158 (index.html·sw.js) — 1223-158 로 갱신', /\?v=1223-158/.test(html) && !/\?v=1223-157/.test(html) && /var VERSION = "1223-158"/.test(sw), null);
+    ok('1223-158 (0-2) 달력 통합 격자 CSS: 바깥 테두리·라운드, 주 행 격자(position:relative·grid), 칸의 개별 둥근 테두리 제거, 같은 칸 안 레인 겹침(z-index 2), 오늘 연한 파랑 배경', /\.ch-ev-weeks \{[^}]*border: 1px solid #cbd5e1[^}]*border-radius: 10px[^}]*overflow: hidden/.test(hcss) && /\.ch-ev-week \{[^}]*position: relative[^}]*display: grid[^}]*border-bottom: 1px solid #e2e8f0/.test(hcss) && /\.ch-ev-cell \{[^}]*border: 0;[^}]*border-right: 1px solid #e2e8f0;[^}]*border-radius: 0/.test(hcss) && /\.ch-ev-days \{[^}]*grid-area: 1 \/ 1[^}]*repeat\(7, minmax\(0, 1fr\)\)/.test(hcss) && /\.ch-ev-lanes \{[^}]*grid-area: 1 \/ 1;[^}]*z-index: 2[^}]*pointer-events: none/.test(hcss) && /\.ch-ev-cell\.today \{[^}]*background: #eff6ff/.test(hcss) && /\.ch-ev-cell\.today \.ch-ev-num \{[^}]*background: #2563eb; color: #fff/.test(hcss) && /\.ch-ev-formov \{[^}]*position: fixed/.test(hcss), null);
 
     const evDb = () => {
       const d = baseDb();
@@ -3422,13 +3423,13 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       /* 빈 칸(12/22) 클릭 → 그 날짜가 채워진 행사 추가 폼 + 저장하면 그 날짜로 등록 */
       cal.querySelector('.ch-ev-cell[data-date="2026-12-22"]').click();
       await tick(80);
-      const form = body.querySelector('.ch-form');
-      ok('1223-157 (2-10) 달력 빈 칸을 누르면 행사 추가 폼이 그 날짜로 열린다', !!form && txt(form).indexOf('행사 추가') >= 0 && txt(form).indexOf('12/22(화)') >= 0 && !!form.querySelector('.ch-ev-day[data-date="2026-12-22"].edge'), form && txt(form.querySelector('.ch-ev-range')));
+      const form = D.querySelector('.ch-form');
+      ok('1223-157 (2-10) 달력 빈 칸을 누르면 행사 추가 폼이 그 날짜로 팝업(모달)으로 열리고 페이지 안에는 인라인 폼이 없다', !!form && !!form.closest('.ch-ev-formov') && body.querySelectorAll('.ch-form').length === 0 && txt(form).indexOf('행사 추가') >= 0 && txt(form).indexOf('12/22(화)') >= 0 && !!form.querySelector('.ch-ev-day[data-date="2026-12-22"].edge'), form && txt(form.querySelector('.ch-ev-range')));
       form.querySelectorAll('input.ch-input')[0].value = '겨울 간식 나눔';
       btn(form, '저장').click();
       await tick(200);
       const added = Object.keys(w.__db.church_events).filter((k) => w.__db.church_events[k].title === '겨울 간식 나눔');
-      ok('1223-157 (2-11) 폼에서 저장하면 그 날짜(2026-12-22)로 church_events에 등록된다', added.length === 1 && w.__db.church_events[added[0]].start === '2026-12-22' && !w.__db.church_events[added[0]].end, added.length && w.__db.church_events[added[0]]);
+      ok('1223-157 (2-11) 폼에서 저장하면 그 날짜(2026-12-22)로 church_events에 등록되고 팝업이 닫힌다', added.length === 1 && w.__db.church_events[added[0]].start === '2026-12-22' && !w.__db.church_events[added[0]].end && !D.querySelector('.ch-ev-formov'), added.length && w.__db.church_events[added[0]]);
 
       /* 일정이 있는 날(12/25) 클릭 → 날짜 팝업: 공휴일 빨간 배지 + 이 날 행사 추가 버튼 */
       cal.querySelector('.ch-ev-cell[data-date="2026-12-25"]').click();
@@ -3438,10 +3439,11 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1223-157 (2-13) 팝업에 두 행사 모두 표시 + 「＋ 이 날 행사 추가」 버튼', txt(sheet).indexOf('연말 수련회') >= 0 && txt(sheet).indexOf('성탄 예배') >= 0 && !!sheet.querySelector('#chEvDayAdd') && txt(sheet.querySelector('#chEvDayAdd')) === '＋ 이 날 행사 추가', sheet && txt(sheet).slice(0, 120));
       sheet.querySelector('#chEvDayAdd').click();
       await tick(80);
-      const form2 = body.querySelector('.ch-form');
-      ok('1223-157 (2-14) 「＋ 이 날 행사 추가」 → 팝업 닫고 그 날짜(12/25)로 행사 추가 폼', !D.querySelector('.ch-ev-sheet') && !!form2 && txt(form2).indexOf('12/25(금)') >= 0, form2 && txt(form2.querySelector('.ch-ev-range')));
+      const form2 = D.querySelector('.ch-form');
+      ok('1223-157 (2-14) 「＋ 이 날 행사 추가」 → 날짜 팝업 닫고 그 날짜(12/25)로 행사 추가 팝업', !D.querySelector('.ch-ev-sheet') && !!form2 && !!form2.closest('.ch-ev-formov') && txt(form2).indexOf('12/25(금)') >= 0, form2 && txt(form2.querySelector('.ch-ev-range')));
       btn(form2, '취소').click();
       await tick(40);
+      ok('1223-158 (2-17) 폼에서 취소를 누르면 추가 팝업이 닫힌다', !D.querySelector('.ch-ev-formov') && !D.querySelector('.ch-ev-sheet'), null);
 
       /* 보기 전용: 빈 칸 클릭 → 안내만(폼 없음), 팝업에는 추가 버튼 없음 */
       const wv = makeDom({ db: evDb() });
@@ -3459,6 +3461,62 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const shv = wv.document.querySelector('.ch-ev-sheet');
       ok('1223-157 (2-16) 보기 전용 날짜 팝업에는 「＋ 이 날 행사 추가」 버튼 없음', !!shv && !shv.querySelector('#chEvDayAdd') && txt(shv).indexOf('연말 수련회') >= 0, shv && txt(shv).slice(0, 80));
       btn(shv, '닫기').click();
+
+      /* 1223-158: 행사 카드 수정 → 팝업 폼 · 저장 · 뒤로가기(popstate)로 닫힘 · 히스토리 정리 */
+      const wm = makeDom({ db: evDb() });
+      wm.eval(read('events.js'));
+      const Dm = wm.document;
+      const bm = Dm.createElement('div'); Dm.body.appendChild(bm);
+      wm.CH.eventsView(bm, owner, 'elem');
+      await tick(180);
+      const c1card = bm.querySelector('#ev-card-c1');
+      ok('1223-158 (2-18) 행사 카드에 수정·복사·삭제 버튼이 있다', !!c1card && !!btn(c1card, '수정') && !!btn(c1card, '복사'), c1card && txt(c1card).slice(0, 60));
+      btn(c1card, '수정').click();
+      await tick(60);
+      const ef = Dm.querySelector('.ch-form');
+      ok('1223-158 (2-19) 카드 「수정」 → 인라인 폼이 아니라 팝업(.ch-ev-formov)으로 열리고 기존 내용이 채워진다', !!ef && !!ef.closest('.ch-ev-formov') && bm.querySelectorAll('.ch-form').length === 0 && txt(ef).indexOf('행사 수정') >= 0 && ef.querySelectorAll('input.ch-input')[0].value === '연말 수련회', ef && txt(ef).slice(0, 40));
+      ok('1223-158 (2-20) 팝업을 열면 모달 히스토리 상태(mh:1)가 쌓여 뒤로가기로 닫을 준비가 된다', !!wm.history.state && wm.history.state.mh === 1 && wm.MH.count() === 1, wm.history.state);
+      wm.dispatchEvent(new wm.Event('popstate')); await tick(80);
+      ok('1223-158 (2-21) 뒤로가기(popstate) → 수정 팝업이 닫히고 행사관리 화면·카드는 그대로 남는다', !Dm.querySelector('.ch-ev-formov') && !!bm.querySelector('#ev-card-c1') && wm.MH.count() === 0, { modal: !!Dm.querySelector('.ch-ev-formov'), card: !!bm.querySelector('#ev-card-c1'), cnt: wm.MH.count() });
+      btn(bm.querySelector('#ev-card-c1'), '수정').click(); await tick(60);
+      const ef2 = Dm.querySelector('.ch-form');
+      ef2.querySelectorAll('input.ch-input')[0].value = '연말 수련회(변경)';
+      btn(ef2, '저장').click(); await tick(220);
+      ok('1223-158 (2-22) 수정 팝업에서 저장 → 기존 행사가 같은 id로 갱신되고 팝업이 닫힌다', wm.__db.church_events.c1.title === '연말 수련회(변경)' && wm.__db.church_events.c1.start === '2026-12-25' && !Dm.querySelector('.ch-ev-formov') && !!bm.querySelector('#ev-card-c1') && txt(bm.querySelector('#ev-card-c1')).indexOf('연말 수련회(변경)') >= 0, { t: wm.__db.church_events.c1.title, modal: !!Dm.querySelector('.ch-ev-formov') });
+      btn(bm, '📆 달력').click(); await tick(140);
+      bm.querySelector('.ch-ev-cell[data-date="2026-12-22"]').click(); await tick(60);
+      const ef3 = Dm.querySelector('.ch-form');
+      ok('1223-158 (2-23) 빈 칸 클릭 추가 폼에도 ✕ 닫기 버튼이 있다', !!ef3 && !!ef3.querySelector('#chEvFormClose'), null);
+      ef3.querySelector('#chEvFormClose').click(); await tick(60);
+      ok('1223-158 (2-24) ✕ 닫기로 추가 팝업이 닫히고 달력은 유지된다', !Dm.querySelector('.ch-ev-formov') && !!bm.querySelector('.ch-ev-calwrap'), null);
+
+      /* 1223-158: 달력 좌우 스와이프 달 이동(왼쪽=다음 달, 오른쪽=이전 달) · 세로 스크롤·짧은 이동 무시 */
+      const ws = makeDom({ db: evDb() });
+      ws.eval(read('events.js'));
+      const Ds = ws.document;
+      const bs = Ds.createElement('div'); Ds.body.appendChild(bs);
+      ws.CH.eventsView(bs, owner, 'elem');
+      await tick(180);
+      btn(bs, '📆 달력').click();
+      await tick(140);
+      const calLbl = () => txt(bs.querySelector('.ch-ev-calwrap b'));
+      const wkCls = () => { const w2 = bs.querySelector('.ch-ev-weeks'); return w2 ? w2.className : ''; };
+      const swp = (x1, y1, x2, y2) => {
+        const el2 = bs.querySelector('.ch-ev-calwrap');
+        const mk = (type, x, y) => { const ev = new ws.Event(type); ev.touches = type === 'touchend' ? [] : [{ clientX: x, clientY: y }]; ev.changedTouches = [{ clientX: x, clientY: y }]; return ev; };
+        el2.dispatchEvent(mk('touchstart', x1, y1));
+        el2.dispatchEvent(mk('touchend', x2, y2));
+      };
+      ok('1223-158 (2-25) 달력이 2026년 12월로 열린다', calLbl() === '2026년 12월', calLbl());
+      swp(320, 300, 200, 310); await tick(40);
+      ok('1223-158 (2-26) 달력 왼쪽으로 밀기(스와이프) → 다음 달(2027년 1월) + 방향 슬라이드(next)', calLbl() === '2027년 1월' && wkCls().indexOf('ch-ev-slide-next') >= 0, { lbl: calLbl(), cls: wkCls() });
+      swp(200, 300, 320, 295); await tick(40);
+      ok('1223-158 (2-27) 달력 오른쪽으로 밀기 → 이전 달(2026년 12월) + 방향 슬라이드(prev)', calLbl() === '2026년 12월' && wkCls().indexOf('ch-ev-slide-prev') >= 0, { lbl: calLbl(), cls: wkCls() });
+      swp(300, 200, 290, 420); await tick(40);
+      ok('1223-158 (2-28) 세로 스크롤(가로 이동 작음)은 달을 넘기지 않는다', calLbl() === '2026년 12월', calLbl());
+      swp(300, 200, 265, 205); await tick(40);
+      ok('1223-158 (2-29) 가로 이동이 짧으면(35px) 달을 넘기지 않는다', calLbl() === '2026년 12월', calLbl());
+      ok('1223-158 (2-30) 스와이프 안내 문구·방향 슬라이드 CSS 키프레임(TOGETHER 동일 UX)·reduced-motion 대응', hcss.indexOf('chEvSlideNext') >= 0 && hcss.indexOf('chEvSlidePrev') >= 0 && /\.ch-ev-weeks\.ch-ev-slide-next \{[^}]*animation/.test(hcss) && /\.ch-ev-weeks\.ch-ev-slide-prev \{[^}]*animation/.test(hcss) && /prefers-reduced-motion[^@]*\.ch-ev-weeks\.ch-ev-slide-next/.test(hcss) && /좌우로 밀면 달 이동/.test(read('events.js')), null);
     }
 
     /* 홈 '📅 다가오는 일정 (2주)' — 필터·정렬·접힘/펼침·3건 제한·더보기·행사관리 이동 */
@@ -3543,18 +3601,14 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       w.CH.hubView();
       await tick(350);
       const root = w.document.getElementById('deptLauncher');
-      const card = root.querySelector('#chUpcomingEvents');
       const menu = root.querySelector('.ch-menu');
-      ok('1223-157 (4-1) 유초등부 메뉴(홈) 상단에 다가오는 일정 카드가 메뉴 위에 붙는다', !!card && !!menu && (card.compareDocumentPosition(menu) & 4) !== 0 && txt(card.querySelector('.ch-up-title')) === '📅 다가오는 일정 (2주) · 2건', card && txt(card.querySelector('.ch-up-sum')));
-      ok('1223-157 (4-2) 홈 카드 기본 접힘(hidden) · 가까운 일정 12/20(일) D-2', card.querySelector('#chUpBody').hidden === true && txt(card.querySelector('.ch-up-preview')).indexOf('겨울 수련회 12/20(일) D-2') >= 0, txt(card.querySelector('.ch-up-sum')));
-      card.querySelector('#chUpSum').click();
-      await tick(20);
-      card.querySelector('#chUpEv_e2').click();
+      ok('1223-158 (4-1) 메인 홈(유초등부 메뉴)에는 다가오는 일정 카드·접힘 바가 보이지 않는다', !!menu && !root.querySelector('#chUpcomingEvents') && !root.querySelector('.ch-upcard') && txt(root).indexOf('다가오는 일정') < 0, txt(root).slice(0, 120));
+      ok('1223-158 (4-2) hub.js 의 portal 화면은 eventsUpcomingBar 를 호출하지 않는다', !/C\.eventsUpcomingBar\s*\(/.test(read('hub.js')), null);
+      ok('1223-158 (4-3) eventsUpcomingBar 함수 자체는 남아 있다(재사용 가능) — 다만 portal 에는 붙지 않는다', typeof w.CH.eventsUpcomingBar === 'function' && !!w.document.getElementById('deptLauncher') && !w.document.getElementById('deptLauncher').querySelector('#chUpcomingEvents'), typeof w.CH.eventsUpcomingBar);
+      const evMenu = root.querySelector('.ch-menu-item.event');
+      if (evMenu) evMenu.click();
       await tick(420);
-      const card2 = root.querySelector('#ev-card-e2');
-      ok('1223-157 (4-3) 항목 클릭 → 행사관리 탭으로 이동해 해당 카드가 보이고 강조(ch-ev-flash)', w.sessionStorage.getItem('church_hub_tab') === 'event' && !!card2 && card2.className.indexOf('ch-ev-flash') >= 0 && w.sessionStorage.getItem('church_ev_focus') === null, { tab: w.sessionStorage.getItem('church_hub_tab'), has: !!card2, cls: card2 && card2.className, f: w.sessionStorage.getItem('church_ev_focus') });
-      await tick(2200);
-      ok('1223-157 (4-4) 강조 효과는 잠시 뒤 사라진다', !!root.querySelector('#ev-card-e2') && root.querySelector('#ev-card-e2').className.indexOf('ch-ev-flash') < 0, root.querySelector('#ev-card-e2') && root.querySelector('#ev-card-e2').className);
+      ok('1223-158 (4-4) 메뉴에서 행사관리를 누르면 행사관리 탭으로 이동하고 행사 카드가 보인다', w.sessionStorage.getItem('church_hub_tab') === 'event' && !!root.querySelector('#ev-card-e2'), w.sessionStorage.getItem('church_hub_tab'));
     }
   }
 

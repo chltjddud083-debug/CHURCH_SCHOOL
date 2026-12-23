@@ -1,7 +1,8 @@
-// 1223-157 브라우저 검증 (Chrome 390×844 · 360×640)
-//  · 홈(유초등부 메뉴) '📅 다가오는 일정 (2주)' 기본 접힘 → 펼침(최대 3건 + 더 보기) → 항목 클릭 → 행사관리 카드 강조
-//  · 행사관리 달력: 주 단위 연속 가로 막대 · 일/토 색 · 공휴일 빨간 이름 · 말줄임 없음(text-overflow: clip)
-//  · 빈 칸 클릭 → 그 날짜로 행사 추가 폼 · 날짜 팝업(공휴일 배지 + ＋ 이 날 행사 추가)
+// 1223-157/158 브라우저 검증 (Chrome 390×844 · 360×640)
+//  · 메인 홈(portal): '📅 다가오는 일정 (2주)' 카드가 보이지 않는다 (1223-158 사용자 요청으로 제거)
+//  · 행사관리 달력: 네이버 캘린더식 7열 통합 격자 — 날짜 숫자·공휴일·일정 막대가 같은 칸 안에 · 주 단위 연속 막대
+//  · 행사 추가·수정: 인라인 폼이 아니라 팝업(모달) · 브라우저 뒤로가기로 닫힘 · 저장 시 카드 갱신
+//  · 빈 칸 클릭 → 그 날짜로 행사 추가 팝업 · 날짜 팝업(공휴일 배지 + ＋ 이 날 행사 추가)
 //  · 보기 전용 교사: 빈 칸 안내만 · 팝업에 추가 버튼 없음
 // usage: node test/browser_1223_157.js [rootDir] [outDir]
 const fs = require('fs');
@@ -135,6 +136,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         ? { key: 'u_ro', name: '보기교사', role: 'teacher', dept: '초등부', tid: 'te7', scope: 'all', perms: { elem: 'view', event: 'view' } }
         : { key: 'u_t3', name: '위하영', role: 'teacher', dept: '초등부', tid: 'te3', scope: 'all', perms: { elem: 'edit', event: 'edit' } };
     sessionStorage.setItem('church_user', JSON.stringify(u));
+    try { localStorage.setItem('ch_push_intro_' + u.key, '1'); } catch (e) {}   /* 폰 알림 안내 팝업이 모달 레이어를 차지하지 않게 */
     sessionStorage.setItem('church_hub_tab', 'portal');
     sessionStorage.setItem('church_div', 'elem');
     sessionStorage.setItem('church_fb', JSON.stringify({ id: 't', rt: 'rt', uid: 'uid', exp: Date.now() + 86400000 }));
@@ -163,39 +165,78 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const page = await openPortal(w, h, 'owner');
     const R = report.sizes[key] = {};
 
-    /* 1) 홈: 기본 접힘 · 건수/가까운 일정/디데이 */
-    R.collapsed = await page.evaluate(() => {
-      const c = document.getElementById('chUpcomingEvents');
+    /* 1) 메인 홈(portal): '📅 다가오는 일정 (2주)' 카드가 보이지 않는다 (1223-158 사용자 요청) */
+    R.home = await page.evaluate(() => ({
+      hasCard: !!document.getElementById('chUpcomingEvents'),
+      hasUpcard: !!document.querySelector('.ch-upcard'),
+      hasSum: !!document.getElementById('chUpSum'),
+      menuItems: document.querySelectorAll('.ch-menu-item').length,
+      textHasUpcoming: document.body.textContent.indexOf('다가오는 일정') >= 0,
+      over: document.documentElement.scrollWidth <= innerWidth + 1
+    }));
+    await shot(page, `1223_157_1_home_no_upcoming_${w}.png`);
+
+    /* 2) 메뉴에서 행사관리 탭 이동 */
+    await page.evaluate(() => { const m = document.querySelector('.ch-menu-item.event'); if (m) m.click(); });
+    await sleep(700);
+    R.eventTab = await page.evaluate(() => ({
+      tab: sessionStorage.getItem('church_hub_tab'), card: !!document.getElementById('ev-card-u3'), calBtn: !!document.getElementById('chEvCal'),
+      over: document.documentElement.scrollWidth <= innerWidth + 1
+    }));
+
+    /* 3) 카드 「수정」 → 인라인 폼이 아니라 팝업(모달) · 뒤로가기로 닫힘 · 다시 열어 수정 저장 */
+    const openEdit = async (eid) => {
+      await page.evaluate((id) => {
+        const c = document.getElementById('ev-card-' + id);
+        const b = c ? Array.from(c.querySelectorAll('button')).find((x) => x.textContent.trim() === '수정') : null;
+        if (b) b.click();
+      }, eid);
+      await sleep(300);
+    };
+    await openEdit('u3');
+    R.editModal = await page.evaluate(() => {
+      const ov = document.querySelector('.ch-ev-formov');
+      const f = ov ? ov.querySelector('.ch-form') : null;
       return {
-        exists: !!c, open: c ? c.getAttribute('data-open') : null,
-        hidden: c && c.querySelector('#chUpBody') ? c.querySelector('#chUpBody').hidden : null,
-        title: c ? c.querySelector('.ch-up-title').textContent : '',
-        preview: c ? c.querySelector('.ch-up-preview').textContent : '',
-        chev: c ? c.querySelector('.ch-up-chev').textContent : '',
-        over: document.documentElement.scrollWidth <= innerWidth + 1,
-        aboveMenu: !!(c && document.querySelector('.ch-menu') && (c.compareDocumentPosition(document.querySelector('.ch-menu')) & 4))
+        open: !!ov, inModal: !!f, inlineForms: document.querySelectorAll('.ch-list .ch-form, .ch-ev-calwrap .ch-form').length,
+        head: f ? f.querySelector('.ch-ev-form-hd').textContent.replace(/\s+/g, ' ').trim() : '',
+        titleVal: f ? f.querySelectorAll('input.ch-input')[0].value : '',
+        fixed: ov ? getComputedStyle(ov).position : '', z: ov ? getComputedStyle(ov).zIndex : '',
+        hist: !!(history.state && history.state.mh === 1), mh: window.MH ? window.MH.count() : -1,
+        closeBtn: !!(f && f.querySelector('#chEvFormClose')),
+        over: document.documentElement.scrollWidth <= innerWidth + 1
       };
     });
-    await shot(page, `1223_157_1_home_collapsed_${w}.png`);
+    await shot(page, `1223_157_2_edit_modal_${w}.png`);
 
-    /* 2) 탭 → 펼침: 최대 3건 + 더보기 */
-    await page.evaluate(() => document.getElementById('chUpSum').click());
-    await sleep(220);
-    R.expanded = await page.evaluate(() => {
-      const c = document.getElementById('chUpcomingEvents');
-      const rows = Array.from(c.querySelectorAll('.ch-up-row')).map((r) => r.textContent.replace(/\s+/g, ' ').trim());
-      return { open: c.getAttribute('data-open'), hidden: c.querySelector('#chUpBody').hidden, chev: c.querySelector('.ch-up-chev').textContent, rows, more: c.querySelector('#chUpMore') ? c.querySelector('#chUpMore').textContent : '' };
-    });
-    await shot(page, `1223_157_2_home_expanded_${w}.png`);
+    /* 브라우저 뒤로가기(popstate) → 팝업만 닫히고 행사관리 화면 유지 */
+    await page.evaluate(() => { history.back(); });
+    await sleep(450);
+    R.backClose = await page.evaluate(() => ({
+      modal: !!document.querySelector('.ch-ev-formov'), sheet: !!document.querySelector('.ch-ev-sheet'),
+      eventView: !!document.getElementById('chEvCal') && !!document.getElementById('ev-card-u3'),
+      mh: window.MH ? window.MH.count() : -1,
+      tab: sessionStorage.getItem('church_hub_tab'), over: document.documentElement.scrollWidth <= innerWidth + 1
+    }));
+    await shot(page, `1223_157_3_after_back_${w}.png`);
 
-    /* 3) 항목(성탄 예배) 클릭 → 행사관리 탭 이동 + 카드 강조 */
-    await page.evaluate(() => { const b = document.getElementById('chUpEv_u2'); if (b) b.click(); });
-    await sleep(700);
-    R.focus = await page.evaluate(() => {
-      const c = document.getElementById('ev-card-u2');
-      return { tab: sessionStorage.getItem('church_hub_tab'), found: !!c, flash: c ? c.className.indexOf('ch-ev-flash') >= 0 : false, calBtn: !!document.getElementById('chEvCal'), over: document.documentElement.scrollWidth <= innerWidth + 1 };
+    /* 다시 열어 제목 수정 → 저장하면 카드에 반영되고 팝업이 닫힌다 */
+    await openEdit('u3');
+    await page.evaluate(() => {
+      const f = document.querySelector('.ch-ev-formov .ch-form');
+      if (!f) return;
+      f.querySelectorAll('input.ch-input')[0].value = '송년 기도회(수정)';
+      const b = Array.from(f.querySelectorAll('button')).find((x) => x.textContent.trim() === '저장');
+      if (b) b.click();
     });
-    await shot(page, `1223_157_3_event_focus_${w}.png`);
+    await sleep(500);
+    R.editSave = await page.evaluate(() => ({
+      modal: !!document.querySelector('.ch-ev-formov'),
+      card: document.getElementById('ev-card-u3') ? document.getElementById('ev-card-u3').textContent.replace(/\s+/g, ' ').trim() : '',
+      dbTitle: window.__db && window.__db.church_events && window.__db.church_events.u3 ? window.__db.church_events.u3.title : '',
+      mh: window.MH ? window.MH.count() : -1,
+      over: document.documentElement.scrollWidth <= innerWidth + 1
+    }));
 
     /* 4) 달력 열기: 주 단위 연속 막대 · 일/토 · 공휴일 · 말줄임 없음 */
     await page.evaluate(() => document.getElementById('chEvCal').click());
@@ -213,6 +254,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const sunCs = cal.querySelector('.ch-ev-dow2.sun') ? getComputedStyle(cal.querySelector('.ch-ev-dow2.sun')) : null;
       const satCs = cal.querySelector('.ch-ev-dow2.sat') ? getComputedStyle(cal.querySelector('.ch-ev-dow2.sat')) : null;
       const c25 = document.querySelector('.ch-ev-cell[data-date="2026-12-25"]');
+      const wk = cal.querySelector('.ch-ev-week');
+      const b2r = bar2 ? bar2.getBoundingClientRect() : null, c25r = c25 ? c25.getBoundingClientRect() : null;
       return {
         exists: true, weeks: cal.querySelectorAll('.ch-ev-week').length,
         bars, bar2: bar2 ? { gc: bar2.style.gridColumn, gr: bar2.style.gridRow } : null,
@@ -220,10 +263,36 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         holidayName: holi ? holi.textContent : '', holiSize: hcs ? hcs.fontSize : '', holiOverflow: hcs ? hcs.textOverflow : '', holiColor: hcs ? hcs.color : '', numColor: numCs ? numCs.color : '',
         c25: c25 ? { cls: c25.className, num: c25.querySelector('.ch-ev-num').textContent, numColor: getComputedStyle(c25.querySelector('.ch-ev-num')).color } : null,
         sunColor: sunCs ? sunCs.color : '', satColor: satCs ? satCs.color : '',
+        weekPos: wk ? getComputedStyle(wk).position : '',
+        cellRadius: c25 ? getComputedStyle(c25).borderRadius : '',
+        cellBorderLeft: c25 ? getComputedStyle(c25).borderLeftWidth : '',
+        inside: !!(b2r && c25r && b2r.top >= c25r.top - 0.5 && b2r.bottom <= c25r.bottom + 0.5 && b2r.left >= c25r.left - 1.5 && b2r.right <= c25r.right + 1.5),
+        geom: b2r && c25r ? { top: Math.round(b2r.top - c25r.top), bottom: Math.round(c25r.bottom - b2r.bottom), left: Math.round(b2r.left - c25r.left), right: Math.round(c25r.right - b2r.right) } : null,
         over: document.documentElement.scrollWidth <= innerWidth + 1
       };
     }, DATES);
     await shot(page, `1223_157_4_calendar_${w}.png`);
+
+    /* 4b) 달력 좌우 스와이프 → 달 이동 (왼쪽=다음 달, 오른쪽=이전 달) · 세로 스크롤 무시 */
+    R.swipe = await page.evaluate(() => {
+      const label = () => { const c = document.querySelector('.ch-ev-calwrap b'); return c ? c.textContent : ''; };
+      const cls = () => { const wk = document.querySelector('.ch-ev-weeks'); return wk ? wk.className : ''; };
+      const sw = (x1, y1, x2, y2) => {
+        const el = document.querySelector('.ch-ev-calwrap');
+        const mk = (x, y) => new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+        el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [mk(x1, y1)], targetTouches: [mk(x1, y1)], changedTouches: [mk(x1, y1)] }));
+        el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [mk(x2, y2)] }));
+      };
+      const before = label();
+      sw(340, 300, 180, 310);
+      const afterLeft = label(), clsLeft = cls();
+      sw(180, 300, 340, 305);
+      const backLabel = label(), clsRight = cls();
+      sw(300, 200, 292, 420);
+      const afterVert = label();
+      return { before, afterLeft, clsLeft, backLabel, clsRight, afterVert, over: document.documentElement.scrollWidth <= innerWidth + 1 };
+    });
+    await shot(page, `1223_157_4b_calendar_after_swipe_${w}.png`);
 
     /* 5) 날짜 팝업(일정 있는 날): 공휴일 배지 + 이 날 행사 추가 */
     await page.evaluate(() => { const c = document.querySelector('.ch-ev-cell[data-date="2026-12-25"]'); if (c) c.click(); });
@@ -241,44 +310,54 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     });
     await shot(page, `1223_157_5_day_popup_${w}.png`);
 
-    /* 6) 「＋ 이 날 행사 추가」 → 그 날짜(12/25)로 행사 추가 폼 */
+    /* 6) 「＋ 이 날 행사 추가」 → 그 날짜(12/25)로 행사 추가 팝업 */
     await page.evaluate(() => { const b = document.getElementById('chEvDayAdd'); if (b) b.click(); });
-    await sleep(260);
+    await sleep(300);
     R.addFromPopup = await page.evaluate(() => {
-      const f = document.querySelector('.ch-form');
+      const ov = document.querySelector('.ch-ev-formov');
+      const f = ov ? ov.querySelector('.ch-form') : null;
       const edge = f ? f.querySelector('.ch-ev-day.edge') : null;
-      return { sheetClosed: !document.querySelector('.ch-ev-sheet'), form: !!f, range: f ? f.querySelector('.ch-ev-range').textContent : '', edge: edge ? edge.dataset.date : '', over: document.documentElement.scrollWidth <= innerWidth + 1 };
+      return { sheetClosed: !document.querySelector('.ch-ev-sheet'), form: !!f, inModal: !!ov, range: f ? f.querySelector('.ch-ev-range').textContent : '', edge: edge ? edge.dataset.date : '', head: f ? f.querySelector('.ch-ev-form-hd').textContent.replace(/\s+/g, ' ').trim() : '', over: document.documentElement.scrollWidth <= innerWidth + 1 };
     });
     await shot(page, `1223_157_6_add_form_${w}.png`);
     await page.evaluate(() => { const f = document.querySelector('.ch-form'); if (f) { const b = Array.from(f.querySelectorAll('button')).find((x) => x.textContent.trim() === '취소'); if (b) b.click(); } });
-    await sleep(150);
+    await sleep(200);
+    R.addCancel = await page.evaluate(() => ({ modal: !!document.querySelector('.ch-ev-formov'), cal: !!document.querySelector('.ch-ev-calwrap') }));
 
-    /* 7) 달력 빈 칸(12/22) 클릭 → 그 날짜로 폼 */
+    /* 7) 달력 빈 칸(12/22) 클릭 → 그 날짜로 추가 팝업 → ✕ 닫기 */
     await page.evaluate(() => { const c = document.querySelector('.ch-ev-cell[data-date="2026-12-22"]'); if (c) c.click(); });
-    await sleep(220);
+    await sleep(250);
     R.emptyClick = await page.evaluate(() => {
-      const f = document.querySelector('.ch-form');
+      const ov = document.querySelector('.ch-ev-formov');
+      const f = ov ? ov.querySelector('.ch-form') : null;
       const edge = f ? f.querySelector('.ch-ev-day.edge') : null;
-      return { form: !!f, range: f ? f.querySelector('.ch-ev-range').textContent : '', edge: edge ? edge.dataset.date : '' };
+      return { form: !!f, modal: !!ov, range: f ? f.querySelector('.ch-ev-range').textContent : '', edge: edge ? edge.dataset.date : '', over: document.documentElement.scrollWidth <= innerWidth + 1 };
     });
-    await page.evaluate(() => { const f = document.querySelector('.ch-form'); if (f) { const b = Array.from(f.querySelectorAll('button')).find((x) => x.textContent.trim() === '취소'); if (b) b.click(); } });
-    await sleep(120);
+    await page.evaluate(() => { const b = document.getElementById('chEvFormClose'); if (b) b.click(); });
+    await sleep(200);
+    R.emptyClose = await page.evaluate(() => ({ modal: !!document.querySelector('.ch-ev-formov'), cal: !!document.querySelector('.ch-ev-calwrap') }));
 
     const ck = (cond, msg) => { if (!cond) bad.push(key + ' ' + msg); };
-    ck(R.collapsed.exists && R.collapsed.open === '0' && R.collapsed.hidden === true && R.collapsed.title === '📅 다가오는 일정 (2주) · 6건' && R.collapsed.preview.indexOf('유치부 크리스마스') >= 0 && R.collapsed.preview.indexOf('D-1') >= 0 && R.collapsed.chev === '▾' && R.collapsed.aboveMenu && R.collapsed.over, '홈 접힘 이상 ' + JSON.stringify(R.collapsed));
-    ck(R.expanded.open === '1' && R.expanded.hidden === false && R.expanded.chev === '▴' && R.expanded.rows.length === 3 && R.expanded.more === '+3건 더 보기 →' && R.expanded.rows[0].indexOf('12/24(목)') >= 0 && R.expanded.rows.some((t) => t.indexOf('연말 수련회') >= 0 && t.indexOf('12/25(금)~12/27(일)') >= 0 && t.indexOf('D-2') >= 0), '홈 펼침 이상 ' + JSON.stringify(R.expanded));
-    ck(R.focus.tab === 'event' && R.focus.found && R.focus.flash && R.focus.calBtn && R.focus.over, '행사관리 이동·강조 이상 ' + JSON.stringify(R.focus));
+    ck(!R.home.hasCard && !R.home.hasUpcard && !R.home.hasSum && R.home.menuItems >= 5 && !R.home.textHasUpcoming && R.home.over, '메인 홈 다가오는 일정 제거 이상 ' + JSON.stringify(R.home));
+    ck(R.eventTab.tab === 'event' && R.eventTab.card && R.eventTab.calBtn && R.eventTab.over, '행사관리 이동 이상 ' + JSON.stringify(R.eventTab));
+    ck(R.editModal.open && R.editModal.inModal && R.editModal.inlineForms === 0 && R.editModal.head.indexOf('행사 수정') >= 0 && R.editModal.titleVal === '송년 기도회' && R.editModal.fixed === 'fixed' && R.editModal.hist && R.editModal.mh === 1 && R.editModal.closeBtn && R.editModal.over, '수정 팝업 이상 ' + JSON.stringify(R.editModal));
+    ck(!R.backClose.modal && !R.backClose.sheet && R.backClose.eventView && R.backClose.mh === 0 && R.backClose.tab === 'event' && R.backClose.over, '뒤로가기 닫힘 이상 ' + JSON.stringify(R.backClose));
+    ck(!R.editSave.modal && R.editSave.card.indexOf('송년 기도회(수정)') >= 0 && R.editSave.dbTitle === '송년 기도회(수정)' && R.editSave.mh === 0 && R.editSave.over, '수정 저장 이상 ' + JSON.stringify(R.editSave));
     ck(R.calendar.exists && R.calendar.weeks >= 4 && R.calendar.barText === '연말 수련회' && R.calendar.barOverflow === 'clip' && /^9(\.5)?px$/.test(R.calendar.barSize) && R.calendar.barLS !== 'normal', '달력 막대 스타일 이상 ' + JSON.stringify(R.calendar));
     ck(R.calendar.bars.length === 2 && R.calendar.bars[0].gc === '6 / span 2' && R.calendar.bars[0].cls.indexOf('cont-r') >= 0 && R.calendar.bars[1].gc === '1 / span 1' && R.calendar.bars[1].cls.indexOf('cont-l') >= 0, '주 단위 연속 막대 이상 ' + JSON.stringify(R.calendar.bars));
     ck(R.calendar.bar2 && R.calendar.bar2.gc === '6 / span 1' && R.calendar.bar2.gr === '2', '겹침 레인 이상 ' + JSON.stringify(R.calendar.bar2));
     ck(R.calendar.sunColor === 'rgb(220, 38, 38)' && R.calendar.satColor === 'rgb(37, 99, 235)', '요일 색 이상 ' + R.calendar.sunColor + '/' + R.calendar.satColor);
+    ck(R.calendar.weekPos === 'relative' && R.calendar.cellRadius === '0px' && R.calendar.cellBorderLeft === '0px' && R.calendar.inside, '달력 통합 격자(막대가 날짜 칸 안에) 이상 ' + JSON.stringify({ weekPos: R.calendar.weekPos, cellRadius: R.calendar.cellRadius, cellBorderLeft: R.calendar.cellBorderLeft, inside: R.calendar.inside, geom: R.calendar.geom }));
     if (DEC) {
       ck(R.calendar.holidayName === '성탄절' && R.calendar.holiSize === '8px' && R.calendar.holiOverflow === 'clip' && R.calendar.holiColor === 'rgb(220, 38, 38)' && R.calendar.c25 && R.calendar.c25.cls.indexOf('holiday') >= 0 && R.calendar.c25.numColor === 'rgb(220, 38, 38)', '공휴일 표시 이상 ' + JSON.stringify(R.calendar));
     }
     ck(R.calendar.over, '달력 가로 넘침');
+    ck(R.swipe.before === '2026년 12월' && R.swipe.afterLeft === '2027년 1월' && R.swipe.clsLeft.indexOf('ch-ev-slide-next') >= 0 && R.swipe.backLabel === '2026년 12월' && R.swipe.clsRight.indexOf('ch-ev-slide-prev') >= 0 && R.swipe.afterVert === '2026년 12월' && R.swipe.over, '달력 스와이프 달 이동 이상 ' + JSON.stringify(R.swipe));
     ck(R.popup.open && (DEC ? R.popup.badge === '성탄절' && R.popup.badgeColor === 'rgb(220, 38, 38)' : true) && R.popup.addBtn === '＋ 이 날 행사 추가' && R.popup.text.indexOf('연말 수련회') >= 0 && R.popup.text.indexOf('성탄 예배') >= 0 && R.popup.over, '날짜 팝업 이상 ' + JSON.stringify(R.popup));
-    ck(R.addFromPopup.sheetClosed && R.addFromPopup.form && R.addFromPopup.range.indexOf((DEC ? '12/25(금)' : R.addFromPopup.range)) >= 0 && (DEC ? R.addFromPopup.edge === '2026-12-25' : true) && R.addFromPopup.over, '팝업 추가 폼 이상 ' + JSON.stringify(R.addFromPopup));
-    ck(R.emptyClick.form && (DEC ? R.emptyClick.range.indexOf('12/22(화)') >= 0 && R.emptyClick.edge === '2026-12-22' : true), '빈 칸 클릭 폼 이상 ' + JSON.stringify(R.emptyClick));
+    ck(R.addFromPopup.sheetClosed && R.addFromPopup.form && R.addFromPopup.inModal && R.addFromPopup.head.indexOf('행사 추가') >= 0 && R.addFromPopup.range.indexOf((DEC ? '12/25(금)' : R.addFromPopup.range)) >= 0 && (DEC ? R.addFromPopup.edge === '2026-12-25' : true) && R.addFromPopup.over, '팝업 추가 폼 이상 ' + JSON.stringify(R.addFromPopup));
+    ck(!R.addCancel.modal && R.addCancel.cal, '추가 팝업 취소 닫힘 이상 ' + JSON.stringify(R.addCancel));
+    ck(R.emptyClick.form && R.emptyClick.modal && (DEC ? R.emptyClick.range.indexOf('12/22(화)') >= 0 && R.emptyClick.edge === '2026-12-22' : true) && R.emptyClick.over, '빈 칸 클릭 폼 이상 ' + JSON.stringify(R.emptyClick));
+    ck(!R.emptyClose.modal && R.emptyClose.cal, '✕ 닫기 이상 ' + JSON.stringify(R.emptyClose));
     await page.close();
   }
 
@@ -287,25 +366,30 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const key = 'elem-teacher-390x844';
     const page = await openPortal(390, 844, 'elemteach');
     const R = report.sizes[key] = {};
-    R.portal = await page.evaluate(() => {
-      const c = document.getElementById('chUpcomingEvents');
-      return { title: c ? c.querySelector('.ch-up-title').textContent : '', preview: c ? c.querySelector('.ch-up-preview').textContent : '' };
-    });
-    await page.evaluate(() => document.getElementById('chUpSum').click());
-    await sleep(200);
-    R.rows = await page.evaluate(() => Array.from(document.querySelectorAll('.ch-up-row')).map((r) => r.textContent.replace(/\s+/g, ' ').trim()));
-    R.more = await page.evaluate(() => { const m = document.getElementById('chUpMore'); return m ? m.textContent : ''; });
-    if (R.portal.title !== '📅 다가오는 일정 (2주) · 5건' || R.portal.preview.indexOf('12/25(금)') < 0 || R.portal.preview.indexOf('D-2') < 0 || R.rows.length !== 3 || R.more !== '+2건 더 보기 →' || R.rows.some((t) => t.indexOf('유치부') >= 0)) bad.push(key + ' 초등부 교사 필터/표시 이상 ' + JSON.stringify(R));
+    R.portal = await page.evaluate(() => ({
+      hasCard: !!document.getElementById('chUpcomingEvents'), hasUpcard: !!document.querySelector('.ch-upcard'),
+      textHasUpcoming: document.body.textContent.indexOf('다가오는 일정') >= 0,
+      over: document.documentElement.scrollWidth <= innerWidth + 1
+    }));
+    await page.evaluate(() => { const m = document.querySelector('.ch-menu-item.event'); if (m) m.click(); });
+    await sleep(600);
+    R.evt = await page.evaluate(() => ({
+      tab: sessionStorage.getItem('church_hub_tab'),
+      cards: document.querySelectorAll('.ch-ev-item').length,
+      hasKinderOnly: document.body.textContent.indexOf('유치부 크리스마스') >= 0,
+      over: document.documentElement.scrollWidth <= innerWidth + 1
+    }));
+    if (R.portal.hasCard || R.portal.hasUpcard || R.portal.textHasUpcoming || !R.portal.over || R.evt.tab !== 'event' || R.evt.cards !== 6 || R.evt.hasKinderOnly || !R.evt.over) bad.push(key + ' 초등부 교사 포털/행사 필터 이상 ' + JSON.stringify(R));
     await page.close();
   }
   {
     const key = 'ro-teacher-390x844';
     const page = await openPortal(390, 844, 'ro');
     const R = report.sizes[key] = {};
-    R.portal = await page.evaluate(() => {
-      const c = document.getElementById('chUpcomingEvents');
-      return { exists: !!c, title: c ? c.querySelector('.ch-up-title').textContent : '' };
-    });
+    R.portal = await page.evaluate(() => ({
+      hasCard: !!document.getElementById('chUpcomingEvents'), hasUpcard: !!document.querySelector('.ch-upcard'),
+      textHasUpcoming: document.body.textContent.indexOf('다가오는 일정') >= 0
+    }));
     await page.evaluate(() => { const c = document.querySelector('.ch-menu-item.event'); if (c) c.click(); });
     await sleep(700);
     await page.evaluate(() => { const b = document.getElementById('chEvCal'); if (b) b.click(); });
@@ -321,7 +405,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       return { open: !!sh, addBtn: !!(sh && sh.querySelector('#chEvDayAdd')), text: sh ? sh.textContent.replace(/\s+/g, ' ').trim().slice(0, 80) : '', over: document.documentElement.scrollWidth <= innerWidth + 1 };
     });
     await shot(page, '1223_157_7_readonly_390.png');
-    if (!R.portal.exists || R.portal.title !== '📅 다가오는 일정 (2주) · 5건' || R.emptyClick.form || !R.dialogs.some((d) => d.indexOf('수정 권한') >= 0) || !R.popup.open || R.popup.addBtn || !R.popup.over) bad.push(key + ' 보기 전용 이상 ' + JSON.stringify(R));
+    if (R.portal.hasCard || R.portal.hasUpcard || R.portal.textHasUpcoming || R.emptyClick.form || !R.dialogs.some((d) => d.indexOf('수정 권한') >= 0) || !R.popup.open || R.popup.addBtn || !R.popup.over) bad.push(key + ' 보기 전용 이상 ' + JSON.stringify(R));
     await page.close();
   }
 
