@@ -863,7 +863,7 @@
         var ids = allIds().filter(function (id) { return C.cls.ofStudent(classes, stu[id], div) === c.cid; });
         if (!ids.length) return;
         var any = ids.some(function (id) {
-          return !!((att[w] || {})[id]) || !!((rsn[w] || {})[id]) || !!(((tal[w] || {})[id] || {}).att);
+          return Object.prototype.hasOwnProperty.call(att[w] || {}, id) || !!((rsn[w] || {})[id]) || !!(((tal[w] || {})[id] || {}).att);
         });
         if (!any) out.push({ cid: c.cid, name: C.cls.shortName(c), n: ids.length });
       });
@@ -1103,7 +1103,7 @@
           if (!confirm('이 주의 (현재 보이는) 출석을 모두 해제할까요?\n달란트 「출석」 항목도 함께 해제됩니다.')) return;
           var b2 = {}, tb2 = {}; (tal[wk] = tal[wk] || {});
           editIds.forEach(function (id) {
-            if (cur[id]) { delete cur[id]; b2[id] = null; }
+            if (Object.prototype.hasOwnProperty.call(cur, id)) { delete cur[id]; b2[id] = null; }   /* 명시적 결석(false) 키도 함께 지운다 */
             if (tal[wk][id] && tal[wk][id].att != null) { delete tal[wk][id].att; tb2[id] = { att: null }; }
           });
           draw();

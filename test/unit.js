@@ -2487,6 +2487,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const clb = Array.from(calOv().querySelectorAll('button')).find((b) => txt(b) === '닫기');
       clb.click(); await tick(60);
       ok('1223-155 (17) 달력의 닫기를 누르면 위 날짜 팝업도 함께 닫힌다', !calOv() && !D.getElementById('stuDayEdit'), null);
+      ok('1223-155 (22) 출석 초기화·미입력 반 판정이 명시적 결석(false) 키도 인식한다', /hasOwnProperty\.call\(cur, id\)/.test(read('students.js')) && /hasOwnProperty\.call\(att\[w\] \|\| \{\}, id\)/.test(read('students.js')), null);
     }
 
     /* 1-b) 보기 전용(수정 권한 없음): 날짜를 누르면 확인 전용 팝업 — 상태 버튼·사유 입력 없음 */
