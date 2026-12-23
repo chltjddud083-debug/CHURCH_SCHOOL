@@ -11,7 +11,7 @@
   /* 달란트 표 머리글: 좁은 화면(≤480px)에서는 짧은 이름으로 줄여 390px 폭에도 들어가게 */
   var SHORTN = { att: '출석', stone: '머릿돌', verse: '암송', offer: '헌금', morning: '아침', song: '노래' };
   function catHead(c) {
-    var full = c.old ? c.n : (c.k === 'etc' || c.v == null ? c.n + (c.k === 'etc' ? '' : ' (±)') : c.n + ' (' + c.v + ')');
+    var full = c.old ? c.n : (c.k === 'etc' || c.v == null ? c.n + (c.k === 'etc' ? '' : ' (±)') : c.n + ' (최대 ' + c.v + (c.s && c.v > 0 && c.s < c.v ? ' · ' + c.s + '씩' : '') + ')');
     var sh = SHORTN[c.k] || String(c.n).slice(0, 4);
     if (!c.old && c.k !== 'etc' && c.v == null) sh += '±';
     var th = el('th', '', undefined, 'cath');
@@ -174,14 +174,16 @@
     function ctxDate() { return (tab === 'att' || tab === 'tal') ? wk : fmt(new Date()); }
     function isDel(id) { var d = stu[id] && stu[id].deletedAt; return !!d && ctxDate() < d; }
     function allIds() { return Object.keys(stu).filter(function (id) { return stu[id] && stu[id].name && inScope(id) && !(stu[id].deletedAt && ctxDate() >= stu[id].deletedAt); }); }
-    // 달란트 항목 설정: v 가 빈칸(또는 숫자 아님)이면 지급할 때 직접 입력하는 '임의' 항목으로 본다.
+    // 달란트 항목 설정: v 는 최대 달란트, s 는 한 번 누를 때 올라가는 양(없으면 한 번에 최대까지).
+    // v 가 빈칸(또는 숫자 아님)이면 지급할 때 직접 입력하는 '임의' 항목으로 본다.
     function parseCats(list) {
       if (!list || !list.length) return cats;
       return list.filter(function (c) { return c && c.k && c.n; }).map(function (c) {
         var v = c.v;
         if (v === '' || v == null) v = null;
         else { v = Number(v); v = isFinite(v) ? Math.trunc(v) : null; }
-        return { k: c.k, n: c.n, v: v };
+        var st = Number(c.s); st = (v != null && v > 0 && isFinite(st) && Math.trunc(st) >= 1) ? Math.min(Math.trunc(st), v) : null;
+        return { k: c.k, n: c.n, v: v, s: st };
       });
     }
     function sortAge(a, b) {
@@ -1209,33 +1211,38 @@
     function saveCats(list) {
       cats = list;
       // 서버에는 빈칸을 ''로 보낸다 (빈칸 = 임의 지급 항목)
-      return req(TS, 'PUT', list.map(function (c) { return { k: c.k, n: c.n, v: c.v == null ? '' : c.v }; }));
+      return req(TS, 'PUT', list.map(function (c) { var o = { k: c.k, n: c.n, v: c.v == null ? '' : c.v }; if (c.s) o.s = c.s; return o; }));
     }
     function drawSettings(box) {
       if (!canManage) return;   /* 달란트 항목 설정은 관리자(오너·부관리자)만 */
       var wrap = el('div', 'background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:8px;margin-bottom:8px;');
-      wrap.appendChild(el('div', 'font-weight:700;margin-bottom:6px;font-size:13px;', '⚙ 달란트 항목 설정'));
-      var rows = cats.map(function (c) { return { k: c.k, n: c.n, v: c.v }; }), list = el('div');
+      wrap.appendChild(el('div', 'font-weight:700;margin-bottom:2px;font-size:13px;', '⚙ 달란트 항목 설정'));
+      wrap.appendChild(el('div', 'font-size:11.5px;color:#92400e;margin-bottom:6px;line-height:1.5;', '최대는 한 주에 받을 수 있는 가장 많은 달란트, 한 번에는 누를 때마다 올라가는 양이에요. 예: 최대 3 · 한 번에 1이면 3번 눌러야 3개가 돼요. 한 번을 비우면 한 번에 최대까지 차고, 최대까지 찬 뒤 한 번 더 누르면 0으로 돌아가요.'));
+      var rows = cats.map(function (c) { return { k: c.k, n: c.n, v: c.v, s: c.s || null }; }), list = el('div');
       function paint() {
         list.textContent = '';
         rows.forEach(function (r, i) {
           var row = el('div', 'display:flex;gap:6px;align-items:center;margin-bottom:4px;');
-          var n = el('input', 'flex:1;min-width:0;max-width:180px;height:32px;margin:0;padding:0 8px;font-size:13px;', undefined, 'ch-input'); n.value = r.n; n.placeholder = '항목 이름'; n.oninput = function () { r.n = n.value; };
-          var v = el('input', 'width:62px;height:32px;margin:0;padding:0 4px;font-size:13px;text-align:center;', undefined, 'ch-input');
+          var n = el('input', 'flex:1;min-width:0;max-width:150px;height:32px;margin:0;padding:0 8px;font-size:13px;', undefined, 'ch-input'); n.value = r.n; n.placeholder = '항목 이름'; n.oninput = function () { r.n = n.value; };
+          var v = el('input', 'width:52px;height:32px;margin:0;padding:0 4px;font-size:13px;text-align:center;', undefined, 'ch-input');
           v.type = 'number'; v.step = '1'; v.inputMode = 'numeric'; v.value = r.v == null ? '' : r.v; v.placeholder = '빈칸';
-          v.title = '빈칸이면 지급할 때 직접 입력 (마이너스 가능)';
+          v.title = '최대 달란트 · 빈칸이면 지급할 때 직접 입력 (마이너스 가능)';
           v.oninput = function () { r.v = catNum(v.value); };
+          var st = el('input', 'width:52px;height:32px;margin:0;padding:0 4px;font-size:13px;text-align:center;', undefined, 'ch-input');
+          st.type = 'number'; st.step = '1'; st.min = '1'; st.inputMode = 'numeric'; st.value = r.s == null ? '' : r.s; st.placeholder = '최대';
+          st.title = '한 번 누를 때 올라가는 양 · 비우면 한 번에 최대까지';
+          st.oninput = function () { var q = catNum(st.value); r.s = (q != null && q >= 1) ? q : null; };
           var x = C.adminMark(el('button', '', '✕', 'ch-btn sm danger')); x.type = 'button'; x.style.minHeight = '32px'; x.onclick = function () { rows.splice(i, 1); paint(); };
-          row.appendChild(n); row.appendChild(v); row.appendChild(el('span', 'font-size:11px;color:#92400e;white-space:nowrap;', '개')); row.appendChild(x); list.appendChild(row);
+          row.appendChild(n); row.appendChild(el('span', 'font-size:11px;color:#92400e;white-space:nowrap;', '최대')); row.appendChild(v); row.appendChild(el('span', 'font-size:11px;color:#92400e;white-space:nowrap;', '개 · 한 번에')); row.appendChild(st); row.appendChild(el('span', 'font-size:11px;color:#92400e;white-space:nowrap;', '개씩')); row.appendChild(x); list.appendChild(row);
         });
       }
       paint(); wrap.appendChild(list);
       var act = el('div', 'display:flex;gap:6px;margin-top:6px;');
       var add = el('button', '', '+ 항목 추가', 'ch-btn sm'); add.type = 'button';
-      add.onclick = function () { rows.push({ k: 'c' + Date.now().toString(36), n: '', v: 1 }); paint(); };
+      add.onclick = function () { rows.push({ k: 'c' + Date.now().toString(36), n: '', v: 1, s: null }); paint(); };
       var ok = el('button', '', '저장', 'ch-btn sm primary'); ok.type = 'button';
       ok.onclick = function () {
-        var clean = rows.filter(function (r) { return String(r.n).trim(); }).map(function (r) { return { k: r.k, n: String(r.n).trim(), v: r.v == null ? null : r.v }; });
+        var clean = rows.filter(function (r) { return String(r.n).trim(); }).map(function (r) { var st = (r.v != null && r.v > 0 && r.s != null && r.s >= 1) ? Math.min(r.s, r.v) : null; return { k: r.k, n: String(r.n).trim(), v: r.v == null ? null : r.v, s: st }; });
         if (!clean.length) { alert('항목이 최소 하나는 있어야 합니다.'); return; }
         saveCats(clean).then(function () { showSet = false, selId = ''; draw(); }).catch(function (e) { alert('저장 실패: ' + e.message); });
       };
@@ -1304,12 +1311,14 @@
                 ei.onchange = function () { setTal(id, c.k, intOr(ei.value)); draw(); };
                 td.appendChild(ei); r.appendChild(td); return;
               }
-              var bt = el('button', '', v ? String(v) : '·', 'aw' + (v ? ' on' : ''));
+              var step = (c.v > 0 && c.s && c.s >= 1) ? Math.min(c.s, c.v) : c.v;
+              var nxt = (c.v > 0) ? (v >= c.v ? 0 : Math.min(c.v, v + step)) : (v ? 0 : c.v);
+              var bt = el('button', '', v ? String(v) : '·', 'aw' + (v ? (c.v > 0 && v < c.v ? ' part' : ' on full') : ''));
               bt.type = 'button'; bt.disabled = !canEdit || !ok;
-              bt.title = abs ? '💤 장기결석 학생은 달란트를 지급하지 않습니다' : !ok ? '담당 반 교사만 수정할 수 있습니다' : (c.n + ' ' + (v ? '취소' : (c.v == null ? '직접 입력' : c.v + '개 지급')) + (c.k === 'att' ? ' · 출석체크와 함께 바뀝니다' : ''));
+              bt.title = abs ? '💤 장기결석 학생은 달란트를 지급하지 않습니다' : !ok ? '담당 반 교사만 수정할 수 있습니다' : (c.n + ' 최대 ' + c.v + '개 · 지금 ' + v + '개, 누르면 ' + nxt + '개' + (c.k === 'att' ? ' · 출석체크와 함께 바뀝니다' : ''));
               bt.onclick = function () {
-                setTal(id, c.k, v ? 0 : (c.v == null ? 1 : c.v));
-                if (c.k === 'att') attSet(sundayOf(wk), id, !v);   /* 달란트 출석 ↔ 출석체크 */
+                setTal(id, c.k, nxt);
+                if (c.k === 'att') attSet(sundayOf(wk), id, nxt > 0);   /* 달란트 출석 ↔ 출석체크 */
                 draw();
               };
               td.appendChild(bt); r.appendChild(td);

@@ -1682,3 +1682,7 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   .ch-up-name { font-size: 13.5px; }
   .ch-up-body { padding: 0 12px 8px; }
 }
+
+/* 달란트 단계 지급: 부분 지급(파랑)과 최대 지급(기존 노랑) 구분 */
+.ch-tal .aw.part { border-color: #38bdf8; background: #e0f2fe; color: #0369a1; }
+.ch-deptscope.dept-kinder .ch-tal .aw.part { border-color: #38bdf8; background: #e0f2fe; color: #0369a1; }
