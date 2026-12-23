@@ -1,7 +1,7 @@
 /* 네트워크 우선: 항상 최신 화면, 오프라인일 때만 저장본. Firebase 요청은 건드리지 않음
    설치할 때 아래 파일 목록을 미리 받아 두어, 한 번도 안 연 화면(교사 매뉴얼 등)도 오프라인에서 열리게 한다. */
 var CACHE = "church-app-v4";
-var VERSION = "1224-163";
+var VERSION = "1224-164";
 var ASSETS = [
   "index.html", "manifest.webmanifest", "app.css", "hub.css",
   "inapp.js", "fbauth.js", "session.js", "modal-history.js", "nav.js",
@@ -9,7 +9,7 @@ var ASSETS = [
   "scores-data.js", "masters-data.js", "masters-admin.js", "scores.js", "autocomplete.js", "weekly.js",
   "events.js", "students.js", "teachers.js", "notice.js", "notify.js", "push.js", "feedback.js", "manual.js", "hub.js",
   "accounting.js", "page-fit.js", "accounting-extras.js", "portal-bar.js", "scrolltop.js",
-  "icon-192.png", "icon-512.png", "badge-96.png", "og-card.png",
+  "icon-192.png", "icon-512.png", "badge.svg", "og-card.png",
   "assets/fonts/NanumSquareRound.woff", "assets/fonts/NanumSquareRoundB.woff", "assets/fonts/NanumSquareRoundEB.woff"
 ];
 self.addEventListener("install", function (e) {
@@ -34,7 +34,7 @@ self.addEventListener("fetch", function (e) {
 });
 
 /* 폰 푸시 수신: 발송 쪽에서 data(title/body/url)로 보낸다.
-   badge는 상태바용 투명 배경 단색 실루엣이어야 한다. 불투명 컬러 아이콘을 넣으면
+   badge는 상태바용 투명 배경 단색 십자가 실루엣(badge.svg)이어야 한다. 불투명 컬러 아이콘을 넣으면
    안드로이드가 알파만 읽어 빈 흰 네모로 보인다. */
 self.addEventListener("push", function (e) {
   var d = {};
@@ -45,7 +45,7 @@ self.addEventListener("push", function (e) {
   var url = data.url || "./index.html";
   var kind = data.kind || "";
   e.waitUntil(self.registration.showNotification(title, {
-    body: body, icon: "icon-192.png", badge: "badge-96.png",
+    body: body, icon: "icon-192.png", badge: "badge.svg",
     vibrate: [120, 60, 120], data: { url: url, kind: kind }
   }));
 });
