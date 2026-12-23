@@ -1584,3 +1584,24 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   .ch-wrap.ch-members { max-width: 1440px; }
   .ch-menu { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* 학생 출석 달력 날짜 칸 탭 → 그 학생·그날 출석 확인·수정 시트 (달력 100001 위 두 번째 레이어) */
+.ch-studay-bg { position: fixed; inset: 0; z-index: 100002; background: rgba(15,23,42,.5); display: flex; align-items: flex-end; justify-content: center; box-sizing: border-box; }
+.ch-studay-box { width: 100%; max-width: 440px; max-height: 88vh; overflow: auto; background: #fff; border-radius: 18px 18px 0 0; padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; box-shadow: 0 -8px 30px rgba(15,23,42,.28); font-family: inherit; }
+.ch-studay-x { border: 0; background: #f1f5f9; color: #475569; width: 32px; height: 32px; border-radius: 50%; font-size: 15px; line-height: 1; cursor: pointer; flex: 0 0 auto; }
+.ch-studay-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
+.ch-studay-btns button { min-height: 46px; padding: 6px 2px; font-size: 14px; font-weight: 800; border-radius: 10px; border: 2px solid #cbd5e1; background: #fff; color: #334155; white-space: nowrap; cursor: pointer; font-family: inherit; }
+.ch-studay-btns button.on-p { background: #16a34a; border-color: #15803d; color: #fff; }
+.ch-studay-btns button.on-a { background: #dc2626; border-color: #b91c1c; color: #fff; }
+.ch-studay-btns button.on-n { background: #64748b; border-color: #475569; color: #fff; }
+.ch-studay-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+.ch-studay-chips button { border: 1px solid #fca5a5; background: #fff7f7; color: #b91c1c; border-radius: 999px; padding: 4px 10px; font-size: 12.5px; font-weight: 700; cursor: pointer; font-family: inherit; }
+.ch-studay-chips button.on { background: #dc2626; border-color: #b91c1c; color: #fff; }
+.ch-studay-reason-row { display: flex; gap: 6px; align-items: center; }
+.ch-studay-reason-row input { flex: 1 1 auto; min-width: 0; margin: 0; }
+.ch-studay-reason-row button { flex: 0 0 auto; min-height: 40px; }
+.ch-studay-link { border: 0; background: transparent; color: #1d4ed8; font-size: 13.5px; font-weight: 700; padding: 6px 2px; cursor: pointer; font-family: inherit; }
+@media (min-width: 601px) {
+  .ch-studay-bg { align-items: center; padding: 14px; }
+  .ch-studay-box { border-radius: 16px; padding-bottom: 14px; box-shadow: 0 18px 50px rgba(15,23,42,.35); }
+}
