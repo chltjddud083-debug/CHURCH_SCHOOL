@@ -3144,7 +3144,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       w.eval(read('grid.js')); w.eval(read('weekly.js'));
       const wkSrc = read('weekly.js'), evSrc = read('events.js'), cssSrc = read('hub.css');
       ok('1218-87 (4-1) weekly.js 에서 행사·생일 칩(soft 경로 church_events·church_stu_·alertsRow) 제거됨', !/church_events/.test(wkSrc) && !/church_stu_/.test(wkSrc) && !/alertsRow/.test(wkSrc) && !/ch-wk-alert/.test(wkSrc), null);
-      ok('1218-87 (4-2) events.js 에서 칩 진입 처리(church_ev_focus·evFocus) 제거됨', !/church_ev_focus/.test(evSrc) && !/evFocus/.test(evSrc), null);
+      ok('1218-87 (4-2) events.js 에서 주일 칩 진입 처리(evFocus) 제거됨 — 1223-157 홈 다가오는 일정 이동(church_ev_focus)만 사용', !/evFocus/.test(evSrc) && (evSrc.match(/church_ev_focus/g) || []).length <= 3, null);
       ok('1218-87 (4-3) hub.css 에서 주일 칩 스타일(.ch-wk-alert) 제거, 관리자 배지(.ch-cnt-badge)는 유지', !/ch-wk-alert/.test(cssSrc) && /\.ch-cnt-badge\s*\{[^}]*background:\s*#ef4444/.test(cssSrc), null);
       const body = w.document.createElement('div'); w.document.body.appendChild(body);
       w.CH.weeklyView(body, ownerU, 'elem'); await tick(280);
@@ -3362,6 +3362,200 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('기본목록: 수정된 카드는 「수정됨」·복원 버튼 활성', dec2 && txt(dec2).indexOf('수정됨') >= 0 && !dec2.querySelector('.ch-mst-restore').disabled, dec2 && txt(dec2.querySelector('.ch-mst-hd')));
     dec2.querySelector('.ch-mst-restore').click(); await tick(240);
     ok('기본목록: 기본값 복원 → 저장분 삭제·monthVerseFor 기본값 복귀', !(w.__db.church_masters.monthVerses && w.__db.church_masters.monthVerses['2-12']) && C.monthVerseFor('2026-12-20') === def2[11], w.__db.church_masters);
+  }
+
+  /* --- 17-1) 1223-157: 행사관리 달력 고도화(주 단위 연속 막대 · 주말/공휴일 · 빈 칸 클릭 추가 · 날짜 팝업) --- */
+  {
+    const html = read('index.html'), sw = read('sw.js'), hcss = read('hub.css');
+    ok('1223-157 (0-1) 캐시 버전 1223-157 (index.html·sw.js)', /\?v=1223-157/.test(html) && !/\?v=1223-156/.test(html) && /var VERSION = "1223-157"/.test(sw), null);
+
+    const evDb = () => {
+      const d = baseDb();
+      d.church_events = {
+        c1: { title: '연말 수련회', start: '2026-12-25', end: '2026-12-27', divs: { elem: 1 }, place: '순천교회' },
+        c2: { title: '성탄 예배', start: '2026-12-25', divs: { elem: 1 } },
+        c3: { title: '솔밭제', start: '2026-12-14', end: '2026-12-16', divs: { elem: 1 } }
+      };
+      d.church_evatt = {};
+      return d;
+    };
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', scope: 'all', perms: { elem: 'edit', event: 'edit' } };
+    const viewOnly = { key: 'u_v', name: '보기교사', role: 'teacher', dept: '초등부', perms: { event: 'view' } };
+
+    /* 공휴일 데이터: 2026·2027 45개 + 대표 날짜 */
+    {
+      const w = makeDom({ db: evDb() });
+      w.eval(read('events.js'));
+      const H = w.CH.EV_HOLIDAYS || {};
+      ok('1223-157 (1-1) 공휴일 2026·2027 45개 등록', Object.keys(H).length === 45 && Object.keys(H).filter((k) => k.startsWith('2026-')).length === 21 && Object.keys(H).filter((k) => k.startsWith('2027-')).length === 24, Object.keys(H).length);
+      ok('1223-157 (1-2) 2026 노동절(5/1)·제헌절(7/17)·부처님 대체(5/25)·설 대체 없음까지', H['2026-05-01'] === '노동절' && H['2026-07-17'] === '제헌절' && !!H['2026-05-25'] && !!H['2026-03-02'] && !!H['2026-08-17'] && !!H['2026-10-05'] && !H['2026-02-19'], H['2026-05-25']);
+      ok('1223-157 (1-3) 2027 설·노동절·제헌절·광복절·추석·개천절·한글날·성탄절 대체 포함', H['2027-02-09'] && H['2027-05-03'] && H['2027-07-19'] && H['2027-08-16'] && H['2027-09-15'] && H['2027-10-04'] && H['2027-10-11'] && H['2027-12-27'], H['2027-12-27']);
+    }
+
+    /* 달력: 주 단위 연속 막대·주말/공휴일 색·빈 칸 클릭 → 행사 추가 폼·팝업 */
+    {
+      const w = makeDom({ db: evDb() });
+      w.eval(read('events.js'));
+      const D = w.document;
+      const body = D.createElement('div'); D.body.appendChild(body);
+      w.CH.eventsView(body, owner, 'elem');
+      await tick(180);
+      btn(body, '📆 달력').click();
+      await tick(140);
+      const cal = body.querySelector('.ch-ev-calwrap');
+      ok('1223-157 (2-1) 달력이 주 단위(.ch-ev-week)로 그려진다', !!cal && cal.querySelectorAll('.ch-ev-week').length === 5 && cal.querySelectorAll('.ch-ev-days .ch-ev-cell').length >= 31, cal && cal.querySelectorAll('.ch-ev-week').length);
+      ok('1223-157 (2-2) 요일 헤더: 일요일 .sun · 토요일 .sat', !!cal.querySelector('.ch-ev-dow2.sun') && txt(cal.querySelector('.ch-ev-dow2.sun')) === '일' && !!cal.querySelector('.ch-ev-dow2.sat') && txt(cal.querySelector('.ch-ev-dow2.sat')) === '토', null);
+      const sunCell = cal.querySelector('.ch-ev-cell[data-date="2026-12-20"]'), satCell = cal.querySelector('.ch-ev-cell[data-date="2026-12-19"]');
+      ok('1223-157 (2-3) 일요일·토요일 날짜 칸에 sun/sat 클래스', sunCell && sunCell.className.indexOf('sun') >= 0 && satCell && satCell.className.indexOf('sat') >= 0, [sunCell && sunCell.className, satCell && satCell.className]);
+      const hCell = cal.querySelector('.ch-ev-cell[data-date="2026-12-25"]');
+      ok('1223-157 (2-4) 공휴일(12/25 성탄절): holiday 클래스 + 빨간 이름', !!hCell && hCell.className.indexOf('holiday') >= 0 && txt(hCell.querySelector('.ch-ev-holi')) === '성탄절', hCell && txt(hCell));
+      ok('1223-157 (2-5) 주말·공휴일 색 CSS + 공휴일 초소형 글씨 + 말줄임 제거(text-overflow: clip)', /\.ch-ev-dow2\.sun \{ color: #dc2626; \}/.test(hcss) && /\.ch-ev-dow2\.sat \{ color: #2563eb; \}/.test(hcss) && /\.ch-ev-holi \{[^}]*font-size: 8px[^}]*text-overflow: clip/.test(hcss) && /\.ch-ev-bar \{[^}]*font-size: 9\.5px[^}]*letter-spacing: -\.3px[^}]*text-overflow: clip/.test(hcss), null);
+      const bars1 = Array.from(cal.querySelectorAll('.ch-ev-bar[data-eid="c1"]'));
+      const bNext = bars1.find((b) => b.dataset.date === '2026-12-27');
+      const bWk = bars1.find((b) => b.dataset.date === '2026-12-25');
+      ok('1223-157 (2-6) 여러 날 일정이 주마다 이어지는 가로 막대로: 12/25주 grid-column 6 / span 2', !!bWk && bWk.style.gridColumn === '6 / span 2' && bWk.className.indexOf('cont-r') >= 0 && txt(bWk) === '연말 수련회', bWk && bWk.getAttribute('style'));
+      ok('1223-157 (2-7) 다음 주(12/27~)에 이어지는 막대는 col 1 / span 1 + cont-l(왼쪽 모서리 평평)', !!bNext && bNext.style.gridColumn === '1 / span 1' && bNext.className.indexOf('cont-l') >= 0, bNext && bNext.getAttribute('style'));
+      const b2 = cal.querySelector('.ch-ev-bar[data-eid="c2"]');
+      ok('1223-157 (2-8) 같은 날 겹치는 일정은 다른 레인(grid-row 2)에 배치', !!b2 && b2.style.gridColumn === '6 / span 1' && b2.style.gridRow === '2', b2 && b2.getAttribute('style'));
+      ok('1223-157 (2-9) 지난 일정 막대 past 클래스', !!cal.querySelector('.ch-ev-bar[data-eid="c3"].past'), null);
+
+      /* 빈 칸(12/22) 클릭 → 그 날짜가 채워진 행사 추가 폼 + 저장하면 그 날짜로 등록 */
+      cal.querySelector('.ch-ev-cell[data-date="2026-12-22"]').click();
+      await tick(80);
+      const form = body.querySelector('.ch-form');
+      ok('1223-157 (2-10) 달력 빈 칸을 누르면 행사 추가 폼이 그 날짜로 열린다', !!form && txt(form).indexOf('행사 추가') >= 0 && txt(form).indexOf('12/22(화)') >= 0 && !!form.querySelector('.ch-ev-day[data-date="2026-12-22"].edge'), form && txt(form.querySelector('.ch-ev-range')));
+      form.querySelectorAll('input.ch-input')[0].value = '겨울 간식 나눔';
+      btn(form, '저장').click();
+      await tick(200);
+      const added = Object.keys(w.__db.church_events).filter((k) => w.__db.church_events[k].title === '겨울 간식 나눔');
+      ok('1223-157 (2-11) 폼에서 저장하면 그 날짜(2026-12-22)로 church_events에 등록된다', added.length === 1 && w.__db.church_events[added[0]].start === '2026-12-22' && !w.__db.church_events[added[0]].end, added.length && w.__db.church_events[added[0]]);
+
+      /* 일정이 있는 날(12/25) 클릭 → 날짜 팝업: 공휴일 빨간 배지 + 이 날 행사 추가 버튼 */
+      cal.querySelector('.ch-ev-cell[data-date="2026-12-25"]').click();
+      await tick(80);
+      const sheet = D.querySelector('.ch-ev-sheet');
+      ok('1223-157 (2-12) 날짜 팝업 상단에 공휴일 빨간 배지(성탄절)', !!sheet && !!sheet.querySelector('.ch-ev-holi-badge') && txt(sheet.querySelector('.ch-ev-holi-badge')) === '성탄절' && /\.ch-ev-holi-badge \{[^}]*color: #dc2626/.test(hcss), sheet && txt(sheet.querySelector('.ch-ev-holi-badge')));
+      ok('1223-157 (2-13) 팝업에 두 행사 모두 표시 + 「＋ 이 날 행사 추가」 버튼', txt(sheet).indexOf('연말 수련회') >= 0 && txt(sheet).indexOf('성탄 예배') >= 0 && !!sheet.querySelector('#chEvDayAdd') && txt(sheet.querySelector('#chEvDayAdd')) === '＋ 이 날 행사 추가', sheet && txt(sheet).slice(0, 120));
+      sheet.querySelector('#chEvDayAdd').click();
+      await tick(80);
+      const form2 = body.querySelector('.ch-form');
+      ok('1223-157 (2-14) 「＋ 이 날 행사 추가」 → 팝업 닫고 그 날짜(12/25)로 행사 추가 폼', !D.querySelector('.ch-ev-sheet') && !!form2 && txt(form2).indexOf('12/25(금)') >= 0, form2 && txt(form2.querySelector('.ch-ev-range')));
+      btn(form2, '취소').click();
+      await tick(40);
+
+      /* 보기 전용: 빈 칸 클릭 → 안내만(폼 없음), 팝업에는 추가 버튼 없음 */
+      const wv = makeDom({ db: evDb() });
+      wv.eval(read('events.js'));
+      const bv = wv.document.createElement('div'); wv.document.body.appendChild(bv);
+      wv.CH.eventsView(bv, viewOnly, 'elem');
+      await tick(180);
+      btn(bv, '📆 달력').click();
+      await tick(120);
+      bv.querySelector('.ch-ev-cell[data-date="2026-12-22"]').click();
+      await tick(60);
+      ok('1223-157 (2-15) 보기 전용은 빈 칸을 눌러도 폼이 열리지 않고 안내', !bv.querySelector('.ch-form') && wv.__alerts.some((x) => x.indexOf('수정 권한') >= 0), wv.__alerts);
+      bv.querySelector('.ch-ev-cell[data-date="2026-12-25"]').click();
+      await tick(60);
+      const shv = wv.document.querySelector('.ch-ev-sheet');
+      ok('1223-157 (2-16) 보기 전용 날짜 팝업에는 「＋ 이 날 행사 추가」 버튼 없음', !!shv && !shv.querySelector('#chEvDayAdd') && txt(shv).indexOf('연말 수련회') >= 0, shv && txt(shv).slice(0, 80));
+      btn(shv, '닫기').click();
+    }
+
+    /* 홈 '📅 다가오는 일정 (2주)' — 필터·정렬·접힘/펼침·3건 제한·더보기·행사관리 이동 */
+    {
+      const now = '2026-12-18'; /* makeDom 고정 시각 */
+      const EV = {
+        e1: { title: '겨울 수련회', start: '2026-12-20', end: '2026-12-21', divs: { elem: 1, kinder: 1 } },
+        e2: { title: '성탄 예배', start: '2026-12-25', divs: { elem: 1 } },
+        e3: { title: '유치부 파티', start: '2026-12-22', divs: { kinder: 1 } },
+        e4: { title: '지난 행사', start: '2026-12-10', divs: { elem: 1 } },
+        e5: { title: '먼 행사', start: '2027-01-02', divs: { elem: 1 } },
+        e6: { title: '진행 중 행사', start: '2026-12-17', end: '2026-12-19', divs: { elem: 1 } },
+        e7: { title: '넷째 일정', start: '2026-12-28', divs: { elem: 1, kinder: 1 } }
+      };
+      const elemTeacher = { key: 'u_t', name: '위하영', role: 'teacher', dept: '초등부', perms: { event: 'edit' } };
+      const admin = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' };
+
+      const w = makeDom({ db: baseDb() });
+      w.eval(read('events.js'));
+      const C = w.CH;
+      const lElem = C.eventsUpcomingList(EV, elemTeacher, now);
+      ok('1223-157 (3-1) 다가오는 일정(2주): 해당 부서+공통, 종료일>=오늘·시작일<=오늘+14, 진행 중 먼저', lElem.join(',') === 'e6,e1,e2,e7', lElem);
+      ok('1223-157 (3-2) 다른 부서(유치부)·지난 일정·15일 뒤 일정은 제외', lElem.indexOf('e3') < 0 && lElem.indexOf('e4') < 0 && lElem.indexOf('e5') < 0, lElem);
+      const lAdmin = C.eventsUpcomingList(EV, admin, now);
+      ok('1223-157 (3-3) 부서 없는 관리자(유초등부)는 모든 부서 일정 포함', lAdmin.indexOf('e3') >= 0 && lAdmin.length === 5, lAdmin);
+
+      /* DOM: 접힘 기본 → 펼침 → 최대 3건 + 더보기 → 항목 클릭 시 행사관리 이동 */
+      const wrap = w.document.createElement('div'); w.document.body.appendChild(wrap);
+      const went = [];
+      w.__db.church_events = EV; w.__db.church_evatt = {};
+      C.eventsUpcomingBar(wrap, elemTeacher, (t) => went.push(t));
+      await tick(200);
+      const card = wrap.querySelector('#chUpcomingEvents');
+      ok('1223-157 (3-4) 기본 접힘 한 줄 슬림 바: 제목·건수·가까운 일정·D-day·▾', !!card && card.getAttribute('data-open') === '0' && txt(card.querySelector('.ch-up-title')) === '📅 다가오는 일정 (2주) · 4건' && txt(card.querySelector('.ch-up-preview')) === '· 진행 중 행사 12/17(목) 진행 중' && txt(card.querySelector('.ch-up-chev')) === '▾' && !!card.querySelector('#chUpBody').hidden, card && txt(card.querySelector('.ch-up-sum')));
+      ok('1223-157 (3-5) 차분한 블루그레이 테두리 CSS(#cbd5e1)', /\.ch-upcard \{[^}]*border: 1px solid #cbd5e1/.test(hcss), null);
+      const sum = card.querySelector('#chUpSum');
+      sum.click();
+      await tick(20);
+      ok('1223-157 (3-6) 바를 탭하면 펼쳐지고(▴) 최대 3건만 표시', card.getAttribute('data-open') === '1' && card.querySelector('#chUpBody').hidden === false && txt(card.querySelector('.ch-up-chev')) === '▴' && card.querySelectorAll('.ch-up-row').length === 3 && sum.getAttribute('aria-expanded') === 'true', card.querySelectorAll('.ch-up-row').length);
+      ok('1223-157 (3-7) 3건 초과 시 「+1건 더 보기 →」 버튼', !!card.querySelector('#chUpMore') && txt(card.querySelector('#chUpMore')) === '+1건 더 보기 →', card.querySelector('#chUpMore') && txt(card.querySelector('#chUpMore')));
+      const rows = Array.from(card.querySelectorAll('.ch-up-row'));
+      ok('1223-157 (3-8) 항목: 날짜(요일)·제목·D-day 표시', txt(rows[0]).indexOf('12/17(목)') >= 0 && txt(rows[0]).indexOf('진행 중 행사') >= 0 && txt(rows[0]).indexOf('진행 중') >= 0 && txt(rows[1]).indexOf('12/20(일)~12/21(월)') >= 0 && txt(rows[1]).indexOf('겨울 수련회') >= 0 && txt(rows[1]).indexOf('D-2') >= 0, rows.map(txt));
+      rows[1].click();
+      await tick(20);
+      ok('1223-157 (3-9) 항목 클릭: church_ev_focus 저장 + 행사관리 탭 이동(go("event"))', w.sessionStorage.getItem('church_ev_focus') === 'e1' && went.length === 1 && went[0] === 'event', { f: w.sessionStorage.getItem('church_ev_focus'), went });
+      card.querySelector('#chUpMore').click();
+      ok('1223-157 (3-10) 「+N건 더 보기 →」 탭도 행사관리 탭 이동', went.length === 2 && went[1] === 'event', went);
+
+      /* 0건 */
+      const w0 = makeDom({ db: baseDb() });
+      w0.eval(read('events.js'));
+      w0.__db.church_events = {}; w0.__db.church_evatt = {};
+      const wrap0 = w0.document.createElement('div'); w0.document.body.appendChild(wrap0);
+      w0.CH.eventsUpcomingBar(wrap0, elemTeacher, () => {});
+      await tick(200);
+      ok('1223-157 (3-11) 0건이면 「📅 다가오는 일정 (2주) · 없음」 한 줄(클릭 없음)', txt(wrap0).indexOf('📅 다가오는 일정 (2주) · 없음') >= 0 && !wrap0.querySelector('#chUpSum') && !wrap0.querySelector('.ch-up-chev'), txt(wrap0));
+
+      /* 행사 보기 권한 없으면 카드 없음 */
+      const wNo = makeDom({ db: baseDb() });
+      wNo.eval(read('events.js'));
+      const noView = { key: 'u_n', name: '숨김', role: 'teacher', dept: '초등부', perms: { event: 'hide' } };
+      const wrapN = wNo.document.createElement('div'); wNo.document.body.appendChild(wrapN);
+      wNo.CH.eventsUpcomingBar(wrapN, noView, () => {});
+      await tick(120);
+      ok('1223-157 (3-12) 행사 보기 권한이 없으면 다가오는 일정 카드를 띄우지 않는다', !wrapN.querySelector('#chUpcomingEvents'), txt(wrapN));
+    }
+
+    /* 유초등부 메뉴(portal) 통합: 카드 위치·클릭 → 행사관리 탭 이동·카드 강조 */
+    {
+      const d = baseDb();
+      d.church_events = {
+        e1: { title: '겨울 수련회', start: '2026-12-20', end: '2026-12-21', divs: { elem: 1, kinder: 1 } },
+        e2: { title: '성탄 예배', start: '2026-12-25', divs: { elem: 1 } }
+      };
+      d.church_evatt = {};
+      const w = makeDom({ db: d });
+      ['autocomplete.js', 'modules.js', 'notice.js', 'feedback.js', 'manual.js', 'events.js', 'hub.js'].forEach((f) => w.eval(read(f)));
+      const u = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit', event: 'edit' } };
+      w.sessionStorage.setItem('church_user', JSON.stringify(u));
+      w.sessionStorage.setItem('church_hub_tab', 'portal');
+      w.sessionStorage.setItem('church_div', 'elem');
+      w.CH.hubView();
+      await tick(350);
+      const root = w.document.getElementById('deptLauncher');
+      const card = root.querySelector('#chUpcomingEvents');
+      const menu = root.querySelector('.ch-menu');
+      ok('1223-157 (4-1) 유초등부 메뉴(홈) 상단에 다가오는 일정 카드가 메뉴 위에 붙는다', !!card && !!menu && (card.compareDocumentPosition(menu) & 4) !== 0 && txt(card.querySelector('.ch-up-title')) === '📅 다가오는 일정 (2주) · 2건', card && txt(card.querySelector('.ch-up-sum')));
+      ok('1223-157 (4-2) 홈 카드 기본 접힘(hidden) · 가까운 일정 12/20(일) D-2', card.querySelector('#chUpBody').hidden === true && txt(card.querySelector('.ch-up-preview')).indexOf('겨울 수련회 12/20(일) D-2') >= 0, txt(card.querySelector('.ch-up-sum')));
+      card.querySelector('#chUpSum').click();
+      await tick(20);
+      card.querySelector('#chUpEv_e2').click();
+      await tick(420);
+      const card2 = root.querySelector('#ev-card-e2');
+      ok('1223-157 (4-3) 항목 클릭 → 행사관리 탭으로 이동해 해당 카드가 보이고 강조(ch-ev-flash)', w.sessionStorage.getItem('church_hub_tab') === 'event' && !!card2 && card2.className.indexOf('ch-ev-flash') >= 0 && w.sessionStorage.getItem('church_ev_focus') === null, { tab: w.sessionStorage.getItem('church_hub_tab'), has: !!card2, cls: card2 && card2.className, f: w.sessionStorage.getItem('church_ev_focus') });
+      await tick(2200);
+      ok('1223-157 (4-4) 강조 효과는 잠시 뒤 사라진다', !!root.querySelector('#ev-card-e2') && root.querySelector('#ev-card-e2').className.indexOf('ch-ev-flash') < 0, root.querySelector('#ev-card-e2') && root.querySelector('#ev-card-e2').className);
+    }
   }
 
   const pass = results.filter((r) => r.pass).length;
