@@ -129,7 +129,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         : { key: 'u_t3', name: '위하영', role: 'teacher', dept: '초등부', tid: 'te3', scope: 'all', perms: { elem: 'edit', teacher: 'edit' } };
     try { localStorage.clear(); } catch (e) {}
     sessionStorage.setItem('church_user', JSON.stringify(u));
-    try { localStorage.setItem('ch_push_intro_' + u.key, '1'); } catch (e) {}
+    try { localStorage.setItem('ch_push_intro_' + u.key, '1'); localStorage.setItem('ch_push_intro_v2_' + u.key, '1'); } catch (e) {}
     sessionStorage.setItem('church_hub_tab', 'portal');
     sessionStorage.setItem('church_div', 'elem');
     sessionStorage.setItem('church_fb', JSON.stringify({ id: 't', rt: 'rt', uid: 'uid', exp: Date.now() + 86400000 }));
