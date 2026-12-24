@@ -1793,3 +1793,146 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   body.ch-printing-record > #chRecPrint { display: block !important; }
   .ch-rec-print tr { page-break-inside: avoid; }
 }
+
+/* ===== 1224-174: 동행부(TOGETHER) 스타일 세그먼트 탭 통일 =====
+   연한 슬레이트 그레이 트랙(#e8edf3 · 둥근 12px) + 고른 탭만 흰 알약(#fff · 둥근 9px) +
+   진한 파란 글씨(#1d4ed8). 안 고른 탭은 투명 바탕 · 테두리 없음 · 슬레이트 글씨(#475569).
+   활성 표시 클래스는 기존 그대로(.primary / .on) 둬서 JS·단위 테스트가 그대로 동작한다.
+   유치부 노란 파스텔 버튼 · 초등부 진한 파랑 버튼 · 파스텔 탭 테두리/채우기는 이 스타일이 덮어쓴다. */
+
+/* 1) 트랙(감싸는 영역) */
+.ch-div,
+.ch-tchr-tabs, .ch-stu-tabs, .ch-tchr-day, .ch-tchr-dept, .ch-tchr-mf,
+.ch-rk-sorts, .ch-tchr-gsel, .ch-tchr-gmet, .ch-tchr-seg, .ch-tchr-pvseg,
+.ch-rec-gtabs, .ch-share-tabs, .ch-fb-tabs, .ch-mst-tabs, .ch-mst-subs, .ch-admintabs,
+.ch-manual-cats {
+  background: #e8edf3 !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  padding: 3px !important;
+  gap: 3px !important;
+  box-shadow: none !important;
+}
+.ch-drow-stat .ch-stat-seg { background: #e8edf3 !important; border-radius: 10px !important; padding: 2px !important; gap: 2px !important; }
+
+/* 2) 안 고른 탭 버튼 — 투명 바탕 · 테두리 없음 · 차분한 슬레이트 글씨 */
+.ch-div > .ch-btn,
+.ch-tchr-tabs > .ch-btn,
+.ch-stu-tabs > .ch-btn,
+.ch-tchr-day > .ch-btn,
+.ch-tchr-dept > .ch-btn,
+.ch-tchr-mf > .ch-btn,
+.ch-rk-sorts > .ch-btn,
+.ch-tchr-gsel > .ch-btn,
+.ch-tchr-gmet > .ch-btn,
+.ch-tchr-seg > .ch-btn,
+.ch-tchr-pvseg > .ch-btn,
+.ch-fb-tabs > .ch-btn,
+.ch-mst-tabs > .ch-btn,
+.ch-mst-subs > .ch-btn,
+.ch-admintabs > .ch-btn,
+.ch-manual-cats > .ch-btn,
+.ch-drow-stat .ch-stat-seg > .ch-btn,
+.ch-rec-gtab,
+.ch-share-tab {
+  border: 0 !important;
+  background: transparent !important;
+  color: #475569 !important;
+  font-weight: 600 !important;
+  border-radius: 9px !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+/* 3) 고른 탭 버튼 — 깨끗한 흰 알약 + 진한 파란 굵은 글씨 + 은은한 그림자 */
+.ch-div > .ch-btn.primary,
+.ch-tchr-tabs > .ch-btn.primary,
+.ch-stu-tabs > .ch-btn.primary,
+.ch-tchr-day > .ch-btn.primary,
+.ch-tchr-dept > .ch-btn.primary,
+.ch-tchr-mf > .ch-btn.primary,
+.ch-rk-sorts > .ch-btn.primary,
+.ch-tchr-gsel > .ch-btn.primary,
+.ch-tchr-gmet > .ch-btn.primary,
+.ch-tchr-seg > .ch-btn.primary,
+.ch-tchr-pvseg > .ch-btn.primary,
+.ch-fb-tabs > .ch-btn.primary,
+.ch-mst-tabs > .ch-btn.primary,
+.ch-mst-subs > .ch-btn.primary,
+.ch-admintabs > .ch-btn.primary,
+.ch-manual-cats > .ch-btn.primary,
+.ch-drow-stat .ch-stat-seg > .ch-btn.primary,
+.ch-rec-gtab.on,
+.ch-share-tab.on {
+  background: #ffffff !important;
+  color: #1d4ed8 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 1px 3px rgba(15,23,42,.12) !important;
+}
+.ch-rec-gtab.on .dot { color: #f59e0b !important; }
+
+/* 4) 마우스가 있는 화면에서만 은은한 호버 */
+@media (hover: hover) {
+  .ch-div > .ch-btn:hover:not(:disabled),
+  .ch-tchr-tabs > .ch-btn:hover:not(:disabled),
+  .ch-stu-tabs > .ch-btn:hover:not(:disabled),
+  .ch-tchr-day > .ch-btn:hover:not(:disabled),
+  .ch-tchr-dept > .ch-btn:hover:not(:disabled),
+  .ch-tchr-mf > .ch-btn:hover:not(:disabled),
+  .ch-rk-sorts > .ch-btn:hover:not(:disabled),
+  .ch-tchr-gsel > .ch-btn:hover:not(:disabled),
+  .ch-tchr-gmet > .ch-btn:hover:not(:disabled),
+  .ch-tchr-seg > .ch-btn:hover:not(:disabled),
+  .ch-tchr-pvseg > .ch-btn:hover:not(:disabled),
+  .ch-fb-tabs > .ch-btn:hover:not(:disabled),
+  .ch-mst-tabs > .ch-btn:hover:not(:disabled),
+  .ch-mst-subs > .ch-btn:hover:not(:disabled),
+  .ch-admintabs > .ch-btn:hover:not(:disabled),
+  .ch-manual-cats > .ch-btn:hover:not(:disabled),
+  .ch-drow-stat .ch-stat-seg > .ch-btn:hover:not(:disabled),
+  .ch-rec-gtab:hover,
+  .ch-share-tab:hover {
+    background: rgba(255,255,255,.55) !important;
+    color: #334155 !important;
+  }
+  .ch-div > .ch-btn.primary:hover:not(:disabled),
+  .ch-tchr-tabs > .ch-btn.primary:hover:not(:disabled),
+  .ch-stu-tabs > .ch-btn.primary:hover:not(:disabled),
+  .ch-tchr-day > .ch-btn.primary:hover:not(:disabled),
+  .ch-tchr-dept > .ch-btn.primary:hover:not(:disabled),
+  .ch-tchr-mf > .ch-btn.primary:hover:not(:disabled),
+  .ch-rk-sorts > .ch-btn.primary:hover:not(:disabled),
+  .ch-tchr-gsel > .ch-btn.primary:hover:not(:disabled),
+  .ch-tchr-gmet > .ch-btn.primary:hover:not(:disabled),
+  .ch-tchr-seg > .ch-btn.primary:hover:not(:disabled),
+  .ch-tchr-pvseg > .ch-btn.primary:hover:not(:disabled),
+  .ch-fb-tabs > .ch-btn.primary:hover:not(:disabled),
+  .ch-mst-tabs > .ch-btn.primary:hover:not(:disabled),
+  .ch-mst-subs > .ch-btn.primary:hover:not(:disabled),
+  .ch-admintabs > .ch-btn.primary:hover:not(:disabled),
+  .ch-manual-cats > .ch-btn.primary:hover:not(:disabled),
+  .ch-drow-stat .ch-stat-seg > .ch-btn.primary:hover:not(:disabled),
+  .ch-rec-gtab.on:hover,
+  .ch-share-tab.on:hover {
+    background: #ffffff !important;
+    color: #1d4ed8 !important;
+  }
+}
+
+/* 5) 높이·패딩을 트랙 안에 맞게 보정 (기존 한 줄 배치·글자 크기는 그대로) */
+.ch-wrap .ch-div .ch-btn { min-height: 34px; padding: 4px 8px; }
+.ch-wrap .ch-tchr-tabs .ch-btn { min-height: 36px; padding: 4px 2px; }
+.ch-wrap .ch-stu-tabs .ch-btn { min-height: 34px; padding: 4px 1px; }
+.ch-wrap .ch-tchr-day .ch-btn, .ch-wrap .ch-tchr-dept .ch-btn, .ch-wrap .ch-tchr-filtrow .ch-btn { min-height: 36px; padding: 4px 2px; }
+.ch-wrap .ch-tchr-mf .ch-btn { min-height: 36px; padding: 4px 2px; }
+.ch-wrap .ch-drow-stat .ch-stat-seg .ch-btn { min-height: 26px; padding: 0 2px; font-size: 11.5px; }
+.ch-wrap .ch-tchr-gsel .ch-btn, .ch-wrap .ch-tchr-gmet .ch-btn, .ch-wrap .ch-tchr-seg .ch-btn { min-height: 28px; padding: 0 5px; }
+.ch-wrap .ch-tchr-pvseg .ch-btn { min-height: 34px; padding: 4px 2px; }
+.ch-wrap .ch-rk-total .ch-rk-sorts .ch-btn { min-height: 28px; padding: 0 4px; }
+.ch-wrap .ch-admintabs .ch-btn, .ch-wrap .ch-mst-tabs .ch-btn, .ch-wrap .ch-mst-subs .ch-btn { min-height: 34px; padding: 4px 9px; }
+.ch-wrap .ch-manual-cats .ch-btn.sm { min-height: 34px; padding: 4px 10px; }
+.ch-tchr-pvseg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 8px; }
+
+/* 6) 실행 버튼(저장·추가·삭제) 글씨는 더 진하게 — 「+ 추가」 가 연해 보이던 부분 보완 */
+.ch-wrap .ch-btn.primary { font-weight: 700; }
+.ch-wrap .ch-evbar .ch-btn.primary { font-weight: 800; }
