@@ -195,21 +195,21 @@
       fPick = 'c:' + cid;
     }
     /* 보기 범위와 수정 범위를 나눈다(예전 scope 전체/내 반만/없음 선택은 폐지 — 기존 데이터가 있어도 쓰지 않는다):
-       · 오너·부관리자·보기 전용: 전체 학생 보기 (수정은 권한대로)
-       · 담당 반 있는 일반 교사: 모든 학년/반 학생을 볼 수 있지만, 출석·달란트·인적사항 수정은 자기 담당 반만(editPerm)
-       · 담당 반 없는 일반 교사: 소속 부서 학생 전체가 보이지만 보기만(canEdit 차단).
-         소속 부서를 알 수 없으면 지금 보고 있는 부서 전체 보기만 허용한다.
+       · 로그인한 교사·보기 전용·관리자: 유치부·초등부 모두 들어가 전체 학생 현황·달란트를 볼 수 있다.
+         (담당 반이 없거나 회원-교사 연결이 아직 없어도 다른 부서 화면이 비어 보이지 않는다)
+       · 출석·달란트·인적사항 수정은 지금 보고 있는 부서에 자기 담당 반이 있을 때만 켜지고,
+         그 안에서도 자기 담당 반 학생만(editPerm·talPerm) 고칠 수 있다. 다른 부서·다른 반은 보기만.
        ownCids: 내가 맡은 반(관리자 포함) — 기본 반 선택과 수정 판정이 이 값을 쓴다 */
+    function ownInDiv() {
+      return ownCids.some(function (cid) { return classes[cid] && classes[cid].dept === div; });
+    }
     function refreshScope() {
       myCids = []; ownCids = []; scopeAll = false; viewDept = false;
       if (!user || !C.cls || !teachers) return;
       ownCids = C.cls.myCids(classes, teachers, user) || [];
-      if (C.cls.canAdmin(user) || C.cls.roleOf(user) === 'viewer') { scopeAll = true; }
-      else if (ownCids.length) { myCids = ownCids.slice(); scopeAll = true; }   /* 보기는 전체 반, 수정은 editPerm으로 담당 반만 */
-      else {
-        var myDept = C.cls.deptOf(user.tid && teachers[user.tid] ? teachers[user.tid].dept : '') || C.cls.deptOf(user.dept);
-        if (!myDept || myDept === div) viewDept = true;
-      }
+      myCids = ownCids.slice();
+      scopeAll = true;   /* 보기는 유치부·초등부 전체 반 */
+      viewDept = !(C.cls.canAdmin(user) || ownInDiv());
       canEdit = C.featEdit(user, 'student') && !viewDept;
     }
     function inScope(id) {
@@ -231,8 +231,14 @@
       if (!user) return false;
       if (RECORD_OPEN_ALL_TEACHERS) {
         if (C.cls && C.cls.canAdmin(user)) return true;
-        if (C.cls && C.cls.roleOf(user) === 'teacher' && C.featEdit(user, 'student')) return true;
-        return false;
+        if (!(C.cls && C.cls.roleOf(user) === 'teacher' && C.featEdit(user, 'student'))) return false;
+        if (editPerm(id)) return true;
+        /* 다른 부서 학생 현황·달란트는 볼 수 있어도 생활기록부는 자기 담당 반만.
+           소속 부서나 담당 반 부서가 지금 부서와 다르면 막고, 같은 부서는 기존 한시 개방을 유지한다. */
+        var myDept = C.cls.deptOf(user.tid && teachers[user.tid] ? teachers[user.tid].dept : '') || C.cls.deptOf(user.dept);
+        var ownOtherDiv = ownCids.some(function (cid) { return classes[cid] && classes[cid].dept !== div; });
+        if ((myDept && myDept !== div) || (ownOtherDiv && !ownInDiv())) return false;
+        return true;
       }
       if (canManage) return true;
       return editPerm(id);
