@@ -300,7 +300,7 @@
       /* 1223-158: 사용자 요청으로 메인 홈(portal)에는 '📅 다가오는 일정 (2주)' 카드를 띄우지 않는다 */
       wrap.appendChild(bar);
     } else if (tab !== 'home' && tab !== 'members') {
-      var body = el('div', '', undefined, 'ch-card');
+      var body = el('div', '', undefined, 'ch-card tab-' + tab); /* 메인 메뉴 라인색을 세부 화면까지 이어받는다 (hub.css .tab-*) */
       wrap.appendChild(body);
       if (tab === 'acct') {
         body.appendChild(el('div', '', u ? '🔒 교회학교 회계 접근 권한이 없습니다. 관리자에게 권한을 요청하세요.' : '🔒 교회학교 회계는 권한이 있는 회원만 이용할 수 있습니다. 로그인하세요.', 'ch-h2'));

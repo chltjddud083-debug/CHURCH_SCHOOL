@@ -193,7 +193,7 @@
     var snap = null;
     function values() {
       if (!root || !root.querySelectorAll) return '';
-      return [].map.call(root.querySelectorAll('input, select, textarea'), function (i) {
+      return [].filter.call(root.querySelectorAll('input, select, textarea'), function (i) { return i.type !== 'hidden' && !i.readOnly; }).map(function (i) {
         return (i.type === 'checkbox' || i.type === 'radio') ? (i.checked ? '1' : '0') : String(i.value == null ? '' : i.value);
       }).join('\u0001');
     }
@@ -275,7 +275,10 @@
   /* 화면을 갈아 끼울 때 body 에 남은 팝업·자동완성 목록을 걷어낸다 (이전 탭 잔상 방지) */
   C.clearFloats = function () {
     ['.ch-ac-list', '.ch-modal-ov', '#chPwOverlay', '.ch-toast'].forEach(function (sel) {
-      [].forEach.call(document.querySelectorAll(sel), function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
+      [].forEach.call(document.querySelectorAll(sel), function (n) {
+        if (window.MH) { try { window.MH.close(n); } catch (e) {} }
+        if (n.parentNode) n.parentNode.removeChild(n);
+      });
     });
   };
   C.el = function (tag, css, text, cls) {

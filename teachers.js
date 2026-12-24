@@ -1018,9 +1018,9 @@
     }
     function fellowCard(e) {
       var open = !!fellowOpen[e.id];
-      var card = el('div', '', undefined, 'ch-tf-card ' + (open ? 'open' : 'collapsed'));
+      var card = el('div', '', undefined, 'ch-tf-card dept-' + (e.dept === 'elem' ? 'elem' : 'kinder') + ' ' + (open ? 'open' : 'collapsed'));
       card.setAttribute('data-fid', e.id);
-      var atts = Array.isArray(e.attendees) ? e.attendees.filter(Boolean) : [];
+      var atts = []; (Array.isArray(e.attendees) ? e.attendees : []).forEach(function (tid) { if (tid && atts.indexOf(tid) < 0) atts.push(tid); }); /* 참석자 중복 표시 방지 */
       var sum = el('button', '', undefined, 'ch-tf-sum'); sum.type = 'button';
       sum.setAttribute('aria-expanded', open ? 'true' : 'false');
       var sm = el('span', '', undefined, 'ch-tf-sum-main');
@@ -1051,8 +1051,7 @@
       det.appendChild(ab);
       if (e.content) det.appendChild(el('div', '', e.content, 'ch-tf-body'));
       var foot = el('div', '', undefined, 'ch-tf-foot');
-      var meta = [];
-      if (e.author) meta.push(e.author);
+      var meta = []; /* 작성자는 위 요약줄에만 — 아래에서 또 나오지 않게 */
       if (e.updatedAt) meta.push('수정 ' + fellowTs(e.updatedAt));
       else if (e.createdAt) meta.push(fellowTs(e.createdAt));
       foot.appendChild(el('span', '', meta.join(' · '), 'ch-tf-meta'));
@@ -1101,9 +1100,9 @@
       if (id && !orig) return;
       if (orig && !fellowCanEditEntry(orig)) { alert('본인이 작성한 교제록만 수정할 수 있습니다.'); return; }
       var fd = orig ? (orig.dept === 'elem' ? 'elem' : 'kinder') : fDiv;
-      var sel = orig && Array.isArray(orig.attendees) ? orig.attendees.filter(Boolean).slice() : [];
+      var sel = []; (orig && Array.isArray(orig.attendees) ? orig.attendees : []).forEach(function (tid) { if (tid && sel.indexOf(tid) < 0) sel.push(tid); });
       var ov = el('div', '', undefined, 'ch-modal-ov ch-tf-ov');
-      var bx = el('div', '', undefined, 'ch-tf-form'); ov.appendChild(bx);
+      var bx = el('div', '', undefined, 'ch-tf-form dept-' + fd); ov.appendChild(bx);
       function closeNow() { if (window.MH) window.MH.close(ov); if (ov.parentNode) ov.remove(); }
       var guard = C.guardClose(bx, closeNow);
       ov.onclick = function (ev) { if (ev.target === ov) guard.close(); };
@@ -1165,7 +1164,7 @@
       allBtn.onclick = function () { sel = chipIds(); renderChips(); };
       noneBtn.onclick = function () { sel = []; renderChips(); };
       deptSel.onchange = function () {
-        fd = deptSel.value === 'elem' ? 'elem' : 'kinder';
+        fd = deptSel.value === 'elem' ? 'elem' : 'kinder'; bx.className = 'ch-tf-form dept-' + fd;
         sel = sel.filter(function (tid) { return teachers[tid] && teachers[tid].dept === fd; });
         renderChips();
       };
@@ -1188,7 +1187,7 @@
         if (!tv) { alert('제목을 입력하세요.'); return; }
         var rid = orig ? id : ('tf' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
         var rec = {
-          dept: fd, date: dv, title: tv, attendees: sel.slice(), content: cv,
+          dept: fd, date: dv, title: tv, attendees: sel.filter(function (tid, i) { return sel.indexOf(tid) === i; }), content: cv,
           author: orig ? (orig.author || '') : ((user && user.name) || ''),
           authorKey: orig ? (orig.authorKey || '') : ((user && user.key) || ''),
           createdAt: orig ? (orig.createdAt || Date.now()) : Date.now()

@@ -162,7 +162,7 @@
       var cur = sessionStorage.getItem('church_div') === 'kinder' ? 'kinder' : 'elem';
       if (!sessionStorage.getItem('church_div')) cur = 'kinder';
       /* 1224-175: 유치부·초등부 바탕을 같은 화이트/슬레이트(#f8fafc)로 통일. 부서 구별은 박스 왼쪽 띠 색으로만 */
-      wrap.style.background = '#f8fafc';
+      wrap.style.background = cur === 'kinder' ? '#fffdf5' : '#f8fbff'; /* 유치=연한 노랑 · 초등=연한 파랑 바탕 */
       /* 부서 색 구별: 왼쪽 포인트 띠만 유치부=앰버 · 초등부=블루 (hub.css 의 .ch-deptscope 변수) */
       wrap.className = 'ch-deptscope dept-' + cur;
       sw.textContent = '';

@@ -22,6 +22,12 @@
   function isMhState() {
     try { return !!(history.state && history.state.mh); } catch (e) { return false; }
   }
+  function prune() { /* 화면 전환으로 걷어낸 팝업은 뒤로가기를 먹지 않게 버린다 */
+    for (var i = layers.length - 1; i >= 0; i--) {
+      var e = layers[i].el;
+      if (e && e.isConnected === false) layers.splice(i, 1);
+    }
+  }
   function indexOf(el) {
     for (var i = layers.length - 1; i >= 0; i--) if (layers[i].el === el) return i;
     return -1;
@@ -48,6 +54,7 @@
   var MH = window.MH = {
     open: function (el, close) {
       if (!el) return;
+      prune();
       var i = indexOf(el);
       if (i >= 0) { if (typeof close === 'function') layers[i].close = close; return; }
       var first = layers.length === 0;
@@ -61,7 +68,7 @@
       layers.splice(i, 1);
       if (wasTop && layers.length === 0 && isMhState()) scheduleBack();
     },
-    holding: function () { return layers.length > 0 || selfBack > 0; },
+    holding: function () { prune(); return layers.length > 0 || selfBack > 0; },
     count: function () { return layers.length; }
   };
 
@@ -71,6 +78,7 @@
       e.stopImmediatePropagation();
       return;
     }
+    prune(); /* 보이지 않는 팝업에 뒤로가기가 소모되지 않게 */
     var r = layers[layers.length - 1];
     if (r) {                      /* 뒤로가기 → 팝업만 닫고 뒤 화면은 그대로 둔다 */
       layers.pop();

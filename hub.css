@@ -1930,3 +1930,64 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 /* 6) 실행 버튼(저장·추가·삭제) 글씨는 더 진하게 — 「+ 추가」 가 연해 보이던 부분 보완 */
 .ch-wrap .ch-btn.primary { font-weight: 700; }
 .ch-wrap .ch-evbar .ch-btn.primary { font-weight: 800; }
+
+/* ===== 1224-176 색감 연결: 메인 메뉴 라인색 → 세부 화면, 유치 노랑·초등 파랑 =====
+   메인 메뉴(.ch-menu-item.*)와 같은 색을 세부 카드 맨 위 라인·제목·주요 버튼에 이어 쓰고,
+   부서 구별은 노랑(유치)/파랑(초등) 연한 바탕 + 필요한 곳의 왼쪽 라인으로만 한다.
+   카드마다 반복되던 왼쪽 라인은 걷어내고(과한 곳), 교제록 카드·폼처럼 없던 곳에 넣는다. */
+.ch-card.tab-sunday { --tab-accent:#3b82f6; --tab-tint:#eff6ff; }
+.ch-card.tab-event { --tab-accent:#d97706; --tab-tint:#fff7ed; }
+.ch-card.tab-student { --tab-accent:#059669; --tab-tint:#ecfdf5; }
+.ch-card.tab-teacher { --tab-accent:#db2777; --tab-tint:#fdf2f8; }
+.ch-card.tab-manual { --tab-accent:#6366f1; --tab-tint:#eef2ff; }
+.ch-card.tab-acct { --tab-accent:#0d9488; --tab-tint:#f0fdfa; }
+.ch-card[class*="tab-"] { border-top:4px solid var(--tab-accent,#64748b); }
+.ch-card[class*="tab-"] > .ch-h2 { border-left-color:var(--tab-accent,#3b82f6); background:linear-gradient(90deg,var(--tab-tint,#eff6ff),transparent); }
+.ch-card[class*="tab-"] .ch-btn.primary { background:linear-gradient(180deg,var(--tab-accent,#3b82f6),var(--tab-accent,#2563eb)); border-color:var(--tab-accent,#1d4ed8); }
+
+/* 부서 색 변수: 유치=노랑 계열, 초등=파랑 계열 (연하게) */
+.ch-deptscope.dept-kinder { --d-line:#eab308; --d-ink:#713f12; --d-ink2:#b45309; --d-edge:#fde68a; --d-tint:#fffdf5; --d-bar:#facc15; --d-bar-now:#d97706; --d-head:#fef9c3; --d-head-ink:#713f12; --d-chip:#fef9c3; --d-chip-ink:#854d0e; }
+.ch-deptscope.dept-elem { --d-line:#3b82f6; --d-ink:#1e3a8a; --d-ink2:#1d4ed8; --d-edge:#bfdbfe; --d-tint:#f8fbff; --d-bar:#93c5fd; --d-bar-now:#1d4ed8; --d-head:#eff6ff; --d-head-ink:#1e3a8a; --d-chip:#eff6ff; --d-chip-ink:#1e40af; }
+.ch-deptscope .ch-h2 { color:var(--d-ink); border-left-color:var(--d-line); background:linear-gradient(90deg,var(--d-head),transparent); }
+.ch-deptscope .ch-btn.primary, .ch-deptscope.dept-kinder .ch-btn.primary, .ch-deptscope.dept-elem .ch-btn.primary { background:linear-gradient(180deg,var(--d-line),var(--d-ink2)); border-color:var(--d-ink2); color:#fff; }
+.ch-deptscope.dept-kinder .ch-btn.primary { color:#451a03; }
+.ch-deptscope .ch-input:focus { outline-color:var(--d-bar); border-color:var(--d-line); }
+.ch-deptscope .ch-grid th, .ch-deptscope .ch-tal th, .ch-deptscope .ch-tal th:first-child,
+.ch-deptscope .ch-tchr-tb th, .ch-deptscope .ch-tal tr.grp td { background:var(--d-head); color:var(--d-head-ink); }
+.ch-deptscope .ch-tal td.sf.total, .ch-deptscope .ch-wk-ref, .ch-deptscope .ch-wk-who { color:var(--d-ink2); }
+.ch-card.dept-kinder { background:#fffdf5; border-color:#fde68a; }
+.ch-card.dept-elem { background:#f8fbff; border-color:#bfdbfe; }
+
+/* 부서 선택 버튼: 고른 쪽은 그 부서 색으로 (유치 노랑·초등 파랑) */
+.ch-div .ch-btn.db-kinder.primary, .ch-tchr-dept .ch-btn.db-kinder.primary { background:linear-gradient(180deg,#facc15,#eab308); border-color:#ca8a04; color:#451a03; box-shadow:0 2px 6px rgba(202,138,4,.3); }
+.ch-div .ch-btn.db-elem.primary, .ch-tchr-dept .ch-btn.db-elem.primary { background:linear-gradient(180deg,#3b82f6,#2563eb); border-color:#1d4ed8; color:#fff; }
+.ch-div .ch-btn.db-kinder:not(.primary), .ch-tchr-dept .ch-btn.db-kinder:not(.primary) { border-color:#fde68a; background:#fffdf5; color:#854d0e; }
+.ch-div .ch-btn.db-elem:not(.primary), .ch-tchr-dept .ch-btn.db-elem:not(.primary) { border-color:#bfdbfe; background:#f8fbff; color:#1e40af; }
+
+/* 뱃지·묶음 머리: 연한 부서 바탕 + 왼쪽 라인 (흰 바탕만이라 밋밋하던 부분) */
+.ch-dep-badge.kinder, .ch-ev-badge.ev-kinder { background:#fef9c3; border-color:#fde68a; border-left:3px solid #eab308; color:#854d0e; }
+.ch-dep-badge.elem, .ch-ev-badge.ev-elem { background:#eff6ff; border-color:#bfdbfe; border-left:3px solid #3b82f6; color:#1e40af; }
+.ch-dep-head.kinder { background:#fef9c3; color:#713f12; border-left:4px solid #eab308; }
+.ch-dep-head.elem { background:#eff6ff; color:#1e3a8a; border-left:4px solid #3b82f6; }
+
+/* 과한 곳 빼기: 목록 카드마다 있던 왼쪽 라인은 중립 테두리로, 섹션·제목 라인만 남긴다 */
+.ch-deptscope .ch-item, .ch-deptscope .ch-list > .ch-item:nth-child(3n+2), .ch-deptscope .ch-list > .ch-item:nth-child(3n) { background:#fff; border-color:var(--d-edge); border-left:1px solid var(--d-edge); }
+.ch-deptscope .ch-wk { border-left:1px solid var(--d-edge); background:#fff; }
+.ch-deptscope .ch-wk.now { border-left:4px solid var(--d-line); background:var(--d-tint); border-color:var(--d-edge); box-shadow:0 0 0 2px var(--d-head); }
+
+/* 없던 곳 넣기: 교제록 카드·폼에 부서 라인 */
+.ch-tf-card.dept-kinder { border-left:4px solid #eab308; }
+.ch-tf-card.dept-elem { border-left:4px solid #3b82f6; }
+.ch-tf-card.dept-kinder .ch-tf-sum { background:#fffdf5; }
+.ch-tf-card.dept-elem .ch-tf-sum { background:#f8fbff; }
+.ch-tf-form.dept-kinder { border-top:4px solid #eab308; }
+.ch-tf-form.dept-elem { border-top:4px solid #3b82f6; }
+
+/* 교제록 수정·삭제 잘림 방지: 좁아도 버튼이 줄바꿈으로 내려가고 글자가 안 잘리게 */
+.ch-tf-foot { flex-wrap:wrap; }
+.ch-tf-meta { flex:1 1 120px; overflow-wrap:anywhere; }
+.ch-tf-acts { flex:0 0 auto; flex-wrap:nowrap; }
+.ch-wrap .ch-tf-acts .ch-btn { min-height:32px; padding:4px 10px; white-space:nowrap; overflow:visible; flex:0 0 auto; }
+
+/* 생활기록부 자동 출석 칸 */
+.ch-rec-f input.ch-rec-auto { background:#f0fdf4; border-color:#bbf7d0; color:#166534; font-weight:800; text-align:center; }

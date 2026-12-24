@@ -32,7 +32,7 @@
   C.setRecordOpenAllTeachers = function (v) { RECORD_OPEN_ALL_TEACHERS = !!v; };
   C.recordOpenAllTeachers = function () { return RECORD_OPEN_ALL_TEACHERS; };
   var REC_GRADES = ['3세', '4세', '5세', '1학년', '2학년', '3학년', '4학년', '5학년', '6학년'];
-  var REC_FIELDS = ['area', 'attDays', 'absSick', 'absUnexcused', 'absOther', 'attNote', 'hobby', 'dream', 'teacher', 'opinion'];
+  var REC_FIELDS = ['area', 'attDays', 'attP', 'attL', 'attA', 'absSick', 'absUnexcused', 'absOther', 'attNote', 'hobby', 'dream', 'teacher', 'opinion'];
   function recEmptyGrade() { var g = {}; REC_FIELDS.forEach(function (k) { g[k] = ''; }); return g; }
   function recNormGrade(g) {
     var o = recEmptyGrade();
@@ -2170,6 +2170,25 @@
           gTabs.appendChild(b);
         });
       }
+      /* 출석 자동 연동: 학년 탭마다 그 학년에 해당하는 해의 출석 기록에서 출석·지각·결석·출석일수를 센다.
+         현재 학년 = 올해, 한 학년 아래 = 작년 … (학년이 오를 때마다 해가 바뀌는 구조)
+         · 출석: att true/'p'  · 지각: att 'l' 또는 사유에 '지각'  · 결석: 기록 있는 주일의 나머지
+         · 제외일·장기결석·아직 안 온 주일은 빼고, 출석일수 = 출석+지각 */
+      function recAutoAtt(gName) {
+        var curIdx = REC_GRADES.indexOf(recGuessGrade(st, id)), gIdx = REC_GRADES.indexOf(gName);
+        var yr = new Date().getFullYear() - (curIdx - gIdx);
+        var cap = lastSunday(), p = 0, l = 0, a = 0, tot = 0;
+        Object.keys(att).forEach(function (d) {
+          if (d.slice(0, 4) !== String(yr) || d > cap || off[d] || away(id, d)) return;
+          if (!att[d] || !Object.keys(att[d]).length) return;
+          tot++;
+          var v = att[d][id], why = String(((rsn[d] || {})[id]) || '');
+          if (v === 'l' || (v && why.indexOf('지각') >= 0)) l++;
+          else if (v) p++;
+          else a++;
+        });
+        return { yr: yr, p: p, l: l, a: a, days: p + l, tot: tot };
+      }
       function renderGrade() {
         buildGTabs();
         gBox.textContent = '';
@@ -2185,10 +2204,19 @@
           return t;
         }
         txt('area', '구역', '예: 1구역');
-        txt('attDays', '출석일수', '0');
-        txt('absSick', '결석 · 질병', '0');
-        txt('absUnexcused', '결석 · 무단', '0');
-        txt('absOther', '결석 · 기타', '0');
+        var auto = recAutoAtt(curG);
+        var hasAuto = auto.tot > 0;
+        var manAbs = (parseInt(g.absSick, 10) || 0) + (parseInt(g.absUnexcused, 10) || 0) + (parseInt(g.absOther, 10) || 0);
+        function autoFld(k, label, val) {
+          var i = inputEl(val, 'text'); i.readOnly = true; i.className = 'ch-rec-auto';
+          i.title = hasAuto ? (auto.yr + '년 출석 기록에서 자동 계산') : '그 해 출석 기록이 없어 예전 수동 기록을 보여줍니다';
+          els[k] = i; gr.appendChild(fld(label, i)); return i;
+        }
+        autoFld('attDays', '출석일수 (자동)', hasAuto ? auto.days : (g.attDays || ''));
+        autoFld('attP', '출석 (자동)', hasAuto ? auto.p : (g.attP || ''));
+        autoFld('attL', '지각 (자동)', hasAuto ? auto.l : (g.attL || ''));
+        autoFld('attA', '결석 (자동)', hasAuto ? auto.a : (g.attA || (manAbs ? manAbs : '')));
+        ['absSick', 'absUnexcused', 'absOther'].forEach(function (k) { var h = inputEl(g[k], 'hidden'); els[k] = h; });
         ta('attNote', '출결특기사항', '출결 관련 특기사항');
         txt('hobby', '특기 / 취미', '특기·취미');
         txt('dream', '장래희망', '장래희망');
@@ -2262,11 +2290,12 @@
 
         var t3 = ptable([8, 7, 8, 7, 7, 7, 24, 16, 16]);
         sect(t3, '▣ 출 결 사 항 및 특 기 사 항', 9);
-        prow(t3, [pc('th', '구역', 0, 2), pc('th', '학년', 0, 2), pc('th', '출석일수', 0, 2), pc('th', '결석일수', 3), pc('th', '출결특기사항', 0, 2), pc('th', '특기/취미', 0, 2), pc('th', '장래희망', 0, 2)]);
-        prow(t3, [pc('th', '질병'), pc('th', '무단'), pc('th', '기타')]);
+        prow(t3, [pc('th', '구역', 0, 2), pc('th', '학년', 0, 2), pc('th', '출석일수', 0, 2), pc('th', '출석 · 지각 · 결석', 3), pc('th', '출결특기사항', 0, 2), pc('th', '특기/취미', 0, 2), pc('th', '장래희망', 0, 2)]);
+        prow(t3, [pc('th', '출석'), pc('th', '지각'), pc('th', '결석')]);
         REC_GRADES.forEach(function (gName) {
           var g = out.grades[gName] || recEmptyGrade();
-          prow(t3, [pc('td', g.area, 0, 0, 'ct'), pc('td', gName, 0, 0, 'ct'), pc('td', g.attDays, 0, 0, 'ct'), pc('td', g.absSick, 0, 0, 'ct'), pc('td', g.absUnexcused, 0, 0, 'ct'), pc('td', g.absOther, 0, 0, 'ct'), pc('td', g.attNote), pc('td', g.hobby), pc('td', g.dream)]);
+          var manA = (parseInt(g.absSick, 10) || 0) + (parseInt(g.absUnexcused, 10) || 0) + (parseInt(g.absOther, 10) || 0);
+          prow(t3, [pc('td', g.area, 0, 0, 'ct'), pc('td', gName, 0, 0, 'ct'), pc('td', g.attDays, 0, 0, 'ct'), pc('td', g.attP, 0, 0, 'ct'), pc('td', g.attL, 0, 0, 'ct'), pc('td', g.attA || (manA ? manA : ''), 0, 0, 'ct'), pc('td', g.attNote), pc('td', g.hobby), pc('td', g.dream)]);
         });
 
         var t4 = ptable([8, 14, 78]);
