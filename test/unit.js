@@ -137,6 +137,15 @@ function makeDom(opts) {
 }
 
 const btn = (root, txt) => Array.from(root.querySelectorAll('button')).find((b) => b.textContent.replace(/\s+/g, '').indexOf(txt.replace(/\s+/g, '')) >= 0);
+/* 1224-175: 학생관리 하위 세그먼트 버튼(출석체크·출석현황 / 달란트 지급·달란트 현황). 지금 안 보이면 상위 탭(출석·달란트)을 누른 뒤 찾는다 */
+const stuTab = (root, label) => {
+  let b = btn(root, label);
+  if (b) return b;
+  const grp = /달란트/.test(label) ? '달란트' : '출석';
+  const g = Array.from(root.querySelectorAll('.ch-stu-tabs .ch-btn')).find((x) => (x.querySelector('.tx') || x).textContent.replace(/\s+/g, '') === grp);
+  if (g) g.click();
+  return btn(root, label);
+};
 const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
 
 (async () => {
@@ -326,7 +335,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     /* 학생 추가는 관리자만 — 교사에게는 추가 버튼이 없다 */
     ok('교사: 학생 추가 버튼 없음(관리자만)', !body.querySelector('#chStuAdd') && !btn(body, '+ 학생 추가'), null);
     /* 출석은 담당 반 학생에 대해 가능 (학생 줄을 누르면 출석 체크) */
-    btn(body, '출석체크').click(); await tick(120);
+    stuTab(body, '출석체크').click(); await tick(120);
     const attRow = body.querySelector('[data-sid]');
     ok('교사: 자기 반 학생 줄 있음', !!attRow, null);
     if (attRow) { attRow.click(); await tick(180); }
@@ -375,7 +384,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const body2 = w.document.createElement('div'); w.document.body.appendChild(body2);
     w.CH.studentsView(body2, t3, 'elem');
     await tick(160);
-    btn(body2, '달란트 현황').click(); await tick(100);
+    stuTab(body2, '달란트 현황').click(); await tick(100);
     const rk = txt(body2);
     ok('권한표: teacher 달란트 현황은 자기 반만(다른 반 학생 없음)', rk.indexOf('김은후') < 0 && body2.innerHTML.indexOf('김은후') < 0, rk.slice(0, 120));
 
@@ -681,7 +690,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('생일: 이번 주 생일 학생에게만', attNames.indexOf('생일학생🎂') >= 0, attNames.slice(0, 160));
 
     /* 출석현황: 반을 고르면 출석률 수치와 그래프가 그 반만으로 다시 계산 */
-    btn(body, '출석현황').click(); await tick(160);
+    stuTab(body, '출석현황').click(); await tick(160);
     const rateAll = (txt(body).match(/출석률 (\d+)%/) || [])[1];
     ok('출석현황: 전체 출석률 계산', rateAll != null, txt(body).slice(0, 160));
     const pick2 = body.querySelector('.ch-drow-r select');
@@ -766,9 +775,9 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const owner = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' };
     w.CH.moduleView(body, 'student', owner);
     await tick(220);
-    const activeTab = () => txt(body.querySelector('.ch-stu-tabs .ch-btn.primary'));
+    const activeTab = () => txt(body.querySelector('.ch-stu-tabs .ch-btn.primary')) + ' / ' + txt(body.querySelector('.ch-stu-subtabs .ch-btn.primary'));
     ok('부서전환: 처음엔 출석체크 탭', activeTab().indexOf('출석체크') >= 0, activeTab());
-    btn(body, '달란트 현황').click(); await tick(200);
+    stuTab(body, '달란트 현황').click(); await tick(200);
     ok('부서전환: 세부탭을 부서 공통 키로 기억(church_stu_tab)', w.sessionStorage.getItem('church_stu_tab') === 'rank' && !w.sessionStorage.getItem('church_stu_tab_elem'), w.sessionStorage.getItem('church_stu_tab'));
     const divBtns = () => Array.from(body.querySelectorAll('.ch-div button'));
     divBtns().find((b) => txt(b).indexOf('유치부') >= 0).click(); await tick(220);
@@ -836,7 +845,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const body = w.document.createElement('div'); w.document.body.appendChild(body);
     w.CH.studentsView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' }, 'elem');
     await tick(200);
-    btn(body, '출석현황').click(); await tick(200);
+    stuTab(body, '출석현황').click(); await tick(200);
     ok('미입력 반: 출석현황 상단에 미입력 반 표시', txt(body).indexOf('출석 입력') >= 0 && txt(body).indexOf('미입력 2반') >= 0, txt(body).slice(0, 200));
     const missHd = body.querySelector('.ch-miss-hd');
     ok('미입력 반: 카드 기본 접힘(▾) — 안내·반 버튼이 숨겨짐', !!missHd && txt(missHd).indexOf('▾') >= 0 && body.querySelectorAll('.ch-miss-card .ch-btn.sm:not(.ch-miss-tg)').length === 0, missHd && txt(missHd));
@@ -857,7 +866,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const wkKey = Object.keys(w.__db.church_att_elem || {})[0];
     ok('전체 출석: 보이는 학생 모두 출석 저장', !!wkKey && Object.keys(w.__db.church_att_elem[wkKey]).length >= 3, wkKey && Object.keys(w.__db.church_att_elem[wkKey]));
     ok('전체 출석: 달란트 출석도 함께', !!wkKey && !!w.__db.church_tal_elem && !!w.__db.church_tal_elem[wkKey], w.__db.church_tal_elem && Object.keys(w.__db.church_tal_elem));
-    btn(body, '출석현황').click(); await tick(200);
+    stuTab(body, '출석현황').click(); await tick(200);
     ok('전체 출석: 끝나면 미입력 반 없음', txt(body).indexOf('모든 반의 출석이 입력되었습니다') >= 0, txt(body).slice(0, 160));
   }
 
@@ -871,7 +880,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const body = w.document.createElement('div'); w.document.body.appendChild(body);
     w.CH.studentsView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' }, 'elem');
     await tick(220);
-    btn(body, '달란트 현황').click(); await tick(220);
+    stuTab(body, '달란트 현황').click(); await tick(220);
     const rkTxt = txt(body);
     ok('달란트 잔액: 목록에 적립·사용·잔액', rkTxt.indexOf('적립 3 · 사용 2 · 잔액 1개') >= 0, rkTxt.slice(0, 300));
     ok('달란트 잔액: 요약에도 사용·잔액', rkTxt.indexOf('사용 2 · 남은 잔액 1개') >= 0, null);
@@ -922,7 +931,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const body = w.document.createElement('div'); w.document.body.appendChild(body);
     w.CH.studentsView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' }, 'elem');
     await tick(220);
-    btn(body, '출석현황').click(); await tick(220);
+    stuTab(body, '출석현황').click(); await tick(220);
     const tr = Array.from(body.querySelectorAll('.ch-stu-stat tr.row-link')).find((x) => txt(x).indexOf('이예승') >= 0);
     ok('학생 이력: 명단에서 이름을 눌러 개인 창 열기', !!tr, null);
     if (tr) { tr.click(); await tick(200); }
@@ -1019,7 +1028,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     /* 출석체크·달란트 지급 탭의 반 고르기 */
     const pick = body.querySelector('.ch-drow-r select');
     ok('반 이름: 출석체크 반 고르기에 부서 이름 없음', !!pick && !Array.from(pick.options).some((o) => /초등부|유치부/.test(o.textContent)), pick ? Array.from(pick.options).map((o) => o.textContent) : null);
-    btn(body, '달란트 지급').click(); await tick(200);
+    stuTab(body, '달란트 지급').click(); await tick(200);
     const pick2 = body.querySelector('.ch-drow-r select');
     ok('반 이름: 달란트 지급 반 고르기에도 부서 이름 없음', !!pick2 && !Array.from(pick2.options).some((o) => /초등부|유치부/.test(o.textContent)) && Array.from(pick2.options).some((o) => o.textContent.trim() === '3학년'), pick2 ? Array.from(pick2.options).map((o) => o.textContent) : null);
     /* 학생 명단의 반 머리글도 학년만 */
@@ -1124,7 +1133,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const body = w.document.createElement('div'); w.document.body.appendChild(body);
     w.CH.studentsView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', tid: 'tmx1', scope: 'all', perms: { elem: 'edit', student: 'edit' } }, 'elem');
     await tick(220);
-    btn(body, '달란트 지급').click(); await tick(200);
+    stuTab(body, '달란트 지급').click(); await tick(200);
     const rows = Array.from(body.querySelectorAll('tr[data-sid]'));
     ok('권한1218: 오너는 달란트 학년 권한 없이도 전 학생 수정(잠금 0)', rows.length >= 3 && rows.every((r) => r.className.indexOf('tal-lock') < 0), rows.map((r) => r.getAttribute('data-sid') + ':' + r.className));
     const cells = Array.from(body.querySelectorAll('tr[data-sid="s1"] button.aw'));
@@ -1143,7 +1152,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const body = w.document.createElement('div'); w.document.body.appendChild(body);
     w.CH.studentsView(body, { key: 'u_km', name: '김지훈', role: 'subadmin', dept: '초등부', scope: 'all', perms: { elem: 'edit' } }, 'elem');
     await tick(220);
-    btn(body, '달란트 지급').click(); await tick(200);
+    stuTab(body, '달란트 지급').click(); await tick(200);
     const rows = Array.from(body.querySelectorAll('tr[data-sid]'));
     ok('권한1218: 부관리자도 전 학생 달란트 수정', rows.length >= 3 && rows.every((r) => r.className.indexOf('tal-lock') < 0), rows.map((r) => r.getAttribute('data-sid') + ':' + r.className));
   }
@@ -1158,7 +1167,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     w.__db.church_users.u_t3 = clone(t3);
     w.CH.studentsView(body, t3, 'elem');
     await tick(220);
-    btn(body, '달란트 지급').click(); await tick(200);
+    stuTab(body, '달란트 지급').click(); await tick(200);
     const rowOf = (id) => body.querySelector('tr[data-sid="' + id + '"]');
     ok('권한1218: 교사는 받은 반(2개) 학생 모두 달란트 수정', !!rowOf('s1') && !!rowOf('s2') && rowOf('s1').className.indexOf('tal-lock') < 0 && rowOf('s2').className.indexOf('tal-lock') < 0, [rowOf('s1') && rowOf('s1').className, rowOf('s2') && rowOf('s2').className]);
     ok('권한1218: 담당 아닌 학생(졸업)은 목록에서도 빠짐', !rowOf('s3'), rowOf('s3') && rowOf('s3').className);
@@ -1173,7 +1182,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     w.__db.church_users.u_t9 = clone(t9);
     w.CH.studentsView(body, t9, 'elem');
     await tick(220);
-    btn(body, '달란트 지급').click(); await tick(200);
+    stuTab(body, '달란트 지급').click(); await tick(200);
     const rowOf = (id) => body.querySelector('tr[data-sid="' + id + '"]');
     ok('권한1218: 달란트 학년 권한만 받은 교사도 그 학년은 수정', !!rowOf('s2') && rowOf('s2').className.indexOf('tal-lock') < 0, rowOf('s2') && rowOf('s2').className);
     ok('권한1218: 권한 없는 학년은 잠금 유지', !!rowOf('s1') && rowOf('s1').className.indexOf('tal-lock') >= 0, rowOf('s1') && rowOf('s1').className);
@@ -2158,7 +2167,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const body = w.document.createElement('div'); w.document.body.appendChild(body);
     w.CH.studentsView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', scope: 'all', perms: { elem: 'edit', student: 'edit' } }, 'elem');
     await tick(260);
-    btn(body, '달란트 지급').click(); await tick(220);
+    stuTab(body, '달란트 지급').click(); await tick(220);
     const rowOf = (id) => body.querySelector('tr[data-sid="' + id + '"]');
     const r2 = rowOf('s2');
     ok('장기결석 달란트: 표에서 잠금(💤) 표시', !!r2 && r2.className.indexOf('tal-abs') >= 0 && txt(r2).indexOf('💤') >= 0, r2 && r2.className);
@@ -2173,7 +2182,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('장기결석 달란트: 정상 학생은 그대로 지급 가능', !!r1 && r1.className.indexOf('tal-abs') < 0 && Array.from(r1.querySelectorAll('button.aw')).filter((b) => !b.disabled).length > 0, r1 && r1.className);
     ok('장기결석 달란트: 잠금 안내 줄', txt(body).indexOf('장기 결석 1명') >= 0, txt(body).slice(-140));
     /* 출석 연동 자동 지급(전체 출석)에서도 장기결석 학생은 빠진다 */
-    btn(body, '출석체크').click(); await tick(180);
+    stuTab(body, '출석체크').click(); await tick(180);
     const allAtt = Array.from(body.querySelectorAll('button')).find((b) => txt(b).indexOf('전체 출석') >= 0);
     ok('장기결석 달란트: 출석체크에 전체 출석 버튼', !!allAtt, Array.from(body.querySelectorAll('button')).map(txt).slice(0, 12));
     if (allAtt) { allAtt.click(); await tick(320); }
@@ -2193,7 +2202,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     w.__db.church_users.u_v = clone(vw);
     w.CH.studentsView(body, vw, 'elem');
     await tick(260);
-    btn(body, '출석현황').click(); await tick(220);
+    stuTab(body, '출석현황').click(); await tick(220);
     const t = txt(body);
     ok('출석현황 그래프: 보기 회원도 자기 반만 (다른 반 학생 없음)', t.indexOf('김은후') < 0 && body.innerHTML.indexOf('김은후') < 0, t.slice(0, 140));
     ok('출석현황 그래프: 출석률·요약도 자기 반 기준(학생 1명)', t.indexOf('학생 1명') >= 0 && t.indexOf('출석률 100%') >= 0, t.slice(0, 240));
@@ -2208,7 +2217,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     w.__db.church_users.u_t3 = clone(t3);
     w.CH.studentsView(body2, t3, 'elem');
     await tick(260);
-    btn(body2, '출석현황').click(); await tick(220);
+    stuTab(body2, '출석현황').click(); await tick(220);
     ok('출석현황 그래프: 담당 교사도 자기 반만', txt(body2).indexOf('김은후') < 0 && txt(body2).indexOf('학생 1명') >= 0, txt(body2).slice(0, 200));
   }
 
@@ -2333,7 +2342,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     w.CH.studentsView(body, owner, 'elem'); await tick(240);
 
     /* 1) CSV 영어 제거 + 출석현황 버튼 한 줄 */
-    btn(body, '출석현황').click(); await tick(200);
+    stuTab(body, '출석현황').click(); await tick(200);
     const statLabels = Array.from(body.querySelectorAll('.ch-stat-acts .ch-btn')).map(txt);
     ok('1218-82 (1) 출석현황 버튼: ⬇ 출석기록 · ⬇ 학생통계 · 📊 리포트', statLabels.join('|') === '⬇ 출석기록|⬇ 학생통계|📊 리포트', statLabels);
     ok('1218-82 (1) 출석현황에 CSV 영어가 남지 않음', txt(body).indexOf('CSV') < 0, txt(body).slice(0, 200));
@@ -2389,7 +2398,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     btn(body, '닫기').click(); await tick(120);
 
     /* 5) 달란트 현황: 기간 버튼이 상단 날짜 줄 왼쪽, 패널은 누를 때만 */
-    btn(body, '달란트 현황').click(); await tick(220);
+    stuTab(body, '달란트 현황').click(); await tick(220);
     const pbtn = body.querySelector('#chRkPerBtn');
     ok('1218-82 (5) 상단 날짜 줄 왼쪽에 📅 반기 버튼', !!pbtn && !!pbtn.closest('.ch-drow-l') && txt(pbtn) === '📅 ' + Y + ' ' + hName + ' ▾', pbtn && txt(pbtn));
     ok('1218-82 (5) 평소에는 합산 기간 패널이 아예 없음', body.querySelectorAll('.ch-rk-perbox').length === 0 && txt(body).indexOf('달란트 합산 기간') < 0, null);
@@ -2433,7 +2442,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const D = w.document;
       const calOv = () => Array.from(D.body.children).find((e) => e.style.position === 'fixed' && e.style.zIndex === '100001');
       w.CH.studentsView(body, owner, 'elem'); await tick(200);
-      btn(body, '출석체크').click(); await tick(120);
+      stuTab(body, '출석체크').click(); await tick(120);
       const calB = Array.from(body.querySelectorAll('button')).find((b) => txt(b) === '📅');
       ok('1218-83 (1) 출석체크 줄에 개인 달력 버튼', !!calB, null);
       calB.click(); await tick(120);
@@ -2499,7 +2508,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const DR = wR.document;
       const other = { key: 'u_t7', name: '손탁안', role: 'teacher', dept: '초등부', tid: 'te7', scope: 'all', perms: { elem: 'edit', student: 'edit' } };
       wR.CH.studentsView(bodyR, other, 'elem'); await tick(200);
-      btn(bodyR, '출석체크').click(); await tick(120);
+      stuTab(bodyR, '출석체크').click(); await tick(120);
       /* 기본 반 선택을 「전체 반」으로 바꿔 다른 반 학생( s1 )의 달력을 연다 */
       const pkR = bodyR.querySelector('.ch-stu-filt select.ch-stu-pick');
       if (pkR) { pkR.value = ''; if (pkR.onchange) pkR.onchange(); }
@@ -2561,7 +2570,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const w = makeDom({ db: db0() });
       const body = w.document.createElement('div'); w.document.body.appendChild(body);
       w.CH.teachersView(body, owner, 'elem'); await tick(200);
-      btn(body, '출석현황').click(); await tick(160);
+      stuTab(body, '출석현황').click(); await tick(160);
       const lab = () => txt(body.querySelector('.ch-tchr-lab'));
       ok('1218-83 (3) 분기 라벨은 「2026년 N분기」(월 범위는 title 로)', lab() === Y + '년 ' + Q + '분기' && (body.querySelector('.ch-tchr-lab').title || '').indexOf('월') >= 0, { lab: lab(), title: body.querySelector('.ch-tchr-lab').title });
       ok('1218-83 (3) 분기별|연별 + ◀ 라벨 ▶ 가 한 줄(nowrap) 클래스', !!body.querySelector('.ch-tchr-ctl') && /\.ch-tchr-ctl \{[^}]*flex-wrap: nowrap/.test(read('hub.css')), null);
@@ -2575,7 +2584,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const w = makeDom({ db });
       const body = w.document.createElement('div'); w.document.body.appendChild(body);
       w.CH.teachersView(body, owner, 'elem'); await tick(200);
-      btn(body, '출석현황').click(); await tick(160);
+      stuTab(body, '출석현황').click(); await tick(160);
       const gsel = Array.from(body.querySelectorAll('.ch-tchr-gsel .ch-btn')).map(txt);
       const gmet = Array.from(body.querySelectorAll('.ch-tchr-gmet .ch-btn')).map(txt);
       ok('1218-83 (4) 그래프 보기 3개: 전체(수요+주일)·수요 교사모임·주일', gsel.join('|') === '전체(수요+주일)|수요 교사모임|주일', gsel);
@@ -2631,9 +2640,9 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       w.CH.studentsView(body, t3, 'elem'); await tick(200);
       btn(body, '학생 명단').click(); await tick(140);
       ok('1218-83 (6) 일반 교사에게는 「+ 학생 추가」·「📋 일괄」이 없다', !body.querySelector('#chStuAdd') && !body.querySelector('#chStuBulk'), null);
-      btn(body, '달란트 지급').click(); await tick(160);
+      stuTab(body, '달란트 지급').click(); await tick(160);
       ok('1218-83 (6) 일반 교사에게는 「⚙ 항목 설정」이 없다', !btn(body, '⚙ 항목 설정'), Array.from(body.querySelectorAll('.ch-stu-filt button')).map(txt));
-      btn(body, '달란트 현황').click(); await tick(180);
+      stuTab(body, '달란트 현황').click(); await tick(180);
       body.querySelector('#chRkPerBtn').click(); await tick(160);
       ok('1218-83 (6) 일반 교사에게는 「⚙ 기간」이 없다(패널의 기간 고르기는 그대로)', !btn(body, '⚙ 기간') && !!body.querySelector('.ch-rk-perbox'), Array.from(body.querySelectorAll('.ch-rk-perbox button')).map(txt));
       const msg = w.__alerts.length;
@@ -2643,9 +2652,9 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       w.CH.studentsView(body2, owner, 'elem'); await tick(200);
       btn(body2, '학생 명단').click(); await tick(140);
       ok('1218-83 (6) 관리자에게는 「+ 학생 추가」·「📋 일괄」이 보인다', !!body2.querySelector('#chStuAdd') && !!body2.querySelector('#chStuBulk'), null);
-      btn(body2, '달란트 지급').click(); await tick(140);
+      stuTab(body2, '달란트 지급').click(); await tick(140);
       ok('1218-83 (6) 관리자에게는 「⚙ 항목 설정」이 보인다', !!btn(body2, '⚙ 항목 설정'), null);
-      btn(body2, '달란트 현황').click(); await tick(180);
+      stuTab(body2, '달란트 현황').click(); await tick(180);
       body2.querySelector('#chRkPerBtn').click(); await tick(160);
       ok('1218-83 (6) 관리자에게는 「⚙ 기간」이 보인다', !!btn(body2, '⚙ 기간'), null);
       ok('1218-83 (6) 학생 추가는 화면으로도 막힌다(교사 인스턴스에 추가 버튼 없음)', msg === w.__alerts.length, null);
@@ -2684,7 +2693,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       /* 전체 보기 + 다른 반 달란트 학년 권한만 있는 교사: 보기는 되지만 사용 차감은 못 한다 */
       const t3 = { key: 'u_t3', name: '위하영', role: 'teacher', scope: 'all', tid: 'te3', dept: '초등부', talentGrades: ['5,6학년(남)'], perms: { elem: 'view', student: 'edit' } };
       w.CH.studentsView(body, t3, 'elem'); await tick(200);
-      btn(body, '달란트 현황').click(); await tick(200);
+      stuTab(body, '달란트 현황').click(); await tick(200);
       const rowOf = (nm) => Array.from(body.querySelectorAll('.ch-rk-row')).find((r) => txt(r).indexOf(nm) >= 0);
       /* 12/19 달란트 권한 담당 반 기준 통일: 교사는 처음에 담당 반(c1=3학년)이 골라져 있고,
          「전체 반」을 고르면 다른 반 학생도 보기만 된다 */
@@ -3367,7 +3376,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 17-1) 1223-157: 행사관리 달력 고도화(주 단위 연속 막대 · 주말/공휴일 · 빈 칸 클릭 추가 · 날짜 팝업) --- */
   {
     const html = read('index.html'), sw = read('sw.js'), hcss = read('hub.css');
-    ok('1224-174 (0-1) 캐시 버전 1224-174 (index.html·sw.js) — 동행부 스타일 세그먼트 탭 통일', /\\?v=1224-174/.test(html) && !/\\?v=1224-173/.test(html) && /var VERSION = "1224-174"/.test(sw), null);
+    ok('1224-175 (0-1) 캐시 버전 1224-175 (index.html·sw.js) — 3·4·5세 개편 + 학생관리 3탭 + 배경 통일', /\\?v=1224-175/.test(html) && !/\\?v=1224-174/.test(html) && /var VERSION = "1224-175"/.test(sw), null);
     ok('1224-174 (0-2) 세그먼트 탭 CSS: 회색 트랙(#e8edf3) · 고른 탭 흰 알약(#fff·#1d4ed8·그림자) · 안 고른 탭 투명(#475569)', /\.ch-div,\s*\n\.ch-tchr-tabs, \.ch-stu-tabs[\s\S]*?\.ch-manual-cats \{[^}]*background: #e8edf3 !important;[^}]*border-radius: 12px !important;[^}]*padding: 3px !important;/.test(hcss) && /\.ch-div > \.ch-btn\.primary,\s*\n\.ch-tchr-tabs > \.ch-btn\.primary[\s\S]*?\.ch-share-tab\.on \{[^}]*background: #ffffff !important;[^}]*color: #1d4ed8 !important;[^}]*font-weight: 700 !important;[^}]*box-shadow: 0 1px 3px rgba\(15,23,42,\.12\) !important;/.test(hcss) && /\.ch-div > \.ch-btn,\s*\n\.ch-tchr-tabs > \.ch-btn[\s\S]*?\.ch-share-tab \{[^}]*border: 0 !important;[^}]*background: transparent !important;[^}]*color: #475569 !important;[^}]*font-weight: 600 !important;/.test(hcss), null);
     ok('1223-158 (0-2) 달력 통합 격자 CSS: 바깥 테두리·라운드, 주 행 격자(position:relative·grid), 칸의 개별 둥근 테두리 제거, 같은 칸 안 레인 겹침(z-index 2), 오늘 연한 파랑 배경', /\.ch-ev-weeks \{[^}]*border: 1px solid #cbd5e1[^}]*border-radius: 10px[^}]*overflow: hidden/.test(hcss) && /\.ch-ev-week \{[^}]*position: relative[^}]*display: grid[^}]*border-bottom: 1px solid #e2e8f0/.test(hcss) && /\.ch-ev-cell \{[^}]*border: 0;[^}]*border-right: 1px solid #e2e8f0;[^}]*border-radius: 0/.test(hcss) && /\.ch-ev-days \{[^}]*grid-area: 1 \/ 1[^}]*repeat\(7, minmax\(0, 1fr\)\)/.test(hcss) && /\.ch-ev-lanes \{[^}]*grid-area: 1 \/ 1;[^}]*z-index: 2[^}]*pointer-events: none/.test(hcss) && /\.ch-ev-cell\.today \{[^}]*background: #eff6ff/.test(hcss) && /\.ch-ev-cell\.today \.ch-ev-num \{[^}]*background: #2563eb; color: #fff/.test(hcss) && /\.ch-ev-formov \{[^}]*position: fixed/.test(hcss), null);
 
@@ -3902,7 +3911,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       d.church_stu_kinder = clone(d.church_stu_kinder);
       d.church_stu_elem = clone(d.church_stu_elem);
       d.church_stu_elem.s1.birth = '2017-04-01';
-      d.church_stu_kinder.kh = { name: '김하움', grade: '5세반', teacher: '김로운', birth: '2021-05-10', phone: '010-1111-2222' };
+      d.church_stu_kinder.kh = { name: '김하움', grade: '3세반', teacher: '김로운', birth: '2021-05-10', phone: '010-1111-2222' };
       d.church_record_kinder = {};
       d.church_record_elem = {};
       return d;
@@ -3928,7 +3937,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1224-171 (A2) 다른 교사도 생활기록부 팝업이 열린다', !!w.document.getElementById('chRecOverlay'), null);
       const ov = w.document.getElementById('chRecOverlay');
       ok('1224-171 (A3) 팝업에 인적사항·가족사항·출결·종합의견 구역이 있다', txt(ov).indexOf('▣ 인적사항') >= 0 && txt(ov).indexOf('▣ 가족사항') >= 0 && txt(ov).indexOf('출결사항 및 특기사항') >= 0 && txt(ov).indexOf('교회학교 생활 및 종합의견') >= 0, txt(ov).slice(0, 80));
-      ok('1224-171 (A4) 학년 탭 9개(5세~6학년)', ov.querySelectorAll('.ch-rec-gtab').length === 9, ov.querySelectorAll('.ch-rec-gtab').length);
+      ok('1224-171 (A4) 학년 탭 9개(3세~6학년)', ov.querySelectorAll('.ch-rec-gtab').length === 9, ov.querySelectorAll('.ch-rec-gtab').length);
       ok('1224-171 (A5) 자동 연동: 학생 이름·생년월일이 기본 표시', txt(ov).indexOf('이예승') >= 0 && Array.from(ov.querySelectorAll('.ch-rec-f')).some((f) => txt(f).indexOf('생년월일') >= 0 && f.querySelector('input') && f.querySelector('input').value === '2017-04-01'), null);
       /* 다른 교사가 수정 저장 → church_record_elem/s1 에 _editPerm 과 무관하게 저장된다 */
       const op = ov.querySelector('textarea.ch-rec-op'); op.value = '타 교사 저장 검증'; op.dispatchEvent(new w.Event('input'));
@@ -3999,7 +4008,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const fBirth = fldOf('생년월일').querySelector('input');
       const fMob = fldOf('휴대폰').querySelector('input');
       ok('1224-171 (D3) 학생 정보 자동: 생년월일·휴대폰 기본값', fBirth.value === '2021-05-10' && fMob.value === '010-1111-2222', { b: fBirth.value, m: fMob.value });
-      ok('1224-171 (D4) 현재 학년(5세) 탭이 먼저 열린다', ov.querySelector('.ch-rec-gtab.on') && ov.querySelector('.ch-rec-gtab.on').getAttribute('data-g') === '5세', ov.querySelector('.ch-rec-gtab.on') && ov.querySelector('.ch-rec-gtab.on').getAttribute('data-g'));
+      ok('1224-171 (D4) 현재 학년(3세) 탭이 먼저 열린다', ov.querySelector('.ch-rec-gtab.on') && ov.querySelector('.ch-rec-gtab.on').getAttribute('data-g') === '3세', ov.querySelector('.ch-rec-gtab.on') && ov.querySelector('.ch-rec-gtab.on').getAttribute('data-g'));
       /* 성별 · 가족 4명 */
       const fGender = fldOf('남 / 여').querySelector('select'); fGender.value = '남'; fGender.dispatchEvent(new w.Event('change'));
       const addFam = w.document.getElementById('chRecFamAdd');
@@ -4012,7 +4021,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
         const setI = (ix, val) => { const i2 = fs[ix].querySelector('input,select'); i2.value = val; i2.dispatchEvent(new w.Event(i2.tagName === 'SELECT' ? 'change' : 'input')); };
         setI(0, famData[i][0]); setI(1, famData[i][1]); setI(3, famData[i][2]);
       }
-      /* 5세 종합의견 · 분반교사 */
+      /* 3세 종합의견 · 분반교사 */
       const fi = Array.from(ov.querySelectorAll('.ch-rec-f')).find((f) => txt(f.querySelector('span') || f).indexOf('분반교사') >= 0);
       fi.querySelector('input').value = '김로운';
       const op = ov.querySelector('textarea.ch-rec-op');
@@ -4021,7 +4030,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const saved = w.__db.church_record_kinder && w.__db.church_record_kinder.kh;
       ok('1224-171 (D5) church_record_kinder/kh 에 저장된다', !!saved && saved.gender === '남' && Array.isArray(saved.family) && saved.family.length === 4, saved && { g: saved.gender, f: saved.family && saved.family.length });
       ok('1224-171 (D6) 가족사항 원문 저장(부 김현진·모 김여원 구원여부 o)', !!saved && saved.family[0].rel === '부' && saved.family[0].name === '김현진' && saved.family[0].saved === 'o' && saved.family[1].name === '김여원' && saved.family[2].name === '김하솜' && saved.family[3].name === '김하봄', saved && saved.family);
-      ok('1224-171 (D7) 5세 기록(분반교사·종합의견) 저장', !!saved && saved.grades && saved.grades['5세'] && saved.grades['5세'].teacher === '김로운' && saved.grades['5세'].opinion.indexOf('유순하며 웃음이 많습니다') === 0 && saved.updatedBy === '최성영' && !!saved.updatedAt, saved && saved.grades);
+      ok('1224-171 (D7) 3세 기록(분반교사·종합의견) 저장', !!saved && saved.grades && saved.grades['3세'] && saved.grades['3세'].teacher === '김로운' && saved.grades['3세'].opinion.indexOf('유순하며 웃음이 많습니다') === 0 && saved.updatedBy === '최성영' && !!saved.updatedAt, saved && saved.grades);
       ok('1224-171 (D8) 빈 학년은 저장하지 않는다', !!saved && Object.keys(saved.grades).length === 1, saved && Object.keys(saved.grades));
       /* 인쇄 / PDF */
       btn(ov, '🖨️ 인쇄 / PDF').click(); await tick(40);
@@ -4029,8 +4038,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1224-171 (D9) 인쇄를 누르면 인쇄 양식(#chRecPrint)이 만들어지고 body 인쇄 클래스가 붙는다', !!ps && w.document.body.classList.contains('ch-printing-record') && w.__printed === 1, { ps: !!ps, cls: w.document.body.className, pr: w.__printed });
       const ptxt = ps ? txt(ps) : '';
       ok('1224-171 (D10) 인쇄 양식: 제목·인적사항·가족사항·출결·종합의견 표 4개', !!ps && ptxt.indexOf('생 활 기 록 부') >= 0 && ptxt.indexOf('▣ 인 적 사 항') >= 0 && ptxt.indexOf('가 족 사 항') >= 0 && ptxt.indexOf('▣ 출 결 사 항') >= 0 && ptxt.indexOf('▣ 교 회 학 교 생 활') >= 0 && ps.querySelectorAll('table').length === 4, ps && ps.querySelectorAll('table').length);
-      ok('1224-171 (D11) 인쇄 양식: 김하움·김현진·5세 의견이 들어가고 사진 칸은 없다', ptxt.indexOf('김하움') >= 0 && ptxt.indexOf('김현진') >= 0 && ptxt.indexOf('유순하며 웃음이 많습니다') >= 0 && ptxt.indexOf('사진') < 0, null);
-      ok('1224-171 (D12) 인쇄 양식에 5세~6학년 9개 학년 행', ps && ps.querySelectorAll('table')[2].querySelectorAll('tr').length === 12 && ps.querySelectorAll('table')[3].querySelectorAll('tr').length === 11, ps && ps.querySelectorAll('table')[2].querySelectorAll('tr').length);
+      ok('1224-171 (D11) 인쇄 양식: 김하움·김현진·3세 의견이 들어가고 사진 칸은 없다', ptxt.indexOf('김하움') >= 0 && ptxt.indexOf('김현진') >= 0 && ptxt.indexOf('유순하며 웃음이 많습니다') >= 0 && ptxt.indexOf('사진') < 0, null);
+      ok('1224-171 (D12) 인쇄 양식에 3세~6학년 9개 학년 행', ps && ps.querySelectorAll('table')[2].querySelectorAll('tr').length === 12 && ps.querySelectorAll('table')[3].querySelectorAll('tr').length === 11, ps && ps.querySelectorAll('table')[2].querySelectorAll('tr').length);
       /* 닫고 다시 열면 저장 값이 그대로 (저장 값 우선). 저장 직후에는 닫기 확인창이 뜨지 않는다 */
       w.document.body.classList.remove('ch-printing-record');
       w.CH._lastSaveAt = 0;   /* 3초 보호를 끄고도 스냅샷이 저장 값으로 갱신됐는지 */
@@ -4043,7 +4052,96 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       rb2.click(); await tick(120);
       const ov2 = w.document.getElementById('chRecOverlay');
       ok('1224-171 (D14) 다시 열면 저장한 성별·가족·종합의견이 그대로 보인다', !!ov2 && Array.from(ov2.querySelectorAll('.ch-rec-fam input')).some((i) => i.value === '김하솜') && ov2.querySelector('textarea.ch-rec-op').value.indexOf('유순하며 웃음이 많습니다') === 0 && Array.from(ov2.querySelectorAll('.ch-rec-f')).find((f) => txt(f).indexOf('남 / 여') >= 0).querySelector('select').value === '남', null);
-      ok('1224-171 (D15) 저장한 기록이 있고 5세 탭에 표시(●)', !!ov2 && !!ov2.querySelector('.ch-rec-gtab[data-g="5세"] .dot'), null);
+      ok('1224-171 (D15) 저장한 기록이 있고 3세 탭에 표시(●)', !!ov2 && !!ov2.querySelector('.ch-rec-gtab[data-g="3세"] .dot'), null);
+    }
+  }
+
+
+  /* --- 1224-175) 생활기록부 3·4·5세 개편 · 유치부 승급 버튼 제거 · 학생관리 3탭+하위 세그먼트 · 부서 배경 통일 --- */
+  {
+    const src = read('students.js'), hcss = read('hub.css'), modjs = read('modules.js');
+    const scopeCss = hcss.slice(hcss.indexOf('부서 구분 (1224-175)'), hcss.indexOf('유초등부 전체공지'));
+    ok('1224-175 (0-1) 생활기록부 학년 배열 3세·4세·5세·1~6학년', /var REC_GRADES = \['3세', '4세', '5세', '1학년', '2학년', '3학년', '4학년', '5학년', '6학년'\];/.test(src) && !/\['5세', '6세', '7세'/.test(src), null);
+    ok('1224-175 (0-2) 유치부·초등부 배경 통일 CSS(#f8fafc·#e2e8f0) + 왼쪽 띠(--d-line)만 색 구분 (노란 파스텔 제거)', /\.ch-deptscope\.dept-kinder \{\s*--d-line: #eab308;/.test(hcss) && /\.ch-card\.dept-kinder, \.ch-card\.dept-elem \{ background: #f8fafc; border-color: #e2e8f0;/.test(hcss) && scopeCss.length > 500 && !/#fffbe0|#fde68a|#facc15|#fef3c7|#fef9c3|#fffbeb/.test(scopeCss), null);
+    ok('1224-175 (0-3) modules.js 부서 바탕은 유치부·초등부 모두 #f8fafc', /wrap\.style\.background = '#f8fafc'/.test(modjs) && !/#fffbe0/.test(modjs), null);
+    ok('1224-175 (0-4) 학생관리 하위 세그먼트 CSS(.ch-stu-subtabs)가 세그먼트 스타일에 포함', /\.ch-stu-tabs, \.ch-stu-subtabs/.test(hcss) && /\.ch-stu-subtabs > \.ch-btn\.primary/.test(hcss), null);
+
+    const db175 = () => {
+      const d = baseDb();
+      d.church_stu_kinder = clone(d.church_stu_kinder);
+      d.church_stu_kinder.kh = { name: '김하움', grade: '7세반', teacher: '손효서', birth: '2021-05-10' };
+      d.church_record_kinder = { kh: { gender: '남', grades: { '3세': { teacher: '김로운', opinion: '3세 기록 (예전 5세)' }, '4세': { teacher: '한우리', opinion: '4세 기록 (예전 6세)' } } } };   /* 5·6세 시트 내용을 3·4세로 옮겨 저장한 모양 */
+      return d;
+    };
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit', student: 'edit' } };
+    const tabTexts = (root, sel) => Array.from(root.querySelectorAll(sel + ' .ch-btn')).map((b) => txt(b.querySelector('.tx') || b));
+    const activeTx = (root, sel) => { const b = root.querySelector(sel + ' .ch-btn.primary'); return b ? txt(b.querySelector('.tx') || b) : ''; };
+
+    /* [1] 학생관리 세그먼트: 상위 3개 + 하위 2개 */
+    {
+      const w = makeDom({ db: db175() });
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.studentsView(body, clone(owner), 'kinder'); await tick(160);
+      ok('1224-175 (1-1) 상위 세그먼트 3개: 출석 | 달란트 | 학생 명단', tabTexts(body, '.ch-stu-tabs').join('|') === '출석|달란트|학생 명단', tabTexts(body, '.ch-stu-tabs'));
+      ok('1224-175 (1-2) 처음엔 출석 → 하위 세그먼트 출석체크 | 출석현황', tabTexts(body, '.ch-stu-subtabs').join('|') === '출석체크|출석현황' && activeTx(body, '.ch-stu-tabs') === '출석' && activeTx(body, '.ch-stu-subtabs') === '출석체크', { s: tabTexts(body, '.ch-stu-subtabs'), a: activeTx(body, '.ch-stu-subtabs') });
+      btn(body, '출석현황').click(); await tick(140);
+      ok('1224-175 (1-3) 출석현황을 고르면 하위탭 활성 + church_stu_tab=stat', w.sessionStorage.getItem('church_stu_tab') === 'stat' && activeTx(body, '.ch-stu-subtabs') === '출석현황', w.sessionStorage.getItem('church_stu_tab'));
+      btn(body, '달란트').click(); await tick(140);
+      ok('1224-175 (1-4) 달란트를 고르면 하위 세그먼트 달란트 지급 | 달란트 현황', tabTexts(body, '.ch-stu-subtabs').join('|') === '달란트 지급|달란트 현황' && activeTx(body, '.ch-stu-tabs') === '달란트' && activeTx(body, '.ch-stu-subtabs') === '달란트 지급', { s: tabTexts(body, '.ch-stu-subtabs'), a: activeTx(body, '.ch-stu-subtabs') });
+      btn(body, '달란트 현황').click(); await tick(140);
+      ok('1224-175 (1-5) 달란트 현황 선택 → church_stu_tab=rank', w.sessionStorage.getItem('church_stu_tab') === 'rank' && activeTx(body, '.ch-stu-subtabs') === '달란트 현황', w.sessionStorage.getItem('church_stu_tab'));
+      btn(body, '학생 명단').click(); await tick(140);
+      ok('1224-175 (1-6) 학생 명단은 하위 세그먼트가 없다(버튼 0개)', tabTexts(body, '.ch-stu-subtabs').length === 0 && body.querySelector('.ch-stu-subtabs').style.display === 'none' && activeTx(body, '.ch-stu-tabs') === '학생 명단', tabTexts(body, '.ch-stu-subtabs'));
+      btn(body, '달란트').click(); await tick(140);
+      ok('1224-175 (1-7) 달란트를 다시 누르면 마지막 하위탭(달란트 현황)으로 돌아간다', activeTx(body, '.ch-stu-subtabs') === '달란트 현황' && w.sessionStorage.getItem('church_stu_tab') === 'rank', activeTx(body, '.ch-stu-subtabs'));
+      ok('1224-175 (1-8) 세부탭 키는 기존 그대로(att·stat·tal·rank·roster)', ['att', 'stat', 'tal', 'rank', 'roster'].every((k) => src.indexOf("'" + k + "'") >= 0), null);
+    }
+
+    /* [2] 유치부 학생 카드에 「⬆ 초등부 승급」 버튼이 없다 */
+    {
+      const w = makeDom({ db: db175() });
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.studentsView(body, clone(owner), 'kinder'); await tick(160);
+      btn(body, '학생 명단').click(); await tick(140);
+      const card = Array.from(body.querySelectorAll('.ch-stu-card')).find((c) => txt(c).indexOf('김하움') >= 0);
+      ok('1224-175 (2-1) 유치부 학생 카드에 ⬆ 초등부 승급 버튼이 없다', !!card && txt(body).indexOf('초등부 승급') < 0 && Array.from(card.querySelectorAll('button')).every((b) => txt(b).indexOf('승급') < 0), card ? Array.from(card.querySelectorAll('button')).map(txt) : null);
+      ok('1224-175 (2-2) 나머지 카드 버튼(수정·삭제·장기결석·달력·생활기록부)은 그대로', !!card && ['✏️', '🗑', '장기결석', '📅 달력', '📄 생활기록부'].every((t) => Array.from(card.querySelectorAll('button')).some((b) => txt(b).indexOf(t) >= 0)), card ? Array.from(card.querySelectorAll('button')).map(txt) : null);
+    }
+
+    /* [3] 생활기록부: 옛 5·6세 이름으로 저장된 기록을 3·4세로 읽고, 3세 탭이 ● · 5세 탭은 비어 있음 · 인쇄 표 3세~6학년 */
+    {
+      const w = makeDom({ db: db175() });
+      w.print = () => {};
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.studentsView(body, clone(owner), 'kinder'); await tick(160);
+      btn(body, '학생 명단').click(); await tick(140);
+      const card = Array.from(body.querySelectorAll('.ch-stu-card')).find((c) => txt(c).indexOf('김하움') >= 0);
+      Array.from(card.querySelectorAll('button')).find((b) => txt(b).indexOf('생활기록부') >= 0).click(); await tick(120);
+      const ov = w.document.getElementById('chRecOverlay');
+      ok('1224-175 (3-1) 학년 탭 9개가 3세·4세·5세·1학년~6학년 순서', !!ov && Array.from(ov.querySelectorAll('.ch-rec-gtab')).map((b) => b.getAttribute('data-g')).join(',') === '3세,4세,5세,1학년,2학년,3학년,4학년,5학년,6학년', ov ? Array.from(ov.querySelectorAll('.ch-rec-gtab')).map((b) => b.getAttribute('data-g')) : null);
+      ok('1224-175 (3-2) 3세·4세 탭에 ● · 5세 탭은 비어 있다(● 없음)', !!ov && !!ov.querySelector('.ch-rec-gtab[data-g="3세"] .dot') && ov.querySelector('textarea.ch-rec-op').value === '3세 기록 (예전 5세)' && !!ov.querySelector('.ch-rec-gtab[data-g="4세"] .dot') && !ov.querySelector('.ch-rec-gtab[data-g="5세"] .dot'), ov ? { on: ov.querySelector('.ch-rec-gtab.on').getAttribute('data-g'), op: ov.querySelector('textarea.ch-rec-op').value } : null);
+      ok('1224-175 (3-3) 현재 열린 탭은 3세(기록이 있는 학년)', !!ov && ov.querySelector('.ch-rec-gtab.on').getAttribute('data-g') === '3세', ov ? ov.querySelector('.ch-rec-gtab.on').getAttribute('data-g') : null);
+      btn(ov, '🖨️ 인쇄 / PDF').click(); await tick(40);
+      const ps = w.document.getElementById('chRecPrint');
+      const ptxt2 = ps ? txt(ps) : '';
+      const rowGs = ps ? Array.from(ps.querySelectorAll('table')[2].querySelectorAll('tr')).slice(3).map((r) => txt(r.querySelectorAll('td')[1])) : [];
+      ok('1224-175 (3-4) 인쇄 양식: 학년 행이 3세·4세·5세·1학년~6학년 9개, 3세 의견은 3세 행에', !!ps && ps.querySelectorAll('table')[2].querySelectorAll('tr').length === 12 && rowGs.join(',') === '3세,4세,5세,1학년,2학년,3학년,4학년,5학년,6학년' && txt(ps.querySelectorAll('table')[3].querySelectorAll('tr')[2]).indexOf('3세 기록 (예전 5세)') >= 0 && txt(ps.querySelectorAll('table')[3].querySelectorAll('tr')[4]).indexOf('5세 기록') < 0, rowGs);
+    }
+
+    /* [4] 새 이름(3세)으로 저장한 기록이 그대로 다시 열린다 */
+    {
+      const d = db175();
+      d.church_record_kinder.kh = { gender: '남', grades: { '3세': { teacher: '김로운', opinion: '새 3세 기록' }, '5세': { teacher: '손효서', opinion: '새 5세 기록' } } };
+      const w = makeDom({ db: d });
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.studentsView(body, clone(owner), 'kinder'); await tick(160);
+      btn(body, '학생 명단').click(); await tick(140);
+      const card = Array.from(body.querySelectorAll('.ch-stu-card')).find((c) => txt(c).indexOf('김하움') >= 0);
+      Array.from(card.querySelectorAll('button')).find((b) => txt(b).indexOf('생활기록부') >= 0).click(); await tick(120);
+      const ov = w.document.getElementById('chRecOverlay');
+      ok('1224-175 (4-1) 새 3세 기록이 그대로 열린다(3세 ●, 종합의견 원문)', !!ov && !!ov.querySelector('.ch-rec-gtab[data-g="3세"] .dot') && ov.querySelector('textarea.ch-rec-op').value === '새 3세 기록' && !!ov.querySelector('.ch-rec-gtab[data-g="5세"] .dot'), null);
+      ov.querySelector('.ch-rec-gtab[data-g="5세"]').click(); await tick(40);
+      ok('1224-175 (4-2) 5세 탭을 누르면 5세 기록이 보인다', ov.querySelector('textarea.ch-rec-op').value === '새 5세 기록', ov.querySelector('textarea.ch-rec-op').value);
     }
   }
 

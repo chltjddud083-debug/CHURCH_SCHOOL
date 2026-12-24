@@ -161,8 +161,9 @@
     function draw() {
       var cur = sessionStorage.getItem('church_div') === 'kinder' ? 'kinder' : 'elem';
       if (!sessionStorage.getItem('church_div')) cur = 'kinder';
-      wrap.style.background = cur === 'kinder' ? '#fffbe0' : '#e6f4ff';
-      /* 부서 색 구별: 유치부=연노랑, 초등부=파랑 (hub.css 의 .ch-deptscope 변수) */
+      /* 1224-175: 유치부·초등부 바탕을 같은 화이트/슬레이트(#f8fafc)로 통일. 부서 구별은 박스 왼쪽 띠 색으로만 */
+      wrap.style.background = '#f8fafc';
+      /* 부서 색 구별: 왼쪽 포인트 띠만 유치부=앰버 · 초등부=블루 (hub.css 의 .ch-deptscope 변수) */
       wrap.className = 'ch-deptscope dept-' + cur;
       sw.textContent = '';
       [['kinder', '🐣 유치부'], ['elem', '🎒 초등부']].forEach(function (d) {
