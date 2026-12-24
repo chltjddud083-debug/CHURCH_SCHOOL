@@ -2141,3 +2141,9 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 @media (max-width:420px) {
   .ch-tal:not(.ch-tal-d) th.svh { width:18px; }
 }
+
+/* ===== 1225-187: 유치부 달란트 항목 칸도 초등부와 같은 너비 =====
+   항목 수가 적으면 표의 남는 폭이 항목 칸까지 나눠져 유치부 칸이 넓어졌다.
+   비고 칸만 남는 폭을 받게 해 항목 칸은 44px로 고정한다. */
+.ch-tal:not(.ch-tal-d) th.nth,
+.ch-tal:not(.ch-tal-d) td.ntc { width:auto; }
