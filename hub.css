@@ -2097,3 +2097,18 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-tchr-scope .ch-h2 { border-left-color:var(--d-line); }
 .ch-deptscope.ch-tchr-scope.dept-kinder .ch-btn.primary { color:#451a03; }
 .ch-deptscope.ch-tchr-scope.dept-elem .ch-btn.primary { color:#fff; }
+
+/* ===== 1224-181: 달력 테두리 눈에 띄게 (외곽·칸 격자·요일 줄 진하게) ===== */
+.ch-ev-dows { background:#f1f5f9; border:2px solid #64748b; border-bottom:none; border-radius:12px 12px 0 0; padding:4px 0 3px; box-sizing:border-box; }
+.ch-ev-dow2 { color:#334155; font-weight:800; }
+.ch-ev-weeks { box-sizing:border-box; border:2px solid #64748b; border-radius:0 0 12px 12px; box-shadow:0 1px 4px rgba(15,23,42,.14); }
+.ch-ev-week { border-bottom:1.5px solid #94a3b8; }
+.ch-ev-week:last-child { border-bottom:none; }
+.ch-ev-cell { border-right:1.5px solid #a8b6c6; border-bottom:none; }
+.ch-ev-cell:last-child { border-right:none; }
+.ch-ev-cell-empty { background:#eef2f7; }
+.ch-ev-cell.today { box-shadow:inset 0 0 0 2px #2563eb; }
+.ch-ev-cell.selected { box-shadow:inset 0 0 0 3px #f59e0b; }
+.ch-ev-cell.today.selected { box-shadow:inset 0 0 0 3px #2563eb, inset 0 0 0 6px #fde68a; }
+.ch-ev-cal { border:2px solid #94a3b8; }
+.ch-ev-day { border:1.5px solid #a8b6c6; }
