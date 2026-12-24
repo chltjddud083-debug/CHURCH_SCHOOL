@@ -31,7 +31,7 @@
   var RECORD_OPEN_ALL_TEACHERS = true;
   C.setRecordOpenAllTeachers = function (v) { RECORD_OPEN_ALL_TEACHERS = !!v; };
   C.recordOpenAllTeachers = function () { return RECORD_OPEN_ALL_TEACHERS; };
-  var REC_GRADES = ['5세', '6세', '7세', '1학년', '2학년', '3학년', '4학년', '5학년', '6학년'];
+  var REC_GRADES = ['3세', '4세', '5세', '1학년', '2학년', '3학년', '4학년', '5학년', '6학년'];
   var REC_FIELDS = ['area', 'attDays', 'absSick', 'absUnexcused', 'absOther', 'attNote', 'hobby', 'dream', 'teacher', 'opinion'];
   function recEmptyGrade() { var g = {}; REC_FIELDS.forEach(function (k) { g[k] = ''; }); return g; }
   function recNormGrade(g) {
@@ -128,6 +128,17 @@
     /* 부서(유치부↔초등부)를 전환해도 보던 세부탭을 그대로 연다 — 부서 공통 키(교사관리와 같은 방식) */
     var TAB_KEY = 'church_stu_tab';
     try { var st0 = sessionStorage.getItem(TAB_KEY); if (st0 && ['att', 'stat', 'roster', 'tal', 'rank'].indexOf(st0) >= 0) tab = st0; } catch (e) {}
+    /* 1224-175: 상위 세그먼트 3개(출석 | 달란트 | 학생 명단)로 묶고, 출석·달란트를 고르면 바로 아래 하위 세그먼트가 나뉜다.
+       마지막으로 보던 하위 탭을 기억해 상위 탭을 다시 누르면 그 하위 탭으로 돌아간다 */
+    var lastAtt = tab === 'stat' ? 'stat' : 'att', lastTal = tab === 'rank' ? 'rank' : 'tal';
+    function setTab(t) {
+      tab = t;
+      if (t === 'att' || t === 'stat') lastAtt = t;
+      if (t === 'tal' || t === 'rank') lastTal = t;
+      if (t !== 'roster') bulkOpen = false;
+      jumpTo = null; hitId = '';
+      try { sessionStorage.setItem(TAB_KEY, t); } catch (e) {}
+    }
     /* 개인 설정 「내 반 먼저 보기」: 담당 반이 기본 필터로 골라진다 (「전체 반」으로 언제든 바꿈) */
     var myFirst = !!(user && user.myFirst), fPickInit = false, fPickTouched = false;
     /* 달란트 현황: 합산 기간(반기 단위 기본)과 정렬 기준. 반기 날짜는 기간 설정(church_talper_*)에서 온다 */
@@ -140,9 +151,10 @@
 
     /* 1224-170: 상단 바에 이미 화면 제목이 있어 카드 안 중복 제목은 두지 않는다 */
     var tabs = el('div', '', undefined, 'ch-stu-tabs');
+    var subTabs = el('div', '', undefined, 'ch-stu-subtabs');
     var filt = el('div', 'display:flex;flex-direction:column;gap:4px;margin-bottom:3px;', undefined, 'ch-stu-filt');
     var main = el('div', '', '불러오는 중...');
-    body.appendChild(tabs); body.appendChild(filt); body.appendChild(main);
+    body.appendChild(tabs); body.appendChild(subTabs); body.appendChild(filt); body.appendChild(main);
 
     function applyAll(r) {
       stu = r[0] || {}; att = r[1] || {}; tal = r[2] || {}; rsn = r[4] || {}; off = r[5] || {};
@@ -315,13 +327,28 @@
 
     function drawTabs() {
       tabs.textContent = '';
-      [['att', '✅', '출석체크'], ['stat', '📊', '출석현황'], ['roster', '👥', '학생 명단'], ['tal', '🪙', '달란트 지급'], ['rank', '🏆', '달란트 현황']].forEach(function (t) {
-        var b = el('button', '', undefined, 'ch-btn' + (tab === t[0] ? ' primary' : '')); b.type = 'button'; b.title = t[2];
+      var grp = (tab === 'att' || tab === 'stat') ? 'att' : (tab === 'tal' || tab === 'rank') ? 'tal' : 'roster';
+      /* 상위 세그먼트 3개: 출석 | 달란트 | 학생 명단 */
+      [['att', '✅', '출석', lastAtt], ['tal', '🪙', '달란트', lastTal], ['roster', '👥', '학생 명단', 'roster']].forEach(function (t) {
+        var b = el('button', '', undefined, 'ch-btn' + (grp === t[0] ? ' primary' : '')); b.type = 'button'; b.title = t[2];
         b.appendChild(el('span', '', t[1], 'ic'));
         b.appendChild(el('span', '', t[2], 'tx'));
-        b.onclick = function () { tab = t[0]; if (tab !== 'roster') bulkOpen = false; jumpTo = null; hitId = ''; try { sessionStorage.setItem(TAB_KEY, tab); } catch (e) {} draw(); };
+        b.onclick = function () { if (grp === t[0]) return; setTab(t[3]); draw(); };
         tabs.appendChild(b);
       });
+      /* 하위 세그먼트: 출석 → 출석체크 | 출석현황 · 달란트 → 달란트 지급 | 달란트 현황 (학생 명단은 없음) */
+      subTabs.textContent = '';
+      if (grp !== 'roster') {
+        var subs = grp === 'att' ? [['att', '✅', '출석체크'], ['stat', '📊', '출석현황']] : [['tal', '🪙', '달란트 지급'], ['rank', '🏆', '달란트 현황']];
+        subs.forEach(function (t) {
+          var b = el('button', '', undefined, 'ch-btn' + (tab === t[0] ? ' primary' : '')); b.type = 'button'; b.title = t[2];
+          b.appendChild(el('span', '', t[1], 'ic'));
+          b.appendChild(el('span', '', t[2], 'tx'));
+          b.onclick = function () { if (tab === t[0]) return; setTab(t[0]); draw(); };
+          subTabs.appendChild(b);
+        });
+      }
+      subTabs.style.display = grp === 'roster' ? 'none' : '';
     }
     /* 이번 주 생일: 예전 상단 요약 바 대신 이름 옆에 🎂 로 표시한다 */
     var bdMap = {};
@@ -939,8 +966,9 @@
     /* 개인 달력·출석현황에서 날짜를 누르면 그 주일 출석체크로 이동 (달란트 「수정」과 같은 방식) */
     function jumpAtt(day) {
       wk = sundayOf(day);
-      tab = 'att'; bulkOpen = false; showSet = false;
-      jumpTo = { s: wk, id: hitId || (jumpTo && jumpTo.id) || '' };
+      var jid = hitId || (jumpTo && jumpTo.id) || '';
+      setTab('att'); showSet = false;
+      jumpTo = { s: wk, id: jid };
       draw();
     }
     function drawStat() {
@@ -1004,7 +1032,7 @@
                 var bb = el('button', '', '🏫 ' + m.name + ' (' + m.n + '명)', 'ch-btn sm'); bb.type = 'button';
                 bb.title = m.name + ' 출석체크로 이동';
                 bb.onclick = function () {
-                  tab = 'att'; try { sessionStorage.setItem(TAB_KEY, 'att'); } catch (e) {}
+                  setTab('att');
                   fPick = 'c:' + m.cid; fPickTouched = true; bulkOpen = false; jumpTo = null; hitId = ''; draw();
                 };
                 chb.appendChild(bb);
@@ -1783,7 +1811,7 @@
       /* 그 날짜의 「달란트 지급」으로 이동: 팝업을 닫고(뒤로가기 히스토리 정리) 탭·날짜·학생 행을 맞춘다 */
       function goEdit(day) {
         o.close();
-        tab = 'tal'; bulkOpen = false;
+        setTab('tal');
         wk = day;
 
         jumpTo = { s: day, id: r.id }; hitId = r.id;
@@ -2011,10 +2039,17 @@
     /* ---- 학생별 생활기록부 (1224-171) ----
        구글 시트 양식(인적사항 · 가족사항 · 출결사항 및 특기사항 · 교회학교 생활 및 종합의견)을 그대로 따른다.
        사진 칸은 제외. 저장 경로 church_record_<div>/<학생id>. */
-    function recGuessGrade(s) {
-      var g = String((s && s.grade) || '');
-      for (var i = 0; i < REC_GRADES.length; i++) if (g.indexOf(REC_GRADES[i]) >= 0) return REC_GRADES[i];
-      return '5세';
+    function recGuessGrade(s, id) {
+      /* 반 이름(3세반·3학년 …)을 먼저 보고, 없으면 학생의 학년 글자를 본다. 예전 「5·6·7세」 글자만 남은
+         학생은 3·4·5세와 맞지 않으므로 기본은 맨 아래(3세)로 두고, 실제 기록이 있는 학년 탭이 열리게 한다 */
+      var cands = [];
+      if (id) cands.push(stuCls(id));
+      cands.push(String((s && s.grade) || ''));
+      for (var c = 0; c < cands.length; c++) {
+        var g = cands[c];
+        for (var i = 0; i < REC_GRADES.length; i++) if (g.indexOf(REC_GRADES[i]) >= 0) return REC_GRADES[i];
+      }
+      return '3세';
     }
     function showRecord(id) {
       /* 직접 열기 차단: 권한 없는 계정은 팝업을 만들지 않는다 */
@@ -2024,7 +2059,7 @@
       var autoName = String(st.name || '');
       var autoBirth = doc.birth || String(st.birth || '');
       var autoMobile = doc.mobile || String(st.phone || st.mphone || st.fphone || st.gphone || '');
-      var curG = recGuessGrade(st);
+      var curG = recGuessGrade(st, id);
       if (!recHasGrade(doc.grades[curG])) {
         for (var gi = 0; gi < REC_GRADES.length; gi++) if (recHasGrade(doc.grades[REC_GRADES[gi]])) { curG = REC_GRADES[gi]; break; }
       }
@@ -2076,7 +2111,7 @@
       g1.appendChild(fld('학교', fSchool));
       var fSaved = selectEl([['', '미정'], ['O', 'O'], ['X', 'X'], ['미정', '미정']], doc.saved || '');
       g1.appendChild(fld('구원여부', fSaved));
-      var fSavedDate = inputEl(doc.savedDate, 'date');
+      var fSavedDate = inputEl(doc.savedDate, 'text', 'YYYY-MM-DD (예: 2025-08-10)');
       g1.appendChild(fld('구원일', fSavedDate));
       var fAddress = inputEl(doc.address, 'text', '주소');
       g1.appendChild(fld('주소', fAddress, true));
@@ -2115,7 +2150,7 @@
       }
       renderFam();
 
-      /* ▣ 출결사항 및 특기사항 · 교회학교 생활 및 종합의견 (5세~6학년) */
+      /* ▣ 출결사항 및 특기사항 · 교회학교 생활 및 종합의견 (3세~6학년) */
       bx.appendChild(recSec('▣ 출결사항 및 특기사항 · 교회학교 생활 및 종합의견'));
       var gTabs = el('div', '', undefined, 'ch-rec-gtabs'); bx.appendChild(gTabs);
       var gBox = el('div', '', undefined, 'ch-rec-box'); bx.appendChild(gBox);
@@ -2159,7 +2194,7 @@
         txt('dream', '장래희망', '장래희망');
         gBox.appendChild(el('div', 'font-weight:800;font-size:13px;color:#334155;margin:10px 0 5px;', '📌 ' + curG + ' · 교회학교 생활 및 종합의견'));
         var gr2 = el('div', '', undefined, 'ch-rec-grid'); gBox.appendChild(gr2);
-        var tDefault = curG === recGuessGrade(st) ? stuTeachers(id).join(', ') : '';
+        var tDefault = curG === recGuessGrade(st, id) ? stuTeachers(id).join(', ') : '';
         var iT = inputEl(g.teacher, 'text', tDefault ? tDefault + ' (담당 교사 자동)' : '분반교사'); els.teacher = iT;
         gr2.appendChild(fld('분반교사', iT));
         var opT = el('textarea', '', undefined, 'ch-rec-op'); opT.value = g.opinion || ''; opT.placeholder = '기록된 내용이 없습니다.'; opT.rows = 5;
@@ -2484,11 +2519,6 @@
             var d = el('button', '', '🗑', 'ch-btn sm icon danger'); d.type = 'button'; d.title = '삭제'; d.setAttribute('aria-label', s.name + ' 삭제');
             d.onclick = function () { deleteStudent(id, s); };
             act.appendChild(C.adminMark(d));
-          }
-          if (canManage && div === 'kinder') {
-            var pr = el('button', '', '⬆ 초등부 승급', 'ch-btn sm'); pr.type = 'button'; pr.title = '초등부로 옮기고 출석·달란트 이력을 이어갑니다';
-            pr.onclick = function () { promoteStudent(id, s); };
-            act.appendChild(C.adminMark(pr));
           }
           var lt = el('button', '', s.lta ? '장기결석 해제' : '장기결석', 'ch-btn sm'); lt.type = 'button'; lt.title = s.lta ? '장기결석 해제' : '장기결석 지정';
           lt.onclick = function () {
