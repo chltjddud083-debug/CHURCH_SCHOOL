@@ -800,7 +800,7 @@
     function sun(key) { var d = parse(addDays(key, 6)), y = d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + '년 '; return y + (d.getMonth() + 1) + '월 ' + d.getDate() + '일(일)'; }
     function sunShort(key) { var d = parse(addDays(key, 6)); return (d.getMonth() + 1) + '/' + d.getDate() + '(일)'; }
 
-    body.appendChild(el('div', '', D.name + ' 주일 교회학교', 'ch-h2'));
+    /* 1224-170: 상단 바에 이미 화면 제목이 있어 카드 안 중복 제목은 두지 않는다 */
 
     /* 주 이동: 좌우 버튼 + 화면 좌우 스와이프. 가운데 한 곳에 날짜(요일)를 두고, 그 글자를 누르면 날짜 선택기가 열린다.
        아래 줄(이번 주로·주차·수정하기)과 같은 3칸(1fr·auto·1fr) 격자라 좌우 버튼 폭과 가운데 위치가 두 줄에서 맞는다.

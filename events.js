@@ -92,7 +92,6 @@
   C.eventsView = function (body, user, div) {
     var canEdit = C.featEdit(user, 'event');
     var data = {}, evatt = {};
-    body.appendChild(el('div', '', '교회학교 행사관리 · ' + NAMES[div], 'ch-h2'));
     var bar = el('div', '', undefined, 'ch-toolbar ch-evbar');
     var search = el('input', '', undefined, 'ch-input'); search.placeholder = '🔍 검색';
     bar.appendChild(search);
@@ -108,7 +107,7 @@
       bar.appendChild(lb);
     }
     body.appendChild(bar);
-    body.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:4px;', '유치부·초등부 공통으로 등록한 행사는 양쪽 화면에 모두 나타납니다.'));
+    body.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin-bottom:4px;', 'ⓘ 공동 행사는 유치부·초등부 함께 표시'));
     var lg = el('div', 'display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:12px;color:#475569;margin:0 0 8px;');
     [['common', '공통'], ['elem', '초등부'], ['kinder', '유치부']].forEach(function (x) {
       var s = el('span', 'display:inline-flex;align-items:center;gap:5px;');
@@ -118,7 +117,8 @@
     });
     body.appendChild(lg);
     var formBox = el('div'), list = el('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;align-items:start;', '불러오는 중...', 'ch-list');
-    var calBox = el('div'), showCal = false, cm = new Date(); cm.setDate(1);
+    /* 1224-170: 행사관리 진입 시 달력을 기본으로 펼쳐 둔다 (사용자 요청 "달력은 펴져있는게 디폴트") */
+    var calBox = el('div'), showCal = true, cm = new Date(); cm.setDate(1);
     /* 1223-158: 달력 좌우 스와이프 달 이동 — 왼쪽으로 밀기 = 다음 달, 오른쪽으로 밀기 = 이전 달 (TOGETHER와 같은 UX) */
     var calAnim = '', tchX = 0, tchY = 0, tchAt = 0, tchOn = false;
     function moveCal(d) {
@@ -127,11 +127,12 @@
       render();
       if (C.haptic) { try { C.haptic('tap'); } catch (e) {} }
     }
-    var cb0 = el('button', '', '📆 달력', 'ch-btn sm'); cb0.type = 'button'; cb0.id = 'chEvCal';
-    cb0.title = '달력으로 보기';
+    var cb0 = el('button', '', '📋 목록', 'ch-btn sm primary'); cb0.type = 'button'; cb0.id = 'chEvCal';
+    cb0.title = '달력 접고 목록만 보기';
     cb0.onclick = function () {
       showCal = !showCal;
-      cb0.title = showCal ? '달력 접기' : '달력으로 보기';
+      cb0.textContent = showCal ? '📋 목록' : '📆 달력';
+      cb0.title = showCal ? '달력 접고 목록만 보기' : '달력 펼치기';
       cb0.className = 'ch-btn sm' + (showCal ? ' primary' : '');
       render();
     };
@@ -271,7 +272,7 @@
         weeks.appendChild(weekEl);
       }
       box.appendChild(weeks);
-      box.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin-top:6px;', canEdit ? '날짜 칸을 누르면 그 날 행사 추가 · 일정 막대를 누르면 자세히 · 좌우로 밀면 달 이동' : '일정 막대를 누르면 그날 행사 자세히 · 좌우로 밀면 달 이동'));
+      box.appendChild(el('div', 'font-size:11px;color:#94a3b8;margin-top:5px;', canEdit ? '칸 탭: 추가 · 막대 탭: 상세 · 밀기: 달 이동' : '막대 탭: 상세 · 밀기: 달 이동'));
       /* 달력 영역 좌우 스와이프: 가로 이동이 분명하고 빠른 터치만 달을 넘긴다(세로 스크롤은 그대로) */
       box.addEventListener('touchstart', function (ev) {
         var t = ev.touches && ev.touches[0]; if (!t) { tchOn = false; return; }

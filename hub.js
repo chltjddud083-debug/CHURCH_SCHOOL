@@ -41,16 +41,54 @@
   function paintPendingBadge() {
     if (!C.loadPaths) return;
     C.loadPaths(['church_pending'], function (vals) {
-      var bb = document.getElementById('chAdminBadge'); if (!bb) return;
+      var bb = document.getElementById('chAdminBadge');
       var n = C.pendingCount ? C.pendingCount(vals[0]) : 0;
-      if (n > 0) { bb.textContent = n > 99 ? '99+' : String(n); bb.style.display = ''; bb.title = '가입 승인 대기 ' + n + '명'; }
-      else { bb.textContent = ''; bb.style.display = 'none'; bb.title = ''; }
+      if (bb) {
+        if (n > 0) { bb.textContent = n > 99 ? '99+' : String(n); bb.style.display = ''; bb.title = '가입 승인 대기 ' + n + '명'; }
+        else { bb.textContent = ''; bb.style.display = 'none'; bb.title = ''; }
+      }
+      /* 계정 버튼에도 대기 인원이 있다는 점을 작게 알린다 */
+      var dt = document.getElementById('chAccDot');
+      if (dt) {
+        if (n > 0) { dt.textContent = n > 9 ? '9+' : String(n); dt.style.display = ''; }
+        else { dt.textContent = ''; dt.style.display = 'none'; }
+      }
     }, function () {});
+  }
+
+  /* 상단 계정/메뉴 팝오버: 바깥 클릭 · Escape · 뒤로가기(MH)로 닫힌다 */
+  var acctMenuEl = null, acctBtnEl = null;
+  function acctOutside(ev) {
+    if (!acctMenuEl) return;
+    var host = acctMenuEl.parentNode;
+    if (host && host.contains && host.contains(ev.target)) return;
+    closeAcctMenu();
+  }
+  function acctKey(ev) { if (ev && ev.key === 'Escape') closeAcctMenu(); }
+  function closeAcctMenu() {
+    if (!acctMenuEl) return;
+    var m = acctMenuEl;
+    acctMenuEl = null;
+    try { m.hidden = true; m.style.display = 'none'; } catch (e) {}
+    if (acctBtnEl) { try { acctBtnEl.setAttribute('aria-expanded', 'false'); } catch (e) {} acctBtnEl = null; }
+    if (window.MH) { try { window.MH.close(m); } catch (e) {} }
+    document.removeEventListener('click', acctOutside, true);
+    document.removeEventListener('keydown', acctKey, true);
+  }
+  function openAcctMenu(menu, btn) {
+    if (acctMenuEl && acctMenuEl !== menu) closeAcctMenu();
+    menu.hidden = false; menu.style.display = 'block';
+    btn.setAttribute('aria-expanded', 'true');
+    acctMenuEl = menu; acctBtnEl = btn;
+    if (window.MH) { try { window.MH.open(menu, closeAcctMenu); } catch (e) {} }
+    document.addEventListener('click', acctOutside, true);
+    document.addEventListener('keydown', acctKey, true);
   }
 
   function hubView() {
     var root = document.getElementById('deptLauncher');
     if (!root) return;
+    if (acctMenuEl) closeAcctMenu();
     var soft = softNext; softNext = false;
     if (!soft) clearTimeout(meRetry);
     /* 화면을 갈아 끼우기 전에: 남아 있는 팝업·자동완성 목록을 걷어내고 맨 위에서 시작한다 (이전 탭 잔상 방지) */
@@ -84,18 +122,27 @@
        화면이 아직 붙기 전이라 그리기를 건너뛰는(C.alive) 일이 없도록. */
     root.appendChild(wrap);
 
-    function go(t) {
+    function go(t, fromAcctMenu) {
       if (t === 'acct' && u && C.perm(u, '유초등부') !== 'none') { root.innerHTML = ''; root.style.display = 'none'; window.chooseProgramDept('유초등부'); return; }
       sessionStorage.setItem(C.HUB_TAB_KEY, t);
-      if (window.NAV) window.NAV.push(t);
+      /* 계정 팝오버를 열면 MH 가 {mh:1} 히스토리 칸을 하나 쌓는다. 그 항목으로 화면을 옮길 때는
+         새 칸을 또 쌓지 않고 그 mh 칸을 새 화면 칸으로 바꿔(뒤로가기 한 번에 이전 메뉴로 돌아가게) 둔다 */
+      var mhState = false;
+      try { mhState = !!(history.state && history.state.mh); } catch (e) {}
+      var useReplace = !!(fromAcctMenu && mhState);
+      if (window.NAV && (useReplace ? window.NAV.replace : window.NAV.push)) {
+        if (useReplace) window.NAV.replace(t); else window.NAV.push(t);
+      } else if (useReplace) {
+        try { history.replaceState({ ch: 1, tab: t }, ''); } catch (e) {}
+      }
       hubView();
     }
     function goBack() {
       if (history.state && history.state.ch === 1 && history.state.tab !== 'home') history.back(); else go('home');
     }
 
-    /* 상단 한 줄 통합: 홈(부서 선택)만 제목 줄을 쓰고, 나머지 화면은
-       [← 뒤로가기][화면명][사용자·로그아웃]을 한 줄에 둔다 (기존 ch-top + ch-nav 두 줄 → 한 줄) */
+    /* 상단 한 줄 통합: [← 메뉴][화면 제목][계정/메뉴 ▾] — 관리자·내 정보·앱 설치·로그아웃은 계정 팝오버 하나로 묶어
+       360px·390px 에서도 제목과 이름이 온전히 보이게 한다 */
     var curTab = null;
     TABS.forEach(function (t) { if (t[0] === tab) curTab = t; });
     var mergedTop = tab !== 'home';
@@ -115,43 +162,61 @@
         top.appendChild(sh);
       }
     }
+    function installApp() {
+      if (window.__installEv) { window.__installEv.prompt(); window.__installEv = null; }
+      else alert('휴대폰 브라우저 메뉴에서 "홈 화면에 추가"(iPhone: 공유 버튼 → 홈 화면에 추가, Android: ⋮ → 앱 설치)를 선택하세요.');
+    }
     var who = el('div', '', undefined, 'ch-who');
     if (u) {
-      var wnm = el('span', '', (isAdminUser ? '👑 ' : '') + u.name); wnm.title = u.name + (/선생(님)?$/.test(u.name) ? '' : ' 선생님') + (isAdminUser ? ' (관리자)' : '');
-      who.appendChild(wnm);
+      var acct = el('div', '', undefined, 'ch-acc');
+      var ab = el('button', '', undefined, 'ch-btn sm ch-acc-btn'); ab.type = 'button'; ab.id = 'chAcctBtn';
+      ab.setAttribute('aria-haspopup', 'menu'); ab.setAttribute('aria-expanded', 'false');
+      ab.title = u.name + (/선생(님)?$/.test(u.name) ? '' : ' 선생님') + (isAdminUser ? ' (관리자)' : '') + ' · 계정 메뉴';
+      ab.appendChild(el('span', '', (isAdminUser ? '👑 ' : '') + u.name, 'ch-acc-nm'));
+      ab.appendChild(el('span', '', '▾', 'ch-acc-cv'));
+      var adot = el('span', '', '', 'ch-acc-dot'); adot.id = 'chAccDot'; adot.style.display = 'none';
+      ab.appendChild(adot);
+      var menu = el('div', '', undefined, 'ch-acc-pop');
+      menu.id = 'chAcctMenu'; menu.setAttribute('role', 'menu'); menu.hidden = true; menu.style.display = 'none';
+      var ahd = el('div', '', undefined, 'ch-acc-hdr');
+      ahd.appendChild(el('b', '', (isAdminUser ? '👑 ' : '') + u.name));
+      ahd.appendChild(el('span', '', (isAdminUser ? '관리자' : '교사') + (u.dept ? ' · ' + u.dept : ''), 'ch-acc-role'));
+      menu.appendChild(ahd);
+      function accItem(icon, label, id, fn, cls) {
+        var b = el('button', '', undefined, 'ch-acc-mi' + (cls ? ' ' + cls : ''));
+        b.type = 'button'; b.setAttribute('role', 'menuitem');
+        if (id) b.id = id;
+        b.appendChild(el('span', '', icon, 'ch-acc-ic'));
+        b.appendChild(el('span', '', label, 'ch-acc-lb'));
+        if (fn) b.onclick = fn;
+        return b;
+      }
       if (isAdminUser) {
-        var mb = el('button', '', '관리자', 'ch-btn sm ch-cnt-btn'); mb.type = 'button'; mb.id = 'chAdminBtn';
-        mb.title = '회원 관리 (반 · 회원 · 가입 승인 · 권한)';
+        var mb = accItem('👑', '회원 관리', 'chAdminBtn', function () { closeAcctMenu(); go('members', true); }, 'ch-cnt-btn');
+        mb.title = '회원 관리 (반 · 회원 · 가입 승인 · 권한) · 관리자';
         var mbd = el('span', '', '', 'ch-cnt-badge'); mbd.id = 'chAdminBadge'; mbd.style.display = 'none';
         mb.appendChild(mbd);
-        mb.onclick = function () { go('members'); };
-        who.appendChild(C.adminMark(mb));
+        menu.appendChild(mb);
       }
       if (C.accountView) {
-        var pb = el('button', '', '🔑', 'ch-btn sm'); pb.type = 'button'; pb.title = '내 정보 변경 (소속·아이디·비밀번호)';
-        pb.setAttribute('aria-label', '내 정보 변경');
-        pb.onclick = function () { C.accountView(getUser()); };
-        who.appendChild(pb);
+        menu.appendChild(accItem('🔑', '내 정보 변경', 'chAccInfo', function () { closeAcctMenu(); C.accountView(getUser()); }));
       }
-      var lo = el('button', '', '로그아웃', 'ch-btn sm'); lo.type = 'button';
-      lo.onclick = function () { window.logoutUser(); };
-      who.appendChild(lo);
+      if (!window.matchMedia('(display-mode: standalone)').matches) {
+        menu.appendChild(accItem('📲', '앱 설치', 'chAccInstall', function () { closeAcctMenu(); installApp(); }));
+      }
+      menu.appendChild(el('div', '', undefined, 'ch-acc-sep'));
+      menu.appendChild(accItem('🚪', '로그아웃', 'chAccLogout', function () { closeAcctMenu(); window.logoutUser(); }));
+      ab.onclick = function () { if (acctMenuEl === menu) closeAcctMenu(); else openAcctMenu(menu, ab); };
+      acct.appendChild(ab); acct.appendChild(menu);
+      who.appendChild(acct);
     } else {
       who.appendChild(el('span', '', '비로그인 (보기 전용)', 'ch-guest'));
       var li = el('button', '', '🔑 로그인', 'ch-btn sm primary'); li.type = 'button';
       li.onclick = function () { C.authView('login'); };
       who.appendChild(li);
     }
-    if (!window.matchMedia('(display-mode: standalone)').matches) {
-      var ib = el('button', '', '📲', 'ch-btn sm ch-install'); ib.type = 'button'; ib.title = '앱 설치';
-      ib.onclick = function () {
-        if (window.__installEv) { window.__installEv.prompt(); window.__installEv = null; }
-        else alert('휴대폰 브라우저 메뉴에서 "홈 화면에 추가"(iPhone: 공유 버튼 → 홈 화면에 추가, Android: ⋮ → 앱 설치)를 선택하세요.');
-      };
-      top.appendChild(ib);
-    }
     wrap.appendChild(top);
-    /* 이름·회원·🔑·로그아웃을 맨 위 첫 줄 오른쪽에 컴팩트하게 */
+    /* 계정/메뉴 버튼을 맨 위 첫 줄 오른쪽에 */
     who.style.marginLeft = 'auto';
     top.appendChild(who);
 
@@ -204,10 +269,8 @@
       else if (atab === 'bak' && C.backupSection) C.backupSection(mc);
       else C.membersView(mc, u);
     } else if (tab === 'portal') {
-      /* 포털만 공지·건의 버튼이 들어갈 줄을 남긴다 (noticeAdminBar/feedbackBar가 .ch-nav에 붙인다).
-         뒤로가기·화면명은 위 통합 상단으로 옮겼으므로 이 줄은 오른쪽 버튼 전용이다. */
-      if (isAdminUser) wrap.appendChild(el('div', '', undefined, 'ch-nav ch-nav-tools'));
-      else top.insertBefore(el('div', '', undefined, 'ch-nav ch-nav-tools'), who);
+      /* 포털 공지·건의 버튼은 상단바 아래 전용 줄에 좌우 균형(2열)으로 둔다 (noticeAdminBar/feedbackBar가 .ch-nav에 붙인다). */
+      wrap.appendChild(el('div', '', undefined, 'ch-nav ch-nav-tools'));
     }
     if (tab === 'portal') {
       /* 5개 메뉴를 1열 세로(1×5)로 크게 나열 — 부서 선택 후 첫 화면 */

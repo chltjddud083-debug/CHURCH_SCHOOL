@@ -98,7 +98,7 @@
     /* 달란트 현황의 합산 기간 영역은 기본으로 접어 둔다 (자주 안 쓰니까) */
     var perOpen = false;
 
-    body.appendChild(el('div', '', '학생관리 · ' + NAMES[div], 'ch-h2'));
+    /* 1224-170: 상단 바에 이미 화면 제목이 있어 카드 안 중복 제목은 두지 않는다 */
     var tabs = el('div', '', undefined, 'ch-stu-tabs');
     var filt = el('div', 'display:flex;flex-direction:column;gap:4px;margin-bottom:3px;', undefined, 'ch-stu-filt');
     var main = el('div', '', '불러오는 중...');

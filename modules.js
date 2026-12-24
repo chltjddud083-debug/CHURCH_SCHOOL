@@ -36,7 +36,6 @@
     if (key === 'student' && C.studentsView) { C.studentsView(body, user, div); return; }
     var canEdit = C.perm(user, '유초등부') === 'edit';
     var data = {};
-    body.appendChild(el('div', '', def.title, 'ch-h2'));
 
     var bar = el('div', '', undefined, 'ch-toolbar');
     var search = el('input', '', undefined, 'ch-input');

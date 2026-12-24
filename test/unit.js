@@ -2659,7 +2659,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       w.CH.eventsView(body, owner, 'elem'); await tick(180);
       const bar = body.querySelector('.ch-evbar');
       const labels = Array.from(bar.querySelectorAll('button')).map(txt);
-      ok('1218-83 (7) 행사 상단 버튼 문구는 「+ 추가」「📆 달력」', labels.indexOf('+ 추가') >= 0 && labels.indexOf('📆 달력') >= 0, labels);
+      ok('1224-170 (0-2) 행사 상단 버튼 문구는 「+ 추가」「📋 목록」(달력 기본 펼침 → 누르면 접기)', labels.indexOf('+ 추가') >= 0 && labels.indexOf('📋 목록') >= 0 && labels.indexOf('📆 달력') < 0, labels);
       ok('1218-83 (7) 행사 상단은 좁은 화면에서도 한 줄(3칸 격자 + nowrap)', /\.ch-evbar \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto auto;/.test(read('hub.css')) && /\.ch-evbar > \.ch-btn \{ width: auto; white-space: nowrap;/.test(read('hub.css')), null);
       const lock = (() => { const b2 = w.document.createElement('div'); w.document.body.appendChild(b2); w.CH.eventsView(b2, { key: 'u_t3', name: '위하영', role: 'teacher', perms: { event: 'view' } }, 'elem'); return b2; })();
       await tick(180);
@@ -3367,7 +3367,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 17-1) 1223-157: 행사관리 달력 고도화(주 단위 연속 막대 · 주말/공휴일 · 빈 칸 클릭 추가 · 날짜 팝업) --- */
   {
     const html = read('index.html'), sw = read('sw.js'), hcss = read('hub.css');
-    ok('1224-159 (0-1) 캐시 버전 1224-169 (index.html·sw.js) — 1224-166 복원 후 캐시 갱신용 번호', /\?v=1224-169/.test(html) && !/\?v=1224-168/.test(html) && /var VERSION = "1224-169"/.test(sw), null);
+    ok('1224-170 (0-1) 캐시 버전 1224-170 (index.html·sw.js) — 디자인 다듬기 + 달력 기본 펼침', /\\?v=1224-170/.test(html) && !/\\?v=1224-169/.test(html) && /var VERSION = "1224-170"/.test(sw), null);
     ok('1223-158 (0-2) 달력 통합 격자 CSS: 바깥 테두리·라운드, 주 행 격자(position:relative·grid), 칸의 개별 둥근 테두리 제거, 같은 칸 안 레인 겹침(z-index 2), 오늘 연한 파랑 배경', /\.ch-ev-weeks \{[^}]*border: 1px solid #cbd5e1[^}]*border-radius: 10px[^}]*overflow: hidden/.test(hcss) && /\.ch-ev-week \{[^}]*position: relative[^}]*display: grid[^}]*border-bottom: 1px solid #e2e8f0/.test(hcss) && /\.ch-ev-cell \{[^}]*border: 0;[^}]*border-right: 1px solid #e2e8f0;[^}]*border-radius: 0/.test(hcss) && /\.ch-ev-days \{[^}]*grid-area: 1 \/ 1[^}]*repeat\(7, minmax\(0, 1fr\)\)/.test(hcss) && /\.ch-ev-lanes \{[^}]*grid-area: 1 \/ 1;[^}]*z-index: 2[^}]*pointer-events: none/.test(hcss) && /\.ch-ev-cell\.today \{[^}]*background: #eff6ff/.test(hcss) && /\.ch-ev-cell\.today \.ch-ev-num \{[^}]*background: #2563eb; color: #fff/.test(hcss) && /\.ch-ev-formov \{[^}]*position: fixed/.test(hcss), null);
 
     const evDb = () => {
@@ -3401,8 +3401,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const body = D.createElement('div'); D.body.appendChild(body);
       w.CH.eventsView(body, owner, 'elem');
       await tick(180);
-      btn(body, '📆 달력').click();
-      await tick(140);
+      /* 1224-170: 달력은 기본 펼침 — 버튼을 누르지 않아도 바로 그려진다 */
       const cal = body.querySelector('.ch-ev-calwrap');
       ok('1223-157 (2-1) 달력이 주 단위(.ch-ev-week)로 그려진다', !!cal && cal.querySelectorAll('.ch-ev-week').length === 5 && cal.querySelectorAll('.ch-ev-days .ch-ev-cell').length >= 31, cal && cal.querySelectorAll('.ch-ev-week').length);
       ok('1223-157 (2-2) 요일 헤더: 일요일 .sun · 토요일 .sat', !!cal.querySelector('.ch-ev-dow2.sun') && txt(cal.querySelector('.ch-ev-dow2.sun')) === '일' && !!cal.querySelector('.ch-ev-dow2.sat') && txt(cal.querySelector('.ch-ev-dow2.sat')) === '토', null);
@@ -3451,8 +3450,6 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const bv = wv.document.createElement('div'); wv.document.body.appendChild(bv);
       wv.CH.eventsView(bv, viewOnly, 'elem');
       await tick(180);
-      btn(bv, '📆 달력').click();
-      await tick(120);
       bv.querySelector('.ch-ev-cell[data-date="2026-12-22"]').click();
       await tick(60);
       ok('1223-157 (2-15) 보기 전용은 빈 칸을 눌러도 폼이 열리지 않고 안내', !bv.querySelector('.ch-form') && wv.__alerts.some((x) => x.indexOf('수정 권한') >= 0), wv.__alerts);
@@ -3483,7 +3480,6 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ef2.querySelectorAll('input.ch-input')[0].value = '연말 수련회(변경)';
       btn(ef2, '저장').click(); await tick(220);
       ok('1223-158 (2-22) 수정 팝업에서 저장 → 기존 행사가 같은 id로 갱신되고 팝업이 닫힌다', wm.__db.church_events.c1.title === '연말 수련회(변경)' && wm.__db.church_events.c1.start === '2026-12-25' && !Dm.querySelector('.ch-ev-formov') && !!bm.querySelector('#ev-card-c1') && txt(bm.querySelector('#ev-card-c1')).indexOf('연말 수련회(변경)') >= 0, { t: wm.__db.church_events.c1.title, modal: !!Dm.querySelector('.ch-ev-formov') });
-      btn(bm, '📆 달력').click(); await tick(140);
       bm.querySelector('.ch-ev-cell[data-date="2026-12-22"]').click(); await tick(60);
       const ef3 = Dm.querySelector('.ch-form');
       ok('1223-158 (2-23) 빈 칸 클릭 추가 폼에도 ✕ 닫기 버튼이 있다', !!ef3 && !!ef3.querySelector('#chEvFormClose'), null);
@@ -3497,8 +3493,6 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const bs = Ds.createElement('div'); Ds.body.appendChild(bs);
       ws.CH.eventsView(bs, owner, 'elem');
       await tick(180);
-      btn(bs, '📆 달력').click();
-      await tick(140);
       const calLbl = () => txt(bs.querySelector('.ch-ev-calwrap b'));
       const wkCls = () => { const w2 = bs.querySelector('.ch-ev-weeks'); return w2 ? w2.className : ''; };
       const swp = (x1, y1, x2, y2) => {
@@ -3516,7 +3510,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1223-158 (2-28) 세로 스크롤(가로 이동 작음)은 달을 넘기지 않는다', calLbl() === '2026년 12월', calLbl());
       swp(300, 200, 265, 205); await tick(40);
       ok('1223-158 (2-29) 가로 이동이 짧으면(35px) 달을 넘기지 않는다', calLbl() === '2026년 12월', calLbl());
-      ok('1223-158 (2-30) 스와이프 안내 문구·방향 슬라이드 CSS 키프레임(TOGETHER 동일 UX)·reduced-motion 대응', hcss.indexOf('chEvSlideNext') >= 0 && hcss.indexOf('chEvSlidePrev') >= 0 && /\.ch-ev-weeks\.ch-ev-slide-next \{[^}]*animation/.test(hcss) && /\.ch-ev-weeks\.ch-ev-slide-prev \{[^}]*animation/.test(hcss) && /prefers-reduced-motion[^@]*\.ch-ev-weeks\.ch-ev-slide-next/.test(hcss) && /좌우로 밀면 달 이동/.test(read('events.js')), null);
+      ok('1223-158 (2-30) 스와이프 안내 문구·방향 슬라이드 CSS 키프레임(TOGETHER 동일 UX)·reduced-motion 대응', hcss.indexOf('chEvSlideNext') >= 0 && hcss.indexOf('chEvSlidePrev') >= 0 && /\.ch-ev-weeks\.ch-ev-slide-next \{[^}]*animation/.test(hcss) && /\.ch-ev-weeks\.ch-ev-slide-prev \{[^}]*animation/.test(hcss) && /prefers-reduced-motion[^@]*\.ch-ev-weeks\.ch-ev-slide-next/.test(hcss) && /밀기: 달 이동/.test(read('events.js')), null);
     }
 
     /* 홈 '📅 다가오는 일정 (2주)' — 필터·정렬·접힘/펼침·3건 제한·더보기·행사관리 이동 */
@@ -3646,7 +3640,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     {
       const { w, body } = mk();
       w.CH.teachersView(body, owner, 'elem'); await tick(220);
-      ok('1224-159 (1-1) 상단 제목이 「교사모임」', txt(body.querySelector('.ch-h2')) === '교사모임', txt(body.querySelector('.ch-h2')));
+      ok('1224-170 (0-3) 교사모임 화면 안 중복 제목(.ch-h2) 없음 — 상단 바 제목만 쓴다', !body.querySelector('.ch-h2'), txt(body.querySelector('.ch-h2')));
       const tabBtns = Array.from(body.querySelectorAll('.ch-tchr-tabs .ch-btn'));
       ok('1224-159 (1-2) 서브탭 4개(출석체크·출석현황·교사 현황·교제록)', tabBtns.length === 4 && txt(tabBtns[3]).indexOf('교제록') >= 0, tabBtns.map(txt));
       tabBtns[3].click(); await tick(80);
@@ -3773,6 +3767,130 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ov2.querySelector('#chTfTitle').value = '교사 새 글'; ov2.querySelector('#chTfSave').click(); await tick(180);
       const mine = Object.keys(w2.__db.church_teacher_fellowship).filter((k) => k !== 'f1' && k !== 'f2').map((k) => w2.__db.church_teacher_fellowship[k]);
       ok('1224-159 (8-6) 일반 교사 작성 글 authorKey=u_t3·author=위하영', mine.length === 1 && mine[0].authorKey === 'u_t3' && mine[0].author === '위하영' && mine[0].authorKey !== 'u_owner' && Object.values(w2.__db.church_teacher_fellowship).filter((r) => r.authorKey === 'u_t3').length === 2, mine);
+    }
+  }
+
+  /* --- 19) 1224-170: 디자인 다듬기(계정 팝오버·화이트 카드·2열 공지 바·중복 제목 제거) + 행사 달력 기본 펼침 --- */
+  {
+    const hcss = read('hub.css'), hjs170 = read('hub.js'), evsrc = read('events.js');
+    ok('1224-170 (0-4) 메뉴 카드 CSS: 화이트 배경 + 슬레이트 테두리 + 좌측 4px 포인트 바 + 아이콘 틴트 + 6색 팔레트',
+      /\.ch-menu-item \{[^}]*border: 1px solid #e2e8f0; border-left: 4px solid var\(--ev-accent[^}]*background: #ffffff/.test(hcss) &&
+      /\.ch-menu-item \.ic \{[^}]*background: var\(--ev-tint/.test(hcss) &&
+      (hcss.match(/\.ch-menu-item\.(sunday|event|student|teacher|manual|acct) \{ --ev-accent:/g) || []).length === 6 &&
+      (hcss.match(/\.ch-menu-item\.(event|student|teacher|manual) \{[^}]*linear-gradient/g) || []).length === 0, null);
+    ok('1224-170 (0-5) 전체공지·개선 건의 2열 균형 바 CSS', /\.ch-nav\.ch-nav-tools \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(140px, 1fr\)\)/.test(hcss) && /\.ch-nav-tools \.ch-notice-admbtn, \.ch-nav-tools \.ch-fb-btn \{ width: 100%; height: 30px/.test(hcss), null);
+    ok('1224-170 (0-6) 달력 공휴일 라벨과 막대 사이 간격 CSS: 레인 위 여백 39px + 라벨 margin-top 0',
+      /\.ch-ev-lanes \{[^}]*padding: 39px 2px 3px/.test(hcss) && /\.ch-ev-holi \{[^}]*font-size: 8px[^}]*margin-top: 0/.test(hcss), null);
+    ok('1224-170 (0-7) 하위 화면 중복 제목 제거(교사모임·학생관리·행사관리·주일)',
+      read('teachers.js').indexOf("'교사모임', 'ch-h2'") < 0 && read('students.js').indexOf("'학생관리 · ' + NAMES[div], 'ch-h2'") < 0 &&
+      evsrc.indexOf("'교회학교 행사관리 · ' + NAMES[div], 'ch-h2'") < 0 && read('weekly.js').indexOf("D.name + ' 주일 교회학교', 'ch-h2'") < 0, null);
+
+    /* 상단 계정/메뉴 팝오버: 열기·바깥 클릭·Escape·뒤로가기·항목 동작 */
+    {
+      const db = baseDb();
+      db.church_users.u_owner = { name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit', event: 'edit', teacher: 'edit' }, createdAt: 1 };
+      db.church_pending = { uid1: { key: 'u_p1', name: '박대기', dept: '초등부' } };
+      db.church_feedback = { f1: { id: 'f1', title: '건의', body: '내용', at: 1 } };
+      const w = makeDom({ db });
+      w.sessionStorage.setItem('church_user', JSON.stringify({ key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit', event: 'edit' } }));
+      w.sessionStorage.setItem('church_hub_tab', 'portal');
+      w.sessionStorage.setItem('church_div', 'elem');
+      ['notice.js', 'feedback.js', 'hub.js'].forEach((f) => w.eval(read(f)));
+      await tick(260);
+      const D = w.document, root = D.getElementById('deptLauncher');
+      const acctB = D.getElementById('chAcctBtn'), menu = D.getElementById('chAcctMenu');
+      ok('1224-170 (1-1) 상단에 계정 버튼 1개(이름+▾) — 뒤로가기·제목·계정만 남긴다',
+        !!acctB && txt(acctB).indexOf('최성영') >= 0 && root.querySelectorAll('.ch-top > button').length === 1 &&
+        root.querySelectorAll('.ch-who > *').length === 1 && !root.querySelector('.ch-top > .ch-btn.ch-install'), acctB && txt(acctB));
+      ok('1224-170 (1-2) 팝오버는 기본 닫힘 + 회원 관리·내 정보 변경·앱 설치·로그아웃 항목',
+        menu && menu.hidden === true && ['chAdminBtn', 'chAccInfo', 'chAccInstall', 'chAccLogout'].every((id) => !!D.getElementById(id)) &&
+        txt(menu).indexOf('회원 관리') >= 0 && txt(menu).indexOf('내 정보 변경') >= 0 && txt(menu).indexOf('앱 설치') >= 0 && txt(menu).indexOf('로그아웃') >= 0, txt(menu));
+      ok('1224-170 (1-3) 가입 승인 배지가 팝오버 항목과 계정 버튼 점에 함께 반영',
+        D.getElementById('chAdminBadge').textContent === '1' && D.getElementById('chAdminBadge').style.display !== 'none' &&
+        D.getElementById('chAccDot').textContent === '1' && D.getElementById('chAccDot').style.display !== 'none',
+        [D.getElementById('chAdminBadge').textContent, D.getElementById('chAccDot').textContent]);
+      acctB.click(); await tick(10);
+      ok('1224-170 (1-4) 계정 버튼 → 팝오버 열림 + aria-expanded=true + MH 등록',
+        menu.hidden === false && acctB.getAttribute('aria-expanded') === 'true' && w.MH.count() === 1, w.MH.count());
+      D.querySelector('.ch-screen').dispatchEvent(new w.Event('click', { bubbles: true })); await tick(10);
+      ok('1224-170 (1-5) 팝오버 바깥 클릭 → 닫힘',
+        menu.hidden === true && acctB.getAttribute('aria-expanded') === 'false' && w.MH.count() === 0, w.MH.count());
+      acctB.click(); await tick(10);
+      D.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await tick(10);
+      ok('1224-170 (1-6) Escape → 팝오버 닫힘', menu.hidden === true && w.MH.count() === 0, w.MH.count());
+      acctB.click(); await tick(10);
+      w.dispatchEvent(new w.Event('popstate')); await tick(30);
+      ok('1224-170 (1-7) 뒤로가기(popstate) → 팝오버만 닫히고 메뉴 화면 유지',
+        menu.hidden === true && w.MH.count() === 0 && w.sessionStorage.getItem('church_hub_tab') === 'portal' && root.querySelectorAll('.ch-menu-item').length === 6,
+        { hid: menu.hidden, mh: w.MH.count(), tab: w.sessionStorage.getItem('church_hub_tab') });
+      acctB.click(); await tick(10);
+      D.getElementById('chAccInfo').click(); await tick(60);
+      ok('1224-170 (1-8) 내 정보 변경 → 팝오버 닫고 기존 계정 화면(#chAcctOverlay) 열림',
+        menu.hidden === true && !!D.getElementById('chAcctOverlay') && !!D.querySelector('.ch-acct-card') && w.MH.count() === 1, w.MH.count());
+      w.dispatchEvent(new w.Event('popstate')); await tick(30);
+      acctB.click(); await tick(10);
+      D.getElementById('chAdminBtn').click(); await tick(120);
+      ok('1224-170 (1-9) 회원 관리 → 팝오버 닫고 회원 관리 화면으로 이동(쌓인 mh 히스토리 칸은 새 화면 칸으로 바꿔 남기지 않는다)',
+        w.sessionStorage.getItem('church_hub_tab') === 'members' && txt(D.querySelector('.ch-screen')) === '회원 관리' && w.MH.count() === 0 &&
+        !!w.history.state && w.history.state.tab === 'members' && !w.history.state.mh,
+        { tab: w.sessionStorage.getItem('church_hub_tab'), mh: w.MH.count(), st: w.history.state });
+    }
+    /* 일반 교사: 회원 관리 없음 · 전체공지 없음 · 개선 건의만 별도 줄 */
+    {
+      const w = makeDom({ db: baseDb() });
+      w.sessionStorage.setItem('church_user', JSON.stringify({ key: 'u_t3', name: '위하영', role: 'teacher', dept: '초등부', perms: { elem: 'edit' } }));
+      w.sessionStorage.setItem('church_hub_tab', 'portal');
+      w.sessionStorage.setItem('church_div', 'elem');
+      ['notice.js', 'feedback.js', 'hub.js'].forEach((f) => w.eval(read(f)));
+      await tick(260);
+      const D = w.document, menu = D.getElementById('chAcctMenu');
+      ok('1224-170 (1-10) 일반 교사 팝오버: 회원 관리 없이 내 정보 변경·앱 설치·로그아웃 3개',
+        !D.getElementById('chAdminBtn') && menu.querySelectorAll('.ch-acc-mi').length === 3 && txt(D.getElementById('chAcctBtn')).indexOf('위하영') >= 0,
+        Array.from(menu.querySelectorAll('.ch-acc-mi')).map(txt));
+      ok('1224-170 (1-11) 포털 공지·건의 줄은 상단바가 아니라 본문 전용 줄(.ch-nav.ch-nav-tools)에 둔다',
+        !!D.querySelector('.ch-wrap > .ch-nav.ch-nav-tools') && !D.querySelector('.ch-top .ch-nav-tools') && D.querySelectorAll('.ch-nav-tools button').length === 1, null);
+    }
+
+    /* 행사관리: 달력 기본 펼침 · 토글 · 짧은 안내 문구 · 공휴일 라벨 */
+    {
+      const d = baseDb();
+      d.church_events = {
+        c1: { title: '연말 수련회', start: '2026-12-25', end: '2026-12-27', divs: { elem: 1 } },
+        c2: { title: '성탄 예배', start: '2026-12-25', divs: { elem: 1 } }
+      };
+      d.church_evatt = {};
+      const w = makeDom({ db: d });
+      w.eval(read('events.js'));
+      const D = w.document, body = D.createElement('div'); D.body.appendChild(body);
+      const owner = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { event: 'edit' } };
+      w.CH.eventsView(body, owner, 'elem'); await tick(180);
+      ok('1224-170 (3-1) 행사관리 진입 시 달력이 기본으로 펼쳐진다(버튼은 📋 목록)',
+        !!body.querySelector('.ch-ev-calwrap') && txt(D.getElementById('chEvCal')) === '📋 목록' && D.getElementById('chEvCal').className.indexOf('primary') >= 0,
+        txt(D.getElementById('chEvCal')));
+      ok('1224-170 (3-2) 위쪽 안내가 짧은 한 줄로 줄었다',
+        txt(body).indexOf('ⓘ 공동 행사는 유치부·초등부 함께 표시') >= 0 && txt(body).indexOf('양쪽 화면에 모두 나타납니다') < 0, null);
+      ok('1224-170 (3-3) 아래쪽 안내가 짧은 한 줄(11px 연한 회색)로 줄었다',
+        txt(body).indexOf('칸 탭: 추가 · 막대 탭: 상세 · 밀기: 달 이동') >= 0 && txt(body).indexOf('날짜 칸을 누르면 그 날 행사 추가') < 0 &&
+        /font-size:11px;color:#94a3b8/.test(evsrc), null);
+      ok('1224-170 (3-4) 행사관리 카드 안 중복 제목(.ch-h2) 없음', !body.querySelector('.ch-h2'), null);
+      const c25 = body.querySelector('.ch-ev-cell[data-date="2026-12-25"]');
+      ok('1224-170 (3-5) 12/25 공휴일 라벨 성탄절이 같은 주 막대와 함께 그려진다',
+        !!c25 && txt(c25.querySelector('.ch-ev-holi')) === '성탄절' && !!body.querySelector('.ch-ev-bar[data-eid="c1"]'), (body.querySelectorAll('.ch-ev-cell.holiday').length));
+      D.getElementById('chEvCal').click(); await tick(80);
+      ok('1224-170 (3-6) 📋 목록을 누르면 달력이 접히고 버튼이 📆 달력으로 바뀐다',
+        !body.querySelector('.ch-ev-calwrap') && txt(D.getElementById('chEvCal')) === '📆 달력' && D.getElementById('chEvCal').className.indexOf('primary') < 0,
+        txt(D.getElementById('chEvCal')));
+      D.getElementById('chEvCal').click(); await tick(80);
+      ok('1224-170 (3-7) 📆 달력을 다시 누르면 달력이 펼쳐진다',
+        !!body.querySelector('.ch-ev-calwrap') && txt(D.getElementById('chEvCal')) === '📋 목록', txt(D.getElementById('chEvCal')));
+      /* 보기 전용: 아래 안내는 더 짧게 */
+      const wv = makeDom({ db: d });
+      wv.eval(read('events.js'));
+      const bv = wv.document.createElement('div'); wv.document.body.appendChild(bv);
+      wv.CH.eventsView(bv, { key: 'u_v', name: '보기교사', role: 'teacher', dept: '초등부', perms: { event: 'view' } }, 'elem');
+      await tick(180);
+      ok('1224-170 (3-8) 보기 전용 안내: 「막대 탭: 상세 · 밀기: 달 이동」',
+        !!bv.querySelector('.ch-ev-calwrap') && txt(bv).indexOf('막대 탭: 상세 · 밀기: 달 이동') >= 0 && txt(bv).indexOf('칸 탭: 추가') < 0, null);
     }
   }
 
