@@ -23,11 +23,11 @@
 
   /* ===== 학생별 생활기록부 (1224-171) =====
      권한 스위치 RECORD_OPEN_ALL_TEACHERS
-       true  = 이번 주 한시적으로 모든 교사(편집 가능 교사 계정)가 열람·수정
+       true  = 로그인한 누구나(보기 전용·학생관리 수정 권한 없는 계정·다른 부서 교사 포함) 열람·수정
        false = 담당 교사 + 관리자만 열람·수정 (다른 교사는 🔒 잠금)
-     보기 전용(viewer)·비로그인 계정은 어느 쪽이든 막는다.
-     사용자 지시(2026-12-24): "이번주는 모든 교사가 가능하게 하고 다시 말하면 교사만 주도록 바꿔줘"
-     → 다시 말하면 false 로 바꾸면 된다. */
+     비로그인 계정은 어느 쪽이든 막는다. 학생관리 탭 자체의 접근 권한은 바꾸지 않는다.
+     사용자 지시(2026-12-25): "지금은 생활기록부 누구나 열어서 수정가능하게해줘"
+     → 다시 제한하려면 false 로 바꾸면 된다. */
   var RECORD_OPEN_ALL_TEACHERS = true;
   C.setRecordOpenAllTeachers = function (v) { RECORD_OPEN_ALL_TEACHERS = !!v; };
   C.recordOpenAllTeachers = function () { return RECORD_OPEN_ALL_TEACHERS; };
@@ -225,26 +225,16 @@
       return !!cid && ownCids.indexOf(cid) >= 0;
     }
     /* 생활기록부 열람·수정 권한 (RECORD_OPEN_ALL_TEACHERS 스위치로 결정)
-       · true : 관리자 + 편집 가능한 일반 교사(로그인한 교사)는 모든 학생 기록 가능. 보기 전용(viewer)·비로그인은 막는다
+       · true : 로그인한 누구나 모든 학생 기록 열람·수정 가능 (보기 전용·담당 반 아님·다른 부서·학생관리 수정 권한 없음 포함)
        · false: 관리자 + 담당 교사(editPerm)만, 다른 교사는 🔒 */
     function recordPerm(id) {
       if (!user) return false;
-      if (RECORD_OPEN_ALL_TEACHERS) {
-        if (C.cls && C.cls.canAdmin(user)) return true;
-        if (!(C.cls && C.cls.roleOf(user) === 'teacher' && C.featEdit(user, 'student'))) return false;
-        if (editPerm(id)) return true;
-        /* 다른 부서 학생 현황·달란트는 볼 수 있어도 생활기록부는 자기 담당 반만.
-           소속 부서나 담당 반 부서가 지금 부서와 다르면 막고, 같은 부서는 기존 한시 개방을 유지한다. */
-        var myDept = C.cls.deptOf(user.tid && teachers[user.tid] ? teachers[user.tid].dept : '') || C.cls.deptOf(user.dept);
-        var ownOtherDiv = ownCids.some(function (cid) { return classes[cid] && classes[cid].dept !== div; });
-        if ((myDept && myDept !== div) || (ownOtherDiv && !ownInDiv())) return false;
-        return true;
-      }
+      if (RECORD_OPEN_ALL_TEACHERS) return true;
       if (canManage) return true;
       return editPerm(id);
     }
     function recordDenyMsg() {
-      return RECORD_OPEN_ALL_TEACHERS ? '선생님 계정만 열람·수정할 수 있습니다.' : '담당 교사와 관리자만 열람·수정할 수 있습니다.';
+      return RECORD_OPEN_ALL_TEACHERS ? '로그인한 계정만 열람·수정할 수 있습니다.' : '담당 교사와 관리자만 열람·수정할 수 있습니다.';
     }
     function recToast(msg) {
       var t = document.getElementById('chRecToast');
