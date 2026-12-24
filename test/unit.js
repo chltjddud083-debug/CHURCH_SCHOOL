@@ -1611,16 +1611,13 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     w.eval(read('hub.js'));
     await tick(80);
     const root = w.document.getElementById('deptLauncher');
-    /* 1224-168: 메인 홈은 요약 대시보드 + 하단 5탭(주일·학생·교사·회계·설정) — 매뉴얼은 설정 탭 안 서브탭으로 연다 */
-    const bitems = Array.from(root.querySelectorAll('#chBtmBar .ch-btm-item'));
-    ok('매뉴얼(1224-168): 메인 홈은 요약 대시보드 + 하단 5탭(주일·학생·교사·회계·설정)',
-      !!root.querySelector('.ch-dash') && !root.querySelector('.ch-menu') && bitems.map((b) => txt(b.querySelector('.ch-btm-lb'))).join(',') === '주일,학생,교사,회계,설정', bitems.map(txt));
-    w.sessionStorage.setItem('church_hub_tab', 'settings');
-    w.sessionStorage.setItem('church_settings_sub', 'manual');
-    w.CH.hubView(); await tick(120);
-    const stabs = Array.from(root.querySelectorAll('.ch-subtab'));
-    ok('매뉴얼: 설정 탭 서브탭 3개(내 정보·매뉴얼·관리자) 중 매뉴얼 선택',
-      stabs.length === 3 && txt(stabs[0]).indexOf('내 정보') >= 0 && txt(stabs[1]).indexOf('매뉴얼') >= 0 && txt(stabs[2]).indexOf('관리자') >= 0 && stabs[1].className.indexOf('active') >= 0, stabs.map(txt));
+    const names = Array.from(root.querySelectorAll('.ch-menu-item .nm')).map((e) => txt(e).replace(/^🔒\s*/, ''));
+    const iT = names.indexOf('교사모임'), iM = names.indexOf('교사 매뉴얼');
+    ok('매뉴얼: 유초등부 메뉴에서 교사모임 바로 아래', iT >= 0 && iM === iT + 1, names);
+    ok('매뉴얼: 메뉴 한 줄에 6개(주일·행사·학생·교사모임·매뉴얼·회계)', names.length === 6 && names[5] === '교회학교 회계', names);
+    ok('매뉴얼: 메뉴 버튼에 manual 색상 class', !!root.querySelector('.ch-menu-item.manual'));
+    const mbtn = Array.from(root.querySelectorAll('.ch-menu-item')).find((b) => txt(b).indexOf('교사 매뉴얼') >= 0);
+    mbtn.click(); await tick(120);
     ok('매뉴얼: 일반 교사도 열람 가능 + 기본 예시 6개 표시', !!root.querySelector('.ch-manual') && root.querySelectorAll('.ch-mitem').length === 6, root.querySelectorAll('.ch-mitem').length);
     ok('매뉴얼: 일반 교사는 추가·수정·삭제 버튼이 없다', !root.querySelector('#chManualAdd') && !root.querySelector('#chManualSeed') && !root.querySelector('.ch-mitem-edit') && !root.querySelector('.ch-mitem-del'), null);
     const search = root.querySelector('.ch-manual-search');
@@ -2018,15 +2015,10 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     w3.sessionStorage.setItem('church_hub_tab', 'portal');
     w3.eval(read('hub.js')); await tick(100);
     const root3 = w3.document.getElementById('deptLauncher');
-    /* 1224-168: 설정 탭의 「매뉴얼」 서브탭이 잠금(🔒) 표시 + 클릭 시 안내 토스트 */
-    w3.sessionStorage.setItem('church_hub_tab', 'settings');
-    w3.sessionStorage.setItem('church_settings_sub', 'me');
-    w3.CH.hubView(); await tick(100);
-    const mItem = Array.from(root3.querySelectorAll('.ch-subtab')).find((b) => txt(b).indexOf('매뉴얼') >= 0);
-    ok('매뉴얼 권한: 설정 탭에서 없음 회원은 「매뉴얼」 서브탭 🔒 잠금 표시', !!mItem && mItem.className.indexOf('locked') >= 0 && txt(mItem).indexOf('🔒') >= 0, mItem && txt(mItem));
+    const mItem = Array.from(root3.querySelectorAll('.ch-menu-item')).find((b) => txt(b).indexOf('교사 매뉴얼') >= 0);
+    ok('매뉴얼 권한: hub 메뉴에서 없음 회원은 🔒 잠금 표시', !!mItem && mItem.className.indexOf('locked') >= 0 && txt(mItem).indexOf('🔒') >= 0, mItem && txt(mItem));
     mItem.click(); await tick(80);
-    const mToast = w3.document.getElementById('chBtmToast');
-    ok('매뉴얼 권한: 잠긴 서브탭을 누르면 접근 권한 안내 토스트만 (화면 이동 안 함)', !!mToast && txt(mToast) === '접근 권한이 없습니다' && !root3.querySelector('.ch-manual') && w3.sessionStorage.getItem('church_settings_sub') === 'me', mToast && txt(mToast));
+    ok('매뉴얼 권한: 잠긴 메뉴를 누르면 접근 권한 안내만 (화면 이동 안 함)', w3.__alerts.some((x) => x.indexOf('접근 권한이 없습니다') >= 0) && !root3.querySelector('.ch-manual'), w3.__alerts);
     /* 저장된 탭이 manual 이어도 없음 회원은 부서 선택으로 돌아간다 */
     w3.sessionStorage.setItem('church_hub_tab', 'manual');
     w3.eval(read('hub.js')); await tick(80);
@@ -2281,19 +2273,19 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('개선 건의(관리자): 완료 뒤에도 익명 이름 그대로', txt(itemOf('달란트 표 글씨가 작아요')).indexOf('익명') >= 0, txt(itemOf('달란트 표 글씨가 작아요')));
     stBtn(itemOf('출석체크 반 순서'), '삭제').click(); await tick(260);
     ok('개선 건의(관리자): 「삭제」하면 목록·DB에서 지워짐', !Object.values(w2.__db.church_feedback || {}).some((r) => r.title === '출석체크 반 순서') && txt(ovA).indexOf('받은 건의 1건') >= 0, Object.keys(w2.__db.church_feedback || {}));
-    /* 설정 탭 도구 줄: 📢 전체공지 바로 옆 (1224-168: 메인 홈 → 설정 탭으로 이동) */
+    /* 메인(유초등부 메뉴) 화면: 📢 전체공지 바로 옆 */
     const w3 = makeDom({ db: baseDb() });
     w3.sessionStorage.setItem('church_user', JSON.stringify({ key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' }));
-    w3.sessionStorage.setItem('church_hub_tab', 'settings');
+    w3.sessionStorage.setItem('church_hub_tab', 'portal');
     ['notice.js', 'feedback.js', 'hub.js'].forEach((f) => w3.eval(read(f)));
     await tick(200);
     const nav3 = w3.document.querySelector('.ch-nav');
     const nk = nav3 ? Array.from(nav3.children).map((c) => txt(c)) : [];
     const iNotice = nk.findIndex((x) => x.indexOf('전체공지') >= 0);
     const iFb = nk.findIndex((x) => x.indexOf('개선 건의') >= 0);
-    ok('개선 건의: 설정 탭 도구 줄에서 📢 전체공지 바로 옆에 놓임', iNotice >= 0 && iFb === iNotice + 1, nk);
+    ok('개선 건의: 메인 화면에서 📢 전체공지 바로 옆에 놓임', iNotice >= 0 && iFb === iNotice + 1, nk);
     const iFbEl = nav3 ? w3.document.getElementById('chFbBtn') : null;
-    ok('개선 건의: 설정 탭 버튼이 도구 줄(.ch-nav-tools) 안에 있음', !!iFbEl && nav3.contains(iFbEl) && nav3.className.indexOf('ch-nav-tools') >= 0, !!iFbEl);
+    ok('개선 건의: 메인 화면 버튼이 부서줄 안에 있음', !!iFbEl && nav3.contains(iFbEl), !!iFbEl);
   }
 
   /* --- 15-4) 학생 명단: 학년 올리기 제거 · 관리자 삭제/전체 수정 · 추가 버튼 위치 --- */
@@ -3079,8 +3071,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       w2.__db.church_users.u_km.perms = { elem: 'none', sunday: 'view' };
       w2.sessionStorage.setItem('church_hub_tab', 'portal');
       w2.CH.hubView(); await tick(420);
-      const acctItem = root2.querySelector('.ch-dcard[data-card="acct"]');
-      ok('1218-86 (2-7) 역할·권한이 바뀌면 메인 홈 요약 카드도 부드럽게 다시 그린다(회계 카드 잠금)', !!acctItem && acctItem.className.indexOf('locked') >= 0 && txt(acctItem).indexOf('🔒') >= 0, acctItem && acctItem.className);
+      const acctItem = Array.from(root2.querySelectorAll('.ch-menu-item')).find((b) => txt(b).indexOf('교회학교 회계') >= 0);
+      ok('1218-86 (2-7) 역할·권한이 바뀌면 메뉴도 부드럽게 다시 그린다(회계 메뉴 잠금)', !!acctItem && acctItem.className.indexOf('locked') >= 0, acctItem && acctItem.className);
       /* 입력 중(포커스된 입력칸)에는 화면을 갈아 끼우지 않고 미룬다:
          응답이 조금 늦게 오는 동안 입력칸에 포커스를 두면, 응답이 와도 화면을 바로 갈아 끼우지 않는다 */
       const w3 = makeDom({ db: db86() });
@@ -3184,11 +3176,6 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       w.sessionStorage.setItem('church_div', 'elem');
       w.CH.hubView();
       await tick(320);
-      ok('1218-86 (5-0) 메인 홈(portal)은 요약 대시보드를 보여 준다', !!w.document.querySelector('#deptLauncher .ch-dash'), null);
-      /* 1224-168: 전체공지·개선 건의 버튼과 관리자 배지는 설정 탭(도구 줄·관리자 서브탭)에 있다 */
-      w.sessionStorage.setItem('church_hub_tab', 'settings');
-      w.sessionStorage.setItem('church_settings_sub', 'me');
-      w.CH.hubView(); await tick(320);
       const fbB = w.document.getElementById('chFbBadge');
       const adB = w.document.getElementById('chAdminBadge');
       ok('1218-86 (5-1) 💡 개선 건의 버튼에 미확인(status 없음·new) 건의 수 배지', !!fbB && fbB.textContent === '2' && fbB.style.display !== 'none', fbB && (fbB.textContent + ':' + fbB.style.display));
@@ -3219,12 +3206,11 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       wt.__db.church_pending = { uid1: { key: 'u_new1', name: '박새로', dept: '초등부' } };
       ['notice.js', 'feedback.js', 'hub.js'].forEach((f) => wt.eval(read(f)));
       wt.sessionStorage.setItem('church_user', JSON.stringify({ key: 'u_km', name: '김지훈', role: 'teacher', dept: '초등부', perms: { elem: 'edit' } }));
-      wt.sessionStorage.setItem('church_hub_tab', 'settings');
+      wt.sessionStorage.setItem('church_hub_tab', 'portal');
       wt.sessionStorage.setItem('church_div', 'elem');
       wt.CH.hubView(); await tick(300);
       const fbT = wt.document.getElementById('chFbBadge');
-      const admSubT = Array.from(wt.document.querySelectorAll('.ch-subtab')).find((b) => txt(b).indexOf('관리자') >= 0);
-      ok('1218-86 (5-8) 일반 교사에게는 개선 건의 배지·관리자 버튼이 뜨지 않는다 (관리자 서브탭은 🔒)', !!fbT && fbT.style.display === 'none' && !wt.document.getElementById('chAdminBtn') && !!admSubT && admSubT.className.indexOf('locked') >= 0, fbT && fbT.style.display);
+      ok('1218-86 (5-8) 일반 교사에게는 개선 건의 배지·관리자 버튼이 뜨지 않는다', !!fbT && fbT.style.display === 'none' && !wt.document.getElementById('chAdminBtn'), fbT && fbT.style.display);
     }
 
     /* 16-6) 1218-87: 회계 실시간 권한 확인(checkPerm)이 permAdmin 을 반영해 보기 전용으로 잠근다 */
@@ -3381,7 +3367,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 17-1) 1223-157: 행사관리 달력 고도화(주 단위 연속 막대 · 주말/공휴일 · 빈 칸 클릭 추가 · 날짜 팝업) --- */
   {
     const html = read('index.html'), sw = read('sw.js'), hcss = read('hub.css');
-    ok('1224-159 (0-1) 캐시 버전 1224-167 이상 최신 (1224-168)', /\?v=1224-168/.test(html) && !/\?v=1224-166/.test(html) && /var VERSION = "1224-168"/.test(sw), null);
+    ok('1224-159 (0-1) 캐시 버전 1224-169 (index.html·sw.js) — 1224-166 복원 후 캐시 갱신용 번호', /\?v=1224-169/.test(html) && !/\?v=1224-168/.test(html) && /var VERSION = "1224-169"/.test(sw), null);
     ok('1223-158 (0-2) 달력 통합 격자 CSS: 바깥 테두리·라운드, 주 행 격자(position:relative·grid), 칸의 개별 둥근 테두리 제거, 같은 칸 안 레인 겹침(z-index 2), 오늘 연한 파랑 배경', /\.ch-ev-weeks \{[^}]*border: 1px solid #cbd5e1[^}]*border-radius: 10px[^}]*overflow: hidden/.test(hcss) && /\.ch-ev-week \{[^}]*position: relative[^}]*display: grid[^}]*border-bottom: 1px solid #e2e8f0/.test(hcss) && /\.ch-ev-cell \{[^}]*border: 0;[^}]*border-right: 1px solid #e2e8f0;[^}]*border-radius: 0/.test(hcss) && /\.ch-ev-days \{[^}]*grid-area: 1 \/ 1[^}]*repeat\(7, minmax\(0, 1fr\)\)/.test(hcss) && /\.ch-ev-lanes \{[^}]*grid-area: 1 \/ 1;[^}]*z-index: 2[^}]*pointer-events: none/.test(hcss) && /\.ch-ev-cell\.today \{[^}]*background: #eff6ff/.test(hcss) && /\.ch-ev-cell\.today \.ch-ev-num \{[^}]*background: #2563eb; color: #fff/.test(hcss) && /\.ch-ev-formov \{[^}]*position: fixed/.test(hcss), null);
 
     const evDb = () => {
@@ -3615,19 +3601,14 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       w.CH.hubView();
       await tick(350);
       const root = w.document.getElementById('deptLauncher');
-      /* 1224-168: 메인 홈 = 요약 대시보드 — 다가오는 일정(2주)은 기본 접힘 1줄 슬림 바로 포함 */
-      const upCard = root.querySelector('#chUpcomingEvents');
-      ok('1223-158 (4-1) 메인 홈(요약 대시보드)에는 다가오는 일정(2주) 접힘 바가 있다', !!root.querySelector('.ch-dash') && !!upCard && upCard.className.indexOf('ch-upcard') >= 0 && upCard.getAttribute('data-open') === '0' && txt(upCard.querySelector('.ch-up-title')) === '📅 다가오는 일정 (2주) · 2건' && !!upCard.querySelector('.ch-up-body').hidden, upCard && txt(upCard));
+      const menu = root.querySelector('.ch-menu');
+      ok('1223-158 (4-1) 메인 홈(유초등부 메뉴)에는 다가오는 일정 카드·접힘 바가 보이지 않는다', !!menu && !root.querySelector('#chUpcomingEvents') && !root.querySelector('.ch-upcard') && txt(root).indexOf('다가오는 일정') < 0, txt(root).slice(0, 120));
       ok('1223-158 (4-2) hub.js 의 portal 화면은 eventsUpcomingBar 를 호출하지 않는다', !/C\.eventsUpcomingBar\s*\(/.test(read('hub.js')), null);
-      ok('1223-158 (4-3) eventsUpcomingBar 함수 자체는 남아 있다(재사용 가능)', typeof w.CH.eventsUpcomingBar === 'function', typeof w.CH.eventsUpcomingBar);
-      /* 1224-168: 일정 바를 펼쳐 항목을 누르면 교사 탭 → 일정 서브탭으로 이동 */
-      upCard.querySelector('#chUpSum').click();
-      await tick(30);
-      const upRows = Array.from(root.querySelectorAll('#chUpcomingEvents .ch-up-row'));
-      ok('1223-158 (4-3b) 일정 바를 탭하면 펼쳐져 최대 3건을 보여 준다', root.querySelector('#chUpcomingEvents').getAttribute('data-open') === '1' && upRows.length === 2, upRows.map(txt));
-      upRows[1].click();
+      ok('1223-158 (4-3) eventsUpcomingBar 함수 자체는 남아 있다(재사용 가능) — 다만 portal 에는 붙지 않는다', typeof w.CH.eventsUpcomingBar === 'function' && !!w.document.getElementById('deptLauncher') && !w.document.getElementById('deptLauncher').querySelector('#chUpcomingEvents'), typeof w.CH.eventsUpcomingBar);
+      const evMenu = root.querySelector('.ch-menu-item.event');
+      if (evMenu) evMenu.click();
       await tick(420);
-      ok('1223-158 (4-4) 일정 항목을 누르면 교사 탭 → 일정으로 이동하고 행사 카드가 보인다', w.sessionStorage.getItem('church_hub_tab') === 'teacher' && w.sessionStorage.getItem('church_teacher_sub') === 'sched' && !!root.querySelector('#ev-card-e2'), w.sessionStorage.getItem('church_hub_tab') + '/' + w.sessionStorage.getItem('church_teacher_sub'));
+      ok('1223-158 (4-4) 메뉴에서 행사관리를 누르면 행사관리 탭으로 이동하고 행사 카드가 보인다', w.sessionStorage.getItem('church_hub_tab') === 'event' && !!root.querySelector('#ev-card-e2'), w.sessionStorage.getItem('church_hub_tab'));
     }
   }
 
@@ -3661,17 +3642,15 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const owner = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' };
     const mk = () => { const w = makeDom({ db: fDb() }); const body = w.document.createElement('div'); w.document.body.appendChild(body); return { w, body }; };
 
-    /* 18-1) 제목·3개 서브탭(교제록은 교사 탭 → 교사 교제록으로 분리)·기본 접힘 */
+    /* 18-1) 제목·4개 서브탭·교제록 열기·기본 접힘 */
     {
       const { w, body } = mk();
       w.CH.teachersView(body, owner, 'elem'); await tick(220);
       ok('1224-159 (1-1) 상단 제목이 「교사모임」', txt(body.querySelector('.ch-h2')) === '교사모임', txt(body.querySelector('.ch-h2')));
       const tabBtns = Array.from(body.querySelectorAll('.ch-tchr-tabs .ch-btn'));
-      ok('1224-159 (1-2) 교사모임 서브탭 3개(출석체크·출석현황·교사 현황) — 1224-168 교제록은 교사 탭 서브탭으로 분리', tabBtns.length === 3 && txt(tabBtns[0]).indexOf('출석체크') >= 0 && txt(tabBtns[1]).indexOf('출석현황') >= 0 && txt(tabBtns[2]).indexOf('교사 현황') >= 0, tabBtns.map(txt));
-      /* 1224-168: 교사 교제록은 teacherFellowshipView 로 따로 연다 */
-      body.textContent = '';
-      w.CH.teacherFellowshipView(body, owner); await tick(220);
-      ok('1224-159 (1-3) 교사 교제록 화면 제목', txt(body.querySelector('.ch-h2')) === '교사 교제록', txt(body.querySelector('.ch-h2')));
+      ok('1224-159 (1-2) 서브탭 4개(출석체크·출석현황·교사 현황·교제록)', tabBtns.length === 4 && txt(tabBtns[3]).indexOf('교제록') >= 0, tabBtns.map(txt));
+      tabBtns[3].click(); await tick(80);
+      ok('1224-159 (1-3) 교제록 탭 기억(church_tchr_tab=fellow)', w.sessionStorage.getItem('church_tchr_tab') === 'fellow', w.sessionStorage.getItem('church_tchr_tab'));
       const subBtns = Array.from(body.querySelectorAll('.ch-tf-div .ch-btn'));
       ok('1224-159 (1-4) 부서 서브탭 2개(유치부 교제록·초등부 교제록), 기본 유치부', subBtns.length === 2 && txt(subBtns[0]).indexOf('유치부 교제록') >= 0 && txt(subBtns[1]).indexOf('초등부 교제록') >= 0 && subBtns[0].className.indexOf('primary') >= 0, subBtns.map(txt));
       ok('1224-159 (1-5) 상단은 검색창 + + 새 기록 한 줄, 날짜 범위 필터 없음', !!body.querySelector('.ch-tf-tools .ch-tf-search') && !!body.querySelector('#chTfNew') && body.querySelectorAll('.ch-tf-tools input').length === 1 && !body.querySelector('.ch-tf-tools input[type="date"]'), body.querySelector('.ch-tf-tools') && txt(body.querySelector('.ch-tf-tools')));
@@ -3698,11 +3677,12 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const ecards = Array.from(body.querySelectorAll('.ch-tf-card'));
       ok('1224-159 (2-1) 초등부 서브탭은 초등부 기록만 보여 준다', ecards.length === 1 && txt(ecards[0]).indexOf('초등부 교제') >= 0 && txt(body).indexOf('유치부 교사 교제') < 0, ecards.map(txt));
       ok('1224-159 (2-2) 교제록 부서 서브탭을 sessionStorage에 기억(church_tchr_fell_div=elem)', w.sessionStorage.getItem('church_tchr_fell_div') === 'elem', w.sessionStorage.getItem('church_tchr_fell_div'));
-      /* 새 화면(새로고침)에서도 교사 교제록 → 초등부로 바로 열림 */
+      /* 새 화면(새로고침)에서도 교사모임 → 교제록 → 초등부로 바로 열림 */
       const b2 = w.document.createElement('div'); w.document.body.appendChild(b2);
-      w.CH.teacherFellowshipView(b2, owner); await tick(220);
+      w.CH.teachersView(b2, owner, 'elem'); await tick(220);
+      const actTab = txt(b2.querySelector('.ch-tchr-tabs .ch-btn.primary'));
       const actSub = txt(b2.querySelector('.ch-tf-div .ch-btn.primary'));
-      ok('1224-159 (2-3) 새로고침 후에도 교사 교제록 부서 서브탭(초등부) 유지', actSub.indexOf('초등부 교제록') >= 0, actSub);
+      ok('1224-159 (2-3) 새로고침 후에도 교사모임 세부탭(교제록)·부서 서브탭(초등부) 유지', actTab.indexOf('교제록') >= 0 && actSub.indexOf('초등부 교제록') >= 0, actTab + ' / ' + actSub);
 
       /* 18-3) 검색 (제목·내용·참석자 이름) */
       Array.from(body.querySelectorAll('.ch-tf-div .ch-btn'))[0].click(); await tick(60);
@@ -3732,25 +3712,24 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ds.value = 'kinder'; ds.dispatchEvent(new w.Event('change', { bubbles: true })); await tick(20);
       ov.querySelector('.ch-tf-chip[data-tid="tk2"]').click(); await tick(20);
       ov.querySelector('#chTfDate').value = '2026-12-17';
-      /* 1224-167: 제목 입력 대신 모임 선택(수요/주일 교사모임) — 수요 교사모임 선택 */
-      btn(ov, '수요 교사모임').click(); await tick(10);
+      ov.querySelector('#chTfTitle').value = '12월 유치부 교제';
       ov.querySelector('#chTfContent').value = '감사 나눔\n기도제목 있음';
       ov.querySelector('#chTfSave').click(); await tick(180);
       const nIds = Object.keys(w.__db.church_teacher_fellowship).filter((k) => k !== 'f1' && k !== 'f2');
       const nr = nIds.length === 1 ? w.__db.church_teacher_fellowship[nIds[0]] : null;
-      ok('1224-159 (4-7) 저장 → church_teacher_fellowship/<id> 에 기록(dept·date·meetingType·title·attendees·content·author·authorKey)',
-        !!nr && nr.dept === 'kinder' && nr.date === '2026-12-17' && nr.meetingType === 'wed' && nr.title === '수요 교사모임' && Array.isArray(nr.attendees) && nr.attendees.length === 1 && nr.attendees[0] === 'tk2' && nr.content === '감사 나눔\n기도제목 있음' && nr.author === '최성영' && nr.authorKey === 'u_owner' && !!nr.createdAt, nr);
-      ok('1224-159 (4-8) 저장 후 모달 닫힘·MH 해제·목록에 새 카드(기본 접힘)', !w.document.querySelector('.ch-tf-ov') && w.MH.count() === 0 && body.querySelectorAll('.ch-tf-card').length === 2 && !!Array.from(body.querySelectorAll('.ch-tf-card')).find((c) => c.className.indexOf('collapsed') >= 0 && txt(c).indexOf('수요 교사모임') >= 0), body.querySelectorAll('.ch-tf-card').length);
-      const newCard = () => body.querySelector('.ch-tf-card[data-fid="' + nIds[0] + '"]');
+      ok('1224-159 (4-7) 저장 → church_teacher_fellowship/<id> 에 기록(dept·date·title·attendees·content·author·authorKey)',
+        !!nr && nr.dept === 'kinder' && nr.date === '2026-12-17' && nr.title === '12월 유치부 교제' && Array.isArray(nr.attendees) && nr.attendees.length === 1 && nr.attendees[0] === 'tk2' && nr.content === '감사 나눔\n기도제목 있음' && nr.author === '최성영' && nr.authorKey === 'u_owner' && !!nr.createdAt, nr);
+      ok('1224-159 (4-8) 저장 후 모달 닫힘·MH 해제·목록에 새 카드(기본 접힘)', !w.document.querySelector('.ch-tf-ov') && w.MH.count() === 0 && body.querySelectorAll('.ch-tf-card').length === 2 && !!Array.from(body.querySelectorAll('.ch-tf-card')).find((c) => c.className.indexOf('collapsed') >= 0 && txt(c).indexOf('12월 유치부 교제') >= 0), body.querySelectorAll('.ch-tf-card').length);
+      const newCard = () => Array.from(body.querySelectorAll('.ch-tf-card')).find((c) => txt(c).indexOf('12월 유치부 교제') >= 0);
       /* 18-5) 수정 */
       newCard().querySelector('.ch-tf-sum').click(); await tick(20);
       btn(newCard(), '수정').click(); await tick(40);
       ov = w.document.querySelector('.ch-tf-ov');
-      ok('1224-159 (5-1) 수정 모달에 기존 값이 채워진다', !!ov && ov.querySelector('#chTfDate').value === '2026-12-17' && ov.querySelector('#chTfContent').value === '감사 나눔\n기도제목 있음' && ov.querySelectorAll('.ch-tf-chip.on').length === 1 && (ov.querySelector('.ch-tf-mtype .ch-btn.primary') || {}).getAttribute('data-mtype') === 'wed', ov && (ov.querySelector('.ch-tf-mtype .ch-btn.primary') || {}).getAttribute('data-mtype'));
-      btn(ov, '주일 교사모임').click(); await tick(10);
+      ok('1224-159 (5-1) 수정 모달에 기존 값이 채워진다', !!ov && ov.querySelector('#chTfTitle').value === '12월 유치부 교제' && ov.querySelector('#chTfDate').value === '2026-12-17' && ov.querySelector('#chTfContent').value === '감사 나눔\n기도제목 있음' && ov.querySelectorAll('.ch-tf-chip.on').length === 1, ov && ov.querySelector('#chTfTitle').value);
+      ov.querySelector('#chTfTitle').value = '12월 유치부 교제(수정)';
       ov.querySelector('#chTfContent').value = '고친 본문';
       ov.querySelector('#chTfSave').click(); await tick(180);
-      ok('1224-159 (5-2) 수정 저장 → 같은 id로 갱신(meetingType·title·updatedAt·작성자 유지)', nIds.length === 1 && w.__db.church_teacher_fellowship[nIds[0]].meetingType === 'sun' && w.__db.church_teacher_fellowship[nIds[0]].title === '주일 교사모임' && w.__db.church_teacher_fellowship[nIds[0]].content === '고친 본문' && !!w.__db.church_teacher_fellowship[nIds[0]].updatedAt && w.__db.church_teacher_fellowship[nIds[0]].authorKey === 'u_owner' && Object.keys(w.__db.church_teacher_fellowship).length === 3, w.__db.church_teacher_fellowship[nIds[0]]);
+      ok('1224-159 (5-2) 수정 저장 → 같은 id로 갱신(updatedAt·작성자 유지)', nIds.length === 1 && w.__db.church_teacher_fellowship[nIds[0]].title === '12월 유치부 교제(수정)' && w.__db.church_teacher_fellowship[nIds[0]].content === '고친 본문' && !!w.__db.church_teacher_fellowship[nIds[0]].updatedAt && w.__db.church_teacher_fellowship[nIds[0]].authorKey === 'u_owner' && Object.keys(w.__db.church_teacher_fellowship).length === 3, w.__db.church_teacher_fellowship[nIds[0]]);
       ok('1224-159 (5-3) 수정 후 카드 제목이 바뀌고 모달이 닫힌다', !w.document.querySelector('.ch-tf-ov') && !!newCard() && !w.document.querySelector('.ch-tf-ov') && w.MH.count() === 0, null);
 
       /* 18-6) 뒤로가기(popstate)로 모달만 닫힘 */
@@ -3769,7 +3748,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     {
       const { w, body } = mk();
       const ro = { key: 'u_ro', name: '보기교사', role: 'teacher', dept: '초등부', tid: 'te7', perms: { elem: 'view', teacher: 'view' } };
-      w.CH.teacherFellowshipView(body, ro); await tick(220);
+      w.CH.teachersView(body, ro, 'elem'); await tick(220);
+      btn(body, '교제록').click(); await tick(80);
       ok('1224-159 (8-1) 보기 전용: 교제록 열람 가능, + 새 기록 없음', !!body.querySelector('.ch-tf-list') && !body.querySelector('#chTfNew'), txt(body.querySelector('.ch-tf-tools')));
       Array.from(body.querySelectorAll('.ch-tf-div .ch-btn'))[1].click(); await tick(60);
       const c = body.querySelector('.ch-tf-card');
@@ -3778,7 +3758,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
 
       const { w: w2, body: b2 } = mk();
       const t3 = { key: 'u_t3', name: '위하영', role: 'teacher', dept: '초등부', tid: 'te3', perms: { elem: 'edit', teacher: 'edit' } };
-      w2.CH.teacherFellowshipView(b2, t3); await tick(220);
+      w2.CH.teachersView(b2, t3, 'elem'); await tick(220);
+      btn(b2, '교제록').click(); await tick(80);
       ok('1224-159 (8-3) 수정 권한 교사: + 새 기록 있음', !!b2.querySelector('#chTfNew'), null);
       Array.from(b2.querySelectorAll('.ch-tf-div .ch-btn'))[1].click(); await tick(60);
       let ce = b2.querySelector('.ch-tf-card'); ce.querySelector('.ch-tf-sum').click(); await tick(20);
@@ -3789,610 +3770,9 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       /* 일반 교사가 새로 쓰면 authorKey = 본인 */
       b2.querySelector('#chTfNew').click(); await tick(40);
       const ov2 = w2.document.querySelector('.ch-tf-ov');
-      ov2.querySelector('#chTfSave').click(); await tick(180);
+      ov2.querySelector('#chTfTitle').value = '교사 새 글'; ov2.querySelector('#chTfSave').click(); await tick(180);
       const mine = Object.keys(w2.__db.church_teacher_fellowship).filter((k) => k !== 'f1' && k !== 'f2').map((k) => w2.__db.church_teacher_fellowship[k]);
-      ok('1224-159 (8-6) 일반 교사 작성 글 authorKey=u_t3·author=위하영', mine.length === 1 && mine[0].authorKey === 'u_t3' && mine[0].author === '위하영' && mine[0].authorKey !== 'u_owner' && mine[0].meetingType === 'sun' && mine[0].title === '주일 교사모임' && Object.values(w2.__db.church_teacher_fellowship).filter((r) => r.authorKey === 'u_t3').length === 2, mine);
-    }
-  }
-
-  /* --- 19) 1224-167: 교제록 모임 선택(수요/주일 교사모임) + 하단 바 (1224-168: 5탭으로 갱신) --- */
-  {
-    const html = read('index.html'), sw = read('sw.js'), hcss = read('hub.css'), pbjs = read('portal-bar.js');
-    ok('1224-167 (0-1) 캐시 버전 1224-168 (index.html·sw.js)',
-      /\?v=1224-168/.test(html) && !/\?v=1224-167/.test(html) && /var VERSION = "1224-168"/.test(sw), null);
-    ok('1224-167 (0-2) 하단 5탭 바 CSS: 하단 고정 · 탭 균등 · 활성 상단 보더 · 잠금 흐림 · 🔒 배지 · 본문 하단 여백 · 인쇄 숨김',
-      /\.ch-btmbar \{[^}]*position: fixed; left: 0; right: 0; bottom: 0/.test(hcss) &&
-      /\.ch-btm-item \{[^}]*flex: 1 1 0; min-width: 0/.test(hcss) &&
-      /\.ch-btm-item\.active \{[^}]*border-top-color: #2563eb/.test(hcss) &&
-      /\.ch-btm-item\.locked \{[^}]*opacity: \.55/.test(hcss) &&
-      /\.ch-btm-lock \{[^}]*position: absolute/.test(hcss) &&
-      /#deptLauncher \.ch-wrap\.has-btmbar \{ padding-bottom: calc\(84px \+ env\(safe-area-inset-bottom, 0px\)\); \}/.test(hcss) &&
-      /@media print \{\s*\.ch-btmbar, \.ch-btm-toast \{ display: none !important; \}/.test(hcss), null);
-    ok('1224-167 (0-3) 회계 화면(portal-bar.js)에도 같은 하단 5탭 바 · 탭 이동은 goHubTab · 잠긴 탭 안내',
-      pbjs.indexOf("nav.className = 'ch-btmbar'") >= 0 && pbjs.indexOf('window.goHubTab') >= 0 && pbjs.indexOf('접근 권한이 없습니다') >= 0, null);
-
-    /* ------------------------------------------------ 19-1) 교제록 모임 선택 ------------------------------------------------ */
-    const TE = {
-      _init: 1,
-      tk1: { dept: 'kinder', name: '김유치', grade: '3세반' },
-      tk2: { dept: 'kinder', name: '김로운', grade: '보조교사' },
-      te3: { dept: 'elem', name: '위하영', grade: '3학년' },
-      te7: { dept: 'elem', name: '손탁안', grade: '5,6학년(남)' }
-    };
-    const FELL = {
-      f1: { dept: 'kinder', date: '2026-12-16', title: '유치부 교사 교제', attendees: ['tk1', 'tk2'], content: '나눔 첫째 줄\n둘째 줄', author: '최성영', authorKey: 'u_owner', createdAt: 1000 },
-      f2: { dept: 'elem', date: '2026-12-09', title: '초등부 교제', attendees: ['te3'], content: '초등 나눔 내용', author: '위하영', authorKey: 'u_t3', createdAt: 900 },
-      f3: { dept: 'kinder', date: '2026-12-11', title: '금요 기도모임', attendees: ['tk1'], content: '금요 나눔', author: '최성영', authorKey: 'u_owner', createdAt: 800 }
-    };
-    const fDb = () => {
-      const d = baseDb();
-      d.church_teachers = clone(TE); d.church_classes = clone(CLASSES);
-      d.church_teacher_fellowship = clone(FELL);
-      return d;
-    };
-    const owner2 = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' };
-    const mkF = () => { const w = makeDom({ db: fDb() }); const body = w.document.createElement('div'); w.document.body.appendChild(body); return { w, body }; };
-    const mtSel = (ov) => { const b = ov && ov.querySelector('.ch-tf-mtype .ch-btn.primary'); return b ? b.getAttribute('data-mtype') : ''; };
-    const setDate = async (w, ov, v) => { const di = ov.querySelector('#chTfDate'); di.value = v; di.dispatchEvent(new w.Event('change', { bubbles: true })); await tick(10); };
-    const freezeTo = (w, iso) => w.eval('(function(){var R=Date,F=' + new Date(iso).getTime() + ';function D(){if(!(this instanceof D))return new R(F).toString();var a=[].slice.call(arguments);if(!a.length)return new R(F);return new (Function.prototype.bind.apply(R,[null].concat(a)))();}D.now=function(){return F;};D.parse=R.parse;D.UTC=R.UTC;D.prototype=R.prototype;Object.setPrototypeOf(D,R);Date=D;})();');
-
-    {
-      const { w, body } = mkF();
-      w.CH.teacherFellowshipView(body, owner2); await tick(220);
-      /* 예전 기록(meetingType 없음)은 저장된 title 그대로 표시 */
-      const titles0 = Array.from(body.querySelectorAll('.ch-tf-title')).map(txt);
-      ok('1224-167 (1-0) meetingType 없는 예전 기록은 저장된 title 그대로 표시(유치부 교사 교제·금요 기도모임)',
-        titles0.length === 2 && titles0.indexOf('유치부 교사 교제') >= 0 && titles0.indexOf('금요 기도모임') >= 0, titles0);
-      /* 새 기록 모달: 제목 입력칸 없음 · 수요/주일 버튼 · 오늘(금)은 주일 기본 */
-      body.querySelector('#chTfNew').click(); await tick(40);
-      let ov = w.document.querySelector('.ch-tf-ov');
-      const mtBtns = ov ? Array.from(ov.querySelectorAll('.ch-tf-mtype .ch-btn')) : [];
-      ok('1224-167 (1-1) 새 교제록 모달: 기존 제목 입력칸(#chTfTitle) 제거 · 수요/주일 모임 선택 버튼 2개',
-        !!ov && !ov.querySelector('#chTfTitle') && !!ov.querySelector('#chTfType') && mtBtns.length === 2 && txt(mtBtns[0]) === '수요 교사모임' && txt(mtBtns[1]) === '주일 교사모임' && mtBtns[0].getAttribute('data-mtype') === 'wed' && mtBtns[1].getAttribute('data-mtype') === 'sun',
-        mtBtns.map(txt));
-      ok('1224-167 (1-2) 새 기록 기본 날짜는 오늘(2026-12-18 금) · 수/일이 아니면 주일 교사모임 기본 선택',
-        ov.querySelector('#chTfDate').value === '2026-12-18' && mtSel(ov) === 'sun' && mtBtns[1].getAttribute('aria-pressed') === 'true', ov.querySelector('#chTfDate').value + ' / ' + mtSel(ov));
-      await setDate(w, ov, '2026-12-23');
-      ok('1224-167 (1-3) 날짜를 수요일(2026-12-23)로 바꾸면 수요 교사모임 자동 선택', mtSel(ov) === 'wed', mtSel(ov));
-      await setDate(w, ov, '2026-12-20');
-      ok('1224-167 (1-4) 날짜를 주일(2026-12-20)로 바꾸면 주일 교사모임 자동 선택', mtSel(ov) === 'sun', mtSel(ov));
-      await setDate(w, ov, '2026-12-23'); await setDate(w, ov, '2026-12-22');
-      ok('1224-167 (1-5) 수/일이 아닌 날(2026-12-22 화)로 바꾸면 직전 선택(수요) 유지', mtSel(ov) === 'wed', mtSel(ov));
-      await setDate(w, ov, '2026-12-23');
-      btn(ov, '주일 교사모임').click(); await tick(10);
-      ok('1224-167 (1-6) 모임 버튼을 직접 눌러 바꿀 수 있다(주일)', mtSel(ov) === 'sun' && btn(ov, '주일 교사모임').className.indexOf('primary') >= 0, mtSel(ov));
-      btn(ov, '수요 교사모임').click(); await tick(10);
-      ov.querySelector('#chTfContent').value = '수요 나눔';
-      ov.querySelector('#chTfSave').click(); await tick(180);
-      const nIds = Object.keys(w.__db.church_teacher_fellowship).filter((k) => ['f1', 'f2', 'f3'].indexOf(k) < 0);
-      const nr = nIds.length === 1 ? w.__db.church_teacher_fellowship[nIds[0]] : null;
-      ok('1224-167 (1-7) 저장 → meetingType=wed · title 자동 생성(수요 교사모임)',
-        !!nr && nr.meetingType === 'wed' && nr.title === '수요 교사모임' && nr.date === '2026-12-23' && nr.content === '수요 나눔' && nr.authorKey === 'u_owner', nr);
-      const nc0 = nIds.length === 1 ? body.querySelector('.ch-tf-card[data-fid="' + nIds[0] + '"]') : null;
-      ok('1224-167 (1-8) 새 카드 헤더는 모임명(수요 교사모임) + 부서 배지 + 날짜(요일) + 인원 + 작성자 + ▾',
-        !!nc0 && txt(nc0.querySelector('.ch-tf-title')) === '수요 교사모임' && !!nc0.querySelector('.ch-dep-badge.kinder') && txt(nc0.querySelector('.ch-tf-date')) === '2026-12-23(수)' && txt(nc0.querySelector('.ch-tf-cnt')) === '👤 0명' && txt(nc0.querySelector('.ch-tf-author')).indexOf('최성영') >= 0 && txt(nc0.querySelector('.ch-tf-chev')) === '▾', nc0 && txt(nc0.querySelector('.ch-tf-sum')));
-      /* 검색: 모임명·기존 title·본문·참석자 */
-      const si = body.querySelector('.ch-tf-search');
-      const search = async (q) => { si.value = q; si.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(30); };
-      await search('수요 교사모임');
-      ok('1224-167 (1-9) 검색: 모임명 「수요 교사모임」으로 새 기록이 잡힌다', body.querySelectorAll('.ch-tf-card').length === 1 && txt(body.querySelector('.ch-tf-title')) === '수요 교사모임', Array.from(body.querySelectorAll('.ch-tf-title')).map(txt));
-      await search('주일 교사모임');
-      ok('1224-167 (1-10) 검색: 다른 모임명 「주일 교사모임」에는 잡히지 않는다', body.querySelectorAll('.ch-tf-card').length === 0, body.querySelectorAll('.ch-tf-card').length);
-      await search('유치부 교사 교제');
-      ok('1224-167 (1-11) 검색: 예전 title 도 그대로 매칭', body.querySelectorAll('.ch-tf-card').length === 1 && txt(body.querySelector('.ch-tf-title')) === '유치부 교사 교제', Array.from(body.querySelectorAll('.ch-tf-title')).map(txt));
-      await search('금요 나눔');
-      ok('1224-167 (1-12) 검색: 본문 내용 매칭', body.querySelectorAll('.ch-tf-card').length === 1 && txt(body.querySelector('.ch-tf-title')) === '금요 기도모임', Array.from(body.querySelectorAll('.ch-tf-title')).map(txt));
-      await search('김로운');
-      ok('1224-167 (1-13) 검색: 참석자 이름 매칭(김로운 → 유치부 교사 교제)', body.querySelectorAll('.ch-tf-card').length === 1 && txt(body.querySelector('.ch-tf-title')) === '유치부 교사 교제', Array.from(body.querySelectorAll('.ch-tf-title')).map(txt));
-      await search('');
-      /* 수정: 저장된 meetingType 그대로 선택 · 날짜 바꾸면 자동 전환 · 저장하면 모임명·title 갱신 */
-      const cardN = body.querySelector('.ch-tf-card[data-fid="' + nIds[0] + '"]');
-      cardN.querySelector('.ch-tf-sum').click(); await tick(20);
-      btn(cardN, '수정').click(); await tick(40);
-      ov = w.document.querySelector('.ch-tf-ov');
-      ok('1224-167 (2-1) 수정 모달은 저장된 meetingType(wed)을 그대로 선택', mtSel(ov) === 'wed', mtSel(ov));
-      await setDate(w, ov, '2026-12-20');
-      ok('1224-167 (2-2) 수정 중 날짜를 주일로 바꾸면 주일 교사모임으로 자동 전환', mtSel(ov) === 'sun', mtSel(ov));
-      ov.querySelector('#chTfSave').click(); await tick(180);
-      ok('1224-167 (2-3) 수정 저장 → meetingType=sun · title=주일 교사모임 · 카드 제목 갱신',
-        w.__db.church_teacher_fellowship[nIds[0]].meetingType === 'sun' && w.__db.church_teacher_fellowship[nIds[0]].title === '주일 교사모임' && txt(body.querySelector('.ch-tf-card[data-fid="' + nIds[0] + '"] .ch-tf-title')) === '주일 교사모임', w.__db.church_teacher_fellowship[nIds[0]]);
-      const card1 = body.querySelector('.ch-tf-card[data-fid="f1"]');
-      card1.querySelector('.ch-tf-sum').click(); await tick(20);
-      btn(card1, '수정').click(); await tick(40);
-      ov = w.document.querySelector('.ch-tf-ov');
-      ok('1224-167 (2-4) meetingType 없는 예전 기록(2026-12-16 수) 수정 → 날짜 요일 기준 수요 교사모임 선택', mtSel(ov) === 'wed', mtSel(ov));
-      ov.querySelector('#chTfSave').click(); await tick(180);
-      const r1 = w.__db.church_teacher_fellowship.f1;
-      ok('1224-167 (2-5) 예전 기록 저장 → meetingType=wed · title=수요 교사모임 · 내용·참석자 유지',
-        r1.meetingType === 'wed' && r1.title === '수요 교사모임' && r1.content === '나눔 첫째 줄\n둘째 줄' && r1.attendees.length === 2 && txt(body.querySelector('.ch-tf-card[data-fid="f1"] .ch-tf-title')) === '수요 교사모임', r1);
-      const card3 = body.querySelector('.ch-tf-card[data-fid="f3"]');
-      card3.querySelector('.ch-tf-sum').click(); await tick(20);
-      btn(card3, '수정').click(); await tick(40);
-      ov = w.document.querySelector('.ch-tf-ov');
-      ok('1224-167 (2-6) 수/일이 아닌 날(2026-12-11 금)의 예전 기록 수정 → 기본값 주일 선택', mtSel(ov) === 'sun', mtSel(ov));
-      btn(ov, '취소').click(); await tick(40);
-    }
-    /* 오늘이 수요일 / 일요일이면 새 기록 기본값이 그 날의 모임 */
-    {
-      const { w, body } = mkF();
-      freezeTo(w, '2026-12-23T12:00:00+09:00');
-      w.CH.teacherFellowshipView(body, owner2); await tick(220);
-      body.querySelector('#chTfNew').click(); await tick(40);
-      const ov = w.document.querySelector('.ch-tf-ov');
-      ok('1224-167 (3-1) 오늘이 수요일(2026-12-23)이면 새 기록 기본 날짜·모임 = 수요 교사모임',
-        ov.querySelector('#chTfDate').value === '2026-12-23' && mtSel(ov) === 'wed', ov.querySelector('#chTfDate').value + ' / ' + mtSel(ov));
-      btn(ov, '취소').click(); await tick(40);
-    }
-    {
-      const { w, body } = mkF();
-      freezeTo(w, '2026-12-20T12:00:00+09:00');
-      w.CH.teacherFellowshipView(body, owner2); await tick(220);
-      body.querySelector('#chTfNew').click(); await tick(40);
-      const ov = w.document.querySelector('.ch-tf-ov');
-      ok('1224-167 (3-2) 오늘이 주일(2026-12-20)이면 새 기록 기본 날짜·모임 = 주일 교사모임',
-        ov.querySelector('#chTfDate').value === '2026-12-20' && mtSel(ov) === 'sun', ov.querySelector('#chTfDate').value + ' / ' + mtSel(ov));
-      btn(ov, '취소').click(); await tick(40);
-    }
-
-    /* ------------------------------------------------ 19-2) 하단 고정 5탭 바 (1224-168) ------------------------------------------------ */
-    const ownerH = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', uid: 'uid_owner', scope: 'all', perms: { elem: 'edit', sunday: 'edit', event: 'edit', student: 'edit', teacher: 'edit' }, createdAt: 1 };
-    const limH = { key: 'u_lim', name: '제한교사', role: 'teacher', dept: '초등부', uid: 'uid_lim', scope: 'all', perms: { elem: 'none', sunday: 'view', teacher: 'edit' }, createdAt: 2 };
-    const openHub = async (user, tab, dbExtra) => {
-      const db = baseDb();
-      db.church_users.u_owner = clone(ownerH);
-      db.church_users.u_lim = clone(limH);
-      if (dbExtra) Object.keys(dbExtra).forEach((k) => { db[k] = clone(dbExtra[k]); });
-      const w = makeDom({ db });
-      w.chooseProgramDept = (d) => { w.__deptChosen = d; };
-      if (user) w.sessionStorage.setItem('church_user', JSON.stringify(user));
-      w.sessionStorage.setItem('church_hub_tab', tab || 'portal');
-      w.sessionStorage.setItem('church_div', 'elem');
-      ['autocomplete.js', 'modules.js', 'notice.js', 'manual.js', 'events.js'].forEach((f) => w.eval(read(f)));
-      w.eval(read('hub.js'));
-      await tick(120);
-      return w;
-    };
-    {
-      const w = await openHub(ownerH, 'portal');
-      const root = w.document.getElementById('deptLauncher');
-      const bar = root.querySelector('#chBtmBar');
-      const items = bar ? Array.from(bar.querySelectorAll('.ch-btm-item')) : [];
-      ok('1224-167 (4-1) 1224-168: 하단 고정 5탭 바: 주일·학생·교사·회계·설정',
-        !!bar && bar.className.indexOf('ch-btmbar') >= 0 && items.length === 5 && items.map((b) => b.getAttribute('data-tab')).join(',') === 'sunday,student,teacher,acct,settings' && items.map((b) => txt(b.querySelector('.ch-btm-lb'))).join(',') === '주일,학생,교사,회계,설정',
-        items.map((b) => txt(b)));
-      ok('1224-167 (4-2) 메인 홈 대시보드에서는 활성 탭 없음 · 관리자(전체 권한)는 잠긴 탭 없음 · 본문 하단 여백(has-btmbar)',
-        items.every((b) => b.className.indexOf('active') < 0 && b.className.indexOf('locked') < 0 && !b.querySelector('.ch-btm-lock')) && !!root.querySelector('.ch-wrap.has-btmbar') && w.document.body.classList.contains('ch-has-btmbar'), items.map((b) => b.className));
-      items[2].click(); await tick(260);
-      const bar2 = root.querySelector('#chBtmBar');
-      const items2 = bar2 ? Array.from(bar2.querySelectorAll('.ch-btm-item')) : [];
-      ok('1224-167 (4-3) 하단 탭 「교사」를 누르면 교사 탭(기본: 교사모임)으로 이동하고 탭이 활성 표시된다',
-        w.sessionStorage.getItem('church_hub_tab') === 'teacher' && w.sessionStorage.getItem('church_teacher_sub') === 'meet' && !!bar2 && txt(root.querySelector('.ch-h2')) === '교사모임' && items2[2].className.indexOf('active') >= 0 && items2[2].getAttribute('aria-current') === 'page' && items2.filter((b) => b.className.indexOf('active') >= 0).length === 1, items2.map((b) => b.className + '|' + txt(b)));
-      ok('1224-167 (4-4) 상단 「←」 버튼으로 메인 홈(요약 대시보드)으로 돌아간다', !!root.querySelector('.ch-back') && txt(root.querySelector('.ch-back')) === '←', txt(root.querySelector('.ch-back')));
-      root.querySelector('.ch-back').click(); await tick(300);
-      ok('1224-167 (4-4b) 「←」를 누르면 메인 홈 대시보드(.ch-dash)로 복귀', w.sessionStorage.getItem('church_hub_tab') === 'portal' && !!root.querySelector('.ch-dash'), w.sessionStorage.getItem('church_hub_tab'));
-    }
-    {
-      const w = await openHub(ownerH, 'home');
-      const root = w.document.getElementById('deptLauncher');
-      ok('1224-167 (4-5) 부서 선택(home) 화면에서는 하단 5탭 바를 숨긴다', !root.querySelector('#chBtmBar') && !!root.querySelector('.ch-depts') && !w.document.body.classList.contains('ch-has-btmbar'), null);
-    }
-    {
-      const w = await openHub(null, 'portal');
-      ok('1224-167 (4-6) 로그인 전(비로그인)에는 하단 5탭 바를 숨긴다', !w.document.querySelector('#chBtmBar') && !w.document.body.classList.contains('ch-has-btmbar'), null);
-    }
-    {
-      const w = await openHub(limH, 'portal');
-      const root = w.document.getElementById('deptLauncher');
-      const items = Array.from(root.querySelectorAll('#chBtmBar .ch-btm-item'));
-      const lk = (t) => { const b = items.find((x) => x.getAttribute('data-tab') === t); return !!b && b.className.indexOf('locked') >= 0 && !!b.querySelector('.ch-btm-lock') && txt(b.querySelector('.ch-btm-lock')) === '🔒'; };
-      const free = (t) => { const b = items.find((x) => x.getAttribute('data-tab') === t); return !!b && b.className.indexOf('locked') < 0 && !b.querySelector('.ch-btm-lock'); };
-      ok('1224-167 (5-1) 제한 권한 계정: 권한 없는 탭(학생·회계)도 숨기지 않고 잠금(🔒) 표시 (주일·교사·설정은 열림)',
-        items.length === 5 && lk('student') && lk('acct') && free('sunday') && free('teacher') && free('settings'), items.map((b) => b.getAttribute('data-tab') + ':' + b.className));
-      ok('1224-167 (5-2) 잠긴 탭에는 aria-label 「학생 (잠김)」 이 붙는다', items.find((x) => x.getAttribute('data-tab') === 'student').getAttribute('aria-label') === '학생 (잠김)', items.find((x) => x.getAttribute('data-tab') === 'student').getAttribute('aria-label'));
-      items.find((x) => x.getAttribute('data-tab') === 'student').click(); await tick(30);
-      const toast = w.document.getElementById('chBtmToast');
-      ok('1224-167 (5-3) 잠긴 탭을 누르면 화면을 옮기지 않고 「접근 권한이 없습니다」 토스트를 띄운다',
-        w.sessionStorage.getItem('church_hub_tab') === 'portal' && !!root.querySelector('#chBtmBar') && !!toast && txt(toast) === '접근 권한이 없습니다' && toast.className.indexOf('hide') < 0,
-        w.sessionStorage.getItem('church_hub_tab') + ' / ' + (toast && txt(toast)));
-      Array.from(root.querySelectorAll('#chBtmBar .ch-btm-item')).find((x) => x.getAttribute('data-tab') === 'teacher').click(); await tick(260);
-      const items2 = Array.from(root.querySelectorAll('#chBtmBar .ch-btm-item'));
-      ok('1224-167 (5-4) 권한 있는 탭(교사)은 정상 이동하고 활성 표시 · 잠긴 탭은 그대로 잠금',
-        w.sessionStorage.getItem('church_hub_tab') === 'teacher' && items2.find((x) => x.getAttribute('data-tab') === 'teacher').className.indexOf('active') >= 0 && items2.find((x) => x.getAttribute('data-tab') === 'student').className.indexOf('locked') >= 0, items2.map((b) => b.className + '|' + txt(b)));
-    }
-  }
-
-  /* --- 20) 1224-168: TOGETHER 스타일 대개편 — 요약 홈 · 5탭 · 교사 4서브탭 · 설정 3서브탭 · 뒤로가기 · 플로팅 스택 --- */
-  {
-    const html = read('index.html'), sw = read('sw.js'), hcss = read('hub.css'), hjs = read('hub.js'), pbjs = read('portal-bar.js'), navjs = read('nav.js'), stjs = read('scrolltop.js');
-    ok('1224-168 (0-1) 캐시 버전 1224-168 (index.html·sw.js) + 새 CSS/JS 파일 링크 유지',
-      /\?v=1224-168/.test(html) && !/\?v=1224-167/.test(html) && /var VERSION = "1224-168"/.test(sw) &&
-      ['hub.js', 'hub.css', 'portal-bar.js', 'scrolltop.js', 'nav.js', 'teachers.js'].every((f) => new RegExp(f.replace('.', '\\.') + '\\?v=1224-168').test(html)), null);
-    ok('1224-168 (0-2) hub.js 하단 5탭 상수(주일·학생·교사·회계·설정) + portal-bar.js 도 5탭',
-      hjs.indexOf("var BTMS = [['sunday', '⛪', '주일'], ['student', '🧑‍🎓', '학생'], ['teacher', '👩‍🏫', '교사'], ['acct', '💰', '회계'], ['settings', '⚙️', '설정']]") >= 0 &&
-      pbjs.indexOf("var BTMS = [['sunday', '⛪', '주일'], ['student', '🧑‍🎓', '학생'], ['teacher', '👩‍🏫', '교사'], ['acct', '💰', '회계'], ['settings', '⚙️', '설정']]") >= 0, null);
-    ok('1224-168 (0-3) TOGETHER 톤 CSS: 배경 #f4f6f9 · 카드 white + 슬레이트 테두리(#cbd5e1/#e2e8f0) · 포인트 #2563eb · 12px 라운드',
-      /#authGate, #deptLauncher \{ background: #f4f6f9 !important; \}/.test(hcss) &&
-      /\.ch-card \{ background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;/.test(hcss) &&
-      /\.ch-dcard \{[^}]*border: 1\.5px solid #cbd5e1; border-left: 3px solid #3b82f6; border-radius: 12px; background: #fff/.test(hcss) &&
-      /\.ch-wrap \.ch-btn\.primary \{ background: #2563eb; border-color: #2563eb;/.test(hcss), null);
-    ok('1224-168 (0-4) 유치부 앰버(#d97706·#fef3c7·#fcd34d) · 초등부 틸(#0f766e·#ccfbf1·#5eead4) 구분 CSS',
-      /\.ch-deptscope \{[^}]*--d-key2: #0f766e[^}]*--d-line: #5eead4[^}]*--d-edge: #99f6e4[^}]*--d-head: #ccfbf1/.test(hcss) &&
-      /\.ch-deptscope\.dept-kinder \{[^}]*--d-key2: #d97706[^}]*--d-line: #fcd34d[^}]*--d-edge: #fde68a[^}]*--d-head: #fef3c7/.test(hcss) &&
-      /\.ch-dep-badge\.kinder \{ background: #fef3c7; border-color: #fcd34d; color: #92400e; \}/.test(hcss) &&
-      /\.ch-dep-badge\.elem \{ background: #ccfbf1; border-color: #5eead4; color: #0f766e; \}/.test(hcss), null);
-    ok('1224-168 (0-5) 서브탭·플로팅 스택 CSS (4/3칸 균등 · 420px 이하 한 줄 · fixed right 12 bottom 68 · 인쇄 숨김)',
-      /\.ch-subtabs\.ch-sub4 \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); \}/.test(hcss) &&
-      /\.ch-subtabs\.ch-sub3 \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/.test(hcss) &&
-      /\.ch-fabs \{ position: fixed; right: 12px; bottom: calc\(68px \+ env\(safe-area-inset-bottom, 0px\)\); z-index: 50; display: flex; flex-direction: column;/.test(hcss) &&
-      /\.ch-fabs\.at-home #fabHome \{ display: none; \}/.test(hcss) &&
-      /@media print \{ \.ch-fabs \{ display: none !important; \} \}/.test(hcss) &&
-      /@media \(max-width: 420px\) \{[\s\S]*?\.ch-sub4 \.ch-subtab-ico \{ display: none; \}/.test(hcss), null);
-    ok('1224-168 (0-6) 모바일 1~2열 대시보드 그리드 + 2열은 520px 이상', /\.ch-dash-grid \{ display: grid; grid-template-columns: minmax\(0, 1fr\); gap: 10px; \}/.test(hcss) && /@media \(min-width: 520px\) \{ \.ch-dash-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \} \}/.test(hcss), null);
-    ok('1224-168 (0-7) hub.js 가 옛 6메뉴(.ch-menu) 를 그리지 않는다 + 교사 탭 딥링크 별칭(session.js)',
-      hjs.indexOf("'ch-menu'") < 0 && hjs.indexOf('교사 교제록') >= 0 && hjs.indexOf('임원 교제록') >= 0 && read('session.js').indexOf("v === '설정'") >= 0 && read('session.js').indexOf("v === '일정'") >= 0, null);
-    ok('1224-168 (0-8) 수정 이력 라벨: church_exec_fellowship → 임원 교제록', read('hub-core.js').indexOf("/^church_exec_fellowship/, '임원 교제록'") >= 0, null);
-
-    const DASH_DB = () => {
-      const d = baseDb();
-      d.church_events = {
-        e1: { title: '성탄 예배', start: '2026-12-20', divs: { elem: 1, kinder: 1 } },
-        e2: { title: '연말 수련회', start: '2026-12-25', end: '2026-12-26', divs: { elem: 1 } },
-        e3: { title: '유치부 파티', start: '2026-12-22', divs: { kinder: 1 } },
-        e4: { title: '넷째 일정', start: '2026-12-27', divs: { elem: 1, kinder: 1 } },
-        e5: { title: '지난 일정', start: '2026-12-10', divs: { elem: 1 } }
-      };
-      d.church_evatt = {};
-      d.church_week_elem = { '2026-12-14': { topic: '51과 새 하늘과 새 땅', staff: [{ role: '공과', name: '위하영' }, { role: '찬양', name: '손탁안' }] } };
-      d.church_week_kinder = { '2026-12-14': { topic: '성탄 이야기', staff: [{ role: '공과', name: '김유치' }] } };
-      d.church_stu_elem = { s1: { name: '이예승' }, s2: { name: '김은후' }, s3: { name: '최그림' }, s4: { name: '최그린' } };
-      d.church_stu_kinder = { k1: { name: '김하늘' }, k2: { name: '박별' } };
-      d.church_att_elem = { '2026-12-13': { s1: true, s2: true, s3: false, s4: true }, '2026-12-06': { s1: true } };
-      d.church_att_kinder = { '2026-12-13': { k1: true, k2: false } };
-      d.church_teacher_att = { '2026-12-16': { te3: 'p', te7: 'p', tmx1: 'l' }, '2026-12-09': { te3: 'p' } };
-      d.church_teacher_fellowship = {
-        f1: { dept: 'kinder', date: '2026-12-16', meetingType: 'wed', title: '수요 교사모임', attendees: ['tk2'], content: '나눔', author: '최성영', authorKey: 'u_owner', createdAt: 1000 },
-        f2: { dept: 'elem', date: '2026-12-09', meetingType: 'sun', title: '주일 교사모임', attendees: ['te3', 'te7'], content: '이전 나눔', author: '최성영', authorKey: 'u_owner', createdAt: 900 }
-      };
-      d.church_budget_system = { state: { categories: [{ id: 'bc1', yearMonth: '2026-12', budget: 100000, support: 20000, reserve: 5000 }], expenses: [{ categoryId: 'bc1', amount: 25000, status: 'done' }, { categoryId: 'bx', amount: 99999, status: 'done' }] } };
-      d.church_exec_fellowship = { x1: { date: '2026-12-10', title: '12월 임원 모임', attendees: '최성영, 김로운', content: '임원 나눔 내용', author: '최성영', authorKey: 'u_owner', createdAt: 800 } };
-      return d;
-    };
-    const openDash = async (user, tab, sub, extra) => {
-      const db = DASH_DB();
-      Object.keys(extra || {}).forEach((k) => { db[k] = clone(extra[k]); });
-      const w = makeDom({ db });
-      w.chooseProgramDept = (d) => { w.__deptChosen = d; };
-      if (user) w.sessionStorage.setItem('church_user', JSON.stringify(user));
-      w.sessionStorage.setItem('church_hub_tab', tab || 'portal');
-      if (sub) w.sessionStorage.setItem('church_teacher_sub', sub);
-      w.sessionStorage.setItem('church_div', 'elem');
-      ['autocomplete.js', 'modules.js', 'notice.js', 'feedback.js', 'manual.js', 'events.js'].forEach((f) => w.eval(read(f)));
-      w.eval(read('hub.js'));
-      await tick(260);
-      return w;
-    };
-    const owner168 = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit', sunday: 'edit', event: 'edit', student: 'edit', teacher: 'edit' } };
-
-    /* 20-1) 요약 대시보드 */
-    {
-      const w = await openDash(owner168, 'portal');
-      const root = w.document.getElementById('deptLauncher');
-      const dash = root.querySelector('.ch-dash');
-      ok('1224-168 (1-1) 메인 홈(portal) = 요약 대시보드(.ch-dash) + 4개 카드(sunday·student·teacher·acct) + 다가오는 일정 바',
-        !!dash && ['sunday', 'student', 'teacher', 'acct'].every((k) => !!dash.querySelector('.ch-dcard[data-card="' + k + '"]')) && !!dash.querySelector('#chUpcomingEvents'), dash && Array.from(dash.querySelectorAll('.ch-dcard')).map((c) => c.getAttribute('data-card')));
-      const up = dash.querySelector('#chUpcomingEvents');
-      ok('1224-168 (1-2) 다가오는 일정(2주): 기본 접힘 1줄 슬림 바 「📅 다가오는 일정 (2주) · N건 ▾」 · 펼치면 최대 3건 + 더 보기',
-        up.getAttribute('data-open') === '0' && txt(up.querySelector('.ch-up-title')) === '📅 다가오는 일정 (2주) · 4건' && txt(up.querySelector('.ch-up-chev')) === '▾' && up.querySelector('#chUpBody').hidden === true,
-        txt(up.querySelector('.ch-up-sum')));
-      up.querySelector('#chUpSum').click(); await tick(20);
-      const up2 = root.querySelector('#chUpcomingEvents');
-      const rows = Array.from(up2.querySelectorAll('.ch-up-row'));
-      ok('1224-168 (1-3) 펼치면 최대 3건 + 「+1건 더 보기 →」 · 날짜(요일)·제목·D-day 표시',
-        up2.getAttribute('data-open') === '1' && rows.length === 3 && txt(root.querySelector('#chUpMore')) === '+1건 더 보기 →' &&
-        txt(rows[0]).indexOf('12/20(일)') >= 0 && txt(rows[0]).indexOf('성탄 예배') >= 0 && txt(rows[0]).indexOf('D-2') >= 0 && txt(rows[1]).indexOf('유치부 파티') >= 0, rows.map(txt));
-      rows[1].click(); await tick(360);
-      ok('1224-168 (1-4) 일정 항목을 누르면 교사 → 일정 서브탭으로 이동하고 그 행사 카드(#ev-card-e3)가 보인다',
-        w.sessionStorage.getItem('church_hub_tab') === 'teacher' && w.sessionStorage.getItem('church_teacher_sub') === 'sched' && !!root.querySelector('#ev-card-e3') && w.sessionStorage.getItem('church_div') === 'kinder',
-        w.sessionStorage.getItem('church_hub_tab') + '/' + w.sessionStorage.getItem('church_teacher_sub') + '/' + w.sessionStorage.getItem('church_div') + '/' + !!root.querySelector('#ev-card-e3'));
-
-      // sunday card
-      w.sessionStorage.setItem('church_hub_tab', 'portal'); w.sessionStorage.removeItem('church_teacher_sub'); w.CH.hubView(); await tick(260);
-      const sun = root.querySelector('.ch-dcard[data-card="sunday"]');
-      ok('1224-168 (1-5) 주일 카드: 이번 주 날짜(12/20 일) · 초등부/유치부 공과 주제·담당자 요약',
-        txt(sun).indexOf('12/20(일)') >= 0 && txt(sun).indexOf('51과 새 하늘과 새 땅') >= 0 && txt(sun).indexOf('위하영·손탁안') >= 0 && txt(sun).indexOf('성탄 이야기') >= 0 && txt(sun).indexOf('김유치') >= 0 && !!sun.querySelector('.ch-dep-badge.elem') && !!sun.querySelector('.ch-dep-badge.kinder'), txt(sun));
-      const stu = root.querySelector('.ch-dcard[data-card="student"]');
-      ok('1224-168 (1-6) 학생 출석 카드: 전체 출석률(%) + 유치부·초등부 최근 주일 인원 요약',
-        txt(stu.querySelector('.ch-dcard-main')) === '67%' && txt(stu).indexOf('12/13(일) 1/2명') >= 0 && txt(stu).indexOf('12/13(일) 3/4명') >= 0, txt(stu));
-      const tch = root.querySelector('.ch-dcard[data-card="teacher"]');
-      ok('1224-168 (1-7) 교사모임·교제록 카드: 최근 교제록(12/16 수요 교사모임) + 최근 교사 출석(12/16 2명 참석)',
-        txt(tch).indexOf('12/16(수) 수요 교사모임') >= 0 && txt(tch).indexOf('12/16(수) 2명 참석') >= 0, txt(tch));
-      const acc = root.querySelector('.ch-dcard[data-card="acct"]');
-      ok('1224-168 (1-8) 회계 현재 잔액 카드: 이번 달(12월) 잔액 = (예산 10만 + 찬조 2만 + 예비 5천) − 지출 2.5만 = 100,000원 · 다른 달 지출 제외',
-        txt(acc.querySelector('.ch-dcard-main')) === '100,000원' && txt(acc).indexOf('12월 지출 25,000원') >= 0, txt(acc));
-      /* 카드 탭 이동 */
-      root.querySelector('.ch-dcard[data-card="sunday"]').click(); await tick(360);
-      const wentSun = w.sessionStorage.getItem('church_hub_tab') === 'sunday' && txt(root).indexOf('주일 교회학교') >= 0;
-      root.querySelector('#chBtmBar .ch-btm-item[data-tab="student"]').click(); await tick(360);
-      const wentStu = w.sessionStorage.getItem('church_hub_tab') === 'student' && !!root.querySelector('.ch-stu-tabs');
-      root.querySelector('#chBtmBar .ch-btm-item[data-tab="teacher"]').click(); await tick(300);
-      ok('1224-168 (1-9) 주일 카드 → 주일 탭 · 학생 탭 → 학생관리 화면 (하단 탭 이동도 정상)',
-        wentSun && wentStu && w.sessionStorage.getItem('church_hub_tab') === 'teacher', { wentSun, wentStu, tab: w.sessionStorage.getItem('church_hub_tab') });
-      w.sessionStorage.setItem('church_hub_tab', 'portal'); w.CH.hubView(); await tick(260);
-      root.querySelector('.ch-dcard[data-card="acct"]').click(); await tick(60);
-      ok('1224-168 (1-10) 회계 카드 → 회계 화면(chooseProgramDept 유초등부)으로 이동', w.__deptChosen === '유초등부', w.__deptChosen);
-    }
-    /* 20-2) 대시보드 권한 잠금 */
-    {
-      const limU = { key: 'u_lim', name: '제한교사', role: 'teacher', dept: '초등부', perms: { elem: 'none', sunday: 'view' } };
-      const w = await openDash(limU, 'portal');
-      const root = w.document.getElementById('deptLauncher');
-      const lk = (k) => { const c = root.querySelector('.ch-dcard[data-card="' + k + '"]'); return !!c && c.className.indexOf('locked') >= 0 && txt(c).indexOf('🔒') >= 0; };
-      ok('1224-168 (2-1) 권한 없는 카드(학생·교사·회계)는 🔒 잠금, 주일 카드는 열림',
-        lk('student') && lk('teacher') && lk('acct') && !root.querySelector('.ch-dcard[data-card="sunday"]').className.includes('locked'), Array.from(root.querySelectorAll('.ch-dcard')).map((c) => c.getAttribute('data-card') + ':' + c.className));
-      root.querySelector('.ch-dcard[data-card="acct"]').click(); await tick(40);
-      const t = w.document.getElementById('chBtmToast');
-      ok('1224-168 (2-2) 잠긴 카드를 누르면 이동 없이 「접근 권한이 없습니다」 토스트',
-        !!t && txt(t) === '접근 권한이 없습니다' && w.sessionStorage.getItem('church_hub_tab') === 'portal' && !w.__deptChosen, t && txt(t));
-      const upLock = root.querySelector('.ch-dcard[data-card="event"]');
-      ok('1224-168 (2-3) 일정(event) 보기 권한이 없어도 다가오는 일정 자리는 🔒 잠금 카드로 보인다(숨기지 않음)', !!upLock && upLock.className.indexOf('locked') >= 0, upLock && upLock.className);
-    }
-
-    /* 20-3) 교사 탭 4개 서브탭: 일정 | 교사모임 | 교사 교제록 | 임원 교제록(관리자 전용 🔒) */
-    {
-      const w = await openDash(owner168, 'teacher', 'meet');
-      const root = w.document.getElementById('deptLauncher');
-      const stabs = Array.from(root.querySelectorAll('.ch-subtabs .ch-subtab'));
-      ok('1224-168 (3-1) 교사 탭 서브탭 4개: 일정 · 교사모임 · 교사 교제록 · 임원 교제록 (한 줄 그리드)',
-        stabs.length === 4 && stabs.map((b) => txt(b).replace('🔒', '')).join(',') === '📅일정,👩‍🏫교사모임,📖교사 교제록,🗂임원 교제록' && !!root.querySelector('.ch-subtabs.ch-sub4'), stabs.map(txt));
-      ok('1224-168 (3-2) 교사모임 서브탭이 활성(기본) · 교사모임 화면(출석체크·출석현황·교사 현황 3탭, 옛 교제록 탭 없음)',
-        stabs[1].className.indexOf('active') >= 0 && !!root.querySelector('.ch-tchr-tabs') && root.querySelectorAll('.ch-tchr-tabs .ch-btn').length === 3 && txt(root.querySelector('.ch-tchr-tabs')).indexOf('교제록') < 0, txt(root.querySelector('.ch-tchr-tabs')));
-      stabs[0].click(); await tick(360);
-      ok('1224-168 (3-3) 「일정」 서브탭 → 기존 행사관리(달력·추가·검색) 그대로, church_teacher_sub=sched',
-        w.sessionStorage.getItem('church_teacher_sub') === 'sched' && txt(root.querySelector('.ch-h2')).indexOf('행사관리') >= 0 && !!root.querySelector('#chEvAdd') && !!root.querySelector('#chEvCal'), txt(root.querySelector('.ch-h2')));
-      root.querySelector('.ch-subtab[data-sub="fell"]').click(); await tick(360);
-      ok('1224-168 (3-4) 「교사 교제록」 서브탭 → 유치부/초등부 교제록 · 검색 · + 새 기록 (교제록 화면)',
-        w.sessionStorage.getItem('church_teacher_sub') === 'fell' && txt(root.querySelector('.ch-h2')) === '교사 교제록' && root.querySelectorAll('.ch-tf-div .ch-btn').length === 2 && !!root.querySelector('#chTfNew') && root.querySelectorAll('.ch-tf-card').length >= 1, txt(root.querySelector('.ch-h2')));
-      const execTab = root.querySelector('.ch-subtab[data-sub="exec"]');
-      ok('1224-168 (3-5) 관리자: 「임원 교제록」 서브탭이 열려 있고 잠금 아님', execTab && execTab.className.indexOf('locked') < 0, execTab && execTab.className);
-      execTab.click(); await tick(360);
-      const execCards = Array.from(root.querySelectorAll('.ch-ef-card'));
-      ok('1224-168 (3-6) 「임원 교제록」 → church_exec_fellowship 목록(접힘 카드: 제목·날짜(요일)·참석 임원·작성자) + 검색 + + 새 기록',
-        txt(root.querySelector('.ch-h2')) === '임원 교제록' && !!root.querySelector('#chEfNew') && !!root.querySelector('.ch-ef-search') && execCards.length === 1 &&
-        txt(execCards[0]).indexOf('12월 임원 모임') >= 0 && txt(execCards[0]).indexOf('2026-12-10(목)') >= 0 && txt(execCards[0]).indexOf('최성영, 김로운') >= 0 && execCards[0].className.indexOf('collapsed') >= 0, execCards.map(txt));
-      /* 펼침 → 수정/삭제 */
-      execCards[0].querySelector('.ch-tf-sum').click(); await tick(20);
-      const op = root.querySelector('.ch-ef-card');
-      ok('1224-168 (3-7) 임원 교제록 카드 펼침: 참석 임원·본문·수정/삭제 버튼',
-        op.className.indexOf('open') >= 0 && txt(op).indexOf('임원 나눔 내용') >= 0 && !!btn(op, '수정') && !!btn(op, '삭제'), txt(op).slice(0, 120));
-      /* 새 기록 모달 + 저장 */
-      root.querySelector('#chEfNew').click(); await tick(40);
-      let ov = w.document.querySelector('.ch-ef-ov');
-      ok('1224-168 (3-8) + 새 기록 모달(.ch-ef-ov): 날짜·제목·참석 임원 자유 입력·본문 + MH 등록(뒤로가기로 닫힘)',
-        !!ov && !!ov.querySelector('#chEfDate') && !!ov.querySelector('#chEfTitle') && !!ov.querySelector('#chEfAttend') && !!ov.querySelector('#chEfContent') && w.MH.count() === 1 && ov.querySelector('#chEfDate').value === '2026-12-18', w.MH.count());
-      ov.querySelector('#chEfTitle').value = '송년 임원 모임';
-      ov.querySelector('#chEfAttend').value = '최성영, 위하영, 손탁안';
-      ov.querySelector('#chEfContent').value = '한 해 감사 나눔';
-      ov.querySelector('#chEfSave').click(); await tick(200);
-      const eIds = Object.keys(w.__db.church_exec_fellowship).filter((k) => k !== 'x1');
-      const er = eIds.length === 1 ? w.__db.church_exec_fellowship[eIds[0]] : null;
-      ok('1224-168 (3-9) 저장 → church_exec_fellowship/<id> 에 기록(date·title·attendees·content·author·authorKey) · 모달 닫힘 · 목록 2건',
-        !!er && er.date === '2026-12-18' && er.title === '송년 임원 모임' && er.attendees === '최성영, 위하영, 손탁안' && er.content === '한 해 감사 나눔' && er.author === '최성영' && er.authorKey === 'u_owner' && !!er.createdAt &&
-        !w.document.querySelector('.ch-ef-ov') && w.MH.count() === 0 && root.querySelectorAll('.ch-ef-card').length === 2, er);
-      /* 검색 */
-      const es = root.querySelector('.ch-ef-search');
-      es.value = '위하영'; es.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(30);
-      ok('1224-168 (3-10) 임원 교제록 검색: 참석 임원 이름·본문·제목으로 거른다', root.querySelectorAll('.ch-ef-card').length === 1 && txt(root.querySelector('.ch-ef-card')).indexOf('송년 임원 모임') >= 0, root.querySelectorAll('.ch-ef-card').length);
-      es.value = ''; es.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(30);
-      /* 수정 */
-      const nc = root.querySelector('.ch-ef-card[data-fid="' + eIds[0] + '"]');
-      nc.querySelector('.ch-tf-sum').click(); await tick(20);
-      btn(nc, '수정').click(); await tick(40);
-      ov = w.document.querySelector('.ch-ef-ov');
-      ok('1224-168 (3-11) 수정 모달에 기존 값이 채워진다', !!ov && ov.querySelector('#chEfTitle').value === '송년 임원 모임' && ov.querySelector('#chEfAttend').value === '최성영, 위하영, 손탁안' && ov.querySelector('#chEfContent').value === '한 해 감사 나눔', null);
-      ov.querySelector('#chEfTitle').value = '송년 임원 모임(수정)';
-      ov.querySelector('#chEfSave').click(); await tick(200);
-      ok('1224-168 (3-12) 수정 저장 → 같은 id 갱신(updatedAt) · 카드 제목 변경',
-        w.__db.church_exec_fellowship[eIds[0]].title === '송년 임원 모임(수정)' && !!w.__db.church_exec_fellowship[eIds[0]].updatedAt && Object.keys(w.__db.church_exec_fellowship).length === 2 &&
-        txt(root.querySelector('.ch-ef-card[data-fid="' + eIds[0] + '"] .ch-tf-title')) === '송년 임원 모임(수정)', w.__db.church_exec_fellowship[eIds[0]]);
-      /* 뒤로가기(popstate)로 모달만 닫힘 */
-      root.querySelector('#chEfNew').click(); await tick(40);
-      w.dispatchEvent(new w.PopStateEvent('popstate')); await tick(40);
-      ok('1224-168 (3-13) 임원 교제록 모달도 뒤로가기(popstate)로만 닫히고 화면 유지', !w.document.querySelector('.ch-ef-ov') && w.MH.count() === 0 && !!root.querySelector('.ch-ef-list'), w.MH.count());
-      /* 삭제 */
-      const dc = root.querySelector('.ch-ef-card[data-fid="' + eIds[0] + '"]');
-      dc.querySelector('.ch-tf-sum').click(); await tick(20);
-      btn(dc, '삭제').click(); await tick(200);
-      ok('1224-168 (3-14) 삭제 → DB·목록에서 사라짐', !w.__db.church_exec_fellowship[eIds[0]] && root.querySelectorAll('.ch-ef-card').length === 1, Object.keys(w.__db.church_exec_fellowship));
-    }
-    /* 20-4) 교사 탭·임원 교제록 권한 잠금 */
-    {
-      const limT = { key: 'u_lim', name: '제한교사', role: 'teacher', dept: '초등부', perms: { elem: 'none', sunday: 'view', teacher: 'view' } };
-      const w = await openDash(limT, 'teacher', 'meet');
-      const root = w.document.getElementById('deptLauncher');
-      const stabs = Array.from(root.querySelectorAll('.ch-subtabs .ch-subtab'));
-      const sched = stabs.find((b) => b.getAttribute('data-sub') === 'sched');
-      const exec = stabs.find((b) => b.getAttribute('data-sub') === 'exec');
-      ok('1224-168 (4-1) 교사(view)만 있는 계정: 「일정」 서브탭은 🔒 잠금 · 「임원 교제록」도 🔒 잠금(관리자 전용) · 교사모임·교사 교제록은 열림',
-        sched.className.indexOf('locked') >= 0 && txt(sched).indexOf('🔒') >= 0 && exec.className.indexOf('locked') >= 0 && txt(exec).indexOf('🔒') >= 0 && stabs[1].className.indexOf('locked') < 0 && stabs[2].className.indexOf('locked') < 0, stabs.map((b) => txt(b) + '|' + b.className));
-      exec.click(); await tick(40);
-      let t = w.document.getElementById('chBtmToast');
-      ok('1224-168 (4-2) 비관리자가 「임원 교제록」을 누르면 이동 없이 토스트 「관리자만 접근할 수 있습니다」',
-        !!t && txt(t) === '관리자만 접근할 수 있습니다' && w.sessionStorage.getItem('church_teacher_sub') === 'meet' && !root.querySelector('.ch-ef-card'), t && txt(t));
-      sched.click(); await tick(40);
-      t = w.document.getElementById('chBtmToast');
-      ok('1224-168 (4-3) 권한 없는 「일정」을 누르면 이동 없이 토스트 「접근 권한이 없습니다」', !!t && txt(t) === '접근 권한이 없습니다' && w.sessionStorage.getItem('church_teacher_sub') === 'meet', t && txt(t));
-      /* event 보기만 있는 계정: 교사 탭 열림(기본 일정), 교사모임·교제록은 잠금 */
-      const evOnly = { key: 'u_ev', name: '일정교사', role: 'teacher', dept: '초등부', perms: { elem: 'none', event: 'view' } };
-      const w2 = await openDash(evOnly, 'teacher');
-      const r2 = w2.document.getElementById('deptLauncher');
-      const st2 = Array.from(r2.querySelectorAll('.ch-subtabs .ch-subtab'));
-      ok('1224-168 (4-4) event 보기 권한만 있으면 교사 탭이 열리고 일정 서브탭이 기본(활성) · 교사모임·교제록·임원은 🔒',
-        st2.length === 4 && st2[0].className.indexOf('active') >= 0 && st2[0].className.indexOf('locked') < 0 && st2[1].className.indexOf('locked') >= 0 && st2[2].className.indexOf('locked') >= 0 && st2[3].className.indexOf('locked') >= 0 && w2.sessionStorage.getItem('church_teacher_sub') === 'sched', st2.map((b) => txt(b) + '|' + b.className));
-      ok('1224-168 (4-5) event만 있는 계정의 하단 「교사」 탭은 열림, 「학생·회계」는 잠금',
-        (() => { const bs = Array.from(r2.querySelectorAll('#chBtmBar .ch-btm-item')); return bs.find((b) => b.getAttribute('data-tab') === 'teacher').className.indexOf('locked') < 0 && bs.find((b) => b.getAttribute('data-tab') === 'student').className.indexOf('locked') >= 0 && bs.find((b) => b.getAttribute('data-tab') === 'acct').className.indexOf('locked') >= 0; })(), null);
-      /* 교사·event 둘 다 없으면 교사 탭 잠금 */
-      const noneU = { key: 'u_no', name: '아무권한', role: 'teacher', dept: '초등부', perms: { elem: 'none', sunday: 'view' } };
-      const w3 = await openDash(noneU, 'portal');
-      const tb = w3.document.querySelector('#chBtmBar .ch-btm-item[data-tab="teacher"]');
-      ok('1224-168 (4-6) 교사·event 보기 권한이 모두 없으면 하단 「교사」 탭은 🔒 잠금', !!tb && tb.className.indexOf('locked') >= 0 && !!tb.querySelector('.ch-btm-lock'), tb && tb.className);
-      /* 서버 가드: 임원 교제록 화면은 관리자만 */
-      const wb = makeDom({ db: DASH_DB() });
-      const bb = wb.document.createElement('div'); wb.document.body.appendChild(bb);
-      wb.CH.execFellowshipView(bb, { key: 'u_lim', name: '제한교사', role: 'teacher', perms: {} });
-      ok('1224-168 (4-7) execFellowshipView 는 비관리자 호출 시 🔒 안내만 (목록·버튼 없음)', txt(bb).indexOf('관리자만 접근할 수 있습니다') >= 0 && !bb.querySelector('#chEfNew') && !bb.querySelector('.ch-ef-card'), txt(bb).slice(0, 60));
-    }
-
-    /* 20-5) 설정 탭: 내 정보 | 매뉴얼 | 관리자(관리자 전용 🔒) */
-    {
-      const w = await openDash(owner168, 'settings', null);
-      const root = w.document.getElementById('deptLauncher');
-      w.sessionStorage.setItem('church_settings_sub', 'me'); w.CH.hubView(); await tick(260);
-      const stabs = Array.from(root.querySelectorAll('.ch-subtabs .ch-subtab'));
-      ok('1224-168 (5-1) 설정 탭 서브탭 3개: 내 정보 · 매뉴얼 · 관리자 (내 정보 기본 활성)',
-        stabs.length === 3 && !!root.querySelector('.ch-subtabs.ch-sub3') && stabs[0].className.indexOf('active') >= 0 && txt(stabs[0]).indexOf('내 정보') >= 0 && txt(stabs[1]).indexOf('매뉴얼') >= 0 && txt(stabs[2]).indexOf('관리자') >= 0, stabs.map(txt));
-      ok('1224-168 (5-2) 내 정보: 이름·역할(관리자)·소속 표시 + 내 정보 변경(#chAcctBtn)·로그아웃(#chLogoutBtn) 버튼',
-        txt(root.querySelector('.ch-set-prof')).indexOf('최성영') >= 0 && txt(root.querySelector('.ch-set-prof')).indexOf('관리자') >= 0 && txt(root.querySelector('.ch-set-prof')).indexOf('유초등부') >= 0 && !!root.querySelector('#chAcctBtn') && !!root.querySelector('#chLogoutBtn'), txt(root.querySelector('.ch-set-prof')));
-      ok('1224-168 (5-3) 설정 탭 도구 줄(.ch-nav-tools)에 📢 전체공지(관리자)·💡 개선 건의 버튼',
-        !!root.querySelector('.ch-nav-tools #chFbBtn') && !!root.querySelector('.ch-nav-tools #chNoticeAdminBtn'), txt(root.querySelector('.ch-nav-tools')));
-      root.querySelector('.ch-subtab[data-sub="manual"]').click(); await tick(320);
-      ok('1224-168 (5-4) 「매뉴얼」 서브탭 → 교사 매뉴얼 검색·목록(관리자는 + 추가 버튼도)', !!root.querySelector('.ch-manual') && !!root.querySelector('.ch-manual-search') && !!root.querySelector('#chManualAdd'), null);
-      root.querySelector('.ch-subtab[data-sub="admin"]').click(); await tick(320);
-      ok('1224-168 (5-5) 「관리자」 서브탭 → 기존 관리자 화면(권한·반 관리·기본 목록 관리·수정 이력·백업) + 가입 승인 배지(#chAdminBadge)',
-        w.sessionStorage.getItem('church_settings_sub') === 'admin' && !!root.querySelector('.ch-admintabs') && txt(root.querySelector('.ch-admintabs')).indexOf('권한') >= 0 && txt(root.querySelector('.ch-admintabs')).indexOf('백업') >= 0 && !!root.querySelector('#chAdminBtn') && !!root.querySelector('#chAdminBadge'), txt(root.querySelector('.ch-admintabs')));
-      /* 헤더 사용자 배지 → 설정/내 정보 */
-      w.sessionStorage.setItem('church_hub_tab', 'portal'); w.CH.hubView(); await tick(260);
-      const who = root.querySelector('#chWhoBtn');
-      ok('1224-168 (5-6) 상단 헤더는 ←/부서명/이름 배지/설치 버튼만 — 관리자·🔑·로그아웃 버튼은 헤더에서 빠졌다',
-        !!who && txt(who).indexOf('최성영') >= 0 && !root.querySelector('.ch-top #chAdminBtn') && !root.querySelector('.ch-top .ch-who #chLogoutBtn'), who && txt(who));
-      who.click(); await tick(320);
-      ok('1224-168 (5-7) 이름 배지를 누르면 설정 → 내 정보로 이동', w.sessionStorage.getItem('church_hub_tab') === 'settings' && w.sessionStorage.getItem('church_settings_sub') === 'me' && !!root.querySelector('.ch-set-prof'), w.sessionStorage.getItem('church_hub_tab') + '/' + w.sessionStorage.getItem('church_settings_sub'));
-      /* 비관리자: 관리자 서브탭 잠금 + 토스트, 전체공지 버튼 없음 */
-      const teU = { key: 'u_t', name: '박교사', role: 'teacher', dept: '초등부', perms: { elem: 'view', sunday: 'view', teacher: 'view' } };
-      const w2 = await openDash(teU, 'settings', null);
-      const r2 = w2.document.getElementById('deptLauncher');
-      w2.sessionStorage.setItem('church_settings_sub', 'me'); w2.CH.hubView(); await tick(260);
-      const adm = Array.from(r2.querySelectorAll('.ch-subtab')).find((b) => b.getAttribute('data-sub') === 'admin');
-      ok('1224-168 (5-8) 비관리자: 「관리자」 서브탭 🔒 잠금 · #chAdminBtn 없음 · 전체공지 버튼 없음(개선 건의는 있음)',
-        !!adm && adm.className.indexOf('locked') >= 0 && txt(adm).indexOf('🔒') >= 0 && !r2.querySelector('#chAdminBtn') && !r2.querySelector('#chNoticeAdminBtn') && !!r2.querySelector('#chFbBtn'), adm && txt(adm));
-      adm.click(); await tick(40);
-      const t = w2.document.getElementById('chBtmToast');
-      ok('1224-168 (5-9) 비관리자가 「관리자」 서브탭을 누르면 토스트 「관리자만 접근할 수 있습니다」 · 이동 없음',
-        !!t && txt(t) === '관리자만 접근할 수 있습니다' && w2.sessionStorage.getItem('church_settings_sub') === 'me' && !r2.querySelector('.ch-admintabs'), t && txt(t));
-      /* 예전 탭 값 호환: manual / members / event */
-      const w3 = await openDash(owner168, 'manual');
-      ok('1224-168 (5-10) 예전 탭 값 manual → 설정 탭 + 매뉴얼 서브탭으로 호환', w3.sessionStorage.getItem('church_hub_tab') === 'settings' && w3.sessionStorage.getItem('church_settings_sub') === 'manual' && !!w3.document.querySelector('.ch-manual'), w3.sessionStorage.getItem('church_hub_tab') + '/' + w3.sessionStorage.getItem('church_settings_sub'));
-      const w4 = await openDash(owner168, 'members');
-      ok('1224-168 (5-11) 예전 탭 값 members → 설정 탭 + 관리자 서브탭으로 호환', w4.sessionStorage.getItem('church_hub_tab') === 'settings' && w4.sessionStorage.getItem('church_settings_sub') === 'admin' && !!w4.document.querySelector('.ch-admintabs'), w4.sessionStorage.getItem('church_hub_tab') + '/' + w4.sessionStorage.getItem('church_settings_sub'));
-      const w5 = await openDash(owner168, 'event');
-      ok('1224-168 (5-12) 예전 탭 값 event → 교사 탭 + 일정 서브탭으로 호환', w5.sessionStorage.getItem('church_hub_tab') === 'teacher' && w5.sessionStorage.getItem('church_teacher_sub') === 'sched' && !!w5.document.querySelector('#ev-card-e1'), w5.sessionStorage.getItem('church_hub_tab') + '/' + w5.sessionStorage.getItem('church_teacher_sub'));
-    }
-
-    /* 20-6) 뒤로가기(popstate): 다른 탭/하위 화면 → 메인 홈 · 메인 홈 → 1회 토스트(2초) 2회 종료 */
-    {
-      const db = DASH_DB();
-      const w = makeDom({ db });
-      w.chooseProgramDept = () => {};
-      w.sessionStorage.setItem('church_user', JSON.stringify(owner168));
-      w.sessionStorage.setItem('church_hub_tab', 'portal');
-      w.sessionStorage.setItem('church_div', 'elem');
-      ['autocomplete.js', 'modules.js', 'notice.js', 'feedback.js', 'manual.js', 'events.js'].forEach((f) => w.eval(read(f)));
-      w.eval(read('nav.js'));
-      w.eval(read('hub.js'));
-      await tick(260);
-      const root = w.document.getElementById('deptLauncher');
-      ok('1224-168 (6-1) 초기 히스토리 [base, portal] — 메인 홈 상태',
-        !!w.history.state && w.history.state.ch === 1 && w.history.state.tab === 'portal' && !!root.querySelector('.ch-dash'), w.history.state);
-      /* 탭으로 이동하면 스택에 한 칸 push → 뒤로가기 한 번이면 메인 홈 */
-      root.querySelector('#chBtmBar .ch-btm-item[data-tab="sunday"]').click(); await tick(320);
-      ok('1224-168 (6-2) 메인 홈 → 탭 이동은 pushState(현재 탭=ch_teacher 등)', w.history.state.tab === 'sunday' && w.sessionStorage.getItem('church_hub_tab') === 'sunday', w.history.state);
-      w.history.back(); await tick(360);
-      ok('1224-168 (6-3) 탭에서 뒤로가기 → 메인 홈(요약 대시보드)으로 이동', w.sessionStorage.getItem('church_hub_tab') === 'portal' && !!root.querySelector('.ch-dash') && w.history.state.tab === 'portal', { tab: w.sessionStorage.getItem('church_hub_tab'), st: w.history.state });
-      /* 탭 안에서 다른 탭으로 가도 스택은 한 칸 (replace) */
-      root.querySelector('#chBtmBar .ch-btm-item[data-tab="student"]').click(); await tick(320);
-      root.querySelector('#chBtmBar .ch-btm-item[data-tab="settings"]').click(); await tick(300);
-      w.history.back(); await tick(360);
-      ok('1224-168 (6-4) 탭 → 탭 이동 뒤에도 뒤로가기 한 번이면 메인 홈으로 돌아온다',
-        w.sessionStorage.getItem('church_hub_tab') === 'portal' && !!root.querySelector('.ch-dash'), w.sessionStorage.getItem('church_hub_tab'));
-      /* 메인 홈에서 뒤로가기 → 토스트 「한 번 더 누르면 종료됩니다」 */
-      w.history.back(); await tick(160);
-      const tip = w.document.getElementById('chExitTip');
-      ok('1224-168 (6-5) 메인 홈에서 뒤로가기 1회 → 토스트 「한 번 더 누르면 종료됩니다」 (2초) · 화면 유지',
-        !!tip && txt(tip) === '한 번 더 누르면 종료됩니다' && !!root.querySelector('.ch-dash') && w.history.state && w.history.state.ch === 'base', { tip: tip && txt(tip), st: w.history.state });
-      /* 2초 뒤 토스트 사라지고 안전장치 다시 쌓임 */
-      await tick(2150);
-      ok('1224-168 (6-6) 2초 지나면 토스트가 사라지고 뒤로가기 안전장치(guard)를 다시 쌓는다 (2초 안 두 번이면 종료)',
-        !w.document.getElementById('chExitTip') && !!w.history.state && w.history.state.ch === 1 && w.history.state.tab === 'portal', w.history.state);
-      ok('1224-168 (6-7) nav.js 에 2초(EXIT_TIP_MS=2000) · 토스트 문구 · 메인 홈 복귀 로직이 있다',
-        /var EXIT_TIP_MS = 2000;/.test(read('nav.js')) && navjs.indexOf("tip.textContent = '한 번 더 누르면 종료됩니다'") >= 0 && navjs.indexOf("history.replaceState({ ch: 1, tab: 'portal', sub: '' }, '')") >= 0, null);
-    }
-
-    /* 20-7) 우하단 플로팅 세로 스택 (↑ · ↓ · 🏠) */
-    {
-      const w = makeDom({ db: DASH_DB() });
-      w.sessionStorage.setItem('church_user', JSON.stringify(owner168));
-      w.sessionStorage.setItem('church_hub_tab', 'sunday');
-      const oldTop = w.document.createElement('button'); oldTop.id = 'toTopBtn'; oldTop.className = 'ch-to-top'; w.document.body.appendChild(oldTop);
-      const dl = w.document.getElementById('deptLauncher'); dl.style.display = 'block';
-      w.eval(read('scrolltop.js'));
-      await tick(20);
-      const fabs = w.document.getElementById('chFabs');
-      const topB = fabs && fabs.querySelector('#fabTop'), botB = fabs && fabs.querySelector('#fabBottom'), homeB = fabs && fabs.querySelector('#fabHome');
-      ok('1224-168 (7-1) 플로팅 세로 스택(↑ · ↓ · 🏠): 로그인한 탭 화면에서는 보인다 · 자식 순서 ↑→↓→🏠 · home 이 아닌 탭이면 at-home 아님',
-        !!fabs && fabs.className.indexOf('hide') < 0 && fabs.className.indexOf('at-home') < 0 && !!topB && !!botB && !!homeB &&
-        Array.from(fabs.children).map((c) => c.id).join(',') === 'fabTop,fabBottom,fabHome', fabs && fabs.className);
-      ok('1224-168 (7-2) 예전 단독 맨 위로 버튼(#toTopBtn)은 새 스택이 대신하도록 숨김(요소는 유지)',
-        /id="toTopBtn"/.test(html) && oldTop.style.display === 'none', oldTop.style.display);
-      /* ↑/↓ 동작 */
-      let scrolled = null;
-      dl.scrollTo = (o) => { scrolled = o; };
-      dl.scrollTop = 300;
-      Object.defineProperty(dl, 'scrollHeight', { value: 1800, configurable: true });
-      Object.defineProperty(dl, 'clientHeight', { value: 600, configurable: true });
-      topB.click();
-      ok('1224-168 (7-3) ↑ 를 누르면 맨 위로 부드럽게 스크롤', !!scrolled && scrolled.top === 0 && scrolled.behavior === 'smooth', scrolled);
-      scrolled = null; botB.click();
-      ok('1224-168 (7-4) ↓ 를 누르면 맨 아래로 부드럽게 스크롤', !!scrolled && scrolled.top === 1800 && scrolled.behavior === 'smooth', scrolled);
-      /* 🏠 동작 */
-      let homed = 0; w.CH = { goPortal: () => { homed++; } };
-      homeB.click();
-      ok('1224-168 (7-5) 🏠 를 누르면 메인 홈으로 이동 (CH.goPortal)', homed === 1, homed);
-      let hubTab = null; w.CH = {}; w.goHubTab = (t) => { hubTab = t; };
-      homeB.click();
-      ok('1224-168 (7-6) 회계 화면 등 허브 밖에서는 goHubTab(portal) 로 메인 홈 이동', hubTab === 'portal', hubTab);
-      /* 메인 홈에서는 🏠 숨김(at-home) */
-      w.sessionStorage.setItem('church_hub_tab', 'portal'); w.CHFab.sync();
-      ok('1224-168 (7-7) 이미 메인 홈(portal)이면 at-home 클래스 → 🏠 숨김', fabs.className.indexOf('at-home') >= 0, fabs.className);
-      /* 부서 선택(home) · 로그인 전 숨김 */
-      w.sessionStorage.setItem('church_hub_tab', 'home'); w.CHFab.sync();
-      ok('1224-168 (7-8) 부서 선택(home) 화면에서는 스택 숨김', fabs.className.indexOf('hide') >= 0, fabs.className);
-      w.sessionStorage.setItem('church_user', ''); w.sessionStorage.setItem('church_hub_tab', 'sunday'); w.CHFab.sync();
-      ok('1224-168 (7-9) 로그인 전에는 스택 숨김', fabs.className.indexOf('hide') >= 0, fabs.className);
-      w.sessionStorage.setItem('church_user', JSON.stringify(owner168));
-      const g = w.document.getElementById('authGate'); g.style.display = 'block'; w.CHFab.sync();
-      ok('1224-168 (7-10) 로그인 화면(authGate 표시)에서는 스택 숨김', fabs.className.indexOf('hide') >= 0, fabs.className);
-      ok('1224-168 (7-11) scrolltop.js 가 플로팅 스택을 만들고 hub.js 의 hubView 가 CHFab.sync 를 호출한다', stjs.indexOf("fabs.className = 'ch-fabs") >= 0 && stjs.indexOf('window.CHFab') >= 0 && hjs.indexOf('window.CHFab.sync') >= 0, null);
-    }
-
-    /* 20-8) 교사 교제록 뷰 분리 + 부서색 클래스 */
-    {
-      const w = makeDom({ db: DASH_DB() });
-      const body = w.document.createElement('div'); w.document.body.appendChild(body);
-      w.CH.teacherFellowshipView(body, owner168); await tick(240);
-      ok('1224-168 (8-1) teacherFellowshipView: 유치부/초등부 교제록 · 기본 접힘 카드 · ch-ef 와 다른 클래스 유지',
-        txt(body.querySelector('.ch-h2')) === '교사 교제록' && body.querySelectorAll('.ch-tf-div .ch-btn').length === 2 && !!body.querySelector('#chTfNew') && body.querySelectorAll('.ch-tf-card').length === 1, txt(body.querySelector('.ch-h2')));
-      const w2 = makeDom({ db: DASH_DB() });
-      const b2 = w2.document.createElement('div'); w2.document.body.appendChild(b2);
-      w2.CH.execFellowshipView(b2, owner168); await tick(240);
-      ok('1224-168 (8-2) execFellowshipView: 관리자 열람 + 임원 교제록 목록(church_exec_fellowship)',
-        txt(b2.querySelector('.ch-h2')) === '임원 교제록' && !!b2.querySelector('#chEfNew') && b2.querySelectorAll('.ch-ef-card').length === 1 && txt(b2.querySelector('.ch-ef-card')).indexOf('12월 임원 모임') >= 0, txt(b2.querySelector('.ch-h2')));
-      /* 유치부/초등부 클래스: 그리기 화면 부서 배지 class 명 유지 */
-      ok('1224-168 (8-3) 부서 배지 class(kinder·elem) 는 이전 구조 그대로 — 유치부 앰버/초등부 틸로 색만 교체',
-        /\.ch-dep-badge\.kinder \{ background: #fef3c7;/.test(hcss) && /\.ch-dep-badge\.elem \{ background: #ccfbf1;/.test(hcss) && /\.ch-deptscope\.dept-kinder \{/.test(hcss) && /--d-key2: #d97706/.test(hcss), null);
-      /* moduleView 부서 바탕색 차분하게 */
-      ok('1224-168 (8-4) moduleView 부서 바탕색: 유치부 #fffbeb · 초등부 #f0fdfa (강한 파스텔 제거)',
-        read('modules.js').indexOf("cur === 'kinder' ? '#fffbeb' : '#f0fdfa'") >= 0 && /#fffbe0|#e6f4ff/.test(read('modules.js')) === false, null);
-      ok('1224-168 (8-5) 행사 구분 색도 차분하게: 초등부 틸(#0f766e·#ccfbf1) · 유치부 앰버(#d97706·#fef3c7)',
-        read('events.js').indexOf("elem: { label: '초등부', line: '#0f766e'") >= 0 && read('events.js').indexOf("kinder: { label: '유치부', line: '#d97706'") >= 0, null);
+      ok('1224-159 (8-6) 일반 교사 작성 글 authorKey=u_t3·author=위하영', mine.length === 1 && mine[0].authorKey === 'u_t3' && mine[0].author === '위하영' && mine[0].authorKey !== 'u_owner' && Object.values(w2.__db.church_teacher_fellowship).filter((r) => r.authorKey === 'u_t3').length === 2, mine);
     }
   }
 

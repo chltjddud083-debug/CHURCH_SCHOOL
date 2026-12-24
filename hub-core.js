@@ -9,8 +9,6 @@
   C.PK = { '유초등부': 'elem', '중고등부': 'mid' };
   C.PLABEL = { none: '회계 접근 불가', view: '회계 보기', edit: '수정 가능' };
   C.HUB_TAB_KEY = 'church_hub_tab';
-  C.TCH_SUB_KEY = 'church_teacher_sub';      /* 교사 탭 안 서브탭: sched | meet | fell | exec */
-  C.SET_SUB_KEY = 'church_settings_sub';     /* 설정 탭 안 서브탭: me | manual | admin */
   C.APP_URL = 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/';
   C.INPUT = 'width:100%;box-sizing:border-box;padding:11px;font-size:15px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:10px;';
   C.BTN = 'width:100%;padding:12px;font-size:16px;font-weight:700;border:0;border-radius:8px;background:#1d4ed8;color:#fff;cursor:pointer;';
@@ -779,7 +777,7 @@
      비밀번호 관련 값(salt/hash 등)은 남기지 않는다. */
   (function () {
     var _f = window.fetch.bind(window);
-    var LAB = [[/^church_week_|^church_elem_week|^church_sharefmt/, '주일 교회학교'], [/^church_curriculum/, '공과·담당자표'], [/^church_classes/, '반'], [/^church_teachers/, '교사 현황'], [/^church_teacher_off/, '교사모임 미진행'], [/^church_teacher_fellowship/, '교사 교제록'], [/^church_exec_fellowship/, '임원 교제록'], [/^church_teacher_att/, '교사 출석'], [/^church_teacher_absn/, '교사 불참 사유'], [/^church_manual/, '교사 매뉴얼'], [/^church_masters/, '기본 목록'], [/^church_events/, '행사관리'], [/^church_stu_/, '학생'], [/^church_att_/, '출석'], [/^church_absn_/, '불참 사유'], [/^church_off_/, '출석 제외일'], [/^church_evatt/, '행사 참가'], [/^church_taluse_/, '달란트 사용'], [/^church_talset_/, '달란트 설정'], [/^church_tal_/, '달란트'], [/^church_budget_system/, '회계'], [/^church_notice/, '공지'], [/^church_feedback/, '개선 건의'], [/^church_users/, '회원']];
+    var LAB = [[/^church_week_|^church_elem_week|^church_sharefmt/, '주일 교회학교'], [/^church_curriculum/, '공과·담당자표'], [/^church_classes/, '반'], [/^church_teachers/, '교사 현황'], [/^church_teacher_off/, '교사모임 미진행'], [/^church_teacher_fellowship/, '교사 교제록'], [/^church_teacher_att/, '교사 출석'], [/^church_teacher_absn/, '교사 불참 사유'], [/^church_manual/, '교사 매뉴얼'], [/^church_masters/, '기본 목록'], [/^church_events/, '행사관리'], [/^church_stu_/, '학생'], [/^church_att_/, '출석'], [/^church_absn_/, '불참 사유'], [/^church_off_/, '출석 제외일'], [/^church_evatt/, '행사 참가'], [/^church_taluse_/, '달란트 사용'], [/^church_talset_/, '달란트 설정'], [/^church_tal_/, '달란트'], [/^church_budget_system/, '회계'], [/^church_notice/, '공지'], [/^church_feedback/, '개선 건의'], [/^church_users/, '회원']];
     C.logLabel = function (p) {
       var seg = p.split('/'), root = seg[0], lab = '기타';
       LAB.some(function (l) { if (l[0].test(root)) { lab = l[1]; return true; } });
