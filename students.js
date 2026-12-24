@@ -2041,7 +2041,7 @@
        사진 칸은 제외. 저장 경로 church_record_<div>/<학생id>. */
     function recGuessGrade(s, id) {
       /* 반 이름(3세반·3학년 …)을 먼저 보고, 없으면 학생의 학년 글자를 본다. 예전 「5·6·7세」 글자만 남은
-         학생은 3·4·5세와 맞지 않으므로 기본은 맨 아래(3세)로 두고, 실제 기록이 있는 학년 탭이 열리게 한다 */
+         학생은 3·4·5세와 맞지 않으므로 기본은 맨 아래(3세)로 둔다 */
       var cands = [];
       if (id) cands.push(stuCls(id));
       cands.push(String((s && s.grade) || ''));
@@ -2059,10 +2059,8 @@
       var autoName = String(st.name || '');
       var autoBirth = doc.birth || String(st.birth || '');
       var autoMobile = doc.mobile || String(st.phone || st.mphone || st.fphone || st.gphone || '');
+      /* 첫 화면은 기록 유무와 상관없이 현재 학년 탭으로 연다 */
       var curG = recGuessGrade(st, id);
-      if (!recHasGrade(doc.grades[curG])) {
-        for (var gi = 0; gi < REC_GRADES.length; gi++) if (recHasGrade(doc.grades[REC_GRADES[gi]])) { curG = REC_GRADES[gi]; break; }
-      }
       var o = overlay(640), bx = o.bx;
       o.ov.id = 'chRecOverlay';
       function cleanPrint() {
