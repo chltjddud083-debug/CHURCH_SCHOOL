@@ -43,6 +43,7 @@
      · 화면은 받아 둔 값을 그대로 들고 고치므로(예: 출석 체크 후 저장) 저장이 끝난 값이 캐시에도 그대로 남는다.
      · 저장이 실패하면 화면이 load() 로 서버 값을 다시 받아 캐시도 서버 값으로 되돌아간다. */
   var MEM = {}, MEM_NS = null, CH_PREFIX = 'ch_cache_';
+  var ETAG = {}, FETCHED_AT = {}, INFLIGHT = {}; /* 경로별 ETag·마지막 서버 확인 시각·진행 중 요청 (중복 다운로드 방지) */
   function store() { try { return window.localStorage || null; } catch (e) { return null; } }
   function cacheNs() {
     try { var u = C.getUser ? C.getUser() : null; if (u && u.key) return String(u.key); } catch (e) {}
@@ -50,7 +51,7 @@
   }
   function syncNs() {
     var n = cacheNs();
-    if (n !== MEM_NS) { MEM = {}; MEM_NS = n; }
+    if (n !== MEM_NS) { MEM = {}; MEM_NS = n; ETAG = {}; FETCHED_AT = {}; INFLIGHT = {}; }
     return n;
   }
   function lsKey(ns, p) { return CH_PREFIX + ns + '_' + encodeURIComponent(p); }
@@ -91,13 +92,13 @@
   };
   C.cacheDrop = function (p) {
     var ns = syncNs();
-    delete MEM[p];
+    delete MEM[p]; delete ETAG[p]; delete FETCHED_AT[p];
     var s = store(); if (!s) return;
     try { s.removeItem(lsKey(ns, p)); } catch (e) {}
   };
   /* 캐시를 모두 비운다 (로그아웃·계정 전환 시). 다른 회원 네임스페이스에 남은 값까지 지운다 */
   C.cacheClear = function () {
-    MEM = {}; MEM_NS = null;
+    MEM = {}; MEM_NS = null; ETAG = {}; FETCHED_AT = {}; INFLIGHT = {};
     lsPurge(function () { return true; });
   };
   C.cacheKeys = function () { return Object.keys(MEM); };
@@ -139,6 +140,33 @@
     node.appendChild(box);
     return box;
   };
+  /* 경로 하나를 서버에서 읽는다. 같은 경로를 동시에 여러 화면이 요청하면 한 번만 받고,
+     방금(2.5초 안) 확인한 경로는 다시 받지 않으며, ETag로 안 바뀐 데이터는 본문 없이
+     304만 받아 캐시 값을 그대로 쓴다. 반환 {v: 값, same: 안 바뀜} */
+  C.fetchPath = function (p, force) {
+    var cached = C.cacheGet(p);
+    if (!force && cached !== undefined && FETCHED_AT[p] && Date.now() - FETCHED_AT[p] < 2500) {
+      return Promise.resolve({ v: cached, same: true });
+    }
+    if (INFLIGHT[p]) return INFLIGHT[p];
+    var headers = { 'X-Firebase-ETag': 'true' };
+    if (ETAG[p] && cached !== undefined) headers['If-None-Match'] = ETAG[p];
+    var job = C.fetchTimeout(C.FB + '/' + p + '.json', { cache: 'no-store', headers: headers }).then(function (r) {
+      if (r.status === 304 && cached !== undefined) { FETCHED_AT[p] = Date.now(); return { v: cached, same: true }; }
+      if (!r.ok) throw new Error('서버 오류 (' + r.status + ')');
+      var et = null;
+      try { et = r.headers && r.headers.get ? r.headers.get('ETag') : null; } catch (e) {}
+      return r.json().then(function (v) {
+        if (et) ETAG[p] = et;
+        FETCHED_AT[p] = Date.now();
+        return { v: v == null ? null : v, same: false };
+      });
+    });
+    INFLIGHT[p] = job;
+    function done() { if (INFLIGHT[p] === job) delete INFLIGHT[p]; }
+    job.then(done, done);
+    return job;
+  };
   /* 여러 경로를 한 번에 읽는다.
      캐시가 모두 있으면 onData(vals, true) 로 곧바로 한 번, 서버 응답이 오면 값이 달라졌을 때만 onData(vals, false) 로 한 번 더.
      각 요청에 타임아웃을 걸고, onData(렌더링)가 던진 오류도 onError 로 넘겨 화면이 멈추지 않게 한다. */
@@ -161,10 +189,8 @@
       }
     }
     return Promise.all(paths.map(function (p) {
-      return C.fetchTimeout(C.FB + '/' + p + '.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) {
-        if (!r.ok) throw new Error('서버 오류 (' + r.status + ')');
-        return r.json();
-      }).catch(function (e) { if (softMap[p]) return null; throw e; });
+      return C.fetchPath(p).then(function (x) { return x.v; })
+        .catch(function (e) { if (softMap[p]) return null; throw e; });
     })).then(function (vals) {
       var out = vals.map(function (x) { return x == null ? null : x; });
       var changed = !allHit || JSON.stringify(out) !== JSON.stringify(got);
@@ -775,7 +801,10 @@
       var ps = typeof paths === 'function' ? paths() : paths;
       run = true;
       Promise.all(ps.map(function (p) {
-        return fetch(C.FB + '/' + p + '.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; });
+        return C.fetchPath(p, true).then(function (x) {
+          if (!x.same) C.cacheSet(p, x.v);
+          return x.v;
+        }).catch(function () { return null; });
       })).then(function (res) {
         run = false;
         var sig = JSON.stringify([ps, res]);
@@ -797,6 +826,7 @@
     var ns = syncNs();
     function match(k) { return p === k || p.indexOf(k + '/') === 0 || k.indexOf(p + '/') === 0; }
     Object.keys(MEM).forEach(function (k) { if (match(k)) delete MEM[k]; });
+    Object.keys(ETAG).forEach(function (k) { if (match(k)) { delete ETAG[k]; delete FETCHED_AT[k]; } });
     var s = store(); if (!s) return;
     var pr = CH_PREFIX + ns + '_', dead = [];
     try {
