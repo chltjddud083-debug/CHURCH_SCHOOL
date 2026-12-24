@@ -2127,3 +2127,17 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   .ch-list { gap:6px; }
   .ch-toolbar { gap:6px; margin-bottom:8px; }
 }
+
+/* ===== 1225-186: 달란트 지급 항목 칸 너비 통일 =====
+   항목 이름이 짧든 길든 모든 항목 칸을 현재 초등부 칸 너비(44px)로 같게 고정한다.
+   머리글은 칸 안에서 줄바꿈해 글자가 칸 너비를 밀지 않게 한다. */
+.ch-tal:not(.ch-tal-d) { table-layout:fixed; }
+.ch-tal:not(.ch-tal-d) th.cath,
+.ch-tal:not(.ch-tal-d) td.c { width:44px; max-width:44px; }
+.ch-tal:not(.ch-tal-d) th.cath { white-space:normal; word-break:keep-all; overflow-wrap:anywhere; line-height:1.2; font-size:12.5px; }
+.ch-tal:not(.ch-tal-d) th.svh { width:36px; }
+.ch-tal:not(.ch-tal-d) .aw { width:100%; min-width:0; }
+.ch-tal:not(.ch-tal-d) input.num { width:100%; min-width:0; }
+@media (max-width:420px) {
+  .ch-tal:not(.ch-tal-d) th.svh { width:18px; }
+}

@@ -1309,24 +1309,24 @@
     function drawSettings(box) {
       if (!canManage) return;   /* 달란트 항목 설정은 관리자(오너·부관리자)만 */
       var wrap = el('div', 'background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:8px;margin-bottom:8px;');
-      wrap.appendChild(el('div', 'font-weight:700;margin-bottom:2px;font-size:13px;', '⚙ 달란트 항목 설정'));
-      wrap.appendChild(el('div', 'font-size:11.5px;color:#92400e;margin-bottom:6px;line-height:1.5;', '최대는 한 주에 받을 수 있는 가장 많은 달란트, 한 번에는 누를 때마다 올라가는 양이에요. 예: 최대 3 · 한 번에 1이면 3번 눌러야 3개가 돼요. 한 번을 비우면 한 번에 최대까지 차고, 최대까지 찬 뒤 한 번 더 누르면 0으로 돌아가요.'));
+      wrap.appendChild(el('div', 'font-weight:800;margin-bottom:4px;font-size:16px;color:#451a03;', '⚙ 달란트 항목 설정'));
+      wrap.appendChild(el('div', 'font-size:13px;font-weight:600;color:#78350f;margin-bottom:8px;line-height:1.55;', '최대는 한 주에 받을 수 있는 가장 많은 달란트, 한 번에는 누를 때마다 올라가는 양이에요. 예: 최대 3 · 한 번에 1이면 3번 눌러야 3개가 돼요. 한 번을 비우면 한 번에 최대까지 차고, 최대까지 찬 뒤 한 번 더 누르면 0으로 돌아가요.'));
       var rows = cats.map(function (c) { return { k: c.k, n: c.n, v: c.v, s: c.s || null }; }), list = el('div');
       function paint() {
         list.textContent = '';
         rows.forEach(function (r, i) {
-          var row = el('div', 'display:flex;gap:6px;align-items:center;margin-bottom:4px;');
-          var n = el('input', 'flex:1;min-width:0;max-width:150px;height:32px;margin:0;padding:0 8px;font-size:13px;', undefined, 'ch-input'); n.value = r.n; n.placeholder = '항목 이름'; n.oninput = function () { r.n = n.value; };
-          var v = el('input', 'width:52px;height:32px;margin:0;padding:0 4px;font-size:13px;text-align:center;', undefined, 'ch-input');
+          var row = el('div', 'display:flex;gap:6px;align-items:center;margin-bottom:6px;');
+          var n = el('input', 'flex:1;min-width:0;max-width:170px;height:38px;margin:0;padding:0 9px;font-size:15px;font-weight:700;color:#111827;background:#fff;', undefined, 'ch-input'); n.value = r.n; n.placeholder = '항목 이름'; n.oninput = function () { r.n = n.value; };
+          var v = el('input', 'width:54px;height:38px;margin:0;padding:0 4px;font-size:15px;font-weight:700;color:#111827;background:#fff;text-align:center;', undefined, 'ch-input');
           v.type = 'number'; v.step = '1'; v.inputMode = 'numeric'; v.value = r.v == null ? '' : r.v; v.placeholder = '빈칸';
           v.title = '최대 달란트 · 빈칸이면 지급할 때 직접 입력 (마이너스 가능)';
           v.oninput = function () { r.v = catNum(v.value); };
-          var st = el('input', 'width:52px;height:32px;margin:0;padding:0 4px;font-size:13px;text-align:center;', undefined, 'ch-input');
+          var st = el('input', 'width:54px;height:38px;margin:0;padding:0 4px;font-size:15px;font-weight:700;color:#111827;background:#fff;text-align:center;', undefined, 'ch-input');
           st.type = 'number'; st.step = '1'; st.min = '1'; st.inputMode = 'numeric'; st.value = r.s == null ? '' : r.s; st.placeholder = '최대';
           st.title = '한 번 누를 때 올라가는 양 · 비우면 한 번에 최대까지';
           st.oninput = function () { var q = catNum(st.value); r.s = (q != null && q >= 1) ? q : null; };
-          var x = C.adminMark(el('button', '', '✕', 'ch-btn sm danger')); x.type = 'button'; x.style.minHeight = '32px'; x.onclick = function () { rows.splice(i, 1); paint(); };
-          row.appendChild(n); row.appendChild(el('span', 'font-size:11px;color:#92400e;white-space:nowrap;', '최대')); row.appendChild(v); row.appendChild(el('span', 'font-size:11px;color:#92400e;white-space:nowrap;', '개 · 한 번에')); row.appendChild(st); row.appendChild(el('span', 'font-size:11px;color:#92400e;white-space:nowrap;', '개씩')); row.appendChild(x); list.appendChild(row);
+          var x = C.adminMark(el('button', '', '✕', 'ch-btn sm danger')); x.type = 'button'; x.style.minHeight = '38px'; x.onclick = function () { rows.splice(i, 1); paint(); };
+          row.appendChild(n); row.appendChild(el('span', 'font-size:13px;font-weight:700;color:#78350f;white-space:nowrap;', '최대')); row.appendChild(v); row.appendChild(el('span', 'font-size:13px;font-weight:700;color:#78350f;white-space:nowrap;', '개 · 한 번에')); row.appendChild(st); row.appendChild(el('span', 'font-size:13px;font-weight:700;color:#78350f;white-space:nowrap;', '개씩')); row.appendChild(x); list.appendChild(row);
         });
       }
       paint(); wrap.appendChild(list);
