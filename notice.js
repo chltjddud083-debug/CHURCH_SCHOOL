@@ -457,10 +457,10 @@
         });
       });
     };
-    del.onclick = function () {
+    del.onclick = async function () {
       var target = cur, n = map[target];
       if (!n) return;
-      if (!confirm(TLABEL[target] + ' 공지를 내릴까요?\n내리면 ' + (target === 'all' ? '유초등부 화면' : TLABEL[target] + ' 회원 화면') + '에 더 이상 공지가 뜨지 않습니다.')) return;
+      if (!(await C.confirm(TLABEL[target] + ' 공지를 내릴까요?\n내리면 ' + (target === 'all' ? '유초등부 화면' : TLABEL[target] + ' 회원 화면') + '에 더 이상 공지가 뜨지 않습니다.'))) return;
       busy(true);
       msg.style.color = '#64748b'; msg.textContent = '내리는 중...';
       req(NOTICE + '/' + target, 'DELETE').then(function () {

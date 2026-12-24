@@ -164,7 +164,7 @@
     }
     function installApp() {
       if (window.__installEv) { window.__installEv.prompt(); window.__installEv = null; }
-      else alert('휴대폰 브라우저 메뉴에서 "홈 화면에 추가"(iPhone: 공유 버튼 → 홈 화면에 추가, Android: ⋮ → 앱 설치)를 선택하세요.');
+      else C.alert('휴대폰 브라우저 메뉴에서 "홈 화면에 추가"(iPhone: 공유 버튼 → 홈 화면에 추가, Android: ⋮ → 앱 설치)를 선택하세요.');
     }
     var who = el('div', '', undefined, 'ch-who');
     if (u) {
@@ -234,7 +234,7 @@
         b.appendChild(el('small', '', d === '유초등부' ? '주일 교회학교 · 행사 · 학생 · 교사 · 교회학교 회계' : '교회학교 회계'));
         b.onclick = function () {
           if (d === '유초등부') { go('portal'); return; }
-          if (pm === 'none') { if (!u) C.authView('login'); else alert('교회학교 회계 접근 권한이 없습니다. 관리자에게 요청하세요.'); return; }
+          if (pm === 'none') { if (!u) C.authView('login'); else C.alert('교회학교 회계 접근 권한이 없습니다. 관리자에게 요청하세요.'); return; }
           window.chooseProgramDept(d);
         };
         row.appendChild(b);
@@ -289,7 +289,7 @@
         b.appendChild(el('span', '', '›', 'go'));
         b.onclick = function () {
           if (t[0] === 'acct' && !u) { sessionStorage.setItem(C.HUB_TAB_KEY, 'acct'); C.authView('login'); return; }
-          if (locked) { if (t[0] === 'acct') go('acct'); else alert('이 메뉴는 접근 권한이 없습니다. 관리자에게 요청하세요.'); return; }
+          if (locked) { if (t[0] === 'acct') go('acct'); else C.alert('이 메뉴는 접근 권한이 없습니다. 관리자에게 요청하세요.'); return; }
           go(t[0]);
         };
         bar.appendChild(b);
@@ -358,11 +358,13 @@
   hubView();
   if ((C.secure || sessionStorage.getItem('church_want_login')) && !getUser()) C.authView('login');
   sessionStorage.removeItem('church_want_login');
+  var deniedAlert = null;
   if (sessionStorage.getItem('church_denied')) {
     sessionStorage.removeItem('church_denied');
-    alert('교회학교 회계 접근 권한이 없습니다. 관리자에게 요청하세요.');
+    deniedAlert = C.alert('교회학교 회계 접근 권한이 없습니다. 관리자에게 요청하세요.');
   }
   var u0 = getUser();
   if (!u0) return;
-  prefetchMain(u0);
+  if (deniedAlert) deniedAlert.then(function () { prefetchMain(u0); });
+  else prefetchMain(u0);
 })();

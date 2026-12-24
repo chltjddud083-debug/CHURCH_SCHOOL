@@ -50,7 +50,7 @@
       lb.title = user ? '수정 권한이 없습니다' : '수정하려면 로그인';
       lb.onclick = function () {
         if (!user) C.authView('login');
-        else alert('수정 권한이 없습니다. 관리자에게 유초등부 수정 권한을 요청하세요.');
+        else C.alert('수정 권한이 없습니다. 관리자에게 유초등부 수정 권한을 요청하세요.');
       };
       bar.appendChild(lb);
     }
@@ -101,9 +101,9 @@
           var eb = el('button', '', '수정', 'ch-btn sm'); eb.type = 'button';
           eb.onclick = function () { form(id, r); };
           var db = el('button', '', '삭제', 'ch-btn sm danger'); db.type = 'button';
-          db.onclick = function () {
-            if (!confirm('삭제할까요?')) return;
-            req(url(def, id), 'DELETE').then(load).catch(function (e) { alert('삭제 실패: ' + e.message); });
+          db.onclick = async function () {
+            if (!(await C.confirm('삭제할까요?'))) return;
+            req(url(def, id), 'DELETE').then(load).catch(function (e) { C.alert('삭제 실패: ' + e.message); });
           };
           act.appendChild(eb); act.appendChild(db);
           item.appendChild(act);
@@ -131,11 +131,11 @@
       save.onclick = function () {
         var out = { updatedBy: user.name, updatedAt: Date.now() };
         def.cols.forEach(function (c) { out[c.k] = inputs[c.k].value.trim(); });
-        if (!out[def.cols[0].k] && !out[def.cols[1].k]) { alert('내용을 입력하세요.'); return; }
+        if (!out[def.cols[0].k] && !out[def.cols[1].k]) { C.alert('내용을 입력하세요.'); return; }
         var nid = id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
         save.disabled = true;
         req(url(def, nid), 'PUT', out).then(function () { formBox.textContent = ''; load(); })
-          .catch(function (e) { save.disabled = false; alert('저장 실패: ' + e.message); });
+          .catch(function (e) { save.disabled = false; C.alert('저장 실패: ' + e.message); });
       };
       row.appendChild(save); row.appendChild(cancel);
       box.appendChild(row);

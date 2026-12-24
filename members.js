@@ -135,8 +135,8 @@
           if (!CLS.canAdmin(me)) { toast('권한이 없습니다.', 1); return; }
           ok.disabled = true;
           /* 기존 기록을 먼저 확인해, 권한 초기화 경고에서 취소하면 아무것도 쓰지 않는다 */
-          api('/' + r.key, 'GET').then(function (ex) {
-          if (approveUserRec(r, ex, uid, '').reset && !confirm(approveResetWarning(r, ex))) { ok.disabled = false; return; }
+          api('/' + r.key, 'GET').then(async function (ex) {
+          if (approveUserRec(r, ex, uid, '').reset && !(await C.confirm(approveResetWarning(r, ex)))) { ok.disabled = false; return; }
           var cid = sel.value || '';
           var tid = '', grade = '';
           if (cid && classes[cid]) { grade = CLS.stripDept(classes[cid].name); }
@@ -172,18 +172,18 @@
               .then(function () { return api('/' + r.key, 'PUT', urec); });
           }).then(function () { return fetch(FB + '/church_pending/' + uid + '.json', { method: 'DELETE' }); })
             .then(function () { toast('승인했습니다.'); hubView(); })
-            .catch(function (e) { ok.disabled = false; alert('실패: ' + e.message); });
-          }).catch(function (e) { ok.disabled = false; alert('실패: ' + e.message); });
+            .catch(function (e) { ok.disabled = false; C.alert('실패: ' + e.message); });
+          }).catch(function (e) { ok.disabled = false; C.alert('실패: ' + e.message); });
         };
-        no.onclick = function () {
-          var reason = prompt((r.name || '') + ' 가입 신청 거절 사유를 적어 주세요.\n신청자가 로그인할 때 이 사유를 보고 재신청할 수 있습니다.');
+        no.onclick = async function () {
+          var reason = await C.prompt((r.name || '') + ' 가입 신청 거절 사유를 적어 주세요.\n신청자가 로그인할 때 이 사유를 보고 재신청할 수 있습니다.');
           if (reason === null) return;
           reason = reason.trim();
-          if (!reason) { alert('거절 사유를 적어 주세요.'); return; }
+          if (!reason) { C.alert('거절 사유를 적어 주세요.'); return; }
           fetch(FB + '/church_pending/' + uid + '.json', { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ status: 'rejected', reason: reason, rejectedAt: Date.now(), rejectedBy: (me && me.name) || '' }) })
             .then(function (res) { if (!res.ok) throw new Error('서버 오류 (' + res.status + ')'); toast('거절했습니다. 신청자가 사유를 확인할 수 있습니다.'); hubView(); })
-            .catch(function (e) { alert('실패: ' + e.message); });
+            .catch(function (e) { C.alert('실패: ' + e.message); });
         };
         acts.appendChild(C.adminMark(ok)); acts.appendChild(C.adminMark(no)); row.appendChild(acts);
         wrap.appendChild(row);
@@ -501,7 +501,7 @@
         if (isOwnerRow) dl.title = '오너 계정은 삭제할 수 없습니다';
         else if (isSelf) dl.title = '본인 계정은 이 화면에서 삭제할 수 없습니다';
         dl.onclick = function () {
-          if (!C.pwConfirm) { if (confirm((r.name || '') + ' 회원을 삭제할까요?')) doDel(); return; }
+          if (!C.pwConfirm) { C.confirm((r.name || '') + ' 회원을 삭제할까요?').then(function (ok2) { if (ok2) doDel(); }); return; }
           C.pwConfirm(me, { title: '회원 삭제', text: (r.name || '') + ' 회원을 삭제합니다.\n출석·달란트 기록은 남지만 로그인과 표시가 사라집니다.\n계속하려면 본인 비밀번호를 입력하세요.', okLabel: '확인하고 삭제' })
             .then(function (ok2) { if (ok2) doDel(); });
         };
@@ -570,20 +570,20 @@
       paintBar();
     }
 
-    function resetPw(k, r) {
-      var np = prompt(r.name + ' 님의 새 비밀번호 (4자 이상)');
+    async function resetPw(k, r) {
+      var np = await C.prompt(r.name + ' 님의 새 비밀번호 (4자 이상)');
       if (!np) return;
-      if (np.length < 4) { alert('4자 이상이어야 합니다.'); return; }
+      if (np.length < 4) { C.alert('4자 이상이어야 합니다.'); return; }
       if (C.secure) {
         var ver = (r.ver || 0) + 1;
-        if (ver > 7) { alert('초기화 가능 횟수를 넘었습니다.'); return; }
+        if (ver > 7) { C.alert('초기화 가능 횟수를 넘었습니다.'); return; }
         FBA.signUp(k, ver, np).then(function (t2) {
           return okSet(t2.uid, CLS.okValue(r, k))
             .then(function () { return r.uid ? okSet(r.uid, null).catch(function () {}) : null; })
             .then(function () { return api('/' + k, 'PATCH', { uid: t2.uid, ver: ver, salt: null, hash: null }); })
             .then(function () { r.uid = t2.uid; r.ver = ver; });
-        }).then(function () { alert('변경되었습니다. ' + r.name + ' 님은 이 임시 비밀번호로 로그인한 뒤 🔑 버튼으로 바꾸게 하세요.'); })
-          .catch(function (e) { alert('실패: ' + (e.code || e.message)); });
+        }).then(function () { C.alert('변경되었습니다. ' + r.name + ' 님은 이 임시 비밀번호로 로그인한 뒤 🔑 버튼으로 바꾸게 하세요.'); })
+          .catch(function (e) { C.alert('실패: ' + (e.code || e.message)); });
         return;
       }
       var salt = newSalt();
@@ -674,8 +674,8 @@
           var b2 = el('button', '', '담당 교사', 'ch-btn sm'); b2.type = 'button';
           b2.onclick = function () { teacherPanel(c); };
           var b3 = el('button', '', '이름', 'ch-btn sm'); b3.type = 'button';
-          b3.onclick = function () {
-            var v = prompt('반 이름', c.name);
+          b3.onclick = async function () {
+            var v = await C.prompt('반 이름', c.name);
             if (!v || !v.trim() || v.trim() === c.name) return;
             var full = /^(유치부|초등부)/.test(v.trim()) ? v.trim() : DEPT_LABEL[c.dept] + ' ' + v.trim();
             writeClass(c.cid, { name: full, order: CLS.orderOf(full) })
@@ -683,8 +683,8 @@
               .catch(function (e) { toast('실패: ' + e.message, 1); });
           };
           var b4 = el('button', '', '삭제', 'ch-btn sm danger'); b4.type = 'button';
-          b4.onclick = function () {
-            if (!confirm(c.name + ' 반을 삭제할까요?\n학생은 지워지지 않고 "반 없음"이 됩니다.')) return;
+          b4.onclick = async function () {
+            if (!(await C.confirm(c.name + ' 반을 삭제할까요?\n학생은 지워지지 않고 "반 없음"이 됩니다.'))) return;
             var jobs = [req('church_classes/' + c.cid, 'DELETE')];
             ids.forEach(function (id) { jobs.push(req('church_stu_' + div + '/' + id + '/cid', 'PUT', null)); });
             Object.keys(teachers).forEach(function (tid) {
@@ -840,8 +840,8 @@
         }
         if (CLS.roleOf(me) === 'owner') {
           var ap = el('button', '', '이 내용으로 실제 적용', 'ch-btn sm danger'); ap.type = 'button';
-          ap.onclick = function () {
-            if (!confirm('반 ' + plan.stats.classes + '개를 만들고 학생 ' + plan.stats.students + '명 · 교사/회원 연결을 저장할까요?\n(운영 데이터에 실제로 기록됩니다)')) return;
+          ap.onclick = async function () {
+            if (!(await C.confirm('반 ' + plan.stats.classes + '개를 만들고 학생 ' + plan.stats.students + '명 · 교사/회원 연결을 저장할까요?\n(운영 데이터에 실제로 기록됩니다)'))) return;
             ap.disabled = true;
             applyPlan(plan).then(function () { toast('적용했습니다.'); panel.textContent = ''; return load(); })
               .catch(function (e) { ap.disabled = false; toast('실패: ' + e.message, 1); });
@@ -879,10 +879,10 @@
     var fl = document.createElement('input'); fl.type = 'file'; fl.accept = '.json,application/json'; fl.style.display = 'none';
     var rb = el('button', '', '📂 백업 파일로 복원', 'ch-btn'); rb.type = 'button';
     rs0.appendChild(C.adminMark(rb)); rs0.appendChild(fl); body.appendChild(rs0);
-    function restoreData(data, label) {
+    async function restoreData(data, label) {
       var keys = Object.keys(data || {}).filter(function (k) { return k !== 'church_users' && /^church_/.test(k); });
-      if (!keys.length) { alert('복원할 데이터가 없는 파일입니다.'); return; }
-      if (!confirm(label + ' 시점으로 복원할까요?\n현재 데이터가 백업 내용으로 덮어써집니다.')) return;
+      if (!keys.length) { await C.alert('복원할 데이터가 없는 파일입니다.'); return; }
+      if (!(await C.confirm(label + ' 시점으로 복원할까요?\n현재 데이터가 백업 내용으로 덮어써집니다.'))) return;
       Promise.all(keys.map(function (k) { return fetch(C.FB + '/' + k + '.json', { method: 'PUT', body: JSON.stringify(data[k] === undefined ? null : data[k]) }).then(function (r) { if (!r.ok) throw new Error(k + ' ' + r.status); }); }))
         .then(function () { toast('복원 완료. 새로고침하면 반영됩니다.'); }).catch(function (e) { toast('복원 실패: ' + e.message, 1); });
     }
@@ -899,7 +899,7 @@
     fl.onchange = function () {
       var f = fl.files[0]; if (!f) return;
       var rd = new FileReader();
-      rd.onload = function () { try { var j = JSON.parse(rd.result); restoreData(j.data || j, f.name); } catch (e) { alert('올바른 백업 파일이 아닙니다.'); } fl.value = ''; };
+      rd.onload = async function () { try { var j = JSON.parse(rd.result); await restoreData(j.data || j, f.name); } catch (e) { await C.alert('올바른 백업 파일이 아닙니다.'); } fl.value = ''; };
       rd.readAsText(f);
     };
     var abl = el('div', 'display:flex;gap:6px;flex-wrap:wrap;', '');
@@ -1041,18 +1041,18 @@
       body.appendChild(s2);
       try { idIn.focus(); } catch (e) {}
       cl.onclick = close;
-      sv.onclick = function () {
+      sv.onclick = async function () {
         var name = idIn.value.trim(), d = dept.value, p1 = np1.value, p2 = np2.value;
         if (!name) { acctSetMsg(m2, '아이디를 입력하세요.'); try { idIn.focus(); } catch (e) {} return; }
         if (p1 && p1.length < 4) { acctSetMsg(m2, '새 비밀번호는 4자 이상이어야 합니다.'); try { np1.focus(); } catch (e) {} return; }
         if (p1 !== p2) { acctSetMsg(m2, '새 비밀번호 확인이 일치하지 않습니다.'); try { np2.focus(); } catch (e) {} return; }
         if (name === (rec.name || '') && d === (rec.dept || '') && !p1) { acctSetMsg(m2, '바뀐 내용이 없습니다.'); return; }
-        if (name !== (rec.name || '') && !confirm('아이디를 「' + name + '」 로 바꿀까요?\n다음부터는 새 아이디로 로그인해야 합니다.')) return;
+        if (name !== (rec.name || '') && !(await C.confirm('아이디를 「' + name + '」 로 바꿀까요?\n다음부터는 새 아이디로 로그인해야 합니다.'))) return;
         sv.disabled = true; cl.disabled = true; acctSetMsg(m2, '저장 중...', true);
         C.saveMyAccount({ user: u, rec: rec, newName: name, newDept: d, newPw: p1, newPw2: p2, curPw: curPw, token: tok, keep: !!localStorage.getItem('church_user_keep') })
-          .then(function (res) {
+          .then(async function (res) {
             close();
-            alert(res.renamed
+            await C.alert(res.renamed
               ? '저장되었습니다.\n아이디가 「' + res.name + '」(으)로 바뀌었습니다. 다음부터는 새 아이디와 비밀번호로 로그인하세요.'
               : '저장되었습니다.');
             hubView();

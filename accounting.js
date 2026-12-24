@@ -814,7 +814,7 @@ async function saveToFirebase(options) {
         showSyncNotice('다른 PC에서 더 최근에 저장한 내용이 있습니다. 이 화면의 수정 내용은 아직 서버에 저장되지 않았습니다. [지금 불러오기]를 누르면 다른 PC의 내용으로 바뀝니다.');
         return;
       }
-      const overwrite = confirm('다른 PC에서 먼저 저장한 내용이 있습니다.\n\n[확인] 내 내용으로 덮어쓰기\n[취소] 서버의 최신 내용 불러오기 (내 수정은 취소됨)');
+      const overwrite = await CHDialog.confirm('다른 PC에서 먼저 저장한 내용이 있습니다.\n\n[확인] 내 내용으로 덮어쓰기\n[취소] 서버의 최신 내용 불러오기 (내 수정은 취소됨)');
       if (!overwrite) {
         pendingConflict = null;
         hideSyncNotice();
@@ -1607,10 +1607,10 @@ window.importBackupFile = function(inputEl) {
         closeRestoreModal();
         showToast('백업 파일을 불러왔습니다. 자동으로 서버에 저장되니 저장이 끝날 때까지 새로고침하지 마세요.');
       } else {
-        alert('올바르지 않은 백업 파일 형식입니다.');
+        CHDialog.alert('올바르지 않은 백업 파일 형식입니다.');
       }
     } catch (e) {
-      alert('파일을 읽는 도중 오류가 발생했습니다: ' + e.message);
+      CHDialog.alert('파일을 읽는 도중 오류가 발생했습니다: ' + e.message);
     }
   };
   reader.readAsText(file);
@@ -2380,10 +2380,10 @@ window.toggleExpenseStatus = function(expId, ev) {
   showToast(nextStatus === 'done' ? '송금완료로 표시했습니다.' : '미송금으로 되돌렸습니다.');
 };
 
-window.deleteSubExpenseItem = function(id) {
+window.deleteSubExpenseItem = async function(id) {
   const exp = state.expenses.find(e => e.id === id);
   if (!exp) return;
-  if (!confirm(`지출 내역 '${exp.desc}' (${formatNum(exp.amount)}원)을 삭제할까요?`)) return;
+  if (!(await CHDialog.confirm(`지출 내역 '${exp.desc}' (${formatNum(exp.amount)}원)을 삭제할까요?`))) return;
   const snap = snapshotForUndo();
   state.expenses = state.expenses.filter(e => e.id !== id);
   renderSubExpenseList();
@@ -2464,11 +2464,11 @@ window.cancelCategoryEdit = function() {
   document.getElementById('catErrorMsg').style.display = 'none';
 };
 
-window.deleteCategory = function(id) {
+window.deleteCategory = async function(id) {
   const cat = state.categories.find(c => c.id === id);
   if (!cat) return;
   const linked = state.expenses.filter(e => e.categoryId === id).length;
-  if (!confirm(`예산 항목 '${cat.name}'을 삭제할까요?\n연결된 지출 내역 ${linked}건도 함께 삭제됩니다.`)) return;
+  if (!(await CHDialog.confirm(`예산 항목 '${cat.name}'을 삭제할까요?\n연결된 지출 내역 ${linked}건도 함께 삭제됩니다.`))) return;
   const snap = snapshotForUndo();
   state.categories = state.categories.filter(c => c.id !== id);
   state.expenses = state.expenses.filter(e => e.categoryId !== id);
@@ -3476,7 +3476,7 @@ window.downloadReceiptsExcelXml = async function() {
   const monthExpenses = state.expenses.filter(e => monthCatIds.has(e.categoryId));
 
   if (monthExpenses.length === 0) {
-    alert(`${ymText}에 등록된 지출 내역이 없습니다.`);
+    await CHDialog.alert(`${ymText}에 등록된 지출 내역이 없습니다.`);
     return;
   }
 
@@ -3494,7 +3494,7 @@ window.downloadReceiptsExcelXml = async function() {
       }
     });
     if (loaded.bytes > 30 * 1024 * 1024) {
-      if (!confirm(`영수증 사진 용량이 약 ${Math.round(loaded.bytes / 1024 / 1024)}MB 입니다.\n파일이 커서 엑셀에서 열기까지 시간이 걸릴 수 있습니다. 계속 만들까요?`)) return;
+      if (!(await CHDialog.confirm(`영수증 사진 용량이 약 ${Math.round(loaded.bytes / 1024 / 1024)}MB 입니다.\n파일이 커서 엑셀에서 열기까지 시간이 걸릴 수 있습니다. 계속 만들까요?`))) return;
     }
   }
 

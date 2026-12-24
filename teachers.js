@@ -239,11 +239,11 @@
         C.cacheSet(TP, out);   /* 저장한 값을 캐시에도 바로 반영 (다시 열 때 옛 값이 잠깐 보이지 않게) */
         if (ok) ok();
       })
-        .catch(function (e) { alert('저장 실패: ' + e.message); if (bad) bad(); });
+        .catch(function (e) { C.alert('저장 실패: ' + e.message).then(function () { if (bad) bad(); }); });
     }
     /* 교사 삭제 — 관리자(오너·부관리자)만, 본인 비밀번호를 확인한 뒤에만 지운다 */
     function deleteTeacher(id, t) {
-      if (!canManage) { alert('교사 삭제는 관리자만 할 수 있습니다.'); return; }
+      if (!canManage) { C.alert('교사 삭제는 관리자만 할 수 있습니다.'); return; }
       if (!t) return;
       function go() {
         var next = {}; Object.keys(teachers).forEach(function (k) { next[k] = teachers[k]; });
@@ -255,7 +255,7 @@
         });
         persist(next, function () { Promise.all(jobs).then(function () { draw(); }); });
       }
-      if (!C.pwConfirm) { if (confirm(t.name + ' 교사를 삭제할까요? (출석 기록은 남지만 표시되지 않습니다)')) go(); return; }
+      if (!C.pwConfirm) { C.confirm(t.name + ' 교사를 삭제할까요? (출석 기록은 남지만 표시되지 않습니다)').then(function (ok2) { if (ok2) go(); }); return; }
       C.pwConfirm(user, {
         title: '교사 삭제',
         text: (t.name || '') + ' 교사를 교사 명단에서 삭제합니다.\n출석 기록은 남지만 화면에 표시되지 않습니다.\n계속하려면 지금 로그인한 본인 비밀번호를 입력하세요.',
@@ -409,8 +409,8 @@
           if (Object.keys(nb).length) C.queuedReq(RP + '/' + d, 'PATCH', nb).catch(function () {});
         };
         var clr = el('button', '', '출석 초기화', 'ch-btn sm danger'); clr.type = 'button';
-        clr.onclick = function () {
-          if (!confirm('이 날짜의 (현재 보이는) 교사 출석을 모두 해제할까요?')) return;
+        clr.onclick = async function () {
+          if (!(await C.confirm('이 날짜의 (현재 보이는) 교사 출석을 모두 해제할까요?'))) return;
           var b = {};
           editIds.forEach(function (id) {
             if (has(att[d], id)) { delete att[d][id]; b[id] = null; }
@@ -427,13 +427,13 @@
         offBtn.type = 'button';
         offBtn.style.cssText = 'width:100%;margin-top:6px;' + (skip ? 'background:#f1f5f9;border-color:#94a3b8;color:#334155;' : '');
         offBtn.title = '교사모임이 없는 날(방학·행사 등)로 표시하면 그 날은 출석·출석률 집계에서 통째로 빠집니다';
-        offBtn.onclick = function () {
+        offBtn.onclick = async function () {
           if (skip) {
-            if (!confirm(nice(d) + ' 교사모임 미진행 표시를 해제할까요?\n(해제하면 이 날 출석이 다시 출석률에 들어갑니다)')) return;
+            if (!(await C.confirm(nice(d) + ' 교사모임 미진행 표시를 해제할까요?\n(해제하면 이 날 출석이 다시 출석률에 들어갑니다)'))) return;
             delete off[d]; draw();
             C.queuedReq(OP + '/' + d, 'DELETE').catch(function () { load(); });
           } else {
-            if (!confirm(nice(d) + '을(를) 교사모임 미진행으로 표시할까요?\n이 날은 출석현황·개인 달력·출석률 집계에서 빠집니다.')) return;
+            if (!(await C.confirm(nice(d) + '을(를) 교사모임 미진행으로 표시할까요?\n이 날은 출석현황·개인 달력·출석률 집계에서 빠집니다.'))) return;
             off[d] = true; draw();
             C.queuedReq(OP + '/' + d, 'PUT', true).catch(function () { load(); });
           }
@@ -884,7 +884,7 @@
         var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button'; sv.id = 'chTchrSelfSave';
         var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = C.guardClose(box, function () { fb.textContent = ''; }).close;
         sv.onclick = function () {
-          if (!isMe(id, rec)) { alert('내 인적사항만 수정할 수 있습니다.'); return; }
+          if (!isMe(id, rec)) { C.alert('내 인적사항만 수정할 수 있습니다.'); return; }
           var next = {}; Object.keys(teachers).forEach(function (k) { next[k] = teachers[k]; });
           next[id] = Object.assign({}, rec, { phone: ph.value.trim(), note: nt.value.trim(), updatedBy: (user && user.name) || '', updatedAt: Date.now() });
           sv.disabled = true;
@@ -938,9 +938,9 @@
         var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button';
         var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = C.guardClose(box, function () { fb.textContent = ''; }).close;
         sv.onclick = function () {
-          if (!canManage) { alert('교사 명단은 관리자만 수정할 수 있습니다.'); return; }
+          if (!canManage) { C.alert('교사 명단은 관리자만 수정할 수 있습니다.'); return; }
           var out = { dept: fv.dept.value === 'elem' ? 'elem' : 'kinder', grade: fv.grade.value.trim(), name: fv.name.value.trim(), phone: fv.phone.value.trim(), note: fv.note.value.trim(), updatedBy: user.name, updatedAt: Date.now() };
-          if (!out.name) { alert('이름을 입력하세요.'); return; }
+          if (!out.name) { C.alert('이름을 입력하세요.'); return; }
           if (cChecks.length) {
             out.cids = cChecks.filter(function (x) { return x.cb.checked; }).map(function (x) { return x.cid; });
             out.cidsSet = true;   /* 담당 반을 직접 골랐으니 예전 grade 글자로 반이 되살아나지 않는다 */
@@ -1083,22 +1083,22 @@
       main.appendChild(fellowListBox);
       renderFellowList();
     }
-    function deleteFellow(id) {
+    async function deleteFellow(id) {
       var e = fellow[id];
-      if (!fellowCanEditEntry(e)) { alert('본인이 작성한 교제록만 삭제할 수 있습니다.'); return; }
-      if (!confirm('교제록 「' + ((e && e.title) || '') + '」을(를) 삭제할까요?\n삭제하면 되돌릴 수 없습니다.')) return;
+      if (!fellowCanEditEntry(e)) { C.alert('본인이 작성한 교제록만 삭제할 수 있습니다.'); return; }
+      if (!(await C.confirm('교제록 「' + ((e && e.title) || '') + '」을(를) 삭제할까요?\n삭제하면 되돌릴 수 없습니다.'))) return;
       req(FP + '/' + id, 'DELETE').then(function () {
         delete fellow[id]; delete fellowOpen[id];
         C.cacheSet(FP, fellow);
         if (tab === 'fellow') draw();
-      }).catch(function (err) { alert('삭제 실패: ' + err.message); });
+      }).catch(function (err) { C.alert('삭제 실패: ' + err.message); });
     }
     /* 교제록 추가/수정 폼 모달 — window.MH 등록: 뒤로가기(popstate)면 이 팝업만 닫힌다 */
     function openFellowForm(id) {
-      if (!fellowCanWrite()) { alert('교제록 작성·수정은 수정 권한이 있는 교사만 할 수 있습니다.'); return; }
+      if (!fellowCanWrite()) { C.alert('교제록 작성·수정은 수정 권한이 있는 교사만 할 수 있습니다.'); return; }
       var orig = id && fellow[id] ? fellow[id] : null;
       if (id && !orig) return;
-      if (orig && !fellowCanEditEntry(orig)) { alert('본인이 작성한 교제록만 수정할 수 있습니다.'); return; }
+      if (orig && !fellowCanEditEntry(orig)) { C.alert('본인이 작성한 교제록만 수정할 수 있습니다.'); return; }
       var fd = orig ? (orig.dept === 'elem' ? 'elem' : 'kinder') : fDiv;
       var sel = []; (orig && Array.isArray(orig.attendees) ? orig.attendees : []).forEach(function (tid) { if (tid && sel.indexOf(tid) < 0) sel.push(tid); });
       var ov = el('div', '', undefined, 'ch-modal-ov ch-tf-ov');
@@ -1183,8 +1183,8 @@
       saveB.onclick = function () {
         var dv = String(dateInp.value || '').trim(), tv = String(titleInp.value || '').trim(), cv = String(bodyInp.value || '').trim();
         var dm = dv.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-        if (!dm || fmt(new Date(+dm[1], +dm[2] - 1, +dm[3])) !== dv) { alert('날짜를 선택하세요.'); return; }
-        if (!tv) { alert('제목을 입력하세요.'); return; }
+        if (!dm || fmt(new Date(+dm[1], +dm[2] - 1, +dm[3])) !== dv) { C.alert('날짜를 선택하세요.'); return; }
+        if (!tv) { C.alert('제목을 입력하세요.'); return; }
         var rid = orig ? id : ('tf' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
         var rec = {
           dept: fd, date: dv, title: tv, attendees: sel.filter(function (tid, i) { return sel.indexOf(tid) === i; }), content: cv,
@@ -1200,7 +1200,7 @@
           fDiv = fd; try { sessionStorage.setItem(FELL_DIV_KEY, fDiv); } catch (e) {}
           closeNow();
           if (tab === 'fellow') draw();
-        }).catch(function (err) { alert('저장 실패: ' + err.message); saveB.disabled = false; });
+        }).catch(function (err) { C.alert('저장 실패: ' + err.message).then(function () { saveB.disabled = false; }); });
       };
       try { bx.scrollIntoView({ block: 'nearest' }); } catch (e) {}
     }

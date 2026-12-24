@@ -98,7 +98,7 @@
   };
 
   function open(u) {
-    if (!u) { alert('개선 건의는 로그인한 뒤에 보낼 수 있습니다.'); if (C.authView) C.authView('login'); return; }
+    if (!u) { C.alert('개선 건의는 로그인한 뒤에 보낼 수 있습니다.').then(function () { if (C.authView) C.authView('login'); }); return; }
     if (window.MH && window.MH.isOpen && window.MH.isOpen()) return;   /* 다른 팝업이 떠 있으면 겹치지 않게 */
     var o = el('div', '', undefined, 'ch-modal-ov');
     o.id = 'chFbOverlay';
@@ -267,8 +267,8 @@
         });
         var del = el('button', '', '삭제', 'ch-btn sm danger'); del.type = 'button';
         del.setAttribute('data-fbdel', '1');
-        del.onclick = function () {
-          if (!confirm('이 개선 건의를 지울까요?\n\n「' + (r.title || '') + '」')) return;
+        del.onclick = async function () {
+          if (!(await C.confirm('이 개선 건의를 지울까요?\n\n「' + (r.title || '') + '」'))) return;
           del.disabled = true;
           req(FB + '/' + r.id, 'DELETE').then(function () {
             var i = rows.indexOf(r); if (i >= 0) rows.splice(i, 1);

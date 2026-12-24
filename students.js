@@ -1194,8 +1194,8 @@
           C.queuedReq(TP + '/' + wk, 'PATCH', tb2).catch(function () { load(); });   /* 달란트 출석도 함께 */
         };
         var none = el('button', '', '출석 초기화', 'ch-btn sm danger'); none.type = 'button';
-        none.onclick = function () {
-          if (!confirm('이 주의 (현재 보이는) 출석을 모두 해제할까요?\n달란트 「출석」 항목도 함께 해제됩니다.')) return;
+        none.onclick = async function () {
+          if (!(await C.confirm('이 주의 (현재 보이는) 출석을 모두 해제할까요?\n달란트 「출석」 항목도 함께 해제됩니다.'))) return;
           var b2 = {}, tb2 = {}; (tal[wk] = tal[wk] || {});
           editIds.forEach(function (id) {
             if (Object.prototype.hasOwnProperty.call(cur, id)) { delete cur[id]; b2[id] = null; }   /* 명시적 결석(false) 키도 함께 지운다 */
@@ -1207,12 +1207,12 @@
         };
         var ob2 = el('button', '', off[wk] ? '🚫 제외일 해제' : '🚫 출석 제외일', 'ch-btn sm'); ob2.type = 'button';
         ob2.title = '명절·행사 등으로 출석을 안 하는 주일 (개근·결석 계산에서 제외)';
-        ob2.onclick = function () {
+        ob2.onclick = async function () {
           if (off[wk]) {
-            if (!confirm('이 주일의 출석 제외 지정을 해제할까요?')) return;
+            if (!(await C.confirm('이 주일의 출석 제외 지정을 해제할까요?'))) return;
             delete off[wk]; draw(); C.queuedReq(OP + '/' + wk, 'DELETE').catch(function () { load(); });
           } else {
-            var why = prompt('출석을 안 하는 이유 (예: 설날, 추석, 수련회)', ''); if (why === null) return;
+            var why = await C.prompt('출석을 안 하는 이유 (예: 설날, 추석, 수련회)', ''); if (why === null) return;
             off[wk] = why.trim() || true; draw(); C.queuedReq(OP + '/' + wk, 'PUT', off[wk]).catch(function () { load(); });
           }
         };
@@ -1336,8 +1336,8 @@
       var ok = el('button', '', '저장', 'ch-btn sm primary'); ok.type = 'button';
       ok.onclick = function () {
         var clean = rows.filter(function (r) { return String(r.n).trim(); }).map(function (r) { var st = (r.v != null && r.v > 0 && r.s != null && r.s >= 1) ? Math.min(r.s, r.v) : null; return { k: r.k, n: String(r.n).trim(), v: r.v == null ? null : r.v, s: st }; });
-        if (!clean.length) { alert('항목이 최소 하나는 있어야 합니다.'); return; }
-        saveCats(clean).then(function () { showSet = false, selId = ''; draw(); }).catch(function (e) { alert('저장 실패: ' + e.message); });
+        if (!clean.length) { C.alert('항목이 최소 하나는 있어야 합니다.'); return; }
+        saveCats(clean).then(function () { showSet = false, selId = ''; draw(); }).catch(function (e) { C.alert('저장 실패: ' + e.message); });
       };
       var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { showSet = false, selId = ''; draw(); };
       act.appendChild(C.adminMark(add)); act.appendChild(C.adminMark(ok)); act.appendChild(cl); wrap.appendChild(act);
@@ -1592,7 +1592,7 @@
 
     /* ⚙ 반기 기간 설정 팝업 — 달란트 시장 일정에 맞춰 상반기·하반기 시작·종료일을 저장(church_talper_*) */
     function showPerSet(curH) {
-      if (!canManage) { alert('기간 설정은 관리자(오너·부관리자)만 바꿀 수 있습니다.'); return; }
+      if (!canManage) { C.alert('기간 설정은 관리자(오너·부관리자)만 바꿀 수 있습니다.'); return; }
       var y = +rkFrom.slice(0, 4), r1 = halfRange(y, 1), r2 = halfRange(y, 2);
       var o = overlay(520), bx = o.bx;
       var hd = el('div', 'display:flex;align-items:center;gap:8px;');
@@ -1621,8 +1621,8 @@
         var v = {};
         for (var h = 1; h <= 2; h++) {
           var a = ins[h][0].value, b = ins[h][1].value;
-          if (!dateStr(a) || !dateStr(b)) { alert(halfName(h) + ' 시작일과 종료일을 모두 골라 주세요.'); return; }
-          if (a > b) { alert(halfName(h) + ' 시작일이 종료일보다 늦습니다.'); return; }
+          if (!dateStr(a) || !dateStr(b)) { C.alert(halfName(h) + ' 시작일과 종료일을 모두 골라 주세요.'); return; }
+          if (a > b) { C.alert(halfName(h) + ' 시작일이 종료일보다 늦습니다.'); return; }
           v['h' + h + 's'] = a; v['h' + h + 'e'] = b;
         }
         req(PP, 'PUT', v).then(function () {
@@ -1631,7 +1631,7 @@
           rkFrom = r[0]; rkTo = r[1];
           o.close(); draw();
         }).catch(function (e) {
-          alert('기간 설정 저장 실패: ' + e.message + '\n(파이어베이스 규칙에서 church_talper_* 쓰기가 풀려 있는지 확인해 주세요)');
+          C.alert('기간 설정 저장 실패: ' + e.message + '\n(파이어베이스 규칙에서 church_talper_* 쓰기가 풀려 있는지 확인해 주세요)');
         });
       };
       var rs = el('button', '', '기본값으로', 'ch-btn sm'); rs.type = 'button';
@@ -1697,12 +1697,12 @@
           row2.appendChild(el('b', 'flex:0 0 auto;color:#b91c1c;white-space:nowrap;', '-' + u2.v + '개'));
           if (can) {
             var xb = el('button', '', '✕', 'ch-btn sm danger'); xb.type = 'button'; xb.title = '이 사용 내역 지우기';
-            xb.onclick = function () {
-              if (!confirm((u2.d ? mdy(u2.d) + ' ' : '') + (u2.n || '사용') + ' -' + u2.v + '개 내역을 지울까요?')) return;
+            xb.onclick = async function () {
+              if (!(await C.confirm((u2.d ? mdy(u2.d) + ' ' : '') + (u2.n || '사용') + ' -' + u2.v + '개 내역을 지울까요?'))) return;
               req(UP + '/' + r.id + '/' + u2.id, 'DELETE').then(function () {
                 if (uses[r.id]) delete uses[r.id][u2.id];
                 paintBank(); draw();
-              }).catch(function (e) { alert('삭제 실패: ' + e.message); });
+              }).catch(function (e) { C.alert('삭제 실패: ' + e.message); });
             };
             row2.appendChild(xb);
           }
@@ -1713,9 +1713,9 @@
           add.onclick = function () { useForm.style.display = ''; try { uItem.focus(); } catch (e) {} };
           bb.appendChild(add);
           bb.appendChild(useForm);
-          uSave.onclick = function () {
+          uSave.onclick = async function () {
             var v = Math.abs(Number(uVal.value) || 0), d = uDate.value || fmt(new Date()), n = uItem.value.trim() || '달란트 사용';
-            if (!v) { alert('사용한 달란트 개수를 입력하세요.'); try { uVal.focus(); } catch (e) {} return; }
+            if (!v) { await C.alert('사용한 달란트 개수를 입력하세요.'); try { uVal.focus(); } catch (e) {} return; }
             var uid2 = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
             var rec2 = { d: d, n: n, v: v, by: (user && user.name) || '', at: Date.now() };
             uSave.disabled = true;
@@ -1723,7 +1723,7 @@
               uses[r.id] = uses[r.id] || {}; uses[r.id][uid2] = rec2;
               uSave.disabled = false; uVal.value = ''; uItem.value = ''; useForm.style.display = 'none';
               paintBank(); draw();
-            }).catch(function (e) { uSave.disabled = false; alert('저장 실패: ' + e.message); });
+            }).catch(function (e) { uSave.disabled = false; C.alert('저장 실패: ' + e.message); });
           };
           uCancel.onclick = function () { useForm.style.display = 'none'; };
         }
@@ -1956,7 +1956,7 @@
     function stuForm(id, rec) {
       rec = rec || {};
       /* 학생 추가는 관리자(오너·부관리자)만 — 담당 교사는 자기 반 학생 인적사항만 고칠 수 있다 */
-      if (!id && !canManage) { alert('학생 추가는 관리자(오너·부관리자)만 할 수 있습니다.\n인적사항 수정은 담당 반 학생 카드에서 할 수 있습니다.'); return; }
+      if (!id && !canManage) { C.alert('학생 추가는 관리자(오너·부관리자)만 할 수 있습니다.\n인적사항 수정은 담당 반 학생 카드에서 할 수 있습니다.'); return; }
       /* 수정·추가 화면은 명단 위에 끼어들지 않고 팝업(모달)으로 뜨게 한다 */
       var o = overlay(520);
       var hd = el('div', 'display:flex;align-items:center;gap:8px;margin-bottom:8px;');
@@ -2013,7 +2013,7 @@
       var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button';
       var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = function () { o.close(); };
       sv.onclick = function () {
-        if (!(canManage || (canEdit && (!id || editPerm(id))))) { alert('학생 인적사항은 관리자와 담당 반 교사만 수정할 수 있습니다.'); return; }
+        if (!(canManage || (canEdit && (!id || editPerm(id))))) { C.alert('학생 인적사항은 관리자와 담당 반 교사만 수정할 수 있습니다.'); return; }
         var out = { updatedBy: user.name, updatedAt: Date.now(), hasPhone: hc.checked || !!f.phone.value.trim() };
         ['name', 'grade', 'teacher', 'birth', 'phone', 'fphone', 'mphone', 'note', 'lta'].forEach(function (k) { out[k] = f[k].value.trim(); });
         /* 옛 보호자 번호는 지우지 않고 그대로 둔다. 부/모 칸에 같은 번호가 들어갔을 때만 중복 저장을 피한다 */
@@ -2027,11 +2027,11 @@
             if (!out.grade) out.grade = C.cls.stripDept(classes[csel.value].name);
           } else delete out.cid;
         }
-        if (!out.name) { alert('이름을 입력하세요.'); return; }
+        if (!out.name) { C.alert('이름을 입력하세요.'); return; }
         var nid = id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
         sv.disabled = true;
         req(SP + '/' + nid, 'PUT', out).then(function () { stu[nid] = out; o.close(); draw(); })
-          .catch(function (e) { sv.disabled = false; alert('저장 실패: ' + e.message); });
+          .catch(function (e) { sv.disabled = false; C.alert('저장 실패: ' + e.message); });
       };
       act.appendChild(sv); act.appendChild(cn); o.bx.appendChild(box); o.bx.appendChild(act);
     }
@@ -2330,7 +2330,7 @@
           buildGTabs();
           /* 저장한 내용이 그대로이므로 닫을 때 「작성 중인 내용이 사라져요」 확인창을 띄우지 않는다 */
           if (o.reset) setTimeout(o.reset, 0);
-        }).catch(function (e) { sv.disabled = false; alert('저장 실패: ' + e.message); });
+        }).catch(function (e) { sv.disabled = false; C.alert('저장 실패: ' + e.message); });
       };
       pb.onclick = doPrint;
       cb.onclick = function () { o.close(); };
@@ -2387,7 +2387,7 @@
           return y + '-' + pad(mo) + '-' + pad(d);
         }
         function dateOk(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(parse(v).getTime()); }
-        sv.onclick = function () {
+        sv.onclick = async function () {
           var patch = {}, adds = [], mods = [], dels = [], skipped = 0, noname = 0, bad = [], now = Date.now(), nn = 0;
           var dup = {};
           allIds().forEach(function (id) { dup[(stu[id].grade || '') + '|' + stu[id].name] = 1; });
@@ -2430,12 +2430,12 @@
             if (nl2) rec.lta = nl2;
             patch[nid] = rec; adds.push({ id: nid, rec: rec });
           });
-          if (bad.length) { alert('날짜 형식이 올바르지 않습니다 (YYYY-MM-DD로 적어 주세요).\n- ' + bad.join('\n- ')); return; }
+          if (bad.length) { C.alert('날짜 형식이 올바르지 않습니다 (YYYY-MM-DD로 적어 주세요).\n- ' + bad.join('\n- ')); return; }
           if (!adds.length && !mods.length && !dels.length) {
-            alert('바꾼 내용이 없습니다.' + (skipped ? '\n(이미 같은 학년·이름이 있어 건너뛴 새 줄 ' + skipped + '개)' : '') + (noname ? '\n(이름이 비어 건너뛴 새 줄 ' + noname + '개)' : ''));
+            C.alert('바꾼 내용이 없습니다.' + (skipped ? '\n(이미 같은 학년·이름이 있어 건너뛴 새 줄 ' + skipped + '개)' : '') + (noname ? '\n(이름이 비어 건너뛴 새 줄 ' + noname + '개)' : ''));
             return;
           }
-          if (dels.length && !confirm('이름을 비운 기존 학생 ' + dels.length + '명을 삭제할까요?\n- ' + dels.map(function (d) { return d.name; }).join('\n- ') + '\n\n취소하면 아무것도 저장하지 않습니다.')) return;
+          if (dels.length && !(await C.confirm('이름을 비운 기존 학생 ' + dels.length + '명을 삭제할까요?\n- ' + dels.map(function (d) { return d.name; }).join('\n- ') + '\n\n취소하면 아무것도 저장하지 않습니다.'))) return;
           /* 삭제는 관리자만 + 본인 비밀번호 확인 (수정·추가만 할 때는 묻지 않는다) */
           if (dels.length && C.pwConfirm) {
             C.pwConfirm(user, {
@@ -2463,16 +2463,16 @@
             });
             dels.forEach(function (d) { if (stu[d.id]) stu[d.id].deletedAt = fmt(new Date()); });
             draw();
-            alert('저장했습니다.' + (mods.length ? ' 수정 ' + mods.length + '명' : '') + (adds.length ? ' · 새로 등록 ' + adds.length + '명' : '') + (dels.length ? ' · 삭제 ' + dels.length + '명' : '') +
+            C.alert('저장했습니다.' + (mods.length ? ' 수정 ' + mods.length + '명' : '') + (adds.length ? ' · 새로 등록 ' + adds.length + '명' : '') + (dels.length ? ' · 삭제 ' + dels.length + '명' : '') +
               (skipped ? '\n(이미 같은 학년·이름이 있어 건너뛴 새 줄 ' + skipped + '개)' : '') + (noname ? '\n(이름이 비어 건너뛴 새 줄 ' + noname + '개)' : ''));
-          }).catch(function (e) { sv.disabled = false; alert('저장 실패: ' + e.message); load(); });
+          }).catch(function (e) { sv.disabled = false; C.alert('저장 실패: ' + e.message).then(function () { load(); }); });
           }
         };
       }
       /* 승급: 유치부 학생을 초등부로 옮기며 출석·달란트·불참·사용 이력을 같은 id로 복사한다.
          유치부 쪽은 오늘부터 안 보이게 deletedAt을 찍어 과거 기록은 회색으로 남긴다. */
-      function promoteStudent(id, s) {
-        if (!confirm(s.name + ' 학생을 초등부로 승급할까요?\n출석·달란트 이력이 초등부로 이어지고, 유치부에서는 오늘부터 안 보입니다.')) return;
+      async function promoteStudent(id, s) {
+        if (!(await C.confirm(s.name + ' 학생을 초등부로 승급할까요?\n출석·달란트 이력이 초등부로 이어지고, 유치부에서는 오늘부터 안 보입니다.'))) return;
         var pairs = [['church_att_kinder', 'church_att_elem'], ['church_tal_kinder', 'church_tal_elem'], ['church_absn_kinder', 'church_absn_elem']];
         req('church_stu_elem/' + id, 'GET').then(function (ex) {
           if (ex && ex.name && !ex.deletedAt) throw new Error('초등부에 같은 학생이 이미 있습니다.');
@@ -2494,18 +2494,18 @@
           }).catch(function () { return null; });
         }).then(function () {
           return req(SP + '/' + id, 'PATCH', { deletedAt: fmt(new Date()), deletedBy: user.name, promotedTo: 'elem' });
-        }).then(function () { stu[id].deletedAt = fmt(new Date()); draw(); alert(s.name + ' 학생을 초등부로 승급했습니다.'); })
-          .catch(function (e) { alert('승급 실패: ' + e.message); });
+        }).then(function () { stu[id].deletedAt = fmt(new Date()); draw(); C.alert(s.name + ' 학생을 초등부로 승급했습니다.'); })
+          .catch(function (e) { C.alert('승급 실패: ' + e.message); });
       }
       /* 학생 삭제 — 관리자(오너·부관리자)만, 본인 비밀번호를 확인한 뒤에만 지운다 */
-      function deleteStudent(id, s) {
-        if (!canManage) { alert('학생 삭제는 관리자만 할 수 있습니다.'); return; }
+      async function deleteStudent(id, s) {
+        if (!canManage) { C.alert('학생 삭제는 관리자만 할 수 있습니다.'); return; }
         function go() {
           req(SP + '/' + id, 'PATCH', { deletedAt: fmt(new Date()), deletedBy: user.name }).then(function () { stu[id].deletedAt = fmt(new Date()); draw(); })
-            .catch(function (er) { alert('삭제 실패: ' + er.message); });
+            .catch(function (er) { C.alert('삭제 실패: ' + er.message); });
         }
         var nm2 = (s && s.name) ? s.name + ' 학생을' : '이 학생을';
-        if (!C.pwConfirm) { if (confirm(nm2 + ' 삭제할까요? (오늘부터 안 보이고, 과거 기록은 회색으로 남습니다)')) go(); return; }
+        if (!C.pwConfirm) { if (await C.confirm(nm2 + ' 삭제할까요? (오늘부터 안 보이고, 과거 기록은 회색으로 남습니다)')) go(); return; }
         C.pwConfirm(user, {
           title: '학생 삭제',
           text: nm2 + ' 명단에서 삭제합니다.\n오늘부터 안 보이고, 과거 출석·달란트 기록은 회색으로 남습니다.\n계속하려면 지금 로그인한 본인 비밀번호를 입력하세요.',
@@ -2548,10 +2548,10 @@
             act.appendChild(C.adminMark(d));
           }
           var lt = el('button', '', s.lta ? '장기결석 해제' : '장기결석', 'ch-btn sm'); lt.type = 'button'; lt.title = s.lta ? '장기결석 해제' : '장기결석 지정';
-          lt.onclick = function () {
+          lt.onclick = async function () {
             var v = null;
-            if (!s.lta) { v = prompt('장기 결석 시작일 (YYYY-MM-DD)', fmt(new Date())); if (!v) return; if (!/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) { alert('날짜 형식이 올바르지 않습니다.'); return; } v = v.trim(); }
-            req(SP + '/' + id, 'PATCH', { lta: v }).then(function () { if (v) s.lta = v; else delete s.lta; draw(); }).catch(function (er) { alert('저장 실패: ' + er.message); });
+            if (!s.lta) { v = await C.prompt('장기 결석 시작일 (YYYY-MM-DD)', fmt(new Date())); if (!v) return; if (!/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) { await C.alert('날짜 형식이 올바르지 않습니다.'); return; } v = v.trim(); }
+            req(SP + '/' + id, 'PATCH', { lta: v }).then(function () { if (v) s.lta = v; else delete s.lta; draw(); }).catch(function (er) { C.alert('저장 실패: ' + er.message); });
           };
           act.appendChild(lt); head.appendChild(act);
         }

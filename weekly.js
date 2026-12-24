@@ -846,7 +846,7 @@
     } else {
       var lb = el('button', '', user ? '🔒 수정' : '✏️ 로그인', 'ch-btn sm'); lb.type = 'button';
       lb.title = user ? '수정 권한이 없습니다' : '수정하려면 로그인';
-      lb.onclick = function () { if (!user) C.authView('login'); else alert('수정 권한이 없습니다. 관리자에게 유초등부 수정 권한을 요청하세요.'); };
+      lb.onclick = function () { if (!user) C.authView('login'); else C.alert('수정 권한이 없습니다. 관리자에게 유초등부 수정 권한을 요청하세요.'); };
       bar.appendChild(lb);
     }
     body.appendChild(bar);
@@ -935,7 +935,7 @@
         });
       }
       var yr = el('input', 'max-width:110px;', undefined, 'ch-input'); yr.type = 'number'; yr.value = year;
-      yr.onchange = function () { var y = parseInt(yr.value, 10); if (y > 2000 && y < 2200 && confirm('연도를 바꾸면 입력 중인 표가 ' + y + '년 표로 바뀝니다. 계속할까요?')) { curForm = null; curGrid = null; curYear = y; render(); } else yr.value = year; };
+      yr.onchange = async function () { var y = parseInt(yr.value, 10); if (y > 2000 && y < 2200 && (await C.confirm('연도를 바꾸면 입력 중인 표가 ' + y + '년 표로 바뀝니다. 계속할까요?'))) { curForm = null; curGrid = null; curYear = y; render(); } else yr.value = year; };
       var act = el('div', 'margin-top:8px;', undefined, 'ch-actions');
       act.appendChild(g.add);
       act.appendChild(el('span', 'align-self:center;font-size:13px;', '연도'));
@@ -1189,7 +1189,7 @@
       all.onclick = function (ev) { ev.preventDefault(); if (resetAllFn) resetAllFn(); };
       ebSlot.appendChild(all); ebSlot.appendChild(ok); ebSlot.appendChild(no);
     }
-    function saveEdit(ok, forceAll) {
+    async function saveEdit(ok, forceAll) {
       var e = editing; if (!e) return;
       var k = e.key, w = data[k] || {}, sk = addDays(k, 6), nowT = Date.now(), body = {};
       var cr = curr[sk] || {}, ls = lessonFor(sk, div) || {}, def = withLessonNo(keepDef(cr[div], ls[div]), cr.no || ls.no || lessonNoFor(sk));
@@ -1228,8 +1228,8 @@
       });
       /* 편집 중에 펼쳐 둔 공과표도 같이 저장한다 (표를 고치고 위에「수정완료」를 눌러도 빠지지 않게) */
       var tb = (forceAll || curTouched) && curCollect ? curCollect() : null;
-      if (tb && !tb.n) { alert('인식된 줄이 없습니다. 날짜 칸에 1/5 또는 2027-01-03 형식으로 입력해 주세요.'); return; }
-      if (tb && !confirm(tb.n + '주 분량의 공과표를 함께 저장할까요?')) return;
+      if (tb && !tb.n) { C.alert('인식된 줄이 없습니다. 날짜 칸에 1/5 또는 2027-01-03 형식으로 입력해 주세요.'); return; }
+      if (tb && !(await C.confirm(tb.n + '주 분량의 공과표를 함께 저장할까요?'))) return;
       var bodyAll = Object.assign({}, tb ? tb.wp : {}, body);
       function patch(url, b) {
         return Object.keys(b).length ? fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
@@ -1238,9 +1238,9 @@
       ok.disabled = true;
       Promise.all([patch(C.FB + '/' + PATH + '.json', bodyAll), patch(C.FB + '/church_curriculum.json', tb ? tb.cp : {})])
         .then(function () {
-          editing = null; curCollect = null; setEditBar(false); load(); if (tb) alert(tb.n + '주 저장 완료');
+          editing = null; curCollect = null; setEditBar(false); load(); if (tb) C.alert(tb.n + '주 저장 완료');
         })
-        .catch(function (er) { ok.disabled = false; alert('저장 실패: ' + er.message); });
+        .catch(function (er) { ok.disabled = false; C.alert('저장 실패: ' + er.message); });
     }
     function inp(v, set, multi, big) {
       var i = multi ? el('textarea', 'width:100%;', undefined, 'ch-input') : el('input', 'width:100%;', undefined, 'ch-input');
@@ -1577,9 +1577,9 @@
         var lu = el('button', '', '• 목록', 'ch-btn sm'); lu.type = 'button';
         lu.onclick = function () { ed.focus(); try { document.execCommand('insertUnorderedList'); } catch (e) {} };
         var ad = el('button', '', '＋ 항목', 'ch-btn sm'); ad.type = 'button'; ad.title = '제목 줄 끼워 넣기';
-        ad.onclick = function () {
+        ad.onclick = async function () {
           var cur = ed.innerHTML;
-          var pick = prompt('끼워 넣을 항목: ' + MEET_HEAD.join(' / '), MEET_HEAD[4]);
+          var pick = await C.prompt('끼워 넣을 항목: ' + MEET_HEAD.join(' / '), MEET_HEAD[4]);
           if (pick == null) return;
           var label = String(pick).trim(); if (!label) return;
           var frag = '<div><b>[' + label.replace(/[<>&]/g, '') + ']</b>&nbsp;</div>';
@@ -1594,10 +1594,10 @@
         bar.appendChild(bb); bar.appendChild(lu); bar.appendChild(ad);
       } catch (e) {}
       var pv = el('button', '', '지난주 불러오기', 'ch-btn sm'); pv.type = 'button';
-      pv.onclick = function () {
+      pv.onclick = async function () {
         var prevKey = addDays(viewKey, -7), pw = data[prevKey] || {}, src = String(pw[fld] || pw[fld + 'Html'] || '');
-        if (!src) { alert('지난주 회의록이 없습니다.'); return; }
-        if (ed.innerText.trim() && !confirm('지금 쓰던 내용 위에 지난주 회의록을 붙여 넣을까요?')) return;
+        if (!src) { C.alert('지난주 회의록이 없습니다.'); return; }
+        if (ed.innerText.trim() && !(await C.confirm('지금 쓰던 내용 위에 지난주 회의록을 붙여 넣을까요?'))) return;
         try { document.execCommand('insertHTML', false, '<div>' + sanitize(String(pw[fld + 'Html'] || '')).replace(/\n/g, '<br>') + '</div>'); }
         catch (e) { ed.innerText = ed.innerText + '\n' + src; }
       };
@@ -1631,7 +1631,7 @@
       ok.type = no2.type = 'button';
       no2.onclick = function () { clearInterval(timer); meetEd = null; render(); };
       ok.onclick = function () {
-        if (!user) { alert('교사모임 기록은 로그인한 사람만 저장할 수 있습니다.'); return; }
+        if (!user) { C.alert('교사모임 기록은 로그인한 사람만 저장할 수 있습니다.'); return; }
         ok.disabled = true;
         var text = ed.innerText.replace(/\n{3,}/g, '\n\n').trim();
         var html = sanitize(ed.innerHTML);
@@ -1646,7 +1646,7 @@
             try { localStorage.removeItem(key); } catch (e) {}
             clearInterval(timer); meetEd = null; load();
           })
-          .catch(function (er) { ok.disabled = false; alert('저장 실패: ' + er.message); });
+          .catch(function (er) { ok.disabled = false; C.alert('저장 실패: ' + er.message); });
       };
       ar.appendChild(ok); ar.appendChild(no2);
       boxEl.appendChild(ar);

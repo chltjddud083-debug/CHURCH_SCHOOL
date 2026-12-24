@@ -351,9 +351,9 @@
       return box;
     }
 
-    function removeItem(it) {
+    async function removeItem(it) {
       if (!admin) return;
-      if (!confirm('「' + it.title + '」 기준을 삭제할까요?')) return;
+      if (!(await C.confirm('「' + it.title + '」 기준을 삭제할까요?'))) return;
       fb(PATH + '/' + it.id, 'DELETE').then(function () {
         setMsg('기준을 삭제했습니다.');
         load();
@@ -447,7 +447,7 @@
         paintCats(); paintCatAdmin(); paintList();
       }).catch(function (e) { setMsg('분류 이름 변경 실패: ' + e.message, true); });
     }
-    function deleteCat(id) {
+    async function deleteCat(id) {
       if (!adminOnly) { setMsg('분류 관리는 관리자만 가능합니다.', true); return; }
       var c = cats.filter(function (x) { return x.id === id; })[0];
       if (!c) return;
@@ -466,7 +466,7 @@
       var q = used.length
         ? ('「' + c.name + '」 분류에 기준 ' + used.length + '개가 있습니다. 「' + target.name + '」 분류로 옮기고 삭제할까요?')
         : ('「' + c.name + '」 분류를 삭제할까요?');
-      if (!confirm(q)) return;
+      if (!(await C.confirm(q))) return;
       setMsg('분류를 삭제하는 중...');
       var chain = Promise.resolve();
       used.forEach(function (it) {

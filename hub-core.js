@@ -187,9 +187,13 @@
     clearTimeout(saveToastTimer);
     saveToastTimer = setTimeout(function () { t.className = 'ch-toast hide'; }, ok ? 1600 : 3200);
   };
+  /* 앱 디자인 확인·알림·입력 팝업 (dialog.js) — 브라우저 기본 창을 대신한다 */
+  C.confirm = function (message) { return window.CHDialog.confirm(message); };
+  C.alert = function (message) { return window.CHDialog.alert(message); };
+  C.prompt = function (message, def) { return window.CHDialog.prompt(message, def); };
   /* 입력 폼 닫기 경고: 처음 값과 달라졌는데 저장 없이 닫으려 하면 확인창을 띄운다.
      방금 저장에 성공한 직후의 닫힘(저장 후 자동으로 닫히는 경우)은 묻지 않는다.
-     확인창은 브라우저 기본 confirm(주소·도메인이 찍혀 나옴)이 아니라 앱 디자인 팝업으로 띄운다. */
+     확인창은 브라우저 기본 창(주소·도메인이 찍혀 나옴)이 아니라 앱 디자인 팝업으로 띄운다. */
   C.guardClose = function (root, closeFn) {
     var snap = null, asking = null;
     function values() {
