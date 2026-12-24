@@ -986,7 +986,7 @@
                   chg = '새 값: ' + fmtVal(newV);
                   if (chg === '새 값: (없음)') return;
                 }
-                var logBody = JSON.stringify({ at: Date.now(), by: usr ? usr.name : '(비로그인)', m: m, cat: L.cat, div: L.div, target: L.target.slice(0, 80), sum: '', chg: chg.slice(0, 700) });
+                var logBody = JSON.stringify({ at: Date.now(), by: usr ? usr.name : '(비로그인)', byKey: usr ? (usr.key || '') : '', m: m, cat: L.cat, div: L.div, target: L.target.slice(0, 80), sum: '', chg: chg.slice(0, 700) });
                 var postLog = function () { return _f(C.FB + '/church_log.json', { method: 'POST', body: logBody }).then(function (r) { if (!r.ok) throw new Error(r.status); }); };
                 postLog().catch(function () { setTimeout(function () { postLog().catch(function () {}); }, 1500); });
               }

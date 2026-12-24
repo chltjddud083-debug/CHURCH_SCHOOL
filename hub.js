@@ -56,6 +56,75 @@
     }, function () {});
   }
 
+  /* 다른 사람이 작성·수정한 메뉴는 버튼 좌측 위에 작은 빨간 점을 띄우고,
+     눌러서 보면 사라진다. 판단은 기존 수정 이력(church_log) 기준이며
+     내가 한 작성·수정은 점이 뜨지 않는다. 처음에는 지금을 기준으로 잡아
+     예전 이력 때문에 전부 점이 뜨지 않게 한다. */
+  var DOT_CATS = { '주일 교회학교': 'sunday', '공과·담당자표': 'sunday', '행사관리': 'event', '행사 참가': 'event', '학생': 'student', '출석': 'student', '불참 사유': 'student', '출석 제외일': 'student', '달란트': 'student', '달란트 설정': 'student', '달란트 사용': 'student', '반': 'student', '교사 현황': 'teacher', '교사모임 미진행': 'teacher', '교사 교제록': 'teacher', '교사 출석': 'teacher', '교사 불참 사유': 'teacher', '교사 매뉴얼': 'manual', '회계': 'acct', '공지': 'notice' };
+  var DOT_TABS = ['sunday', 'event', 'student', 'teacher', 'manual', 'acct', 'notice'];
+  var dotLatest = null, dotFetchedAt = 0;
+  function dotSeen(u) {
+    try { var s = JSON.parse(localStorage.getItem('ch_dot_seen_' + (u.key || u.name || '')) || 'null'); if (s && typeof s === 'object') return s; } catch (e) {}
+    return null;
+  }
+  function dotSave(u, s) { try { localStorage.setItem('ch_dot_seen_' + (u.key || u.name || ''), JSON.stringify(s)); } catch (e) {} }
+  function dotMarkSeen(u, tab) {
+    if (!u || !tab) return;
+    var s = dotSeen(u) || {};
+    s[tab] = Math.max(Date.now(), (dotLatest && dotLatest[tab]) || 0);
+    dotSave(u, s);
+  }
+  function paintDots(u) {
+    if (!u || !C.FB) return;
+    var seen = dotSeen(u);
+    if (!seen) {
+      seen = {};
+      DOT_TABS.forEach(function (t) { seen[t] = Date.now(); });
+      dotSave(u, seen);
+      return;
+    }
+    function setDot(b, on, title) {
+      if (!b) return;
+      var d = b.querySelector('.ch-red-dot');
+      if (on && !d) { d = el('span', '', '', 'ch-red-dot'); d.title = title; b.appendChild(d); }
+      if (!on && d) d.remove();
+    }
+    function apply(latest) {
+      dotLatest = latest;
+      document.querySelectorAll('.ch-menu-item[data-tab]').forEach(function (b) {
+        var t = b.getAttribute('data-tab');
+        setDot(b, !b.classList.contains('locked') && (latest[t] || 0) > (seen[t] || 0), '새로 작성·수정된 내용이 있어요');
+      });
+      var nb = document.getElementById('chNoticeAdminBtn');
+      if (nb) {
+        setDot(nb, (latest.notice || 0) > (seen.notice || 0), '새 공지가 있어요');
+        if (!nb._dotBound) {
+          nb._dotBound = true;
+          nb.addEventListener('click', function () { dotMarkSeen(u, 'notice'); setDot(nb, false); });
+        }
+      }
+      var any = DOT_TABS.some(function (t) { return (latest[t] || 0) > (seen[t] || 0); });
+      document.querySelectorAll('.ch-dept[data-dept="유초등부"]').forEach(function (b) {
+        setDot(b, any, '새로 작성·수정된 내용이 있어요');
+      });
+    }
+    if (dotLatest && Date.now() - dotFetchedAt < 20000) { apply(dotLatest); return; }
+    fetch(C.FB + '/church_log.json?orderBy=%22%24key%22&limitToLast=1000&_=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (m) {
+        if (!m) return;
+        var latest = {};
+        Object.keys(m).forEach(function (k) {
+          var r = m[k]; if (!r || !r.cat) return;
+          var t = DOT_CATS[r.cat]; if (!t) return;
+          if (r.byKey ? r.byKey === (u.key || '') : r.by === u.name) return;
+          if ((r.at || 0) > (latest[t] || 0)) latest[t] = r.at || 0;
+        });
+        dotFetchedAt = Date.now();
+        apply(latest);
+      }).catch(function () {});
+  }
+
   /* 상단 계정/메뉴 팝오버: 바깥 클릭 · Escape · 뒤로가기(MH)로 닫힌다 */
   var acctMenuEl = null, acctBtnEl = null;
   function acctOutside(ev) {
@@ -229,7 +298,7 @@
       var row = el('div', '', undefined, 'ch-depts');
       C.DEPTS.forEach(function (d, i) {
         var pm = C.perm(u, d);
-        var b = el('button', '', undefined, 'ch-dept ' + (i === 0 ? 'blue' : 'green')); b.type = 'button';
+        var b = el('button', '', undefined, 'ch-dept ' + (i === 0 ? 'blue' : 'green')); b.type = 'button'; b.setAttribute('data-dept', d);
         b.appendChild(el('span', '', d));
         b.appendChild(el('small', '', d === '유초등부' ? '주일 교회학교 · 행사 · 학생 · 교사 · 교회학교 회계' : '교회학교 회계'));
         b.onclick = function () {
@@ -280,7 +349,7 @@
       TABS.forEach(function (t) {
         /* 교사 매뉴얼도 탭별 권한(featView 'manual')을 따른다 — 권한을 따로 정하지 않은 회원은 열람 가능 */
         var locked = t[0] === 'acct' ? (C.perm(u, '유초등부') === 'none') : !!(C.featView && !C.featView(u, t[0]));
-        var b = el('button', '', undefined, 'ch-menu-item ' + t[0] + (locked ? ' locked' : '')); b.type = 'button';
+        var b = el('button', '', undefined, 'ch-menu-item ' + t[0] + (locked ? ' locked' : '')); b.type = 'button'; b.setAttribute('data-tab', t[0]);
         b.appendChild(el('span', '', t[1], 'ic'));
         var tx = el('span', '', undefined, 'tx');
         tx.appendChild(el('span', '', (locked ? '🔒 ' : '') + t[2], 'nm'));
@@ -290,6 +359,7 @@
         b.onclick = function () {
           if (t[0] === 'acct' && !u) { sessionStorage.setItem(C.HUB_TAB_KEY, 'acct'); C.authView('login'); return; }
           if (locked) { if (t[0] === 'acct') go('acct'); else C.alert('이 메뉴는 접근 권한이 없습니다. 관리자에게 요청하세요.'); return; }
+          dotMarkSeen(u, t[0]);
           go(t[0]);
         };
         bar.appendChild(b);
@@ -327,6 +397,7 @@
     if (u && C.pushSync) C.pushSync(u);
     if (u && C.pushIntro) setTimeout(function () { C.pushIntro(u); }, 600);
     if (isAdminUser) paintPendingBadge();
+    if (u && (tab === 'home' || tab === 'portal')) paintDots(u);
     /* 화면 전환·초기 진입 때마다 최신 권한을 조용히 확인한다 (바뀌었으면 위 화면을 다시 그림) */
     if (!soft) queueMeRefresh();
   }
