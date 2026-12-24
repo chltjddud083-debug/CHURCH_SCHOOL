@@ -1205,7 +1205,9 @@
       try { bx.scrollIntoView({ block: 'nearest' }); } catch (e) {}
     }
 
-    function draw() { if (!C.alive(main)) return; body.className = 'ch-card ch-deptscope ' + (fDept === 'kinder' ? 'dept-kinder' : 'dept-elem'); drawTabs(); drawFilter(); main.textContent = ''; if (tab === 'att') drawAtt(); else if (tab === 'stat') drawStat(); else if (tab === 'roster') drawRoster(); else drawFellow(); }
+    /* 1224-178: tab-teacher — 메인 메뉴 「교사모임」 카드(#db2777) 띠 색을 화면 위·안 패널에도 적용.
+       (이 줄이 body.className 을 통째로 바꾸므로 tab-teacher·ch-tchr-scope 를 여기서 함께 단다) */
+    function draw() { if (!C.alive(main)) return; body.className = 'ch-card tab-teacher ch-deptscope ch-tchr-scope ' + (fDept === 'kinder' ? 'dept-kinder' : 'dept-elem'); drawTabs(); drawFilter(); main.textContent = ''; if (tab === 'att') drawAtt(); else if (tab === 'stat') drawStat(); else if (tab === 'roster') drawRoster(); else drawFellow(); }
 
     load();
     C.watch(main, ['church_teachers', 'church_teacher_att', 'church_teacher_absn', 'church_teacher_off', 'church_classes', 'church_teacher_fellowship'], load, function () { return !!main.querySelector('.ch-form, .ch-tf-form'); });

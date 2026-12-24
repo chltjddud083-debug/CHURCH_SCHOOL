@@ -3376,7 +3376,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 17-1) 1223-157: 행사관리 달력 고도화(주 단위 연속 막대 · 주말/공휴일 · 빈 칸 클릭 추가 · 날짜 팝업) --- */
   {
     const html = read('index.html'), sw = read('sw.js'), hcss = read('hub.css');
-    ok('1224-175 (0-1) 캐시 버전 1224-175 (index.html·sw.js) — 3·4·5세 개편 + 학생관리 3탭 + 배경 통일', /\\?v=1224-175/.test(html) && !/\\?v=1224-174/.test(html) && /var VERSION = "1224-175"/.test(sw), null);
+    ok('1224-178 (0-1) 캐시 버전 1224-178 (index.html·sw.js) — 행사 띠 4px · 주일 찬율/노래/체조 색테두리 · 교사모임 로즈 띠', /\\?v=1224-178/.test(html) && !/\\?v=1224-177/.test(html) && /var VERSION = "1224-178"/.test(sw), null);
     ok('1224-174 (0-2) 세그먼트 탭 CSS: 회색 트랙(#e8edf3) · 고른 탭 흰 알약(#fff·#1d4ed8·그림자) · 안 고른 탭 투명(#475569)', /\.ch-div,\s*\n\.ch-tchr-tabs, \.ch-stu-tabs[\s\S]*?\.ch-manual-cats \{[^}]*background: #e8edf3 !important;[^}]*border-radius: 12px !important;[^}]*padding: 3px !important;/.test(hcss) && /\.ch-div > \.ch-btn\.primary,\s*\n\.ch-tchr-tabs > \.ch-btn\.primary[\s\S]*?\.ch-share-tab\.on \{[^}]*background: #ffffff !important;[^}]*color: #1d4ed8 !important;[^}]*font-weight: 700 !important;[^}]*box-shadow: 0 1px 3px rgba\(15,23,42,\.12\) !important;/.test(hcss) && /\.ch-div > \.ch-btn,\s*\n\.ch-tchr-tabs > \.ch-btn[\s\S]*?\.ch-share-tab \{[^}]*border: 0 !important;[^}]*background: transparent !important;[^}]*color: #475569 !important;[^}]*font-weight: 600 !important;/.test(hcss), null);
     ok('1223-158 (0-2) 달력 통합 격자 CSS: 바깥 테두리·라운드, 주 행 격자(position:relative·grid), 칸의 개별 둥근 테두리 제거, 같은 칸 안 레인 겹침(z-index 2), 오늘 연한 파랑 배경', /\.ch-ev-weeks \{[^}]*border: 1px solid #cbd5e1[^}]*border-radius: 10px[^}]*overflow: hidden/.test(hcss) && /\.ch-ev-week \{[^}]*position: relative[^}]*display: grid[^}]*border-bottom: 1px solid #e2e8f0/.test(hcss) && /\.ch-ev-cell \{[^}]*border: 0;[^}]*border-right: 1px solid #e2e8f0;[^}]*border-radius: 0/.test(hcss) && /\.ch-ev-days \{[^}]*grid-area: 1 \/ 1[^}]*repeat\(7, minmax\(0, 1fr\)\)/.test(hcss) && /\.ch-ev-lanes \{[^}]*grid-area: 1 \/ 1;[^}]*z-index: 2[^}]*pointer-events: none/.test(hcss) && /\.ch-ev-cell\.today \{[^}]*background: #eff6ff/.test(hcss) && /\.ch-ev-cell\.today \.ch-ev-num \{[^}]*background: #2563eb; color: #fff/.test(hcss) && /\.ch-ev-formov \{[^}]*position: fixed/.test(hcss), null);
 
@@ -4142,6 +4142,106 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1224-175 (4-1) 새 3세 기록이 그대로 열린다(3세 ●, 종합의견 원문)', !!ov && !!ov.querySelector('.ch-rec-gtab[data-g="3세"] .dot') && ov.querySelector('textarea.ch-rec-op').value === '새 3세 기록' && !!ov.querySelector('.ch-rec-gtab[data-g="5세"] .dot'), null);
       ov.querySelector('.ch-rec-gtab[data-g="5세"]').click(); await tick(40);
       ok('1224-175 (4-2) 5세 탭을 누르면 5세 기록이 보인다', ov.querySelector('textarea.ch-rec-op').value === '새 5세 기록', ov.querySelector('textarea.ch-rec-op').value);
+    }
+  }
+
+  /* --- 1224-178) 행사 구별 띠 굵기 4px 통일 · 주일 찬율/노래로 외우는/체조 색테두리 복원 · 교사모임 로즈 띠 --- */
+  {
+    const hcss = read('hub.css'), tjs = read('teachers.js'), ejs = read('events.js'), wjs = read('weekly.js');
+    /* [0] CSS·소스 */
+    ok('1224-178 (0-1) 행사 구별 띠 굵기: 카드·뱃지·상세·달력 막대 모두 4px (범례 칩 4px와 동일)',
+      /\.ch-ev-item,\n\.ch-deptscope \.ch-ev-item,\n\.ch-deptscope \.ch-list > \.ch-item\.ch-ev-item \{ border-left-width: 4px; border-left-style: solid; \}/.test(hcss)
+      && /\.ch-ev-badge\.ev-common,\n\.ch-ev-badge\.ev-elem,\n\.ch-ev-badge\.ev-kinder \{ border-left-width: 4px; \}/.test(hcss)
+      && /\.ch-ev-sheet-ev \{[^}]*border-left-width: 4px;/.test(hcss)
+      && /\.ch-ev-bar \{[^}]*border-left: 4px solid #2563eb;/.test(hcss)
+      && /border-left:4px solid ' \+ EVCLR\[x\[0\]\]\.line/.test(ejs), null);
+    ok('1224-178 (0-2) 주일 찬율·노래로 외우는·체조: nth-child(2/3) 규칙이 border-color를 덮지 않아 wk-hymn(#ec4899)·wk-song(#8b5cf6) 색테두리가 산다',
+      /\.ch-deptscope \.ch-wk-grid > \.ch-wk:nth-child\(2\),\n\.ch-deptscope \.ch-wk-grid > \.ch-wk:nth-child\(3\) \{ background: #ffffff; \}/.test(hcss)
+      && !/\.ch-deptscope \.ch-wk-grid > \.ch-wk:nth-child\(2\),\n\.ch-deptscope \.ch-wk-grid > \.ch-wk:nth-child\(3\) \{[^}]*border-color/.test(hcss)
+      && /\.ch-deptscope \.ch-wk\.wk-hymn \{ border-color:#ec4899; \}/.test(hcss)
+      && /\.ch-deptscope \.ch-wk\.wk-song \{ border-color:#8b5cf6; \}/.test(hcss)
+      && /\.ch-deptscope \.ch-wk-verses > \.ch-wk:first-child,\n\.ch-deptscope \.ch-wk-verses > \.ch-wk:last-child \{ background: #ffffff; \}/.test(hcss), null);
+    ok('1224-178 (0-3) 교사모임 화면: 로즈 #db2777 띠(화면 위·왼쪽 4px) + 차분한 #f8fafc/#ffffff + 메인 메뉴 카드 색과 동일',
+      /\.ch-menu-item\.teacher \{ --ev-accent: #db2777;/.test(hcss)
+      && /\.ch-tchr-scope,\n\.ch-deptscope\.ch-tchr-scope \{\n  --d-line: #db2777;/.test(hcss)
+      && /--d-edge: #e2e8f0;\n  --d-tint: #ffffff;\n  background: #f8fafc;\n  border-color: #e2e8f0;\n  border-top: 4px solid #db2777;/.test(hcss)
+      && /\.ch-tchr-scope \.ch-tchr-card \{ background: #ffffff; border-left: 4px solid var\(--d-line, #db2777\); \}/.test(hcss)
+      && /\.ch-tchr-scope \.ch-tf-card,\n\.ch-tchr-scope \.ch-tf-card\.dept-kinder,\n\.ch-tchr-scope \.ch-tf-card\.dept-elem \{ background: #ffffff; border-color: #e2e8f0; border-left: 4px solid var\(--d-line, #db2777\); \}/.test(hcss)
+      && /\.ch-tchr-scope \.ch-item,\n\.ch-tchr-scope \.ch-tchr-item,\n/.test(hcss), null);
+    ok('1224-178 (0-4) teachers.js: 교사모임 화면 body 가 tab-teacher·ch-tchr-scope 를 잃지 않는다', /body\.className = 'ch-card tab-teacher ch-deptscope ch-tchr-scope ' \+ \(fDept === 'kinder'/.test(tjs), null);
+
+    /* [1] 행사관리 */
+    {
+      const d = baseDb();
+      d.church_events = {
+        e1: { title: '연말 수련회', start: '2026-12-25', end: '2026-12-27', divs: { elem: 1 } },
+        e2: { title: '성탄 예배', start: '2026-12-25', divs: { elem: 1, kinder: 1 } },
+        e3: { title: '유치부 잔치', start: '2026-12-25', divs: { kinder: 1 } }
+      };
+      d.church_evatt = {};
+      const w = makeDom({ db: d });
+      w.eval(read('events.js'));
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.eventsView(body, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { event: 'edit' } }, 'elem'); await tick(200);
+      const chips = Array.from(body.querySelectorAll('span')).filter((s) => /border-left: 4px solid/.test(s.getAttribute('style') || '') && /width: 12px/.test(s.getAttribute('style') || ''));
+      ok('1224-178 (1-1) 달력 범례 칩 3개(공통·초등부·유치부) 4px 띠 · 색 공통 #2563eb / 초등부 #16a34a / 유치부 #eab308', chips.length === 3 && /rgb\(37, 99, 235\)/.test(chips[0].getAttribute('style')) && /rgb\(22, 163, 74\)/.test(chips[1].getAttribute('style')) && /rgb\(234, 179, 8\)/.test(chips[2].getAttribute('style')), chips.map((c) => c.getAttribute('style')));
+      const cards = Array.from(body.querySelectorAll('.ch-ev-item'));
+      ok('1224-178 (1-2) 행사 카드 구별 띠 색 인라인 유지 (공통 #2563eb · 초등부 #16a34a)', cards.length >= 2 && cards.some((c) => /rgb\(37, 99, 235\)/.test(c.getAttribute('style') || '') && c.className.indexOf('ev-common') >= 0) && cards.some((c) => /rgb\(22, 163, 74\)/.test(c.getAttribute('style') || '') && c.className.indexOf('ev-elem') >= 0), cards.map((c) => c.className + '|' + (c.getAttribute('style') || '').slice(0, 80)));
+      const bodyK = w.document.createElement('div'); w.document.body.appendChild(bodyK);
+      w.CH.eventsView(bodyK, { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { event: 'edit' } }, 'kinder'); await tick(200);
+      const kc = Array.from(bodyK.querySelectorAll('.ch-ev-item'));
+      ok('1224-178 (1-3) 유치부 행사 카드도 구별 띠 색 #eab308 유지', kc.some((c) => /rgb\(234, 179, 8\)/.test(c.getAttribute('style') || '') && c.className.indexOf('ev-kinder') >= 0), kc.map((c) => c.className));
+      const cell = body.querySelector('.ch-ev-cell.has-ev'); if (cell) cell.click(); await tick(60);
+      const sheet = w.document.querySelector('.ch-ev-sheet');
+      ok('1224-178 (1-4) 행사 상세 팝업도 행사별 구별 띠를 그대로 유지', !!sheet && !!sheet.querySelector('.ch-ev-sheet-ev'), sheet ? sheet.querySelectorAll('.ch-ev-sheet-ev').length : null);
+      if (sheet) sheet.click();
+    }
+
+    /* [2] 주일 교회학교 — 찬율·노래로 외우는 암송·체조가 나머지 박스와 같은 색테두리 박스 */
+    {
+      const w = makeDom({ db: baseDb() });
+      w.eval(read('weekly.js'));
+      const owner = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { sunday: 'edit' } };
+      const be = w.document.createElement('div'); w.document.body.appendChild(be);
+      w.CH.weeklyView(be, owner, 'elem'); await tick(220);
+      const boxes = Array.from(be.querySelectorAll('.ch-wk-grid > .ch-wk'));
+      const tit = (b) => txt(b.querySelector('.ch-wk-t'));
+      const bHymn = boxes.find((b) => tit(b).indexOf('찬율') >= 0), bSong = boxes.find((b) => tit(b).indexOf('노래로 외우는') >= 0), bTopic = boxes.find((b) => tit(b).indexOf('공과 주제') >= 0), bStaff = boxes.find((b) => tit(b).indexOf('기능 담당자') >= 0);
+      ok('1224-178 (2-1) 주일(초등부): 공과 주제·찬율(wk-hymn)·노래로 외우는 암송(wk-song)·기능 담당자(wk-staffbox) 색테두리 박스', !!bTopic && !!bHymn && !!bSong && !!bStaff && bHymn.className.indexOf('wk-hymn') >= 0 && bSong.className.indexOf('wk-song') >= 0 && bTopic.className.indexOf('wk-topic') >= 0 && bStaff.className.indexOf('wk-staffbox') >= 0 && !!bHymn.querySelector('.ch-wk-v') && !!bSong.querySelector('.ch-wk-v'), { h: bHymn && bHymn.className, s: bSong && bSong.className });
+      ok('1224-178 (2-2) 찬율 박스 안에 제목·내용·유튜브 버튼 그대로', !!bHymn && !!bHymn.querySelector('.ch-wk-v') && !!bHymn.querySelector('.ch-wk-badges') && !!bHymn.querySelector('.ch-yt'), bHymn ? bHymn.querySelectorAll('button,a').length : null);
+      const bk = w.document.createElement('div'); w.document.body.appendChild(bk);
+      w.CH.weeklyView(bk, owner, 'kinder'); await tick(220);
+      const kb = Array.from(bk.querySelectorAll('.ch-wk-grid > .ch-wk'));
+      const bGym = kb.find((b) => tit(b).indexOf('체조') >= 0), kHymn = kb.find((b) => tit(b).indexOf('찬율') >= 0);
+      ok('1224-178 (2-3) 주일(유치부): 찬율(wk-hymn)·체조(wk-song)도 같은 색테두리 박스', !!kHymn && !!bGym && kHymn.className.indexOf('wk-hymn') >= 0 && bGym.className.indexOf('wk-song') >= 0 && !!kHymn.querySelector('.ch-wk-v') && !!bGym.querySelector('.ch-wk-v'), { h: kHymn && kHymn.className, g: bGym && bGym.className });
+      const eb2 = btn(be, '수정하기'); ok('1224-178 (2-4) 주일 화면 수정하기 버튼 그대로', !!eb2, eb2 && txt(eb2));
+    }
+
+    /* [3] 교사모임 — hubView 로 들어가면 tab-teacher·ch-tchr-scope, 4개 서브탭 카드가 모두 그 안에 있다 */
+    {
+      const d = baseDb();
+      d.church_teacher_att = { '2026-12-16': { te3: 'p', tk2: 'l' } };
+      d.church_teacher_absn = {}; d.church_teacher_off = {};
+      d.church_teacher_fellowship = { f1: { dept: 'elem', date: '2026-12-09', title: '초등부 교제', attendees: ['te3'], content: '나눔', author: '최성영', authorKey: 'u_owner', createdAt: 900 }, f2: { dept: 'kinder', date: '2026-12-16', title: '유치부 교제', attendees: ['tk2'], content: '나눔', author: '최성영', authorKey: 'u_owner', createdAt: 1000 } };
+      d.church_events = {}; d.church_evatt = {}; d.church_week_elem = {}; d.church_week_kinder = {};
+      const w = makeDom({ db: d });
+      ['autocomplete.js', 'modules.js', 'notice.js', 'feedback.js', 'manual.js', 'weekly.js', 'events.js', 'hub.js'].forEach((f) => w.eval(read(f)));
+      const u = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit', teacher: 'edit', sunday: 'edit', event: 'edit' } };
+      w.sessionStorage.setItem('church_user', JSON.stringify(u));
+      w.sessionStorage.setItem('church_hub_tab', 'portal');
+      w.CH.hubView(); await tick(200);
+      const root = w.document.getElementById('deptLauncher');
+      const tm = root.querySelector('.ch-menu-item.teacher'); if (tm) tm.click();
+      await tick(320);
+      const card = root.querySelector('.ch-card.tab-teacher.ch-tchr-scope');
+      ok('1224-178 (3-1) 교사모임 화면 카드에 tab-teacher·ch-tchr-scope 클래스가 붙는다', w.sessionStorage.getItem('church_hub_tab') === 'teacher' && !!card, card ? card.className : null);
+      ok('1224-178 (3-2) 출석체크 탭: 요약 박스(var(--d-line))·교사 카드(ch-tchr-card) 그대로', !!card && !!card.querySelector('.ch-tchr-card') && !!card.querySelector('div[style*="var(--d-line"]') && card.querySelectorAll('.ch-tchr-card').length >= 1, !!card && card.querySelectorAll('.ch-tchr-card').length);
+      const rb = card ? Array.from(card.querySelectorAll('.ch-tchr-tabs .ch-btn')).find((b) => txt(b).indexOf('교사 현황') >= 0) : null; if (rb) rb.click(); await tick(180);
+      ok('1224-178 (3-3) 교사 현황 탭: 교사 카드(ch-tchr-item)가 ch-tchr-scope 안에 있다', !!card && card.querySelectorAll('.ch-tchr-item').length >= 1, card ? card.querySelectorAll('.ch-tchr-item').length : null);
+      const fb = card ? Array.from(card.querySelectorAll('.ch-tchr-tabs .ch-btn')).find((b) => txt(b).indexOf('교제록') >= 0) : null; if (fb) fb.click(); await tick(220);
+      ok('1224-178 (3-4) 교제록 탭: 교제록 카드(ch-tf-card)가 ch-tchr-scope 안에 있다', !!card && card.querySelectorAll('.ch-tf-card').length >= 1, card ? card.querySelectorAll('.ch-tf-card').length : null);
+      const sb = card ? Array.from(card.querySelectorAll('.ch-tchr-tabs .ch-btn')).find((b) => txt(b).indexOf('출석현황') >= 0) : null; if (sb) sb.click(); await tick(180);
+      ok('1224-178 (3-5) 출석현황 탭: 요약 박스(var(--d-line))·표가 그대로 그려진다', !!card && !!card.querySelector('div[style*="var(--d-line"]') && !!card.querySelector('.ch-tchr-tb'), null);
     }
   }
 
