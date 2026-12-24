@@ -3367,7 +3367,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 17-1) 1223-157: 행사관리 달력 고도화(주 단위 연속 막대 · 주말/공휴일 · 빈 칸 클릭 추가 · 날짜 팝업) --- */
   {
     const html = read('index.html'), sw = read('sw.js'), hcss = read('hub.css');
-    ok('1224-171 (0-1) 캐시 버전 1224-171 (index.html·sw.js) — 생활기록부', /\\?v=1224-171/.test(html) && !/\\?v=1224-170/.test(html) && /var VERSION = "1224-171"/.test(sw), null);
+    ok('1224-172 (0-1) 캐시 버전 1224-172 (index.html·sw.js) — 생활기록부 + 카드 버튼 줄바꿈', /\\?v=1224-172/.test(html) && !/\\?v=1224-171/.test(html) && /var VERSION = "1224-172"/.test(sw), null);
     ok('1223-158 (0-2) 달력 통합 격자 CSS: 바깥 테두리·라운드, 주 행 격자(position:relative·grid), 칸의 개별 둥근 테두리 제거, 같은 칸 안 레인 겹침(z-index 2), 오늘 연한 파랑 배경', /\.ch-ev-weeks \{[^}]*border: 1px solid #cbd5e1[^}]*border-radius: 10px[^}]*overflow: hidden/.test(hcss) && /\.ch-ev-week \{[^}]*position: relative[^}]*display: grid[^}]*border-bottom: 1px solid #e2e8f0/.test(hcss) && /\.ch-ev-cell \{[^}]*border: 0;[^}]*border-right: 1px solid #e2e8f0;[^}]*border-radius: 0/.test(hcss) && /\.ch-ev-days \{[^}]*grid-area: 1 \/ 1[^}]*repeat\(7, minmax\(0, 1fr\)\)/.test(hcss) && /\.ch-ev-lanes \{[^}]*grid-area: 1 \/ 1;[^}]*z-index: 2[^}]*pointer-events: none/.test(hcss) && /\.ch-ev-cell\.today \{[^}]*background: #eff6ff/.test(hcss) && /\.ch-ev-cell\.today \.ch-ev-num \{[^}]*background: #2563eb; color: #fff/.test(hcss) && /\.ch-ev-formov \{[^}]*position: fixed/.test(hcss), null);
 
     const evDb = () => {
