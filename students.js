@@ -549,10 +549,11 @@
       var bx = el('div', 'background:#fff;border-radius:14px;max-width:' + w + 'px;width:100%;max-height:92vh;overflow:auto;padding:14px;box-sizing:border-box;');
       ov.appendChild(bx);
       var api = { ov: ov, bx: bx };
-      api.close = C.guardClose(ov, function () {
+      var gc = C.guardClose(ov, function () {
         if (api.beforeClose) { try { api.beforeClose(); } catch (e) {} }   /* 그 위에 뜬 두 번째 레이어(날짜 팝업) 정리 */
         if (window.MH) window.MH.close(ov); if (ov.parentNode) ov.remove();
-      }).close;
+      });
+      api.close = gc.close; api.reset = gc.reset;   /* reset: 저장 직후 닫기 확인창을 띄우지 않게 초기값을 다시 찍는다 */
       ov.onclick = function (e) { if (e.target === ov) api.close(); };
       document.body.appendChild(ov);
       if (window.MH) window.MH.open(ov, api.close);   /* 뒤로가기 → 이 창만 닫힘 */
@@ -2265,6 +2266,8 @@
           recs[id] = out;
           doc = recNorm(out);
           buildGTabs();
+          /* 저장한 내용이 그대로이므로 닫을 때 「작성 중인 내용이 사라져요」 확인창을 띄우지 않는다 */
+          if (o.reset) setTimeout(o.reset, 0);
         }).catch(function (e) { sv.disabled = false; alert('저장 실패: ' + e.message); });
       };
       pb.onclick = doPrint;

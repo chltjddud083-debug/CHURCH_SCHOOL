@@ -3367,7 +3367,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 17-1) 1223-157: 행사관리 달력 고도화(주 단위 연속 막대 · 주말/공휴일 · 빈 칸 클릭 추가 · 날짜 팝업) --- */
   {
     const html = read('index.html'), sw = read('sw.js'), hcss = read('hub.css');
-    ok('1224-172 (0-1) 캐시 버전 1224-172 (index.html·sw.js) — 생활기록부 + 카드 버튼 줄바꿈', /\\?v=1224-172/.test(html) && !/\\?v=1224-171/.test(html) && /var VERSION = "1224-172"/.test(sw), null);
+    ok('1224-173 (0-1) 캐시 버전 1224-173 (index.html·sw.js) — 생활기록부 + 카드 버튼 줄바꿈 + 저장 후 닫기', /\\?v=1224-173/.test(html) && !/\\?v=1224-172/.test(html) && /var VERSION = "1224-173"/.test(sw), null);
     ok('1223-158 (0-2) 달력 통합 격자 CSS: 바깥 테두리·라운드, 주 행 격자(position:relative·grid), 칸의 개별 둥근 테두리 제거, 같은 칸 안 레인 겹침(z-index 2), 오늘 연한 파랑 배경', /\.ch-ev-weeks \{[^}]*border: 1px solid #cbd5e1[^}]*border-radius: 10px[^}]*overflow: hidden/.test(hcss) && /\.ch-ev-week \{[^}]*position: relative[^}]*display: grid[^}]*border-bottom: 1px solid #e2e8f0/.test(hcss) && /\.ch-ev-cell \{[^}]*border: 0;[^}]*border-right: 1px solid #e2e8f0;[^}]*border-radius: 0/.test(hcss) && /\.ch-ev-days \{[^}]*grid-area: 1 \/ 1[^}]*repeat\(7, minmax\(0, 1fr\)\)/.test(hcss) && /\.ch-ev-lanes \{[^}]*grid-area: 1 \/ 1;[^}]*z-index: 2[^}]*pointer-events: none/.test(hcss) && /\.ch-ev-cell\.today \{[^}]*background: #eff6ff/.test(hcss) && /\.ch-ev-cell\.today \.ch-ev-num \{[^}]*background: #2563eb; color: #fff/.test(hcss) && /\.ch-ev-formov \{[^}]*position: fixed/.test(hcss), null);
 
     const evDb = () => {
@@ -4030,9 +4030,13 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1224-171 (D10) 인쇄 양식: 제목·인적사항·가족사항·출결·종합의견 표 4개', !!ps && ptxt.indexOf('생 활 기 록 부') >= 0 && ptxt.indexOf('▣ 인 적 사 항') >= 0 && ptxt.indexOf('가 족 사 항') >= 0 && ptxt.indexOf('▣ 출 결 사 항') >= 0 && ptxt.indexOf('▣ 교 회 학 교 생 활') >= 0 && ps.querySelectorAll('table').length === 4, ps && ps.querySelectorAll('table').length);
       ok('1224-171 (D11) 인쇄 양식: 김하움·김현진·5세 의견이 들어가고 사진 칸은 없다', ptxt.indexOf('김하움') >= 0 && ptxt.indexOf('김현진') >= 0 && ptxt.indexOf('유순하며 웃음이 많습니다') >= 0 && ptxt.indexOf('사진') < 0, null);
       ok('1224-171 (D12) 인쇄 양식에 5세~6학년 9개 학년 행', ps && ps.querySelectorAll('table')[2].querySelectorAll('tr').length === 12 && ps.querySelectorAll('table')[3].querySelectorAll('tr').length === 11, ps && ps.querySelectorAll('table')[2].querySelectorAll('tr').length);
-      /* 닫고 다시 열면 저장 값이 그대로 (저장 값 우선) */
+      /* 닫고 다시 열면 저장 값이 그대로 (저장 값 우선). 저장 직후에는 닫기 확인창이 뜨지 않는다 */
       w.document.body.classList.remove('ch-printing-record');
+      w.CH._lastSaveAt = 0;   /* 3초 보호를 끄고도 스냅샷이 저장 값으로 갱신됐는지 */
+      let asked = 0; const prevConfirm = w.confirm; w.confirm = () => { asked++; return true; };
       const closeBtn = Array.from(ov.querySelectorAll('button')).filter((b) => txt(b) === '닫기')[0]; closeBtn.click(); await tick(60);
+      w.confirm = prevConfirm;
+      ok('1224-171 (D13b) 저장 직후에는 닫기 확인창 없이 닫힌다', asked === 0 && !w.document.getElementById('chRecOverlay'), asked);
       ok('1224-171 (D13) 닫으면 인쇄 양식이 정리되고 팝업이 닫힌다', !w.document.getElementById('chRecOverlay') && !w.document.getElementById('chRecPrint') && !w.document.body.classList.contains('ch-printing-record'), null);
       const rb2 = Array.from(cardOf(body, '김하움').querySelectorAll('button')).find((b) => txt(b).indexOf('생활기록부') >= 0);
       rb2.click(); await tick(120);
