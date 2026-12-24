@@ -84,7 +84,7 @@
     try { var st0 = sessionStorage.getItem(TCH_TAB_KEY); if (st0 === 'att' || st0 === 'stat' || st0 === 'roster' || st0 === 'fellow') tab = st0; } catch (e) {}
     /* 교제록: 부서 서브탭(kinder/elem)과 검색어를 기억한다 */
     var FELL_DIV_KEY = 'church_tchr_fell_div';
-    var fDiv = 'kinder', fellowOpen = {}, fq = { kinder: '', elem: '' };
+    var fDiv = 'kinder', fMeet = '', fellowOpen = {}, fq = { kinder: '', elem: '' };
     try { var fd0 = sessionStorage.getItem(FELL_DIV_KEY); if (fd0 === 'kinder' || fd0 === 'elem') fDiv = fd0; } catch (e) {}
     /* 내 반 먼저 보기: 교사의 담당 반 부서가 하나면 그 부서로 시작 (한 번만) */
     var myFirstDone = false;
@@ -290,9 +290,12 @@
           fDiv = v === 'elem' ? 'elem' : 'kinder'; fellowOpen = {};
           try { sessionStorage.setItem(FELL_DIV_KEY, fDiv); } catch (e) {}
         }));
+        filt.appendChild(seg('ch-tf-meetfilter', [['', '전체'], ['wed', '수요 교사모임'], ['sun', '주일 교사모임']], fMeet, function (v) {
+          fMeet = (v === 'wed' || v === 'sun') ? v : ''; fellowOpen = {};
+        }));
         var trow = el('div', '', undefined, 'ch-tf-tools');
         var si = el('input', '', undefined, 'ch-input ch-tf-search'); si.type = 'search';
-        si.placeholder = '🔍 제목·내용·참석자 검색'; si.value = fq[fDiv] || ''; si.setAttribute('aria-label', '교제록 검색');
+        si.placeholder = '🔍 제목·내용·참석자·모임 검색'; si.value = fq[fDiv] || ''; si.setAttribute('aria-label', '교제록 검색');
         var applyQ = function () { fq[fDiv] = si.value; if (renderFellowList) renderFellowList(); };
         si.oninput = applyQ; si.onchange = applyQ;
         trow.appendChild(si);
@@ -986,6 +989,14 @@
       var d = new Date(ms); if (isNaN(d.getTime())) return '';
       return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
     }
+    function fellowMeetType(e) {
+      if (e && (e.meetingType === 'wed' || e.meetingType === 'sun')) return e.meetingType;
+      return e && /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') ? typeOf(e.date) : '';
+    }
+    function fellowMeetLabel(e) {
+      var mt = fellowMeetType(e);
+      return mt === 'wed' ? '수요 교사모임' : mt === 'sun' ? '주일 교사모임' : '';
+    }
     function fellowPool(dept) {
       return Object.keys(teachers).filter(function (id) {
         var t = teachers[id]; return t && t.name && t.dept === dept && !C.deletedOn(t, fmt(new Date()));
@@ -996,12 +1007,12 @@
     }
     function fellowFiltered(dept) {
       var q = String(fq[dept] || '').trim().toLowerCase();
-      return Object.keys(fellow).filter(function (id) { var e = fellow[id]; return e && (e.dept === 'elem' ? 'elem' : 'kinder') === dept; })
+      return Object.keys(fellow).filter(function (id) { var e = fellow[id]; return e && (e.dept === 'elem' ? 'elem' : 'kinder') === dept && (!fMeet || fellowMeetType(e) === fMeet); })
         .map(function (id) { var o = { id: id }; Object.keys(fellow[id] || {}).forEach(function (k) { o[k] = fellow[id][k]; }); return o; })
         .filter(function (e) {
           if (!q) return true;
           var names = (Array.isArray(e.attendees) ? e.attendees : []).map(function (tid) { return teachers[tid] && teachers[tid].name ? teachers[tid].name : ''; });
-          var hay = [e.title, e.content, names.join(' '), e.author].join(' ').toLowerCase();
+          var hay = [e.title, e.content, names.join(' '), e.author, fellowMeetLabel(e)].join(' ').toLowerCase();
           return hay.indexOf(q) >= 0;
         })
         .sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')) || ((b.createdAt || 0) - (a.createdAt || 0)); });
@@ -1028,6 +1039,8 @@
       top.appendChild(el('span', '', e.title || '(제목 없음)', 'ch-tf-title'));
       var dk = e.dept === 'elem' ? 'elem' : 'kinder';
       top.appendChild(el('span', '', NAMES[dk], 'ch-dep-badge ' + dk));
+      var mt = fellowMeetType(e);
+      if (mt) top.appendChild(el('span', '', fellowMeetLabel(e), 'ch-tf-meet-badge ' + mt));
       sm.appendChild(top);
       var line = el('span', '', undefined, 'ch-tf-sumline');
       line.appendChild(el('span', '', fellowDay(e.date), 'ch-tf-date'));
@@ -1070,7 +1083,7 @@
     function renderFellowList() {
       if (!fellowListBox || !C.alive(main)) return;
       fellowListBox.textContent = '';
-      var list = fellowFiltered(fDiv), q = String(fq[fDiv] || '').trim();
+      var list = fellowFiltered(fDiv), q = String(fq[fDiv] || '').trim() || fMeet;
       if (!list.length) {
         fellowListBox.appendChild(el('div', 'padding:16px 8px;text-align:center;color:#94a3b8;font-size:13.5px;line-height:1.5;',
           q ? '검색 조건에 맞는 교제록이 없습니다.' : '아직 ' + NAMES[fDiv] + ' 교제록이 없습니다.' + (fellowCanWrite() ? ' 「+ 새 기록」으로 첫 교제를 남겨 보세요.' : '')));
@@ -1100,6 +1113,8 @@
       if (id && !orig) return;
       if (orig && !fellowCanEditEntry(orig)) { C.alert('본인이 작성한 교제록만 수정할 수 있습니다.'); return; }
       var fd = orig ? (orig.dept === 'elem' ? 'elem' : 'kinder') : fDiv;
+      var fm = orig ? (fellowMeetType(orig) || defaultDay(orig.date || fmt(new Date()))) : (fMeet || defaultDay());
+      var meetTouched = !!(orig && (orig.meetingType === 'wed' || orig.meetingType === 'sun'));
       var sel = []; (orig && Array.isArray(orig.attendees) ? orig.attendees : []).forEach(function (tid) { if (tid && sel.indexOf(tid) < 0) sel.push(tid); });
       var ov = el('div', '', undefined, 'ch-modal-ov ch-tf-ov');
       var bx = el('div', '', undefined, 'ch-tf-form dept-' + fd); ov.appendChild(bx);
@@ -1126,6 +1141,19 @@
       deptSel.value = fd;
       c2.appendChild(deptSel);
       row1.appendChild(c1); row1.appendChild(c2); bx.appendChild(row1);
+
+      var meetWrap = el('label', '', undefined, 'ch-tf-fl');
+      meetWrap.appendChild(el('span', '', '모임', 'ch-flabel'));
+      var meetSel = el('select', '', undefined, 'ch-input'); meetSel.id = 'chTfMeet';
+      [['wed', '수요 교사모임'], ['sun', '주일 교사모임']].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; meetSel.appendChild(op); });
+      meetSel.value = fm;
+      meetSel.onchange = function () { fm = meetSel.value === 'sun' ? 'sun' : 'wed'; meetTouched = true; };
+      dateInp.onchange = function () {
+        if (meetTouched) return;
+        var mt2 = typeOf(dateInp.value);
+        if (mt2) { fm = mt2; meetSel.value = fm; }
+      };
+      meetWrap.appendChild(meetSel); bx.appendChild(meetWrap);
 
       bx.appendChild(el('label', '', '제목', 'ch-flabel'));
       var titleInp = el('input', '', undefined, 'ch-input'); titleInp.type = 'text'; titleInp.id = 'chTfTitle';
@@ -1187,7 +1215,7 @@
         if (!tv) { C.alert('제목을 입력하세요.'); return; }
         var rid = orig ? id : ('tf' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
         var rec = {
-          dept: fd, date: dv, title: tv, attendees: sel.filter(function (tid, i) { return sel.indexOf(tid) === i; }), content: cv,
+          dept: fd, meetingType: fm, date: dv, title: tv, attendees: sel.filter(function (tid, i) { return sel.indexOf(tid) === i; }), content: cv,
           author: orig ? (orig.author || '') : ((user && user.name) || ''),
           authorKey: orig ? (orig.authorKey || '') : ((user && user.key) || ''),
           createdAt: orig ? (orig.createdAt || Date.now()) : Date.now()
@@ -1197,7 +1225,8 @@
         req(FP + '/' + rid, 'PUT', rec).then(function () {
           fellow[rid] = rec;
           C.cacheSet(FP, fellow);
-          fDiv = fd; try { sessionStorage.setItem(FELL_DIV_KEY, fDiv); } catch (e) {}
+          fDiv = fd; if (fMeet && fMeet !== fm) fMeet = fm;
+          try { sessionStorage.setItem(FELL_DIV_KEY, fDiv); } catch (e) {}
           closeNow();
           if (tab === 'fellow') draw();
         }).catch(function (err) { C.alert('저장 실패: ' + err.message).then(function () { saveB.disabled = false; }); });
