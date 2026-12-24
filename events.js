@@ -3,11 +3,11 @@
   if (!window.__gateMode) return;
   var C = window.CH, el = C.el, P = 'church_events';
   var NAMES = { kinder: '유치부', elem: '초등부' };
-  /* 행사를 구분하는 색: 공통=파랑 / 초등부=초록 / 유치부=노랑 */
+  /* 행사를 구분하는 색: 공통=파랑 / 초등부=틸(에메랄드) / 유치부=앰버 (1224-168 차분한 톤) */
   var EVCLR = {
-    common: { label: '공통', line: '#2563eb', edge: '#bfdbfe', chip: '#dbeafe', chipInk: '#1e3a8a' },
-    elem: { label: '초등부', line: '#16a34a', edge: '#bbf7d0', chip: '#dcfce7', chipInk: '#14532d' },
-    kinder: { label: '유치부', line: '#eab308', edge: '#fde68a', chip: '#fde68a', chipInk: '#422006' }
+    common: { label: '공통', line: '#2563eb', edge: '#bfdbfe', chip: '#eff6ff', chipInk: '#1e40af' },
+    elem: { label: '초등부', line: '#0f766e', edge: '#99f6e4', chip: '#ccfbf1', chipInk: '#0f766e' },
+    kinder: { label: '유치부', line: '#d97706', edge: '#fcd34d', chip: '#fef3c7', chipInk: '#92400e' }
   };
   function evKind(e) {
     if (e && e.divs && e.divs.kinder && e.divs.elem) return 'common';
