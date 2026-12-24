@@ -2153,3 +2153,9 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-menu-item, .ch-dept, .ch-notice-admbtn { position:relative; }
 .ch-red-dot { position:absolute; top:6px; left:6px; width:8px; height:8px; border-radius:50%; background:#ef4444; box-shadow:0 0 0 1.5px #fff; pointer-events:none; z-index:2; }
 .ch-notice-admbtn .ch-red-dot { top:4px; left:4px; }
+
+/* ===== 1225-189: 메인 탭 양쪽 여백만 아주 살짝 =====
+   세부 탭은 1224-185의 좁힌 여백 그대로 두고, 메인 메뉴(portal)만 좌우 6px씩 더 준다. */
+@media screen {
+  #deptLauncher .ch-wrap.ch-portal { box-sizing:border-box; padding-left:6px; padding-right:6px; }
+}
