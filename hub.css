@@ -2180,3 +2180,14 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   #deptLauncher .ch-card.tab-teacher.ch-deptscope.ch-tchr-scope.dept-kinder,
   #deptLauncher .ch-card.tab-teacher.ch-deptscope.ch-tchr-scope.dept-elem { border-top:4px solid #db2777 !important; }
 }
+
+/* 교사 매뉴얼 공통·유치부·초등부 탭 + 체크리스트 */
+.ch-manual-divtabs{display:flex;gap:6px;margin:0 0 8px}
+.ch-manual-divtab{flex:1 1 0;min-height:42px;font-weight:800}
+.ch-manual-divtab.div-kinder.primary{background:#facc15!important;border-color:#eab308!important;color:#713f12!important}
+.ch-manual-divtab.div-elem.primary{background:#2563eb!important;border-color:#2563eb!important;color:#fff!important}
+.ch-manual-checklist{margin-top:10px;padding:10px;border:1.5px solid #cbd5e1;border-radius:10px;background:#f8fafc}
+.ch-manual-checklist-t{font-weight:800;margin-bottom:6px}
+.ch-manual-checkitem{display:flex;align-items:flex-start;gap:8px;padding:7px 4px;cursor:pointer}
+.ch-manual-checkbox{width:20px;height:20px;flex:0 0 auto;margin-top:1px}
+.ch-manual-checkitem.done .ch-manual-checktext{text-decoration:line-through;color:#64748b}

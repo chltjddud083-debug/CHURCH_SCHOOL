@@ -1,5 +1,5 @@
 /* 교사 매뉴얼(운영 기준) 탭
-   - Firebase Realtime Database 경로: church_manual/<id> = { id, title, body, cat, order, updatedAt, updatedBy }
+   - Firebase Realtime Database 경로: church_manual/<id> = { id, title, body, cat, div, checklist, order, updatedAt, updatedBy }
    - 분류 목록: church_manual_cats/<id> = { id, name, order, updatedAt } (없으면 기본 분류 6개)
    - 열람: 탭 권한(featView 'manual')이 '없음'이 아니면 누구나 (권한 미설정 기존 회원은 열람 기본, 비로그인도 열람)
    - 글 추가·수정·삭제: C.canEditManual(관리자·부관리자 또는 '수정' 권한을 받은 회원)
@@ -92,12 +92,18 @@
       if (!r || typeof r !== 'object' || !r.title) return;
       out.push({
         id: r.id || k, title: String(r.title || ''), body: String(r.body || ''),
-        cat: ids[r.cat] ? r.cat : fallback, rawCat: r.cat || '',
+        cat: ids[r.cat] ? r.cat : fallback, rawCat: r.cat || '', div: normDiv(r.div), checklist: normChecklist(r.checklist),
         order: Number(r.order) || 0, updatedAt: Number(r.updatedAt) || 0, updatedBy: r.updatedBy || ''
       });
     });
     out.sort(function (a, b) { return (a.order || 0) - (b.order || 0) || (a.updatedAt || 0) - (b.updatedAt || 0) || a.title.localeCompare(b.title); });
     return out;
+  }
+  var DIVS = [['common','공통'],['kinder','유치부'],['elem','초등부']];
+  function normDiv(v){ return v==='kinder'||v==='elem' ? v : 'common'; }
+  function normChecklist(v){
+    var arr = Array.isArray(v) ? v : (typeof v==='string' ? v.split(/\r?\n/) : (v&&typeof v==='object'?Object.keys(v).sort().map(function(k){return v[k];}):[]));
+    return arr.map(function(x){return String(x==null?'':x).trim().replace(/^[-•☐☑]\s*/,'');}).filter(Boolean).slice(0,100);
   }
   function fmtDate(ms) {
     if (!ms) return '';
@@ -108,6 +114,7 @@
 
   C.manualCats = CATS;
   C.manualTemplates = TEMPLATES;
+  C.manualDivs = DIVS; C.manualNormChecklist = normChecklist;
 
   C.manualView = function (body, user) {
     var canEdit = canEditUser(user);
@@ -121,7 +128,7 @@
     var admin = canEdit;
     var adminOnly = isAdmin(user); /* 분류 관리는 오너·부관리자만 */
     var items = [], cats = normCats(null), loaded = false, loadErr = '', usingSamples = false;
-    var cat = 'all', query = '', openIds = {}, editingId = null, editDraft = null, msg = '', catAdmin = false;
+    var cat = 'all', divTab = 'common', query = '', openIds = {}, editingId = null, editDraft = null, msg = '', catAdmin = false;
 
     function catName(id) {
       for (var i = 0; i < cats.length; i++) if (cats[i].id === id) return cats[i].name;
@@ -131,6 +138,22 @@
 
     /* 머리말 안내 문구는 두지 않는다 — 화면 위쪽을 비워 기준 목록이 바로 보이게 */
 
+    var divTabs = el('div', '', undefined, 'ch-manual-divtabs');
+    DIVS.forEach(function(d){
+      var b=el('button','',d[1],'ch-btn ch-manual-divtab'+(divTab===d[0]?' primary':''));
+      b.type='button'; b.setAttribute('data-div',d[0]);
+      b.onclick=function(){divTab=d[0]; paintDivTabs(); paintList();};
+      divTabs.appendChild(b);
+    });
+    root.appendChild(divTabs);
+    function paintDivTabs(){
+      Array.prototype.forEach.call(divTabs.children,function(b){
+        var on=b.getAttribute('data-div')===divTab;
+        b.className='ch-btn ch-manual-divtab div-'+b.getAttribute('data-div')+(on?' primary':'');
+        b.setAttribute('aria-pressed',on?'true':'false');
+      });
+    }
+    paintDivTabs();
     /* 위쪽 한 줄: 검색 + 자주 쓰는 버튼(기준 추가·분류 관리), 그 아래 분류 칩 한 줄 */
     var bar = el('div', '', undefined, 'ch-manual-bar');
     var searchWrap = el('div', '', undefined, 'ch-manual-searchwrap');
@@ -194,14 +217,14 @@
     function setMsg(t, err) { msg = t || ''; msgBox.textContent = msg; msgBox.style.color = err ? '#b91c1c' : '#0f766e'; }
     function visibleItems() {
       var src = items.length ? items : TEMPLATES.map(function (t) { return Object.assign({ sample: true, cat: hasCat(t.cat) ? t.cat : (hasCat('etc') ? 'etc' : (cats[0] ? cats[0].id : 'worship')) }, t); });
-      var filtered = src.filter(function (it) { return cat === 'all' || it.cat === cat; });
+      var filtered = src.filter(function (it) { return normDiv(it.div) === divTab && (cat === 'all' || it.cat === cat); });
       if (!String(query || '').trim()) return filtered;
       var entries = filtered.map(function (it) {
-        return { value: it.title, label: it.title, sub: catName(it.cat), text: it.title + ' ' + (it.body || ''), item: it };
+        return { value: it.title, label: it.title, sub: catName(it.cat), text: it.title + ' ' + (it.body || '') + ' ' + normChecklist(it.checklist).join(' '), item: it };
       });
       if (C.ac && C.ac.rank) return C.ac.rank(entries, query, 200).map(function (e) { return e.item; });
       var q = normq(query);
-      return filtered.filter(function (it) { return normq(it.title + ' ' + it.body).indexOf(q) >= 0; });
+      return filtered.filter(function (it) { return normq(it.title + ' ' + it.body + ' ' + normChecklist(it.checklist).join(' ')).indexOf(q) >= 0; });
     }
 
     function paintList() {
@@ -261,6 +284,22 @@
         var bd = el('div', '', undefined, 'ch-mitem-body');
         bd.style.display = openIds[it.id] ? 'block' : 'none';
         bd.appendChild(el('div', '', it.body || '', 'ch-mitem-text'));
+        var checks=normChecklist(it.checklist);
+        if(checks.length){
+          var cbox=el('div','','','ch-manual-checklist');
+          cbox.appendChild(el('div','','✅ 체크리스트 (준비물·챙길 것)','ch-manual-checklist-t'));
+          checks.forEach(function(txt,ci){
+            var lab=el('label','','','ch-manual-checkitem');
+            var cb=document.createElement('input'); cb.type='checkbox'; cb.className='ch-manual-checkbox';
+            var key='ch_manual_check_'+it.id+'_'+ci+'_'+txt;
+            try{cb.checked=localStorage.getItem(key)==='1';}catch(e){}
+            cb.onchange=function(){try{cb.checked?localStorage.setItem(key,'1'):localStorage.removeItem(key);}catch(e){} lab.classList.toggle('done',cb.checked);};
+            lab.classList.toggle('done',cb.checked);
+            lab.appendChild(cb); lab.appendChild(el('span','',txt,'ch-manual-checktext'));
+            cbox.appendChild(lab);
+          });
+          bd.appendChild(cbox);
+        }
         var meta = el('div', '', undefined, 'ch-mitem-meta');
         meta.textContent = (it.updatedBy ? '✏️ ' + it.updatedBy + ' · ' : '') + (fmtDate(it.updatedAt) || (it.sample ? '기본 예시' : ''));
         bd.appendChild(meta);
@@ -281,11 +320,11 @@
     function startEdit(id, rec) {
       if (!admin) return;
       editingId = id;
-      var src = rec || (id === 'new' ? { title: '', body: '', cat: cat === 'all' ? (cats[0] ? cats[0].id : 'worship') : cat } : null);
+      var src = rec || (id === 'new' ? { title: '', body: '', cat: cat === 'all' ? (cats[0] ? cats[0].id : 'worship') : cat, div: divTab, checklist: [] } : null);
       if (!src && id !== 'new') src = items.filter(function (it) { return it.id === id; })[0];
       var initCat = src ? src.cat : 'worship';
       if (!hasCat(initCat)) initCat = cats[0] ? cats[0].id : '';
-      editDraft = { id: id, title: src ? src.title : '', body: src ? src.body : '', cat: initCat };
+      editDraft = { id: id, title: src ? src.title : '', body: src ? src.body : '', cat: initCat, div: normDiv(src && src.div), checklist: normChecklist(src && src.checklist) };
       if (id !== 'new') openIds[id] = true;
       formBox.textContent = '';
       if (id === 'new') {
@@ -315,9 +354,16 @@
       });
       sel.value = hasCat(draft.cat) ? draft.cat : (cats[0] ? cats[0].id : '');
       box.appendChild(sel);
+      box.appendChild(el('label', '', '대상', 'ch-flabel'));
+      var dsel = el('select', '', undefined, 'ch-input ch-manual-divsel');
+      DIVS.forEach(function(d){var o=document.createElement('option');o.value=d[0];o.textContent=d[1];dsel.appendChild(o);});
+      dsel.value=normDiv(draft.div); box.appendChild(dsel);
       box.appendChild(el('label', '', '내용', 'ch-flabel'));
       var bo = el('textarea', '', undefined, 'ch-input ch-manual-body'); bo.rows = 8; bo.value = draft.body || '';
       bo.placeholder = '교사들이 따를 기준을 적어 주세요. 줄바꿈으로 항목을 나누면 보기 좋습니다.'; box.appendChild(bo);
+      box.appendChild(el('label', '', '체크리스트 (준비물·챙길 것, 한 줄에 하나씩)', 'ch-flabel'));
+      var co = el('textarea', '', undefined, 'ch-input ch-manual-checklist-input'); co.rows=5; co.value=normChecklist(draft.checklist).join('\n');
+      co.placeholder='예: 공과책\n색연필\n출석부'; box.appendChild(co);
       var err = el('div', '', '', 'ch-manual-msg'); box.appendChild(err);
       var acts = el('div', '', undefined, 'ch-actions');
       var sv = el('button', '', '저장', 'ch-btn primary ch-manual-save'); sv.type = 'button';
@@ -325,13 +371,13 @@
       cn.onclick = function () { editingId = null; editDraft = null; formBox.textContent = ''; paintList(); };
       sv.onclick = function () {
         if (!admin) return;
-        var title = ti.value.trim(), bd = bo.value.trim(), c = sel.value;
+        var title = ti.value.trim(), bd = bo.value.trim(), c = sel.value, dv = normDiv(dsel.value), checklist = normChecklist(co.value);
         if (!title) { err.style.color = '#b91c1c'; err.textContent = '제목을 입력하세요.'; try { ti.focus(); } catch (e) {} return; }
         if (!bd) { err.style.color = '#b91c1c'; err.textContent = '내용을 입력하세요.'; try { bo.focus(); } catch (e) {} return; }
         var id = isNew ? ('m' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)) : draft.id;
         var old = items.filter(function (it) { return it.id === id; })[0];
         var rec = {
-          id: id, title: title, body: bd, cat: c,
+          id: id, title: title, body: bd, cat: c, div: dv, checklist: checklist,
           order: old && old.order ? old.order : Date.now(),
           updatedAt: Date.now(), updatedBy: user && user.name ? user.name : ''
         };
@@ -365,7 +411,7 @@
       var now = Date.now();
       TEMPLATES.forEach(function (t, i) {
         var c = hasCat(t.cat) ? t.cat : (hasCat('etc') ? 'etc' : (cats[0] ? cats[0].id : t.cat));
-        payload[t.id] = { id: t.id, title: t.title, body: t.body, cat: c, order: t.order || (i + 1), updatedAt: now, updatedBy: user && user.name ? user.name : '' };
+        payload[t.id] = { id: t.id, title: t.title, body: t.body, cat: c, div: 'common', checklist: [], order: t.order || (i + 1), updatedAt: now, updatedBy: user && user.name ? user.name : '' };
       });
       setMsg('기본 예시를 저장하는 중...');
       fb(PATH, 'PATCH', payload).then(function () {
