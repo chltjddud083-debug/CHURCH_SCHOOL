@@ -2101,3 +2101,29 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 /* ===== 1224-184: 달력 바깥 테두리만 (안쪽 격자·요일 줄은 원래대로) ===== */
 .ch-ev-weeks { box-sizing:border-box; border:2px solid #64748b; box-shadow:0 1px 4px rgba(15,23,42,.14); }
 .ch-ev-cal { border:2px solid #94a3b8; }
+
+/* ===== 1224-185: 탭 안 양쪽 여백 축소 (내용을 넓게, 스크롤 줄이기) =====
+   바깥 틀·카드·안쪽 박스에 겹쳐 쌓이던 좌우 여백만 줄인다.
+   배치·글자 크기·터치 높이·권한은 그대로, 회계 화면(.container)은 건드리지 않는다. */
+@media screen {
+  #deptLauncher { padding:6px 4px !important; }
+  .ch-wrap { max-width:1180px; }
+  .ch-pbar { max-width:1180px; padding:0 4px; }
+  .ch-card { padding:12px 8px; }
+  .ch-h2 { margin-bottom:8px; }
+  .ch-tabs { gap:4px; margin-bottom:10px; }
+  .ch-item, .ch-form { padding:9px 7px; }
+  .ch-wk { padding:9px 7px; }
+  .ch-ev-cal { padding:6px 4px; }
+  .ch-menu-item { padding:10px; }
+  .ch-list { gap:8px; }
+}
+@media screen and (max-width:600px) {
+  #deptLauncher { padding:4px 2px !important; }
+  .ch-pbar { padding:0 2px; }
+  .ch-card { padding:8px 4px; }
+  .ch-item, .ch-form, .ch-wk { padding:7px 5px; }
+  .ch-menu-item { padding:8px; }
+  .ch-list { gap:6px; }
+  .ch-toolbar { gap:6px; margin-bottom:8px; }
+}
