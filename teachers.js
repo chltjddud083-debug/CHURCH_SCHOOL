@@ -697,7 +697,7 @@
         if (t.phone) sub.appendChild(telLinks(t.phone));
         bx.appendChild(sub);
         /* 보기 전환: 전체 / 수요만 / 주일만 */
-        var vbox = el('div', 'display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:8px;');
+        var vbox = el('div', '', undefined, 'ch-tchr-pvseg');
         [['', '전체'], ['wed', '수요만'], ['sun', '주일만']].forEach(function (v) {
           var b = el('button', '', v[1], 'ch-btn sm' + (pview === v[0] ? ' primary' : '')); b.type = 'button';
           b.onclick = function () { pview = v[0]; paint(); }; vbox.appendChild(b);
