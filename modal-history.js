@@ -69,7 +69,19 @@
       if (wasTop && layers.length === 0 && isMhState()) scheduleBack();
     },
     holding: function () { prune(); return layers.length > 0 || selfBack > 0; },
-    count: function () { return layers.length; }
+    count: function () { return layers.length; },
+    /* 이 요소(또는 그 안쪽·바깥쪽 팝업)가 이미 스택에 있는지 — 닫기 경고 취소 후 중복으로 다시 얹지 않게 확인한다 */
+    has: function (el) {
+      prune();
+      if (!el) return false;
+      for (var i = 0; i < layers.length; i++) {
+        var e = layers[i].el;
+        if (e === el) return true;
+        if (e && e.contains && el.nodeType && e.contains(el)) return true;
+        if (el.contains && e && e.nodeType && el.contains(e)) return true;
+      }
+      return false;
+    }
   };
 
   window.addEventListener('popstate', function (e) {

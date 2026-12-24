@@ -188,9 +188,10 @@
     saveToastTimer = setTimeout(function () { t.className = 'ch-toast hide'; }, ok ? 1600 : 3200);
   };
   /* 입력 폼 닫기 경고: 처음 값과 달라졌는데 저장 없이 닫으려 하면 확인창을 띄운다.
-     방금 저장에 성공한 직후의 닫힘(저장 후 자동으로 닫히는 경우)은 묻지 않는다. */
+     방금 저장에 성공한 직후의 닫힘(저장 후 자동으로 닫히는 경우)은 묻지 않는다.
+     확인창은 브라우저 기본 confirm(주소·도메인이 찍혀 나옴)이 아니라 앱 디자인 팝업으로 띄운다. */
   C.guardClose = function (root, closeFn) {
-    var snap = null;
+    var snap = null, asking = null;
     function values() {
       if (!root || !root.querySelectorAll) return '';
       return [].filter.call(root.querySelectorAll('input, select, textarea'), function (i) { return i.type !== 'hidden' && !i.readOnly; }).map(function (i) {
@@ -199,15 +200,45 @@
     }
     function reset() { snap = values(); }
     setTimeout(reset, 0);   /* 폼이 다 그려진 뒤 처음 값을 찍는다 */
+    function ask() {
+      var ov = C.el('div', '', undefined, 'ch-modal-ov ch-guard-ov');
+      ov.setAttribute('role', 'alertdialog');
+      ov.setAttribute('aria-modal', 'true');
+      ov.setAttribute('aria-label', '작성 중인 내용이 사라져요. 닫을까요?');
+      var card = C.el('div', 'background:#fff;border-radius:14px;max-width:340px;width:100%;padding:18px 16px 14px;box-sizing:border-box;box-shadow:0 18px 40px rgba(15,23,42,.28);text-align:center;');
+      ov.appendChild(card);
+      card.appendChild(C.el('div', 'font-size:28px;line-height:1;margin-bottom:8px;', '⚠️'));
+      card.appendChild(C.el('div', 'font-weight:800;font-size:16px;color:#1e293b;line-height:1.45;word-break:keep-all;', '작성 중인 내용이 사라져요. 닫을까요?'));
+      var acts = C.el('div', 'display:flex;gap:8px;margin-top:16px;');
+      var cn = C.el('button', 'flex:1;min-height:44px;font-size:15px;', '취소', 'ch-btn'); cn.type = 'button';
+      var ok = C.el('button', 'flex:1;min-height:44px;font-size:15px;', '확인', 'ch-btn danger'); ok.type = 'button';
+      acts.appendChild(cn); acts.appendChild(ok); card.appendChild(acts);
+      asking = ov;
+      function done(yes) {
+        if (asking !== ov) return;
+        asking = null;
+        if (window.MH) { try { window.MH.close(ov); } catch (e) {} }
+        if (ov.parentNode) ov.parentNode.removeChild(ov);
+        if (yes) { closeFn(); return; }
+        /* 취소: 폼은 그대로 둔다. 뒤로가기로 닫으려다 온 경우엔 폼이 MH 스택에서 빠져 있으므로 다시 얹어
+           다음 뒤로가기도 이 경고를 거치게 한다 (이미 얹혀 있으면 MH.open 이 중복으로 쌓지 않는다) */
+        if (window.MH && root && root.parentNode && !(window.MH.has && window.MH.has(root))) { try { window.MH.open(root, g.close); } catch (e) {} }
+      }
+      cn.onclick = function () { done(false); };
+      ok.onclick = function () { done(true); };
+      ov.onclick = function (e) { if (e.target === ov) done(false); };
+      document.body.appendChild(ov);
+      if (window.MH) window.MH.open(ov, function () { done(false); });   /* 뒤로가기 → 확인창만 닫히고 폼으로 돌아감 */
+      setTimeout(function () { try { cn.focus(); } catch (e) {} }, 30);
+    }
     var g = {
       reset: reset,
       close: function () {
+        if (asking && asking.isConnected === false) asking = null;   /* 화면 전환으로 걷어내진 확인창은 없는 것으로 본다 */
+        if (asking) return false;   /* 확인창이 이미 떠 있으면 겹쳐 띄우지 않는다 */
         var dirty = snap !== null && values() !== snap;
         var justSaved = C._lastSaveAt && Date.now() - C._lastSaveAt < 3000;
-        if (dirty && !justSaved && !confirm('작성 중인 내용이 사라져요. 닫을까요?')) {
-          if (window.MH && root && root.parentNode) { try { window.MH.open(root, g.close); } catch (e) {} }
-          return false;
-        }
+        if (dirty && !justSaved) { ask(); return false; }
         closeFn();
         return true;
       }
