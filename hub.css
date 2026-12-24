@@ -1991,3 +1991,32 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 
 /* 생활기록부 자동 출석 칸 */
 .ch-rec-f input.ch-rec-auto { background:#f0fdf4; border-color:#bbf7d0; color:#166534; font-weight:800; text-align:center; }
+
+
+/* 주일 기능·말씀 박스: 배경은 유치·초등 동일(흰색), 박스마다 색 테두리로 구분 */
+.ch-deptscope .ch-wk.wk-topic, .ch-deptscope .ch-wk.wk-hymn, .ch-deptscope .ch-wk.wk-song,
+.ch-deptscope .ch-wk.wk-staffbox, .ch-deptscope .ch-wk.wk-verse-prev, .ch-deptscope .ch-wk.wk-verse-next,
+.ch-deptscope .ch-wk.wk-month { background:#fff; border-width:2px; border-style:solid; }
+.ch-deptscope .ch-wk.wk-topic { border-color:#3b82f6; }
+.ch-deptscope .ch-wk.wk-topic .ch-wk-t { color:#1d4ed8; }
+.ch-deptscope .ch-wk.wk-hymn { border-color:#ec4899; }
+.ch-deptscope .ch-wk.wk-hymn .ch-wk-t { color:#be185d; }
+.ch-deptscope .ch-wk.wk-song { border-color:#8b5cf6; }
+.ch-deptscope .ch-wk.wk-song .ch-wk-t { color:#6d28d9; }
+.ch-deptscope .ch-wk.wk-staffbox { border-color:#f59e0b; }
+.ch-deptscope .ch-wk.wk-staffbox .ch-wk-t { color:#b45309; }
+.ch-deptscope .ch-wk.wk-staffbox .ch-wk-st { background:#fff; border-color:#fcd34d; }
+.ch-deptscope .ch-wk.wk-staffbox .ch-wk-st .r { color:#b45309; }
+.ch-deptscope .ch-wk.wk-verse-prev { border-color:#cbd5e1; }
+.ch-deptscope .ch-wk.wk-verse-prev .ch-wk-t { color:#64748b; }
+.ch-deptscope .ch-wk.wk-verse-next { border-color:#5eead4; }
+.ch-deptscope .ch-wk.wk-verse-next .ch-wk-t { color:#0f766e; }
+.ch-deptscope .ch-wk.wk-month { border-color:#6366f1; }
+.ch-deptscope .ch-wk.wk-month .ch-wk-t { color:#4338ca; }
+/* 이번 주 암송: 지난·다음 주보다 확실히 강조 */
+.ch-deptscope .ch-wk.wk-verse-now { background:#ecfdf5; border:3px solid #10b981; box-shadow:0 4px 14px rgba(16,185,129,.28); }
+.ch-deptscope .ch-wk.wk-verse-now .ch-wk-t { color:#047857; font-size:14px; }
+.ch-deptscope .ch-wk.wk-verse-now .ch-wk-v { font-weight:700; }
+/* 유치부 주요 버튼(수정하기 등): 갈색으로 떨어지지 않게 밝은 노랑 */
+.ch-deptscope.dept-kinder .ch-btn.primary { background:linear-gradient(180deg,#fde047,#facc15); border-color:#eab308; color:#451a03; box-shadow:0 2px 6px rgba(234,179,8,.35); }
+.ch-deptscope.dept-kinder .ch-btn.primary:hover:not(:disabled) { background:linear-gradient(180deg,#fef08a,#fde047); }

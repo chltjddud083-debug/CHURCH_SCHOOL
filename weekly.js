@@ -1291,11 +1291,11 @@
       }
       function makeBadge() { return el('span', '', undefined, 'ch-wk-badges'); }
       var b1Badge = makeBadge();
-      var b1 = box('📖 공과 주제', 'wide', b1Badge);
+      var b1 = box('📖 공과 주제', 'wide wk-topic', b1Badge);
       var b2Badge = makeBadge();
-      var b2 = box('🎵 찬율', '', b2Badge);
+      var b2 = box('🎵 찬율', 'wk-hymn', b2Badge);
       var b3Badge = makeBadge();
-      var b3 = box('🎶 ' + D.song, '', b3Badge);
+      var b3 = box('🎶 ' + D.song, 'wk-song', b3Badge);
       var refreshEd = null, directInputs = [], syncVerseFromTopic = null;
       var topicInp = null, hymnInp = null, songInp = null, verseNowInp = null, monthNowInp = null;
       /* 되돌리기(초기값 복귀) 아이콘 버튼: 글자 없이 모양만, 현재 입력값이 기본값과 다를 때만 활성화.
@@ -1373,7 +1373,7 @@
       grid.appendChild(b2);
       grid.appendChild(b3);
 
-      var b4 = box('👥 기능 담당자', 'wide');
+      var b4 = box('👥 기능 담당자', 'wide wk-staffbox');
       if (ed) {
         ed.staff.forEach(function (s, idx) {
           var r = el('div', 'margin-bottom:6px;', undefined, 'ch-actions');
@@ -1460,7 +1460,7 @@
       var vg = el('div', '', undefined, 'ch-wk-verses');
       [['지난 주', -7], ['이번 주', 0], ['다음 주', 7]].forEach(function (p) {
         var k = addDays(viewKey, p[1]);
-        var vb = box(p[0] + ' · ' + sunShort(k), p[1] === 0 ? 'now' : '');
+        var vb = box(p[0] + ' · ' + sunShort(k), p[1] === 0 ? 'now wk-verse-now' : (p[1] < 0 ? 'wk-verse-prev' : 'wk-verse-next'));
         if (ed) {
           var vi = inp(ed.verses[p[1]], function (v) { ed.verses[p[1]] = v; if (p[1] === 0) ed.verseTouched0 = true; }, 4);
           if (p[1] === 0) verseNowInp = vi;
@@ -1477,7 +1477,7 @@
       view.appendChild(vg);
 
       var sd = parse(addDays(viewKey, 6));
-      if (!D.noMonth) { var mb = box('🗓 ' + (sd.getMonth() + 1) + '월 암송', 'wide'); mb.style.marginTop = '14px';
+      if (!D.noMonth) { var mb = box('🗓 ' + (sd.getMonth() + 1) + '월 암송', 'wide wk-month'); mb.style.marginTop = '14px';
       if (parse(addDays(viewKey, 13)).getMonth() !== sd.getMonth()) { var bd = el('span', 'margin-left:8px;padding:2px 10px;border-radius:999px;background:#f59e0b;color:#fff;font-size:12px;font-weight:700;', '🎤 월암송 발표날'); mb.firstChild.appendChild(bd); }
       if (ed) {
         var mi = inp(ed.monthVerse, function (v) { ed.monthVerse = v; }, 4);
@@ -1510,48 +1510,6 @@
       } else resetAllFn = null;
       /* 📋 공과·담당자표 — 기본 화면에는 두지 않는다. 「수정하기」를 눌러 편집할 때만 표가 펼쳐지고, 저장·취소하면 다시 사라진다 */
       if (ed) view.appendChild(curricEditBlock());
-      view.appendChild(el('div', 'margin:12px 0 4px;', '👩‍🏫 교사모임', 'ch-h2'));
-      var mg = el('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:10px;');
-      if (meetEd && meetEd.key !== viewKey) meetEd = null;
-      /* 교사모임: 수요 교사모임은 그 주일의 전주 수요일(일요일 4일 전), 주일 교사모임은 그 주일 — 수요가 위, 주일이 아래
-         서기가 쓴 회의록은 접힌 카드로 보이고, 누르면 펼쳐 읽는다. 수정은 서기·관리자만 */
-      [['meetWed', 2, '수', '수요 교사모임'], ['meetSun', 6, '일', '주일 교사모임']].forEach(function (m) {
-        var md = parse(addDays(viewKey, m[1])), fld = m[0], dk = fmt(md);
-        var mbx = box(m[3] + ' ' + (md.getMonth() + 1) + '/' + md.getDate() + '(' + m[2] + ')');
-        var raw = String(w[fld] || ''), rich = String(w[fld + 'Html'] || ''), clerk = String(w[fld + 'By'] || '');
-        var on = meetEd && meetEd.f === fld;
-        /* 그 날 교사 출석체크(church_teacher_att)에서 실제로 참석한 교사를 읽어 표시만 한다 — 회의록 본문은 건드리지 않는다 */
-        var who = attendees(dk);
-        if (who.length) mbx.appendChild(el('div', '', '👥 참석 ' + who.length + '명: ' + who.join(', '), 'ch-meet-who'));
-        if (on) {
-          mbx.appendChild(meetEditor(fld, w, raw, rich));
-        } else if (raw || rich) {
-          /* 적은 내용 그대로 보여 주되 길면 접어 두고, 누르면 전체가 펼쳐진다 (날짜·서기 이름은 쓰지 않는다) */
-          var hd = el('div', '', undefined, 'ch-meet-hd');
-          var pv = el('div', '', undefined, 'ch-meet-pv');
-          pv.textContent = previewText(raw, rich);
-          var body = el('div', 'display:none;margin-top:6px;font-size:13.5px;line-height:1.55;color:#1e293b;', undefined, 'ch-meet-body');
-          richBody(body, rich, raw);
-          var xi = el('span', '', '▾', 'ch-meet-xi');
-          hd.appendChild(pv); hd.appendChild(xi);
-          hd.onclick = function () { toggleMeet(hd, pv, body, xi); };
-          mbx.appendChild(hd); mbx.appendChild(body);
-        } else {
-          mbx.appendChild(el('div', 'font-size:12.5px;color:#94a3b8;', '아직 없음'));
-        }
-        var ar = el('div', 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;', undefined, 'ch-actions');
-        /* 교사모임 기록(수요·주일)은 로그인한 사람이면 누구나 수정한다 — 주일 수정 권한이나 먼저 쓴 서기인지 따지지 않는다 */
-        if (!user) { mg.appendChild(mbx); return; }
-        if (on) {
-          /* 저장·취소는 편집기 안에 있다 */
-        } else {
-          var eb = el('button', '', '수정하기', 'ch-btn sm'); eb.type = 'button';
-          eb.onclick = function () { meetEd = { key: viewKey, f: fld, t: raw }; render(); };
-          ar.appendChild(eb);
-        }
-        mbx.appendChild(ar); mg.appendChild(mbx);
-      });
-      view.appendChild(mg);
     }
     /* ---------- 공과표(읽기) ---------- */
     /* ---------- 공과표 수정: 편집 중에만 펼친다 (기본 화면에는 표가 없다) ---------- */
