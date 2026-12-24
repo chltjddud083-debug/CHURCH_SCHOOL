@@ -1151,7 +1151,7 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-wrap .ch-actions .ch-btn, .ch-wrap .ch-stu-acts .ch-btn, .ch-wrap .ch-tchr-acts .ch-btn {
   flex: 0 0 auto; width: auto; min-height: 30px; padding: 3px 10px; font-size: 12.5px; margin: 0;
 }
-.ch-wrap .ch-stu-acts { display: flex; flex-wrap: nowrap; gap: 6px; justify-content: flex-end; margin-left: auto; }
+.ch-wrap .ch-stu-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; margin-left: auto; }
 .ch-wrap .ch-stu-acts .ch-btn { white-space: nowrap; }
 .ch-wrap .ch-btn.icon { min-width: 30px; padding: 3px 8px; font-size: 13px; line-height: 1; }
 .ch-wrap .ch-toolbar, .ch-wrap .ch-wkbar { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-start; align-items: center; }

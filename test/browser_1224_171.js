@@ -201,18 +201,23 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     R.roster = await page.evaluate(() => {
       const card = Array.from(document.querySelectorAll('.ch-stu-card')).find((c) => c.textContent.indexOf('김하움') >= 0);
-      const btns = card ? Array.from(card.querySelectorAll('button')).map((b) => b.textContent.replace(/\s+/g, ' ').trim()) : [];
-      return { cards: document.querySelectorAll('.ch-stu-card').length, btns, over: document.documentElement.scrollWidth <= innerWidth + 1 };
+      const all = card ? Array.from(card.querySelectorAll('button')).map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.replace(/\s+/g, ' ').trim(), el: b, l: r.left, r: r.right, top: r.top, bot: r.bottom }; }) : [];
+      const fb = all.find((x) => x.t.indexOf('생활기록부') >= 0);
+      if (fb && fb.el) fb.el.setAttribute('data-recbtn', '1');
+      const cr = card ? card.getBoundingClientRect() : null;
+      const overlaps = [];
+      for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+        const a = all[i], b = all[j];
+        if (a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.top < b.bot - 0.5 && b.top < a.bot - 0.5) overlaps.push([a.t, b.t]);
+      }
+      return { cards: document.querySelectorAll('.ch-stu-card').length, btns: all.map((x) => x.t), overlaps, inCard: !!(fb && cr && fb.l >= cr.left - 0.5 && fb.r <= cr.right + 0.5 && fb.bot <= cr.bottom + 0.5), inView: !!(fb && fb.r <= innerWidth + 0.5 && fb.l >= 0), over: document.documentElement.scrollWidth <= innerWidth + 1 };
     });
     ck(w + ' 학생 카드에 📄 생활기록부 버튼', R.roster.btns.some((t) => t === '📄 생활기록부'), R.roster.btns);
-    ck(w + ' 학생 명단 가로 넘침 없음', R.roster.over, null);
+    ck(w + ' 버튼이 카드·화면 안에 들어오고 서로 겹치지 않는다', R.roster.inCard && R.roster.inView && R.roster.over && R.roster.overlaps.length === 0, { inCard: R.roster.inCard, inView: R.roster.inView, overlaps: R.roster.overlaps });
     await shot(page, `1224_171_1_roster_${w}.png`);
 
-    await page.evaluate(() => {
-      const card = Array.from(document.querySelectorAll('.ch-stu-card')).find((c) => c.textContent.indexOf('김하움') >= 0);
-      const b = card && Array.from(card.querySelectorAll('button')).find((x) => x.textContent.indexOf('생활기록부') >= 0);
-      if (b) b.click();
-    });
+    /* 실제 좌표 클릭(다른 버튼에 가려져 있지 않은지) */
+    await page.click('[data-recbtn="1"]');
     await sleep(450);
     R.rec = await page.evaluate(() => {
       const ov = document.getElementById('chRecOverlay');
@@ -306,9 +311,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const card = Array.from(document.querySelectorAll('.ch-stu-card')).find((c) => c.textContent.indexOf('이예승') >= 0);
       const b = card && Array.from(card.querySelectorAll('button')).find((x) => x.textContent.indexOf('생활기록부') >= 0);
       const txt = b ? b.textContent.replace(/\s+/g, ' ').trim() : '';
-      if (b) b.click();
+      if (b) b.setAttribute('data-recbtn2', '1');
       return { before: null, cards: Array.from(document.querySelectorAll('.ch-stu-card')).map((c) => (c.querySelector('.ch-stu-nm') || c).textContent.trim()), btn: txt };
     });
+    await page.click('[data-recbtn2="1"]');
     await sleep(400);
     R.open = await page.evaluate(() => !!document.getElementById('chRecOverlay'));
     R.name = await page.evaluate(() => { const n = document.querySelector('#chRecOverlay .ch-rec-name'); return n ? n.textContent : ''; });
