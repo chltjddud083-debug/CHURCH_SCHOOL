@@ -245,7 +245,7 @@
 .ch-ev-cell.ch-ev-cell-on { box-shadow: inset 0 0 0 2px #93c5fd; }
 .ch-ev-sheet { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.45); z-index: 100002; display: flex; align-items: center; justify-content: center; padding: 10px; }
 .ch-ev-sheet-bx { background: #fff; border-radius: 14px; max-width: 540px; width: 100%; max-height: 90vh; overflow: auto; padding: 14px; box-sizing: border-box; }
-.ch-ev-sheet-ev { border: 1px solid #e2e8f0; border-left-width: 5px; border-radius: 10px; padding: 10px; margin-top: 8px; background: #f8fafc; }
+.ch-ev-sheet-ev { border: 1px solid #e2e8f0; border-left-width: 4px; border-radius: 10px; padding: 10px; margin-top: 8px; background: #f8fafc; }
 .ch-ev-sheet-t { font-size: 16px; font-weight: 800; color: #0f172a; word-break: keep-all; overflow-wrap: anywhere; }
 .ch-ev-sheet-line { margin-top: 3px; font-size: 13.5px; color: #334155; word-break: keep-all; overflow-wrap: anywhere; }
 .ch-ev-sheet-note { margin-top: 5px; font-size: 13px; color: #475569; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
@@ -734,12 +734,13 @@
 .ch-deptscope .ch-wk-ref { color: #1d4ed8; }
 .ch-deptscope .ch-wk-who { color: #1d4ed8; }
 .ch-deptscope .ch-wk.now { background: #ffffff; border-color: #94a3b8; box-shadow: 0 0 0 2px rgba(100, 116, 139, .18); }
+/* 1224-178: background 만 — border-color 를 적으면 뒤에 붙는 wk-hymn/wk-song/wk-verse-* 색테두리를 덮어 회색 박스가 된다 */
 .ch-deptscope .ch-wk-grid > .ch-wk:nth-child(2),
-.ch-deptscope .ch-wk-grid > .ch-wk:nth-child(3) { background: #ffffff; border-color: #e2e8f0; }
+.ch-deptscope .ch-wk-grid > .ch-wk:nth-child(3) { background: #ffffff; }
 .ch-deptscope .ch-wk-st { background: #ffffff; border-color: #e2e8f0; }
 .ch-deptscope .ch-wk-st .r { color: #64748b; }
 .ch-deptscope .ch-wk-verses > .ch-wk:first-child,
-.ch-deptscope .ch-wk-verses > .ch-wk:last-child { background: #ffffff; border-color: #e2e8f0; }
+.ch-deptscope .ch-wk-verses > .ch-wk:last-child { background: #ffffff; }
 .ch-deptscope .ch-wkdate { color: #1e293b; }
 
 /* --- 표(공과표·달란트·교사 현황) --- */
@@ -1660,7 +1661,7 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-ev-cell.today .ch-ev-num { font-weight: 800; background: #2563eb; color: #fff; }
 .ch-ev-holi { font-size: 8px; color: #dc2626; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: clip; letter-spacing: -.3px; margin-top: 0; }
 .ch-ev-lanes { grid-area: 1 / 1; z-index: 2; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px 2px; padding: 39px 2px 3px; align-content: start; pointer-events: none; min-width: 0; box-sizing: border-box; }
-.ch-ev-bar { pointer-events: auto; min-width: 0; width: 100%; border: none; border-left: 3px solid #2563eb; border-radius: 4px; padding: 1px 3px; font: inherit; font-size: 9.5px; font-weight: 700; line-height: 1.35; letter-spacing: -.3px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: clip; cursor: pointer; touch-action: manipulation; box-sizing: border-box; }
+.ch-ev-bar { pointer-events: auto; min-width: 0; width: 100%; border: none; border-left: 4px solid #2563eb; border-radius: 4px; padding: 1px 3px; font: inherit; font-size: 9.5px; font-weight: 700; line-height: 1.35; letter-spacing: -.3px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: clip; cursor: pointer; touch-action: manipulation; box-sizing: border-box; }
 .ch-ev-bar.cont-l { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .ch-ev-bar.cont-r { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .ch-ev-bar.past { opacity: .8; }
@@ -2020,3 +2021,53 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 /* 유치부 주요 버튼(수정하기 등): 갈색으로 떨어지지 않게 밝은 노랑 */
 .ch-deptscope.dept-kinder .ch-btn.primary { background:linear-gradient(180deg,#fde047,#facc15); border-color:#eab308; color:#451a03; box-shadow:0 2px 6px rgba(234,179,8,.35); }
 .ch-deptscope.dept-kinder .ch-btn.primary:hover:not(:disabled) { background:linear-gradient(180deg,#fef08a,#fde047); }
+
+/* ===== 1224-178: 행사 구별 세로 띠 굵기 통일 (유치부·초등부·공통) =====
+   행사 카드·상세·달력 막대·뱃지의 왼쪽 구별 띠를 범례 칩과 같은 4px 로 맞춘다.
+   색은 EVCLR(line) 그대로: 공통 #2563eb · 초등부 #16a34a · 유치부 #eab308 */
+.ch-ev-item,
+.ch-deptscope .ch-ev-item,
+.ch-deptscope .ch-list > .ch-item.ch-ev-item { border-left-width: 4px; border-left-style: solid; }
+.ch-ev-badge.ev-common,
+.ch-ev-badge.ev-elem,
+.ch-ev-badge.ev-kinder { border-left-width: 4px; }
+
+/* ===== 1224-178: 교사모임 화면 — 메인 메뉴 「교사모임」 카드와 같은 로즈(#db2777) 띠 =====
+   메인 메뉴 .ch-menu-item.teacher 의 --ev-accent(#db2777) 와 같은 색을
+   화면 안 카드·패널(출석체크·출석현황·교사 현황·교제록)의 왼쪽 4px 세로 띠와 화면 위 띠에 적용한다.
+   바탕·테두리는 다른 탭과 같은 차분한 화이트/슬레이트(#f8fafc · #ffffff · #e2e8f0)를 유지한다. */
+.ch-tchr-scope,
+.ch-deptscope.ch-tchr-scope {
+  --d-line: #db2777;
+  --d-ink: #334155;
+  --d-ink2: #be185d;
+  --d-edge: #e2e8f0;
+  --d-tint: #ffffff;
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  border-top: 4px solid #db2777;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, .06);
+}
+.ch-deptscope.ch-tchr-scope .ch-btn.primary { color: #fff; }
+.ch-tchr-scope .ch-h2 { color: #334155; border-left-color: var(--d-line, #db2777); background: linear-gradient(90deg, #f1f5f9, transparent); }
+/* 교사 현황 카드(.ch-tchr-item = .ch-item): 흰 바탕 + #e2e8f0 테두리 + 왼쪽 4px 로즈 띠 */
+.ch-tchr-scope .ch-item,
+.ch-tchr-scope .ch-tchr-item,
+.ch-tchr-scope .ch-list > .ch-item:nth-child(3n+2),
+.ch-tchr-scope .ch-list > .ch-item:nth-child(3n) { background: #ffffff; border-color: #e2e8f0; border-left: 4px solid var(--d-line, #db2777); }
+/* 출석체크 교사 카드: 상태(참석·지각·결석)는 버튼·테두리 색으로만 두고 바탕은 흰색, 왼쪽 띠는 로즈 */
+.ch-tchr-scope .ch-tchr-card { background: #ffffff; border-left: 4px solid var(--d-line, #db2777); }
+.ch-tchr-scope .ch-tchr-card.p,
+.ch-tchr-scope .ch-tchr-card.l,
+.ch-tchr-scope .ch-tchr-card.a { background: #ffffff; border-left-color: var(--d-line, #db2777); }
+.ch-tchr-scope .ch-tchr-card.off { background: #f8fafc; border-left-color: var(--d-line, #db2777); }
+.ch-tchr-scope .ch-tchr-card.hit { border-left-color: var(--d-line, #db2777) !important; }
+/* 교제록 카드: 흰 바탕 + #e2e8f0 테두리 + 왼쪽 4px 로즈 띠 (부서 색 띠 대신) */
+.ch-tchr-scope .ch-tf-card,
+.ch-tchr-scope .ch-tf-card.dept-kinder,
+.ch-tchr-scope .ch-tf-card.dept-elem { background: #ffffff; border-color: #e2e8f0; border-left: 4px solid var(--d-line, #db2777); }
+.ch-tchr-scope .ch-tf-card.open { border-color: #e2e8f0; border-left-color: var(--d-line, #db2777); box-shadow: 0 1px 4px rgba(219, 39, 119, .12); }
+.ch-tchr-scope .ch-tf-sum,
+.ch-tchr-scope .ch-tf-card.dept-kinder .ch-tf-sum,
+.ch-tchr-scope .ch-tf-card.dept-elem .ch-tf-sum { background: #ffffff; }
+.ch-tchr-scope .ch-tf-card.open .ch-tf-sum { background: #f8fafc; }
