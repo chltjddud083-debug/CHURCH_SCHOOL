@@ -70,7 +70,38 @@
       } catch (e) { if (!settled) { settled = true; rej(e); } }
     });
     return withTimeout(p, 20000,
-      '알림 허용 창이 뜨지 않았어요. 주소창 자물쇠(또는 ⋮ 메뉴) → 사이트 설정 → 알림을 「허용」으로 바꾸고 다시 눌러 주세요. 크롬으로 열어도 돼요.');
+      '알림 허용 창이 뜨지 않았어요. 주소창 자물쇠(또는 ⋮ 메뉴) → 사이트 설정 → 알림을 「허용」으로 바꾸고 다시 눌러 주세요. ');
+  }
+
+  /* 삼성 인터넷 홈 화면 앱에서는 serviceWorker.ready가 다른 등록을 기다릴 수 있어
+     이 앱 sw.js 등록을 직접 확인하고 활성 상태까지 기다린다. */
+  function swRegistration() {
+    return navigator.serviceWorker.register('sw.js').then(function (reg) {
+      if (reg.active) return reg;
+      var worker = reg.installing || reg.waiting;
+      if (!worker) return navigator.serviceWorker.ready;
+      return new Promise(function (res) {
+        worker.addEventListener('statechange', function () {
+          if (worker.state === 'activated' || reg.active) res(reg);
+        });
+        setTimeout(function () { res(reg); }, 5000);
+      });
+    }).catch(function () { return navigator.serviceWorker.ready; });
+  }
+  /* 앱이 켜져 있을 때 온 푸시도 상태창에 보이게 한다. */
+  var foregroundBound = false;
+  function bindForeground(messaging) {
+    if (foregroundBound || !messaging || typeof messaging.onMessage !== 'function') return;
+    foregroundBound = true;
+    messaging.onMessage(function (payload) {
+      var data = (payload && (payload.data || payload.notification)) || {};
+      swRegistration().then(function (reg) {
+        return reg.showNotification(data.title || '교회학교 알림', {
+          body: data.body || '', icon: 'icon-192.png', badge: 'badge.svg',
+          vibrate: [120, 60, 120], data: { url: data.url || './index.html', kind: data.kind || '' }
+        });
+      }).catch(function () {});
+    });
   }
   function register(u, onStage) {
     function stage(s) { if (onStage) onStage(s); }
@@ -81,9 +112,10 @@
       stage('sdk');
       return Promise.all([
         withTimeout(loadSdk(), 20000, '알림 기능 불러오기가 늦어지고 있어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'),
-        withTimeout(navigator.serviceWorker.ready, 20000, '앱 준비가 늦어지고 있어요. 새로고침 후 다시 눌러 주세요.')
+        withTimeout(swRegistration(), 20000, '앱 준비가 늦어지고 있어요. 새로고침 후 다시 눌러 주세요.')
       ]);
     }).then(function (r) {
+      bindForeground(r[0]);
       stage('token');
       return withTimeout(r[0].getToken({ vapidKey: VAPID, serviceWorkerRegistration: r[1] }), 20000,
         '알림 토큰 발급이 늦어지고 있어요. 다시 눌러 주세요.');
@@ -187,7 +219,7 @@
 
   /* 알림 안내 팝업: 기기·계정당 1회만. 키 버전을 올려 기존 설치자에게도 한 번 더 띄운다.
      이미 허용한 사람은 띄우지 않는다. */
-  function introKey(u) { return 'ch_push_intro_v2_' + u.key; }
+  function introKey(u) { return 'ch_push_intro_v3_' + u.key; }
   C.pushIntroShouldShow = function (seen, perm) { return !seen && perm !== 'granted'; };
   var introDone = false;
   C.pushIntro = function (u, tries) {
@@ -216,8 +248,8 @@
     var bw = el('div', '', undefined, 'ch-notice-bodywrap');
     bw.appendChild(el('h2', '', '공지·담당자 알림을 폰으로 받으세요', 'ch-notice-title'));
     var lines = [
-      '1. 크롬으로 이 사이트를 열어 주세요. (삼성 브라우저에서는 알림 허용 창이 안 뜰 수 있어요)',
-      '2. 크롬 ⋮ 메뉴 → 「홈 화면에 추가」 또는 「앱 설치」를 눌러 앱으로 추가해 주세요.',
+      '1. 삼성 인터넷이나 크롬으로 이 사이트를 열어 주세요.',
+      '2. 브라우저 메뉴 → 「홈 화면에 추가」 또는 「앱 설치」를 눌러 앱으로 추가해 주세요.',
       '3. 홈 화면 아이콘으로 앱을 열고, 아래 「알림 켜기」를 눌러 허용해 주세요.',
       '켜 두면 공지사항과 월·수 담당자 알림이 폰 상태창으로 와요. 내 정보에서 각각 켜고 끌 수 있어요.'
     ];
@@ -242,7 +274,7 @@
     ok.onclick = function () {
       if (!supported()) {
         msg.style.color = '#b91c1c';
-        msg.textContent = '이 기기·브라우저에서는 폰 알림을 쓸 수 없어요. 크롬으로 열어 홈 화면에 앱을 추가한 뒤 다시 시도해 주세요. (아이폰은 홈 화면 추가가 필요해요)';
+        msg.textContent = '이 기기·브라우저에서는 폰 알림을 쓸 수 없어요. 브라우저로 열어 홈 화면에 앱을 추가한 뒤 다시 시도해 주세요. (아이폰은 홈 화면 추가가 필요해요)';
         return;
       }
       ok.disabled = true; later.disabled = true;
