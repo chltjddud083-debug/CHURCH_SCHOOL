@@ -21,6 +21,44 @@
     return th;
   }
 
+  /* ===== 학생별 생활기록부 (1224-171) =====
+     권한 스위치 RECORD_OPEN_ALL_TEACHERS
+       true  = 이번 주 한시적으로 모든 교사(편집 가능 교사 계정)가 열람·수정
+       false = 담당 교사 + 관리자만 열람·수정 (다른 교사는 🔒 잠금)
+     보기 전용(viewer)·비로그인 계정은 어느 쪽이든 막는다.
+     사용자 지시(2026-12-24): "이번주는 모든 교사가 가능하게 하고 다시 말하면 교사만 주도록 바꿔줘"
+     → 다시 말하면 false 로 바꾸면 된다. */
+  var RECORD_OPEN_ALL_TEACHERS = true;
+  C.setRecordOpenAllTeachers = function (v) { RECORD_OPEN_ALL_TEACHERS = !!v; };
+  C.recordOpenAllTeachers = function () { return RECORD_OPEN_ALL_TEACHERS; };
+  var REC_GRADES = ['5세', '6세', '7세', '1학년', '2학년', '3학년', '4학년', '5학년', '6학년'];
+  var REC_FIELDS = ['area', 'attDays', 'absSick', 'absUnexcused', 'absOther', 'attNote', 'hobby', 'dream', 'teacher', 'opinion'];
+  function recEmptyGrade() { var g = {}; REC_FIELDS.forEach(function (k) { g[k] = ''; }); return g; }
+  function recNormGrade(g) {
+    var o = recEmptyGrade();
+    if (g && typeof g === 'object') REC_FIELDS.forEach(function (k) { o[k] = g[k] == null ? '' : String(g[k]); });
+    return o;
+  }
+  function recHasGrade(g) { return !!g && REC_FIELDS.some(function (k) { return String(g[k] == null ? '' : g[k]).trim() !== ''; }); }
+  function recNormFamily(f) {
+    f = f && typeof f === 'object' ? f : {};
+    return { rel: f.rel == null ? '' : String(f.rel), name: f.name == null ? '' : String(f.name), birth: f.birth == null ? '' : String(f.birth), saved: f.saved == null ? '' : String(f.saved), phone: f.phone == null ? '' : String(f.phone), note: f.note == null ? '' : String(f.note) };
+  }
+  /* 저장된 생활기록부를 화면·저장이 쓰는 모양으로 맞춘다 */
+  function recNorm(rec) {
+    rec = rec && typeof rec === 'object' ? rec : {};
+    var grades = {};
+    if (rec.grades && typeof rec.grades === 'object') REC_GRADES.forEach(function (g) { if (rec.grades[g]) grades[g] = recNormGrade(rec.grades[g]); });
+    return {
+      gender: rec.gender == null ? '' : String(rec.gender), birth: rec.birth == null ? '' : String(rec.birth), school: rec.school == null ? '' : String(rec.school),
+      saved: rec.saved == null ? '' : String(rec.saved), savedDate: rec.savedDate == null ? '' : String(rec.savedDate),
+      address: rec.address == null ? '' : String(rec.address), homePhone: rec.homePhone == null ? '' : String(rec.homePhone), mobile: rec.mobile == null ? '' : String(rec.mobile),
+      family: (Array.isArray(rec.family) ? rec.family : []).map(recNormFamily),
+      grades: grades, updatedAt: rec.updatedAt || 0, updatedBy: rec.updatedBy || ''
+    };
+  }
+  function recSavedLabel(v) { v = String(v || '').trim(); return v === 'o' || v === 'O' ? 'O' : v === 'x' || v === 'X' ? 'X' : v; }
+
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function fmt(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function parse(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
@@ -78,10 +116,12 @@
       }).catch(function () { return ''; });
     }
     var SP = 'church_stu_' + div, AP = 'church_att_' + div, RP = 'church_absn_' + div, OP = 'church_off_' + div, TP = 'church_tal_' + div;
+    /* 학생별 생활기록부: church_record_<div>/<학생id> */
+    var RECP = 'church_record_' + div;
     var TS = 'church_talset_' + div, cats = CATS[div].map(function (x) { return { k: x[0], n: x[1], v: 1 }; });
     /* 달란트 시장 등에서 쓴(차감) 내역 — church_taluse_<div>/<학생id>/<기록id> = { d, n, v, by, at } */
     var UP = 'church_taluse_' + div;
-    var stu = {}, att = {}, tal = {}, rsn = {}, off = {}, uses = {};
+    var stu = {}, att = {}, tal = {}, rsn = {}, off = {}, uses = {}, recs = {};
     /* 반 중심 구조: 교사(tid)·반(cid) 명단. 못 읽어도 화면은 기존처럼 동작한다 */
     var teachers = {}, classes = {}, myCids = [], ownCids = [], scopeAll = false, viewDept = false;
     var wk = sundayOf(fmt(new Date())), tab = 'att', fGrade = '', fPick = '', fTeacher = '', cMode = 'y', cYear = new Date().getFullYear(), cQ = Math.floor(new Date().getMonth() / 3) + 1, cM = new Date().getMonth() + 1, cH = Math.floor(new Date().getMonth() / 6) + 1, showSet = false, selId = '', bulkOpen = false, statRsnAll = false, missOpen = false;
@@ -109,6 +149,7 @@
       if (C.replayPending) { var roots = {}; roots[AP] = att; roots[TP] = tal; roots[RP] = rsn; roots[OP] = off; C.replayPending(roots); }
       teachers = C.normTeachers(r[8]); classes = C.cls ? C.cls.norm(r[9]) : {};
       uses = r[7] || {};
+      recs = r[10] || {};
       cats = parseCats(r[3]);
       perCfg = parsePer(r[6]);
       refreshScope();
@@ -116,7 +157,7 @@
       draw();
     }
     /* 읽는 경로: 화면(탭)을 다시 열 때 이 캐시로 곧바로 그린다 (hub-core 의 C.loadPaths) */
-    var PATHS = [SP, AP, TP, TS, RP, OP, PP, UP, 'church_teachers', 'church_classes'];
+    var PATHS = [SP, AP, TP, TS, RP, OP, PP, UP, 'church_teachers', 'church_classes', RECP];
     function load() {
       /* 받아 둔 값이 있으면 「불러오는 중...」 없이 바로 그리고, 서버 응답이 오면 달라졌을 때만 다시 그린다 */
       C.loadPaths(PATHS, function (vals, fromCache) {
@@ -127,7 +168,7 @@
       }, function (e) {
         if (!C.alive(main)) return;
         if (C.cacheGet(SP) === undefined) C.retryBox(main, e, function () { main.textContent = '불러오는 중...'; load(); });
-      }, [TP, TS, RP, OP, PP, UP, 'church_teachers', 'church_classes']);
+      }, [TP, TS, RP, OP, PP, UP, 'church_teachers', 'church_classes', RECP]);
     }
     /* 기본 반 선택: 담당 반이 있는 일반 교사는 처음 열 때 자기 담당 반이 기본으로 골라진다(계정마다, 출석·달란트 공통).
        다른 학년/반이나 「전체 반」으로 바꿔 볼 수 있고, 바꾼 뒤에는 다시 덮지 않는다.
@@ -170,6 +211,29 @@
       if (canManage) return true;
       var cid = C.cls ? C.cls.ofStudent(classes, stu[id], div) : '';
       return !!cid && ownCids.indexOf(cid) >= 0;
+    }
+    /* 생활기록부 열람·수정 권한 (RECORD_OPEN_ALL_TEACHERS 스위치로 결정)
+       · true : 관리자 + 편집 가능한 일반 교사(로그인한 교사)는 모든 학생 기록 가능. 보기 전용(viewer)·비로그인은 막는다
+       · false: 관리자 + 담당 교사(editPerm)만, 다른 교사는 🔒 */
+    function recordPerm(id) {
+      if (!user) return false;
+      if (RECORD_OPEN_ALL_TEACHERS) {
+        if (C.cls && C.cls.canAdmin(user)) return true;
+        if (C.cls && C.cls.roleOf(user) === 'teacher' && C.featEdit(user, 'student')) return true;
+        return false;
+      }
+      if (canManage) return true;
+      return editPerm(id);
+    }
+    function recordDenyMsg() {
+      return RECORD_OPEN_ALL_TEACHERS ? '선생님 계정만 열람·수정할 수 있습니다.' : '담당 교사와 관리자만 열람·수정할 수 있습니다.';
+    }
+    function recToast(msg) {
+      var t = document.getElementById('chRecToast');
+      if (!t) { t = el('div', '', undefined, 'ch-toast'); t.id = 'chRecToast'; document.body.appendChild(t); }
+      t.textContent = msg; t.className = 'ch-toast';
+      clearTimeout(recToast._t);
+      recToast._t = setTimeout(function () { t.className = 'ch-toast hide'; }, 2400);
     }
     function ctxDate() { return (tab === 'att' || tab === 'tal') ? wk : fmt(new Date()); }
     function isDel(id) { var d = stu[id] && stu[id].deletedAt; return !!d && ctxDate() < d; }
@@ -1943,6 +2007,272 @@
       act.appendChild(sv); act.appendChild(cn); o.bx.appendChild(box); o.bx.appendChild(act);
     }
 
+    /* ---- 학생별 생활기록부 (1224-171) ----
+       구글 시트 양식(인적사항 · 가족사항 · 출결사항 및 특기사항 · 교회학교 생활 및 종합의견)을 그대로 따른다.
+       사진 칸은 제외. 저장 경로 church_record_<div>/<학생id>. */
+    function recGuessGrade(s) {
+      var g = String((s && s.grade) || '');
+      for (var i = 0; i < REC_GRADES.length; i++) if (g.indexOf(REC_GRADES[i]) >= 0) return REC_GRADES[i];
+      return '5세';
+    }
+    function showRecord(id) {
+      /* 직접 열기 차단: 권한 없는 계정은 팝업을 만들지 않는다 */
+      if (!recordPerm(id)) { recToast(recordDenyMsg()); return; }
+      var st = stu[id] || {};
+      var doc = recNorm(recs[id]);
+      var autoName = String(st.name || '');
+      var autoBirth = doc.birth || String(st.birth || '');
+      var autoMobile = doc.mobile || String(st.phone || st.mphone || st.fphone || st.gphone || '');
+      var curG = recGuessGrade(st);
+      if (!recHasGrade(doc.grades[curG])) {
+        for (var gi = 0; gi < REC_GRADES.length; gi++) if (recHasGrade(doc.grades[REC_GRADES[gi]])) { curG = REC_GRADES[gi]; break; }
+      }
+      var o = overlay(640), bx = o.bx;
+      o.ov.id = 'chRecOverlay';
+      function cleanPrint() {
+        document.body.classList.remove('ch-printing-record');
+        var ps = document.getElementById('chRecPrint'); if (ps && ps.parentNode) ps.parentNode.removeChild(ps);
+      }
+      o.beforeClose = cleanPrint;
+
+      function inputEl(val, type, ph) { var i = el('input'); i.type = type || 'text'; i.value = val == null ? '' : String(val); if (ph) i.placeholder = ph; return i; }
+      function selectEl(opts, val) {
+        var s = el('select');
+        opts.forEach(function (x) { var op = el('option', '', x[1]); op.value = x[0]; s.appendChild(op); });
+        s.value = val == null ? '' : String(val);
+        if (s.selectedIndex < 0) s.selectedIndex = 0;
+        return s;
+      }
+      function fld(label, ctl, full) {
+        var f = el('label', '', undefined, 'ch-rec-f' + (full ? ' full' : ''));
+        f.appendChild(el('span', '', label));
+        f.appendChild(ctl);
+        return f;
+      }
+      function growArea(t) { t.style.height = 'auto'; var h = t.scrollHeight; if (h > 0) t.style.height = Math.max(h + 2, 34) + 'px'; }
+      function recSec(title) { return el('div', '', title, 'ch-rec-sec'); }
+      function tr(v) { return String(v == null ? '' : v).trim(); }
+
+      /* 머리말 */
+      var hd = el('div', 'display:flex;align-items:center;gap:8px;margin-bottom:4px;');
+      var hdT = el('div', 'flex:1;min-width:0;');
+      hdT.appendChild(el('b', 'font-size:15.5px;display:block;', '📄 생활기록부'));
+      hdT.appendChild(el('div', 'font-size:12px;color:#64748b;', autoName + (stuCls(id) ? ' · ' + stuCls(id) : '') + (st.birth ? ' · ' + st.birth : '')));
+      hd.appendChild(hdT);
+      var xb = el('button', '', '닫기', 'ch-btn sm'); xb.type = 'button'; xb.onclick = function () { o.close(); };
+      hd.appendChild(xb); bx.appendChild(hd);
+
+      /* ▣ 인적사항 */
+      bx.appendChild(recSec('▣ 인적사항'));
+      var g1 = el('div', '', undefined, 'ch-rec-grid'); bx.appendChild(g1);
+      var nameBox = el('div', '', autoName, 'ch-rec-name');
+      g1.appendChild(fld('성명 (학생 정보 자동)', nameBox));
+      var fGender = selectEl([['', '선택'], ['남', '남'], ['여', '여']], doc.gender);
+      g1.appendChild(fld('남 / 여', fGender));
+      var fBirth = inputEl(autoBirth, 'date');
+      g1.appendChild(fld('생년월일', fBirth));
+      var fSchool = inputEl(doc.school, 'text', '학교명');
+      g1.appendChild(fld('학교', fSchool));
+      var fSaved = selectEl([['', '미정'], ['O', 'O'], ['X', 'X'], ['미정', '미정']], doc.saved || '');
+      g1.appendChild(fld('구원여부', fSaved));
+      var fSavedDate = inputEl(doc.savedDate, 'date');
+      g1.appendChild(fld('구원일', fSavedDate));
+      var fAddress = inputEl(doc.address, 'text', '주소');
+      g1.appendChild(fld('주소', fAddress, true));
+      var fHome = inputEl(doc.homePhone, 'tel', '집 전화');
+      g1.appendChild(fld('집 전화', fHome));
+      var fMobile = inputEl(autoMobile, 'tel', '휴대폰');
+      g1.appendChild(fld('휴대폰' + (!doc.mobile && autoMobile ? ' (학생 정보에서 자동)' : ''), fMobile));
+
+      /* ▣ 가족사항 또는 연락 가능한 친척(지인) */
+      bx.appendChild(recSec('▣ 가족사항 또는 연락 가능한 친척(지인)'));
+      var famBox = el('div'); bx.appendChild(famBox);
+      function famRow(row) {
+        var card = el('div', '', undefined, 'ch-rec-fam');
+        var top = el('div', 'display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;');
+        top.appendChild(el('span', 'font-size:11.5px;font-weight:700;color:#64748b;', '가족 · 친척'));
+        var del = el('button', '', '✕ 삭제', 'ch-btn sm danger ch-rec-fam-del'); del.type = 'button';
+        del.onclick = function () { var ix = doc.family.indexOf(row); if (ix >= 0) doc.family.splice(ix, 1); renderFam(); };
+        top.appendChild(del); card.appendChild(top);
+        var gr = el('div', '', undefined, 'ch-rec-grid'); card.appendChild(gr);
+        var iRel = inputEl(row.rel, 'text', '예: 부'); iRel.oninput = function () { row.rel = iRel.value; };
+        var iName = inputEl(row.name, 'text', '성명'); iName.oninput = function () { row.name = iName.value; };
+        var iB = inputEl(row.birth, 'date'); iB.oninput = function () { row.birth = iB.value; };
+        var iS = selectEl([['', '미정'], ['o', 'O'], ['x', 'X']], row.saved); iS.onchange = function () { row.saved = iS.value; };
+        var iPhone = inputEl(row.phone, 'tel', '연락처'); iPhone.oninput = function () { row.phone = iPhone.value; };
+        var iNote = inputEl(row.note, 'text', '비고'); iNote.oninput = function () { row.note = iNote.value; };
+        gr.appendChild(fld('관계', iRel)); gr.appendChild(fld('성명', iName)); gr.appendChild(fld('생년월일', iB)); gr.appendChild(fld('구원여부', iS)); gr.appendChild(fld('연락처', iPhone)); gr.appendChild(fld('비고', iNote));
+        return card;
+      }
+      function renderFam() {
+        famBox.textContent = '';
+        if (!doc.family.length) famBox.appendChild(el('div', 'font-size:12px;color:#94a3b8;margin-bottom:4px;', '등록된 가족·친척이 없습니다. 「+ 추가」로 넣으세요.'));
+        doc.family.forEach(function (row) { famBox.appendChild(famRow(row)); });
+        var add = el('button', '', '+ 추가', 'ch-btn sm'); add.type = 'button'; add.id = 'chRecFamAdd';
+        add.onclick = function () { doc.family.push({ rel: '', name: '', birth: '', saved: '', phone: '', note: '' }); renderFam(); };
+        famBox.appendChild(add);
+      }
+      renderFam();
+
+      /* ▣ 출결사항 및 특기사항 · 교회학교 생활 및 종합의견 (5세~6학년) */
+      bx.appendChild(recSec('▣ 출결사항 및 특기사항 · 교회학교 생활 및 종합의견'));
+      var gTabs = el('div', '', undefined, 'ch-rec-gtabs'); bx.appendChild(gTabs);
+      var gBox = el('div', '', undefined, 'ch-rec-box'); bx.appendChild(gBox);
+      var gEls = null;
+      function readGrade() {
+        if (!gEls) return;
+        var g = doc.grades[curG] || (doc.grades[curG] = recEmptyGrade());
+        REC_FIELDS.forEach(function (k) { g[k] = tr(gEls[k].value); });
+      }
+      function buildGTabs() {
+        gTabs.textContent = '';
+        REC_GRADES.forEach(function (gName) {
+          var b = el('button', '', undefined, 'ch-rec-gtab' + (gName === curG ? ' on' : '')); b.type = 'button'; b.setAttribute('data-g', gName);
+          b.appendChild(document.createTextNode(gName));
+          if (recHasGrade(doc.grades[gName])) b.appendChild(el('span', '', '●', 'dot'));
+          b.onclick = function () { if (gName === curG) return; readGrade(); gEls = null; curG = gName; renderGrade(); };
+          gTabs.appendChild(b);
+        });
+      }
+      function renderGrade() {
+        buildGTabs();
+        gBox.textContent = '';
+        var g = doc.grades[curG] || (doc.grades[curG] = recEmptyGrade());
+        gBox.appendChild(el('div', 'font-weight:800;font-size:13px;color:#334155;margin-bottom:5px;', '📌 ' + curG + ' · 출결사항 및 특기사항'));
+        var gr = el('div', '', undefined, 'ch-rec-grid'); gBox.appendChild(gr);
+        var els = {};
+        function txt(k, label, ph, full) { var i = inputEl(g[k], 'text', ph); els[k] = i; gr.appendChild(fld(label, i, full)); return i; }
+        function ta(k, label, ph, full, extraCls) {
+          var t = el('textarea', '', undefined, extraCls || ''); t.value = g[k] || ''; t.placeholder = ph || ''; t.rows = 2;
+          t.oninput = function () { growArea(t); };
+          els[k] = t; gr.appendChild(fld(label, t, full !== false));
+          return t;
+        }
+        txt('area', '구역', '예: 1구역');
+        txt('attDays', '출석일수', '0');
+        txt('absSick', '결석 · 질병', '0');
+        txt('absUnexcused', '결석 · 무단', '0');
+        txt('absOther', '결석 · 기타', '0');
+        ta('attNote', '출결특기사항', '출결 관련 특기사항');
+        txt('hobby', '특기 / 취미', '특기·취미');
+        txt('dream', '장래희망', '장래희망');
+        gBox.appendChild(el('div', 'font-weight:800;font-size:13px;color:#334155;margin:10px 0 5px;', '📌 ' + curG + ' · 교회학교 생활 및 종합의견'));
+        var gr2 = el('div', '', undefined, 'ch-rec-grid'); gBox.appendChild(gr2);
+        var tDefault = curG === recGuessGrade(st) ? stuTeachers(id).join(', ') : '';
+        var iT = inputEl(g.teacher, 'text', tDefault ? tDefault + ' (담당 교사 자동)' : '분반교사'); els.teacher = iT;
+        gr2.appendChild(fld('분반교사', iT));
+        var opT = el('textarea', '', undefined, 'ch-rec-op'); opT.value = g.opinion || ''; opT.placeholder = '기록된 내용이 없습니다.'; opT.rows = 5;
+        opT.oninput = function () { growArea(opT); };
+        els.opinion = opT; gr2.appendChild(fld('종합의견 (1. 머릿돌 및 암송  2. 헌금 생활  3. 종합 의견)', opT, true));
+        gEls = els;
+        growArea(opT);
+        setTimeout(function () { if (C.alive(gBox)) growArea(opT); }, 0);
+      }
+      renderGrade();
+
+      /* 지금 화면 값을 저장 모양으로 모은다 */
+      function collect() {
+        readGrade();
+        var fam = [];
+        doc.family.forEach(function (row) {
+          var o2 = { rel: tr(row.rel), name: tr(row.name), birth: tr(row.birth), saved: tr(row.saved), phone: tr(row.phone), note: tr(row.note) };
+          if (o2.rel || o2.name || o2.birth || o2.saved || o2.phone || o2.note) fam.push(o2);
+        });
+        var grades = {};
+        REC_GRADES.forEach(function (gName) {
+          var g = doc.grades[gName];
+          if (!g) return;
+          var o3 = recEmptyGrade(); REC_FIELDS.forEach(function (k) { o3[k] = tr(g[k]); });
+          if (recHasGrade(o3)) grades[gName] = o3;
+        });
+        return {
+          gender: tr(fGender.value), birth: tr(fBirth.value), school: tr(fSchool.value),
+          saved: tr(fSaved.value), savedDate: tr(fSavedDate.value), address: tr(fAddress.value),
+          homePhone: tr(fHome.value), mobile: tr(fMobile.value),
+          family: fam, grades: grades, updatedAt: Date.now(), updatedBy: user ? user.name : ''
+        };
+      }
+
+      /* 인쇄 / PDF : A4 세로 표 양식 (사진 칸 제외) */
+      function buildPrint() {
+        cleanPrint();
+        var out = collect();
+        var sheet = el('div'); sheet.id = 'chRecPrint'; sheet.className = 'ch-rec-print';
+        function pc(tag, text, span, spanR, cls) {
+          var c = el(tag); if (span && span > 1) c.colSpan = span; if (spanR && spanR > 1) c.rowSpan = spanR; if (cls) c.className = cls;
+          c.textContent = text == null ? '' : String(text); return c;
+        }
+        function prow(tb, cells) { var r = el('tr'); cells.forEach(function (c) { r.appendChild(c); }); tb.appendChild(r); return r; }
+        function ptable(widths) {
+          var tb = el('table', '', undefined, 'ch-rec-pt');
+          var cg = el('colgroup'); widths.forEach(function (w) { var c = el('col'); c.style.width = w + '%'; cg.appendChild(c); });
+          tb.appendChild(cg); sheet.appendChild(tb); return tb;
+        }
+        function sect(tb, title, n) { prow(tb, [pc('td', title, n, 0, 'hd')]); }
+        sheet.appendChild(el('h1', '', '생 활 기 록 부'));
+        sheet.appendChild(el('div', 'text-align:center;font-size:9pt;color:#333;margin-bottom:5px;', '광양교회 교회학교 · ' + NAMES[div] + (stuCls(id) ? ' · ' + stuCls(id) : '') + ' · ' + autoName));
+        var t1 = ptable([13, 20, 13, 17, 13, 24]);
+        sect(t1, '▣ 인 적 사 항', 6);
+        prow(t1, [pc('td', '성 명', 0, 0, 'lb'), pc('td', autoName), pc('td', '남 / 여', 0, 0, 'lb'), pc('td', out.gender, 0, 0, 'ct'), pc('td', '생년월일', 0, 0, 'lb'), pc('td', out.birth, 0, 0, 'ct')]);
+        prow(t1, [pc('td', '학 교', 0, 0, 'lb'), pc('td', out.school), pc('td', '구원여부', 0, 0, 'lb'), pc('td', recSavedLabel(out.saved), 0, 0, 'ct'), pc('td', '구원일', 0, 0, 'lb'), pc('td', out.savedDate, 0, 0, 'ct')]);
+        prow(t1, [pc('td', '주 소', 0, 0, 'lb'), pc('td', out.address, 3), pc('td', '집 전화', 0, 0, 'lb'), pc('td', out.homePhone)]);
+        prow(t1, [pc('td', '휴대폰', 0, 0, 'lb'), pc('td', out.mobile, 5)]);
+
+        var t2 = ptable([10, 17, 16, 11, 25, 21]);
+        sect(t2, '가 족 사 항 또는 연락 가능한 친척 ( 지인 )', 6);
+        prow(t2, [pc('th', '관 계'), pc('th', '성 명'), pc('th', '생년월일'), pc('th', '구원여부'), pc('th', '연락처'), pc('th', '비고')]);
+        if (out.family.length) out.family.forEach(function (f2) { prow(t2, [pc('td', f2.rel, 0, 0, 'ct'), pc('td', f2.name, 0, 0, 'ct'), pc('td', f2.birth, 0, 0, 'ct'), pc('td', recSavedLabel(f2.saved), 0, 0, 'ct'), pc('td', f2.phone), pc('td', f2.note)]); });
+        else prow(t2, [pc('td', '-', 6, 0, 'ct')]);
+
+        var t3 = ptable([8, 7, 8, 7, 7, 7, 24, 16, 16]);
+        sect(t3, '▣ 출 결 사 항 및 특 기 사 항', 9);
+        prow(t3, [pc('th', '구역', 0, 2), pc('th', '학년', 0, 2), pc('th', '출석일수', 0, 2), pc('th', '결석일수', 3), pc('th', '출결특기사항', 0, 2), pc('th', '특기/취미', 0, 2), pc('th', '장래희망', 0, 2)]);
+        prow(t3, [pc('th', '질병'), pc('th', '무단'), pc('th', '기타')]);
+        REC_GRADES.forEach(function (gName) {
+          var g = out.grades[gName] || recEmptyGrade();
+          prow(t3, [pc('td', g.area, 0, 0, 'ct'), pc('td', gName, 0, 0, 'ct'), pc('td', g.attDays, 0, 0, 'ct'), pc('td', g.absSick, 0, 0, 'ct'), pc('td', g.absUnexcused, 0, 0, 'ct'), pc('td', g.absOther, 0, 0, 'ct'), pc('td', g.attNote), pc('td', g.hobby), pc('td', g.dream)]);
+        });
+
+        var t4 = ptable([8, 14, 78]);
+        sect(t4, '▣ 교 회 학 교 생 활 및 종 합 의 견', 3);
+        prow(t4, [pc('th', '학 년'), pc('th', '분반교사'), pc('th', '교 회 학 교 생 활 및 종 합 의 견 (1. 머릿돌 및 암송  2. 헌금 생활  3. 종합 의견)')]);
+        REC_GRADES.forEach(function (gName) {
+          var g = out.grades[gName] || recEmptyGrade();
+          prow(t4, [pc('td', gName, 0, 0, 'ct'), pc('td', g.teacher, 0, 0, 'ct'), pc('td', g.opinion, 0, 0, 'op')]);
+        });
+        sheet.appendChild(el('div', 'text-align:right;font-size:8pt;color:#555;margin-top:4px;', '출력일 ' + fmt(new Date()) + (out.updatedBy ? ' · 최근 기록 ' + out.updatedBy : '')));
+        document.body.appendChild(sheet);
+        return sheet;
+      }
+      function doPrint() {
+        buildPrint();
+        document.body.classList.add('ch-printing-record');
+        if (window.addEventListener) window.addEventListener('afterprint', cleanPrint, { once: true });
+        try { window.print(); } catch (e) { cleanPrint(); }
+      }
+
+      /* 아래 버튼 막대 (저장 · 인쇄/PDF · 닫기) */
+      var act = el('div', 'position:sticky;bottom:-14px;margin:10px -14px -14px;padding:10px 14px;background:#fff;border-top:1px solid #e2e8f0;border-radius:0 0 14px 14px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;', undefined, 'ch-actions ch-rec-acts');
+      var sv = el('button', '', '💾 저장', 'ch-btn primary'); sv.type = 'button'; sv.id = 'chRecSave';
+      var pb = el('button', '', '🖨️ 인쇄 / PDF', 'ch-btn'); pb.type = 'button'; pb.id = 'chRecPrintBtn';
+      var cb = el('button', '', '닫기', 'ch-btn'); cb.type = 'button';
+      sv.onclick = function () {
+        if (!recordPerm(id)) { recToast(recordDenyMsg()); return; }
+        var out = collect();
+        sv.disabled = true;
+        req(RECP + '/' + id, 'PUT', out).then(function () {
+          sv.disabled = false;
+          recs[id] = out;
+          doc = recNorm(out);
+          buildGTabs();
+        }).catch(function (e) { sv.disabled = false; alert('저장 실패: ' + e.message); });
+      };
+      pb.onclick = doPrint;
+      cb.onclick = function () { o.close(); };
+      act.appendChild(sv); act.appendChild(pb); act.appendChild(cb);
+      bx.appendChild(act);
+    }
+
     /* ---- 학생 명단 ---- */
     function drawRoster() {
       var ids = visible();
@@ -2168,6 +2498,13 @@
         { var cv = el('button', '', '📅 달력', 'ch-btn sm'); cv.type = 'button'; cv.title = '출석 달력'; cv.onclick = function () { showStu(id); };
           if (actsBox) actsBox.appendChild(cv); else { cv.style.marginTop = '6px'; item.appendChild(cv); }
         }
+        { var canRec = recordPerm(id);
+          var rb = el('button', '', (canRec ? '📄 생활기록부' : '🔒 생활기록부'), 'ch-btn sm ch-rec-open'); rb.type = 'button';
+          rb.title = canRec ? '생활기록부' : recordDenyMsg();
+          rb.setAttribute('aria-label', s.name + ' 생활기록부');
+          rb.onclick = function () { showRecord(id); };
+          if (actsBox) actsBox.appendChild(rb); else { rb.style.marginTop = '6px'; item.appendChild(rb); }
+        }
         rg.appendChild(item);
       }); });
 
@@ -2186,7 +2523,7 @@
         var a2 = document.activeElement;
         if (a2 && /^(INPUT|SELECT|TEXTAREA)$/.test(a2.tagName) && main.contains(a2)) return;
         applyAll(vals);
-      }, function () {}, [TP, TS, RP, OP, PP, UP, 'church_teachers', 'church_classes']);
+      }, function () {}, [TP, TS, RP, OP, PP, UP, 'church_teachers', 'church_classes', RECP]);
     }, 8000);
   };
 })();
