@@ -2159,3 +2159,15 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 @media screen {
   #deptLauncher .ch-wrap.ch-portal { box-sizing:border-box; padding-left:6px; padding-right:6px; }
 }
+
+/* ===== 1225-190: 회계·교사모임 맨 위 띠를 메인 탭 색으로 =====
+   다른 세부 탭(.ch-card.tab-*)처럼 화면 맨 위에 4px 띠를 두른다.
+   회계는 별도 .container 화면이라 청록(#0d9488, 메인 회계 메뉴와 동일),
+   교사모임은 안쪽 패널 상단이 부서색(노랑/파랑)으로 덮이던 것을
+   메인 교사모임 메뉴와 같은 로즈(#db2777)로 맞춘다. 안쪽 부서 구별 색은 그대로. */
+@media screen {
+  .container { border-top:4px solid #0d9488; }
+  .ch-card.tab-teacher { border-top:4px solid #db2777; }
+  .ch-deptscope.ch-tchr-scope.dept-kinder,
+  .ch-deptscope.ch-tchr-scope.dept-elem { border-top:4px solid #db2777; }
+}
