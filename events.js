@@ -9,6 +9,21 @@
     elem: { label: '초등부', line: '#16a34a', edge: '#bbf7d0', chip: '#dcfce7', chipInk: '#14532d' },
     kinder: { label: '유치부', line: '#eab308', edge: '#fde68a', chip: '#fde68a', chipInk: '#422006' }
   };
+  var EV_PALETTE = [
+    { id:'blue', label:'파랑', line:'#2563eb', edge:'#bfdbfe', chip:'#dbeafe', chipInk:'#1e3a8a' },
+    { id:'green', label:'초록', line:'#16a34a', edge:'#bbf7d0', chip:'#dcfce7', chipInk:'#14532d' },
+    { id:'yellow', label:'노랑', line:'#eab308', edge:'#fde68a', chip:'#fef9c3', chipInk:'#713f12' },
+    { id:'orange', label:'주황', line:'#ea580c', edge:'#fed7aa', chip:'#ffedd5', chipInk:'#7c2d12' },
+    { id:'pink', label:'분홍', line:'#db2777', edge:'#fbcfe8', chip:'#fce7f3', chipInk:'#831843' },
+    { id:'purple', label:'보라', line:'#7c3aed', edge:'#ddd6fe', chip:'#ede9fe', chipInk:'#4c1d95' },
+    { id:'teal', label:'청록', line:'#0d9488', edge:'#99f6e4', chip:'#ccfbf1', chipInk:'#134e4a' },
+    { id:'red', label:'빨강', line:'#dc2626', edge:'#fecaca', chip:'#fee2e2', chipInk:'#7f1d1d' }
+  ];
+  function evColor(e) {
+    var c = EV_PALETTE.filter(function (x) { return e && x.id === e.color; })[0];
+    if (c) return { label: EVCLR[evKind(e)].label, line: c.line, edge: c.edge, chip: c.chip, chipInk: c.chipInk };
+    return EVCLR[evKind(e)];
+  }
   function evKind(e) {
     if (e && e.divs && e.divs.kinder && e.divs.elem) return 'common';
     return (e && e.divs && e.divs.kinder) ? 'kinder' : 'elem';
@@ -119,6 +134,7 @@
     var formBox = el('div'), list = el('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;align-items:start;', '불러오는 중...', 'ch-list');
     /* 1224-170: 행사관리 진입 시 달력을 기본으로 펼쳐 둔다 (사용자 요청 "달력은 펴져있는게 디폴트") */
     var calBox = el('div'), showCal = true, cm = new Date(); cm.setDate(1);
+    var selDay = fmt(new Date());
     /* 1223-158: 달력 좌우 스와이프 달 이동 — 왼쪽으로 밀기 = 다음 달, 오른쪽으로 밀기 = 이전 달 (TOGETHER와 같은 UX) */
     var calAnim = '', tchX = 0, tchY = 0, tchAt = 0, tchOn = false;
     function moveCal(d) {
@@ -165,7 +181,7 @@
       var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { closeDaySheet(); };
       hd.appendChild(cl); bx.appendChild(hd);
       dayIds.forEach(function (id) {
-        var e = data[id], kd = evKind(e), kc = EVCLR[kd], en = endOf(e);
+        var e = data[id], kd = evKind(e), kc = evColor(e), en = endOf(e);
         var box = el('div', 'border-left-color:' + kc.line + ';background:' + kc.chip + ';', undefined, 'ch-ev-sheet-ev');
         var tr = el('div', 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;');
         tr.appendChild(el('span', '', e.title || '(제목 없음)', 'ch-ev-sheet-t'));
@@ -234,23 +250,19 @@
           if (!k) { daysEl.appendChild(el('div', '', undefined, 'ch-ev-cell ch-ev-cell-empty')); return; }
           var dw = parse(k).getDay(), hol = holidayOf(k);
           var has = ids.some(function (id) { var e = data[id]; if (!e) return false; var st = e.start || ''; return !!st && st <= k && k <= endOf(e); });
-          var cls = 'ch-ev-cell' + (k === today ? ' today' : '') + (dw === 0 ? ' sun' : dw === 6 ? ' sat' : '') + (hol ? ' holiday' : '') + (has ? ' has-ev' : '');
+          var cls = 'ch-ev-cell' + (k === today ? ' today' : '') + (k === selDay ? ' selected' : '') + (dw === 0 ? ' sun' : dw === 6 ? ' sat' : '') + (hol ? ' holiday' : '') + (has ? ' has-ev' : '');
           var cell = el('div', '', undefined, cls);
           cell.dataset.date = k;
+          cell.setAttribute('aria-label', nice(k) + (k === selDay ? ' 선택됨' : ''));
           cell.appendChild(el('div', '', String(+k.slice(8, 10)), 'ch-ev-num'));
           if (hol) { var h = el('div', '', hol, 'ch-ev-holi'); h.title = hol; cell.appendChild(h); }
-          cell.onclick = (function (dayKey, dayHas) {
-            return function () {
-              if (dayHas) { openDay(dayKey); return; }
-              /* 빈 칸: 수정 권한이 있으면 그 날짜가 채워진 행사 추가 폼을 바로 연다 */
-              if (canEdit) {
-                var dv = {}; dv[div] = 1;
-                form(null, { start: dayKey, end: dayKey, divs: dv, checklist: [] }, false);
-              } else {
-                alert(user ? '이 날에는 등록된 행사가 없습니다. 행사 추가는 수정 권한이 있는 교사만 할 수 있습니다.' : '이 날에는 등록된 행사가 없습니다. 행사를 추가하려면 로그인하세요.');
-              }
-            };
-          })(k, has);
+          var dayEvs = ids.filter(function (id) { var e = data[id]; if (!e) return false; var st = e.start || ''; return !!st && st <= k && k <= endOf(e); });
+          if (dayEvs.length) {
+            var dots = el('div', '', undefined, 'ch-ev-dots');
+            dayEvs.slice(0, 3).forEach(function (id) { var dot = el('i', '', undefined, 'ch-ev-dot'); dot.style.background = evColor(data[id]).line; dots.appendChild(dot); });
+            cell.appendChild(dots);
+          }
+          cell.onclick = (function (dayKey) { return function () { selDay = dayKey; render(); }; })(k);
           daysEl.appendChild(cell);
         });
         weekEl.appendChild(daysEl);
@@ -258,7 +270,7 @@
         if (wb.bars.length) {
           var lanes = el('div', 'grid-template-rows:repeat(' + wb.laneCount + ',auto)', undefined, 'ch-ev-lanes');
           wb.bars.forEach(function (b) {
-            var e = b.ev, kd = evKind(e), kc = EVCLR[kd], en = endOf(e), past = en < today;
+            var e = b.ev, kd = evKind(e), kc = evColor(e), en = endOf(e), past = en < today;
             var bcls = 'ch-ev-bar ev-' + kd + (b.contL ? ' cont-l' : '') + (b.contR ? ' cont-r' : '') + (past ? ' past' : '');
             var css = 'grid-column:' + b.colStart + ' / span ' + b.colSpan + ';grid-row:' + (b.lane + 1) + ';background:' + (past ? '#e2e8f0' : kc.chip) + ';border-left-color:' + (past ? '#94a3b8' : kc.line) + ';color:' + (past ? '#475569' : kc.chipInk) + ';';
             var bar = el('button', css, e.title || '(제목 없음)', bcls);
@@ -272,7 +284,13 @@
         weeks.appendChild(weekEl);
       }
       box.appendChild(weeks);
-      box.appendChild(el('div', 'font-size:11px;color:#94a3b8;margin-top:5px;', canEdit ? '칸 탭: 추가 · 막대 탭: 상세 · 밀기: 달 이동' : '막대 탭: 상세 · 밀기: 달 이동'));
+      if (canEdit) {
+        var plus = el('button', '', '＋ ' + nice(selDay) + ' 일정 추가', 'ch-btn primary ch-ev-plus');
+        plus.type = 'button'; plus.id = 'chEvPlus';
+        plus.onclick = function () { var dv = {}; dv[div] = 1; form(null, { start: selDay, end: selDay, divs: dv, checklist: [] }, false); };
+        box.appendChild(plus);
+      }
+      box.appendChild(el('div', 'font-size:11px;color:#94a3b8;margin-top:5px;', canEdit ? '칸 탭: 날짜 선택 · ＋ 버튼: 일정 추가 · 막대 탭: 상세 · 밀기: 달 이동' : '칸 탭: 날짜 선택 · 막대 탭: 상세 · 밀기: 달 이동'));
       /* 달력 영역 좌우 스와이프: 가로 이동이 분명하고 빠른 터치만 달을 넘긴다(세로 스크롤은 그대로) */
       box.addEventListener('touchstart', function (ev) {
         var t = ev.touches && ev.touches[0]; if (!t) { tchOn = false; return; }
@@ -304,7 +322,7 @@
     }
 
     function card(id, e, past) {
-      var kind = evKind(e), K = EVCLR[kind], both = kind === 'common';
+      var kind = evKind(e), K = evColor(e), both = kind === 'common';
       var css = 'background:' + (past ? '#f1f5f9' : '#ffffff') + ';border-color:' + (past ? '#cbd5e1' : K.edge) + ';border-left-color:' + K.line + ';' + (past ? 'opacity:.88;' : '');
       var item = el('div', css, undefined, 'ch-item ch-ev-item ev-' + kind + (past ? ' is-past' : ''));
       item.id = 'ev-card-' + id; item.dataset.eventId = id;
@@ -569,6 +587,23 @@
       addIn('place', '장소');
       addIn('owner', '담당');
       addIn('note', '내용/메모', 'ta');
+      box.appendChild(el('label', '', '일정 색상', 'ch-flabel'));
+      var selColor = rec.color || '';
+      var pal = el('div', '', undefined, 'ch-ev-palette');
+      function paintPal() {
+        pal.textContent = '';
+        var none = el('button', '', '기본', 'ch-ev-swatch none' + (!selColor ? ' on' : ''));
+        none.type = 'button'; none.title = '부서 기본 색';
+        none.onclick = function () { selColor = ''; paintPal(); };
+        pal.appendChild(none);
+        EV_PALETTE.forEach(function (c) {
+          var b = el('button', 'background:' + c.chip + ';border-color:' + c.line + ';', '', 'ch-ev-swatch' + (selColor === c.id ? ' on' : ''));
+          b.type = 'button'; b.title = c.label; b.setAttribute('aria-label', c.label);
+          b.onclick = function () { selColor = c.id; paintPal(); };
+          pal.appendChild(b);
+        });
+      }
+      paintPal(); box.appendChild(pal);
       box.appendChild(el('label', '', '보이는 곳 (둘 다 체크하면 공통)', 'ch-flabel'));
       var dv = el('div', 'display:flex;gap:14px;margin-bottom:6px;'), dc = {};
       ['kinder', 'elem'].forEach(function (d) {
@@ -594,7 +629,7 @@
       var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button';
       var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = closeForm;
       sv.onclick = function () {
-        var out = { title: f.title.value.trim(), start: selStart, end: (selEnd && selEnd !== selStart) ? selEnd : '', place: f.place.value.trim(), owner: f.owner.value.trim(), note: f.note.value.trim(), updatedBy: user.name, updatedAt: Date.now() };
+        var out = { title: f.title.value.trim(), color: selColor, start: selStart, end: (selEnd && selEnd !== selStart) ? selEnd : '', place: f.place.value.trim(), owner: f.owner.value.trim(), note: f.note.value.trim(), updatedBy: user.name, updatedAt: Date.now() };
         if (!out.title) { alert('행사명을 입력하세요.'); return; }
         if (!out.start) { alert('달력에서 날짜를 선택하세요.'); return; }
         out.divs = {}; ['kinder', 'elem'].forEach(function (d) { if (dc[d].checked) out.divs[d] = 1; });
@@ -692,7 +727,7 @@
       body.id = 'chUpBody'; body.hidden = !upOpen;
       var listEl = el('div', '', undefined, 'ch-up-list');
       ids.slice(0, UP_MAX).forEach(function (id) {
-        var e = events[id], kd = evKind(e), kc = EVCLR[kd], en = endOf(e), sb = upBadge(e, today);
+        var e = events[id], kd = evKind(e), kc = evColor(e), en = endOf(e), sb = upBadge(e, today);
         var row = el('button', '', undefined, 'ch-up-row');
         row.type = 'button'; row.id = 'chUpEv_' + id; row.dataset.eid = id;
         var dot = el('i', '', undefined, 'ch-up-dot'); dot.style.background = kc.line; dot.title = kc.label; row.appendChild(dot);

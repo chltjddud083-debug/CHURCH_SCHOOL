@@ -2071,3 +2071,29 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-tchr-scope .ch-tf-card.dept-kinder .ch-tf-sum,
 .ch-tchr-scope .ch-tf-card.dept-elem .ch-tf-sum { background: #ffffff; }
 .ch-tchr-scope .ch-tf-card.open .ch-tf-sum { background: #f8fafc; }
+
+/* ===== 1224-180: 달력 점·선택 표시·＋ 버튼·일정 색상, 교사모임 부서색 통일 ===== */
+.ch-ev-cell { border-bottom:1px solid #e2e8f0; }
+.ch-ev-cell.selected { background:#fff7ed; box-shadow:inset 0 0 0 2.5px #f59e0b; border-radius:8px; }
+.ch-ev-cell.selected .ch-ev-num { font-weight:800; }
+.ch-ev-cell.today.selected { background:#eff6ff; box-shadow:inset 0 0 0 2.5px #2563eb, inset 0 0 0 5px #fde68a; }
+.ch-ev-dots { display:flex; gap:3px; justify-content:center; margin-top:2px; }
+.ch-ev-dot { display:block; width:7px; height:7px; border-radius:50%; border:1px solid rgba(15,23,42,.18); box-sizing:border-box; }
+.ch-ev-plus { display:block; width:100%; margin-top:8px; min-height:42px; font-size:15px; font-weight:800; border-radius:10px; }
+.ch-ev-palette { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:2px 0 10px; }
+.ch-ev-swatch { width:34px; height:34px; border-radius:50%; border:3px solid #cbd5e1; padding:0; cursor:pointer; box-sizing:border-box; }
+.ch-ev-swatch.none { width:auto; height:34px; border-radius:17px; padding:0 12px; background:#fff; color:#475569; font:inherit; font-size:13px; font-weight:700; }
+.ch-ev-swatch.on { box-shadow:0 0 0 2px #fff, 0 0 0 5px #334155; }
+.ch-deptscope.ch-tchr-scope.dept-kinder { --d-line:#eab308; --d-ink:#713f12; --d-ink2:#b45309; --d-edge:#fde68a; --d-tint:#fffdf5; border-top:4px solid #eab308; background:#fffdf5; border-color:#fde68a; }
+.ch-deptscope.ch-tchr-scope.dept-elem { --d-line:#3b82f6; --d-ink:#1e3a8a; --d-ink2:#1d4ed8; --d-edge:#bfdbfe; --d-tint:#f8fbff; border-top:4px solid #3b82f6; background:#f8fbff; border-color:#bfdbfe; }
+.ch-tchr-scope .ch-item, .ch-tchr-scope .ch-tchr-item,
+.ch-tchr-scope .ch-list > .ch-item:nth-child(3n+2), .ch-tchr-scope .ch-list > .ch-item:nth-child(3n),
+.ch-tchr-scope .ch-tchr-card, .ch-tchr-scope .ch-tchr-card.p, .ch-tchr-scope .ch-tchr-card.l,
+.ch-tchr-scope .ch-tchr-card.a, .ch-tchr-scope .ch-tchr-card.off, .ch-tchr-scope .ch-tchr-card.hit,
+.ch-tchr-scope .ch-tf-card, .ch-tchr-scope .ch-tf-card.dept-kinder, .ch-tchr-scope .ch-tf-card.dept-elem,
+.ch-tchr-scope .ch-tf-card.open { border-color:var(--d-edge); border-left:4px solid var(--d-line); box-shadow:none; }
+.ch-tchr-scope .ch-tf-card.dept-kinder { border-left-color:#eab308; }
+.ch-tchr-scope .ch-tf-card.dept-elem { border-left-color:#3b82f6; }
+.ch-tchr-scope .ch-h2 { border-left-color:var(--d-line); }
+.ch-deptscope.ch-tchr-scope.dept-kinder .ch-btn.primary { color:#451a03; }
+.ch-deptscope.ch-tchr-scope.dept-elem .ch-btn.primary { color:#fff; }
