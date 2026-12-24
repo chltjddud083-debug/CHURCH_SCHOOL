@@ -2160,7 +2160,7 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   #deptLauncher .ch-wrap.ch-portal { box-sizing:border-box; padding-left:6px; padding-right:6px; }
 }
 
-/* ===== 1225-190: 회계·교사모임 맨 위 띠를 메인 탭 색으로 =====
+/* ===== 1225-191: 회계·교사모임 맨 위 띠를 메인 탭 색으로 =====
    다른 세부 탭(.ch-card.tab-*)처럼 화면 맨 위에 4px 띠를 두른다.
    회계는 별도 .container 화면이라 청록(#0d9488, 메인 회계 메뉴와 동일),
    교사모임은 안쪽 패널 상단이 부서색(노랑/파랑)으로 덮이던 것을
@@ -2170,4 +2170,13 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   .ch-card.tab-teacher { border-top:4px solid #db2777; }
   .ch-deptscope.ch-tchr-scope.dept-kinder,
   .ch-deptscope.ch-tchr-scope.dept-elem { border-top:4px solid #db2777; }
+}
+
+/* ===== 1225-191: 회계·교사모임 맨 위 띠 재적용 =====
+   1225-190 규칙이 부서색 border-color(연한 노랑/파랑)에 덮여 띠가 안 보였다.
+   실제 화면 요소에 높은 우선순위로 다시 고정한다. 배치·권한·문구는 그대로. */
+@media screen {
+  html.ch-acct body > .container { background:#fffefb; border:1px solid #dbeafe; border-top:4px solid #0d9488 !important; border-radius:14px; box-shadow:0 4px 14px rgba(37,99,235,.10); margin-top:10px; margin-bottom:10px; }
+  #deptLauncher .ch-card.tab-teacher.ch-deptscope.ch-tchr-scope.dept-kinder,
+  #deptLauncher .ch-card.tab-teacher.ch-deptscope.ch-tchr-scope.dept-elem { border-top:4px solid #db2777 !important; }
 }
