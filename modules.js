@@ -162,7 +162,7 @@
     function draw() {
       var cur = sessionStorage.getItem('church_div') === 'kinder' ? 'kinder' : 'elem';
       if (!sessionStorage.getItem('church_div')) cur = 'kinder';
-      wrap.style.background = cur === 'kinder' ? '#fffbe0' : '#e6f4ff';
+      wrap.style.background = cur === 'kinder' ? '#fffbeb' : '#f0fdfa';
       /* 부서 색 구별: 유치부=연노랑, 초등부=파랑 (hub.css 의 .ch-deptscope 변수) */
       wrap.className = 'ch-deptscope dept-' + cur;
       sw.textContent = '';

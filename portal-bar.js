@@ -1,5 +1,6 @@
 /* 유초등부 교회학교 회계 화면 상단 뒤로가기 바 (유초등부 메뉴로 복귀)
-   · 하단 고정 6탭 바 — 허브(hub.js)의 .ch-btmbar 와 같은 모양·같은 동작. 회계 화면에서도 탭을 옮긴다. */
+   · 하단 고정 5탭 바 — 허브(hub.js)의 .ch-btmbar 와 같은 모양·같은 동작. 회계 화면에서도 탭을 옮긴다.
+   · 1224-168: 5탭 = 주일 · 학생 · 교사 · 회계 · 설정 */
 (function () {
   if (window.__gateMode || typeof DEPT === 'undefined' || DEPT !== '유초등부') return;
   var bar = document.createElement('div');
@@ -11,7 +12,7 @@
   var b = document.createElement('button');
   b.type = 'button';
   b.className = 'ch-btn sm';
-  b.textContent = '← 유초등부 메뉴';
+  b.textContent = '← 유초등부 홈';
   b.onclick = function () { history.back(); };
   var t = document.createElement('strong');
   t.textContent = '💰 교회학교 회계';
@@ -20,7 +21,7 @@
   document.body.insertBefore(bar, document.body.firstChild);
   document.body.insertBefore(h, document.body.firstChild);
 
-  /* ---- 하단 고정 6탭 바 (회계 화면) ---- */
+  /* ---- 하단 고정 5탭 바 (회계 화면) ---- */
   var user = null;
   try { user = JSON.parse(sessionStorage.getItem('church_user')); } catch (e) {}
   if (!user || !user.key) return;
@@ -47,7 +48,13 @@
     if (f === 'manual') return true;
     return permElem(u) === 'edit';
   }
-  var BTMS = [['sunday', '⛪', '주일'], ['event', '🎉', '행사'], ['student', '🧑‍🎓', '학생'], ['teacher', '👩‍🏫', '교사'], ['manual', '📘', '매뉴얼'], ['acct', '💰', '회계']];
+  var BTMS = [['sunday', '⛪', '주일'], ['student', '🧑‍🎓', '학생'], ['teacher', '👩‍🏫', '교사'], ['acct', '💰', '회계'], ['settings', '⚙️', '설정']];
+  function tabLocked(it) {
+    if (it[0] === 'acct') return permElem(user) === 'none';
+    if (it[0] === 'teacher') return !(featView(user, 'teacher') || featView(user, 'event'));
+    if (it[0] === 'settings') return false;
+    return !featView(user, it[0]);
+  }
   var toastTimer = null;
   function btmToast(msg) {
     var el = document.getElementById('chBtmToast');
@@ -64,7 +71,7 @@
   nav.id = 'chBtmBar'; nav.className = 'ch-btmbar'; nav.setAttribute('aria-label', '유초등부 주요 메뉴');
   BTMS.forEach(function (it) {
     var on = it[0] === 'acct';
-    var locked = it[0] === 'acct' ? (permElem(user) === 'none') : !featView(user, it[0]);
+    var locked = tabLocked(it);
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'ch-btm-item' + (on ? ' active' : '') + (locked ? ' locked' : '');
