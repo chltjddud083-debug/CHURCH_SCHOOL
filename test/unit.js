@@ -3383,7 +3383,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
 
     const html = read('index.html'), sw = read('sw.js'), hcss = read('hub.css');
     ok('1224-178 (0-1) 캐시 버전 1224-178 (index.html·sw.js) — 행사 띠 4px · 주일 찬율/노래/체조 색테두리 · 교사모임 로즈 띠', /\\?v=1224-178/.test(html) && !/\\?v=1224-177/.test(html) && /var VERSION = "1224-178"/.test(sw), null);
-    ok('1224-174 (0-2) 세그먼트 탭 CSS: 회색 트랙(#e8edf3) · 고른 탭 흰 알약(#fff·#1d4ed8·그림자) · 안 고른 탭 투명(#475569)', /\.ch-div,\s*\n\.ch-tchr-tabs, \.ch-stu-tabs[\s\S]*?\.ch-manual-cats \{[^}]*background: #e8edf3 !important;[^}]*border-radius: 12px !important;[^}]*padding: 3px !important;/.test(hcss) && /\.ch-div > \.ch-btn\.primary,\s*\n\.ch-tchr-tabs > \.ch-btn\.primary[\s\S]*?\.ch-share-tab\.on \{[^}]*background: #ffffff !important;[^}]*color: #1d4ed8 !important;[^}]*font-weight: 700 !important;[^}]*box-shadow: 0 1px 3px rgba\(15,23,42,\.12\) !important;/.test(hcss) && /\.ch-div > \.ch-btn,\s*\n\.ch-tchr-tabs > \.ch-btn[\s\S]*?\.ch-share-tab \{[^}]*border: 0 !important;[^}]*background: transparent !important;[^}]*color: #475569 !important;[^}]*font-weight: 600 !important;/.test(hcss), null);
+    ok('1224-174 (0-2) 세그먼트 탭 CSS: 회색 트랙(#e8edf3) · 고른 탭 흰 알약(#fff·#1d4ed8·그림자) · 안 고른 탭 투명(#475569)', /\.ch-div,\s*\n\.ch-tchr-tabs, \.ch-stu-tabs[\s\S]*?\.ch-manual-cats, \.ch-manual-divtabs \{[^}]*background: #e8edf3 !important;[^}]*border-radius: 12px !important;[^}]*padding: 3px !important;/.test(hcss) && /\.ch-div > \.ch-btn\.primary,\s*\n\.ch-tchr-tabs > \.ch-btn\.primary[\s\S]*?\.ch-share-tab\.on \{[^}]*background: #ffffff !important;[^}]*color: #1d4ed8 !important;[^}]*font-weight: 700 !important;[^}]*box-shadow: 0 1px 3px rgba\(15,23,42,\.12\) !important;/.test(hcss) && /\.ch-div > \.ch-btn,\s*\n\.ch-tchr-tabs > \.ch-btn[\s\S]*?\.ch-share-tab \{[^}]*border: 0 !important;[^}]*background: transparent !important;[^}]*color: #475569 !important;[^}]*font-weight: 600 !important;/.test(hcss), null);
     ok('1223-158 (0-2) 달력 통합 격자 CSS: 바깥 테두리·라운드, 주 행 격자(position:relative·grid), 칸의 개별 둥근 테두리 제거, 같은 칸 안 레인 겹침(z-index 2), 오늘 연한 파랑 배경', /\.ch-ev-weeks \{[^}]*border: 1px solid #cbd5e1[^}]*border-radius: 10px[^}]*overflow: hidden/.test(hcss) && /\.ch-ev-week \{[^}]*position: relative[^}]*display: grid[^}]*border-bottom: 1px solid #e2e8f0/.test(hcss) && /\.ch-ev-cell \{[^}]*border: 0;[^}]*border-right: 1px solid #e2e8f0;[^}]*border-radius: 0/.test(hcss) && /\.ch-ev-days \{[^}]*grid-area: 1 \/ 1[^}]*repeat\(7, minmax\(0, 1fr\)\)/.test(hcss) && /\.ch-ev-lanes \{[^}]*grid-area: 1 \/ 1;[^}]*z-index: 2[^}]*pointer-events: none/.test(hcss) && /\.ch-ev-cell\.today \{[^}]*background: #eff6ff/.test(hcss) && /\.ch-ev-cell\.today \.ch-ev-num \{[^}]*background: #2563eb; color: #fff/.test(hcss) && /\.ch-ev-formov \{[^}]*position: fixed/.test(hcss), null);
 
     const evDb = () => {
@@ -4780,7 +4780,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('1225-208 (1-2) push.js: sw.js 등록에도 updateViaCache none', /register\('sw\.js',\s*\{\s*updateViaCache:\s*'none'\s*\}\)/.test(push), null);
     ok('1225-208 (1-3) index.html: 기존 controller 가 있을 때만 controllerchange 1회 자동 새로고침 가드', /hadController\s*=\s*!!sw\.controller/.test(html) && /addEventListener\("controllerchange"/.test(html) && /if \(!hadController \|\| reloaded\) return;/.test(html) && /church_sw_reloaded_at/.test(html) && /location\.reload\(\)/.test(html), null);
     ok('1225-208 (1-4) index.html: 백그라운드에서 돌아오면(visibilitychange) reg.update()', /visibilitychange/.test(html) && /reg\.update\(\)/.test(html), null);
-    ok('1225-208 (1-5) sw.js: VERSION 1225-211 + index.html ?v= 전부 1225-211 (208→209→210→211 승계)', /var VERSION = "1225-211"/.test(sw) && /\?v=1225-211/.test(html) && !/\?v=1225-210/.test(html) && !/\?v=1225-209/.test(html), null);
+    ok('1225-212 (1-5) sw.js: VERSION 1225-212 + index.html ?v= 전부 1225-212 (208→…→211→212 승계)', /var VERSION = "1225-212"/.test(sw) && /\?v=1225-212/.test(html) && !/\?v=1225-211/.test(html) && !/\?v=1225-210/.test(html), null);
     ok('1225-208 (1-6) sw.js: isPage 요청은 fetch(r, { cache: "no-store" })로 항상 최신 HTML', /if \(isPage\) \{[\s\S]*?fetch\(r, \{ cache: "no-store" \}\)/.test(sw), null);
     ok('1225-208 (1-7) sw.js: install 프리캐시 ?v= JS/CSS 도 no-store', /new Request\(url, \{ cache: "no-store" \}\)/.test(sw), null);
     ok('1225-208 (1-8) sw.js: push·notificationclick 핸들러는 그대로 남아 있음', /addEventListener\("push"/.test(sw) && /addEventListener\("notificationclick"/.test(sw) && /showNotification/.test(sw), null);
@@ -4831,7 +4831,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     {
       const fabCss = (hcss.match(/\.ch-fab \{[^}]*\}/) || [''])[0];
       const mW = fabCss.match(/width:\s*(\d+)px/), mH = fabCss.match(/height:\s*(\d+)px/);
-      ok('1225-208 (2-1) 빠른 이동 버튼 크기 축소(46 → 38px, 간격 6px)', !!mW && !!mH && Number(mW[1]) === 38 && Number(mH[1]) === 38 && /gap: 6px/.test(hcss), fabCss.slice(0, 120));
+      ok('1225-212 (2-1) 빠른 이동 버튼 크기 38 → 42px(간격 6px · 아이콘 18px · 홈 21px)', !!mW && !!mH && Number(mW[1]) === 42 && Number(mH[1]) === 42 && /gap: 6px/.test(hcss) && /font-size: 18px/.test(fabCss) && /\.ch-fab-home \{[^}]*font-size: 21px/.test(hcss), fabCss.slice(0, 140));
 
       const makeFabWin = (setup) => {
         const dom = new JSDOM('<!doctype html><html><body><div id="authGate" style="display:none"></div><div id="deptLauncher" style="display:block"></div><div id="chFabStack" class="ch-fab-stack"><button id="toTopBtn" class="ch-fab">↑</button><button id="toBottomBtn" class="ch-fab">↓</button><button id="homeBtn" class="ch-fab ch-fab-home">⌂</button></div></body></html>', { url: 'https://church.example/', runScripts: 'outside-only', pretendToBeVisual: true });
@@ -4882,7 +4882,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       w5.eval(navSrc);
       w5.history.back(); await tick(60);
       const tip = w5.document.getElementById('chExitTip');
-      ok('1225-208 (2-10) 종료 안내 토스트는 빠른 이동 버튼 위로 올라간다(bottom 154px)', !!tip && /154px/.test(tip.style.bottom), tip && tip.style.bottom);
+      ok('1225-212 (2-10) 종료 안내 토스트는 빠른 이동 버튼(3×42px+간격) 위로 올라간다(bottom 166px)', !!tip && /166px/.test(tip.style.bottom), tip && tip.style.bottom);
     }
   }
 
@@ -4891,7 +4891,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const nav = read('nav.js'), sess = read('session.js'), pbar = read('portal-bar.js'), html = read('index.html'), sw = read('sw.js');
     const stud = read('students.js'), teach = read('teachers.js'), mods = read('modules.js'), man = read('manual.js'), hub = read('hub.js');
     const popIdx = nav.lastIndexOf("addEventListener('popstate'");
-    ok('1225-210 (0-1) index.html·sw.js 버전 1225-211', /var VERSION = "1225-211"/.test(sw) && /\?v=1225-211/.test(html) && !/\?v=1225-210/.test(html), null);
+    ok('1225-212 (0-1) index.html·sw.js 버전 1225-212', /var VERSION = "1225-212"/.test(sw) && /\?v=1225-212/.test(html) && !/\?v=1225-211/.test(html), null);
     ok('1225-210 (0-2) nav.js: 로드 때 방문 스택을 히스토리로 다시 까는 pushState 루프가 없다', !/for \(var vi = 0; vi < vs\.length/.test(nav) && !/history\.pushState\(\{ ch: 1, tab: vs\[vi\]/.test(nav), null);
     ok('1225-210 (0-3) nav.js: 해시에 탭과 서브 상태를 함께 쓴다(HUB_SUB_KEYS · hashUrl(tab, sub) · pushSub)', /HUB_SUB_KEYS/.test(nav) && /function hashUrl\(tab, sub\)/.test(nav) && /pushSub: function \(tab\)/.test(nav) && /encodeURIComponent\(ks\[i\]\)/.test(nav), null);
     ok('1225-211 (0-4) nav.js: #acct-guard·ensureGuard·acctArmed 2회 토스트 로직이 완전히 제거됐다', !/#acct-guard/.test(nav) && !/ensureGuard/.test(nav) && !/acctArmed/.test(nav) && !/acctGuard/.test(nav) && !/뒤로가기를 한 번 더 누르면 유초등부 메뉴로/.test(nav), null);
@@ -5036,6 +5036,108 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       H.applyEntryDefaults();
       ok('1225-211 (H-21) applyEntryDefaults: 화면을 이번 달 지출 관리로 되돌린다', H.state.activeView === 'manage' && H.state.currentSubCategoryId === null && H.state.selectedYearMonth === String(new Date().getFullYear()) + '-' + String(new Date().getMonth() + 1).padStart(2, '0'), { v: H.state.activeView, ym: H.state.selectedYearMonth });
     }
+
+    /* --- 1225-212: 회계 상단 4개 탭 좌우 스와이프 전환 --- */
+    {
+      const tEv = (w, el, type, x, y) => {
+        const ev = new w.Event(type, { bubbles: true, cancelable: true });
+        if (type === 'touchstart') ev.touches = [{ clientX: x, clientY: y }];
+        if (type === 'touchend') ev.changedTouches = [{ clientX: x, clientY: y }];
+        if (type === 'touchcancel') ev.touches = [];
+        el.dispatchEvent(ev);
+      };
+      const swipe = (w, el, x1, y1, x2, y2) => { tEv(w, el, 'touchstart', x1, y1); tEv(w, el, 'touchend', x2, y2); };
+
+      /* S-1~5) 왼쪽 스와이프 = 다음 탭(manage → voucher → preview → receipts) · 끝에서는 안 넘김 · 두 방향 */
+      const w = makeAcctHistDom();
+      const H = w.__acctHist, D = w.document;
+      const active = (t) => D.getElementById(t).classList.contains('active');
+      const len0 = w.history.length;
+      swipe(w, D.getElementById('viewManageArea'), 300, 520, 180, 526); await tick(20);
+      ok('1225-212 (S-1) 지출 관리에서 왼쪽 스와이프(120px) → 지출결의서 탭 전환 · 탭 클릭처럼 switchView 사용', H.state.activeView === 'voucher' && D.getElementById('viewVoucherPreview').style.display === 'block' && D.getElementById('viewManageArea').style.display === 'none' && active('tabBtnVoucher') && !active('tabBtnManage'), { v: H.state.activeView, d: D.getElementById('viewVoucherPreview').style.display });
+      ok('1225-212 (S-2) 스와이프 전환이 1225-211 히스토리와 연동: depth 2 · 해시 #acct?view=voucher&ym=2026-12 한 칸', w.history.length === len0 + 1 && w.history.state.ch === 'acct' && w.history.state.depth === 2 && w.history.state.view === 'voucher' && w.location.hash === '#acct?view=voucher&ym=2026-12', { len: w.history.length, len0: len0, st: w.history.state, hash: w.location.hash });
+      swipe(w, D.getElementById('viewVoucherPreview'), 320, 500, 200, 505); await tick(20);
+      ok('1225-212 (S-3) 지출결의서에서 왼쪽 스와이프 → 결산보고서(preview) · depth 3', H.state.activeView === 'preview' && D.getElementById('viewReportPreview').style.display === 'block' && w.history.state.depth === 3 && w.history.state.view === 'preview', { v: H.state.activeView, st: w.history.state });
+      swipe(w, D.getElementById('viewReportPreview'), 320, 500, 200, 505); await tick(20);
+      ok('1225-212 (S-4) 결산보고서에서 왼쪽 스와이프 → 영수증 모아보기(receipts) · depth 4', H.state.activeView === 'receipts' && D.getElementById('viewReceiptsArea').style.display === 'block' && w.history.state.depth === 4 && w.history.state.view === 'receipts', { v: H.state.activeView, st: w.history.state });
+      const lenAtEnd = w.history.length;
+      swipe(w, D.getElementById('viewReceiptsArea'), 320, 500, 200, 505); await tick(20);
+      ok('1225-212 (S-5) 마지막 탭(영수증)에서 더 넘기지 않는다(순환 없음 · 히스토리 그대로)', H.state.activeView === 'receipts' && w.history.length === lenAtEnd, { v: H.state.activeView, len: w.history.length, lenAtEnd: lenAtEnd });
+      swipe(w, D.getElementById('viewReceiptsArea'), 180, 500, 300, 505); await tick(20);
+      ok('1225-212 (S-6) 오른쪽 스와이프 → 이전 탭(결산보고서)으로 돌아감', H.state.activeView === 'preview' && D.getElementById('viewReportPreview').style.display === 'block', H.state.activeView);
+
+      /* 세로 스크롤·짧은 밀기·사선은 탭을 바꾸지 않는다 */
+      const lenNo = w.history.length;
+      swipe(w, D.getElementById('viewReportPreview'), 200, 500, 194, 380); await tick(10);
+      swipe(w, D.getElementById('viewReportPreview'), 200, 500, 160, 502); await tick(10);
+      swipe(w, D.getElementById('viewReportPreview'), 200, 500, 120, 430); await tick(10);
+      ok('1225-212 (S-7) 세로 스크롤(dx 6, dy -120) · 짧은 밀기(dx 40) · 사선(dx -80, dy -70)은 탭 전환 없음', H.state.activeView === 'preview' && w.history.length === lenNo, { v: H.state.activeView, len: w.history.length, lenNo: lenNo });
+
+      /* 입력칸·가로 스크롤 표·탭 줄 위에서 시작한 터치는 제외 */
+      swipe(w, D.getElementById('deptSelect'), 300, 500, 180, 505); await tick(10);
+      ok('1225-212 (S-8) select 위에서 시작한 스와이프는 무시', H.state.activeView === 'preview', H.state.activeView);
+      const sheet = D.querySelector('#viewReportPreview .sheet-scroll-container');
+      swipe(w, sheet || D.getElementById('viewReportPreview'), 300, 500, 180, 505); await tick(10);
+      ok('1225-212 (S-9) 가로 스크롤 표(.sheet-scroll-container) 위에서 시작한 스와이프는 무시', !!sheet && H.state.activeView === 'preview' && w.history.length === lenNo, { v: H.state.activeView, hasSheet: !!sheet });
+      swipe(w, D.querySelector('.view-tabs'), 300, 500, 180, 505); await tick(10);
+      ok('1225-212 (S-10) 탭 줄(.view-tabs, 가로 스크롤) 위에서 시작한 스와이프는 무시', H.state.activeView === 'preview' && w.history.length === lenNo, H.state.activeView);
+      swipe(w, D.getElementById('tabBtnVoucher'), 300, 500, 180, 505); await tick(10);
+      ok('1225-212 (S-11) 탭 버튼 자체에서 시작한 스와이프도 무시(탭 클릭과 충돌 없음)', H.state.activeView === 'preview' && w.history.length === lenNo, H.state.activeView);
+
+      /* 세부 지출 상세 화면에서는 넘기지 않는다 */
+      const wd = makeAcctHistDom();
+      const Hd = wd.__acctHist, Dd = wd.document;
+      await wd.openDetailView(11); await tick(30);
+      const lenD = wd.history.length;
+      swipe(wd, Dd.getElementById('viewDetailInputArea'), 320, 500, 180, 505); await tick(20);
+      ok('1225-212 (S-12) 세부 지출 상세 화면(#viewDetailInputArea 표시 중)에서는 스와이프로 탭이 바뀌지 않는다', Hd.state.activeView === 'manage' && Hd.state.currentSubCategoryId === 11 && Dd.getElementById('viewDetailInputArea').style.display === 'block' && wd.history.length === lenD, { v: Hd.state.activeView, cat: Hd.state.currentSubCategoryId, len: wd.history.length, lenD: lenD });
+
+      /* 팝업이 열려 있으면 넘기지 않는다 */
+      D.getElementById('receiptModal').classList.add('active');
+      swipe(w, D.getElementById('viewReportPreview'), 300, 500, 180, 505); await tick(10);
+      ok('1225-212 (S-13) 팝업(영수증 모달 active)이 열려 있으면 스와이프를 무시', H.state.activeView === 'preview' && w.history.length === lenNo, H.state.activeView);
+      D.getElementById('receiptModal').classList.remove('active');
+
+      /* 허브 화면(__gateMode)에서는 동작하지 않는다 */
+      const wh = makeAcctHistDom((x) => { x.__gateMode = 'hub'; });
+      const Hh = wh.__acctHist, Dh = wh.document;
+      swipe(wh, Dh.getElementById('viewManageArea'), 300, 500, 180, 505); await tick(10);
+      ok('1225-212 (S-14) 허브 화면(__gateMode=hub)에서는 회계 스와이프 리스너가 동작하지 않는다', Hh.state.activeView === 'manage', Hh.state.activeView);
+    }
+  }
+
+  /* --- 25) 1225-212: 허브 햅틱 click 전환 · 교사 매뉴얼 세그먼트 탭 통일 --- */
+  {
+    /* 25-1) hub-core.js: 스크롤 시작(pointerdown)에는 울리지 않고 실제 클릭(click)에만 12ms 진동 */
+    const w = makeDom({ db: baseDb() });
+    const vib = [];
+    Object.defineProperty(w.navigator, 'vibrate', { value: (p) => { vib.push(p); return true; }, configurable: true, writable: true });
+    let nowT = 900000;
+    w.Date.now = () => nowT;
+    const btn = w.document.createElement('button'); btn.type = 'button'; btn.textContent = 'tap';
+    w.document.body.appendChild(btn);
+    btn.dispatchEvent(new w.Event('pointerdown', { bubbles: true }));
+    ok('1225-212 (V-1) pointerdown(스크롤 시작 포함)만으로는 진동하지 않는다', vib.length === 0, vib);
+    btn.dispatchEvent(new w.Event('click', { bubbles: true }));
+    ok('1225-212 (V-2) 버튼을 실제로 누르면(click) vibrate(12) 한 번', vib.length === 1 && vib[0] === 12, vib);
+    btn.dispatchEvent(new w.Event('click', { bubbles: true }));
+    ok('1225-212 (V-3) 80ms 안 중복 click 은 한 번만 울린다', vib.length === 1, vib);
+    nowT += 100;
+    const dis = w.document.createElement('button'); dis.disabled = true; w.document.body.appendChild(dis);
+    dis.dispatchEvent(new w.Event('click', { bubbles: true }));
+    ok('1225-212 (V-4) disabled 버튼 click 은 진동하지 않는다', vib.length === 1, vib);
+    nowT += 100;
+    btn.dispatchEvent(new w.Event('click', { bubbles: true }));
+    ok('1225-212 (V-5) 80ms 뒤 다시 누르면 또 울린다', vib.length === 2 && vib[1] === 12, vib);
+    const hc = read('hub-core.js');
+    ok('1225-212 (V-6) hub-core.js 햅틱 리스너는 click(pointerdown 리스너 아님)', /document\.addEventListener\('click', function \(e\) \{[\s\S]{0,500}?navigator\.vibrate\(12\)/.test(hc) && !/document\.addEventListener\('pointerdown', function \(e\) \{[\s\S]{0,500}?navigator\.vibrate\(12\)/.test(hc), null);
+
+    /* 25-2) 교사 매뉴얼 부서 탭: 다른 탭과 같은 TOGETHER 세그먼트 스타일 */
+    const hcss = read('hub.css'), man = read('manual.js');
+    ok('1225-212 (M-1) .ch-manual-divtabs 가 세그먼트 트랙(#e8edf3 · 12px · 3px) 목록에 포함', /\.ch-admintabs,\s*\n\.ch-manual-cats, \.ch-manual-divtabs \{[^}]*background: #e8edf3 !important;[^}]*border-radius: 12px !important;[^}]*padding: 3px !important;/.test(hcss), null);
+    ok('1225-212 (M-2) 안 고른 탭 투명·슬레이트(.ch-manual-divtabs > .ch-btn) · 고른 탭 흰 알약·파란 글씨(.primary) · 높이 36px', /\.ch-manual-cats > \.ch-btn,\n\.ch-manual-divtabs > \.ch-btn,\n/.test(hcss) && /\.ch-manual-cats > \.ch-btn\.primary,\n\.ch-manual-divtabs > \.ch-btn\.primary,\n/.test(hcss) && /\.ch-manual-divtabs > \.ch-btn\.primary:hover:not\(:disabled\)/.test(hcss) && /\.ch-wrap \.ch-manual-divtabs \.ch-btn \{ min-height: 36px; padding: 4px 8px; \}/.test(hcss), null);
+    ok('1225-212 (M-3) 예전 유치부 노랑·초등부 파랑 primary 덮어쓰기 규칙 제거 · 레이아웃(flex:1 1 0)은 유지', !/\.ch-manual-divtab\.div-kinder\.primary/.test(hcss) && !/\.ch-manual-divtab\.div-elem\.primary/.test(hcss) && /\.ch-manual-divtab\{flex:1 1 0\}/.test(hcss), null);
+    ok('1225-212 (M-4) manual.js: 탭 버튼은 ch-btn ch-manual-divtab (+ primary)만 사용 — div-kinder/div-elem 클래스 제거', /b\.className='ch-btn ch-manual-divtab'\+\(on\?' primary':''\)/.test(man) && !/b\.className='ch-btn ch-manual-divtab div-'/.test(man) && /forEach\.call\(divTabs\.children/.test(man) && /pushManualHist\(\); paintDivTabs\(\); paintList\(\);/.test(man), null);
   }
 
 
