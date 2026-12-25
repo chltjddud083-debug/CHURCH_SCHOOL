@@ -215,11 +215,18 @@
         try { history.replaceState({ ch: 1, tab: t }, ''); } catch (e) {}
       }
       hubView();
+      /* 1225-210: 화면을 그리면서 정해진 서브 상태(부서 기본값 등)를 지금 히스토리 칸 state.sub 에 맞춘다 */
+      if (window.NAV && window.NAV.syncSub) window.NAV.syncSub(t);
     }
     function goBack() {
-      /* 메뉴로 돌아가는 것도 방문 기록에 쌓는다 — 그래야 뒤로가기가
-         홈으로 바로 나가지 않고 기존에 봤던 탭들로 차례로 되돌아간다 */
-      go(tab === 'portal' ? 'home' : 'portal');
+      /* 1225-210: 세부 화면 맨 위 「← 메뉴」 → 그 화면에 쌓인 서브탭 칸을 되돌아가 유초등부 메뉴(portal)로.
+         유초등부 메뉴의 「← 부서」 → 부서 선택(home)으로(뒤로가기 1회와 같은 길). */
+      if (tab === 'portal') {
+        if (window.NAV && window.NAV.homeFromPortal) { window.NAV.homeFromPortal(); return; }
+        go('home'); return;
+      }
+      if (window.NAV && window.NAV.toPortal) { window.NAV.toPortal(); return; }
+      go(tab === 'home' ? 'portal' : 'portal');
     }
 
     /* 상단 한 줄 통합: [← 메뉴][화면 제목][계정/메뉴 ▾] — 관리자·내 정보·앱 설치·로그아웃은 계정 팝오버 하나로 묶어
@@ -335,10 +342,11 @@
       wrap.className += ' ch-members';
       /* 관리자 탭: 권한 · 반 관리 · 기본 목록 · 백업 (가입 승인은 권한 화면 안) */
       var atab = sessionStorage.getItem('church_admin_tab') || 'perm';
+      try { if (!sessionStorage.getItem('church_admin_tab')) sessionStorage.setItem('church_admin_tab', atab); } catch (e) {}
       var seg = el('div', '', undefined, 'ch-admintabs');
       [['perm', '👑 권한'], ['cls', '🏫 반 관리'], ['mst', '📚 기본 목록 관리'], ['log', '🧾 수정 이력'], ['bak', '💾 백업']].forEach(function (t) {
         var b = el('button', '', t[1], 'ch-btn sm' + (atab === t[0] ? ' primary' : '')); b.type = 'button';
-        b.onclick = function () { sessionStorage.setItem('church_admin_tab', t[0]); hubView(); };
+        b.onclick = function () { sessionStorage.setItem('church_admin_tab', t[0]); if (window.NAV && window.NAV.pushSub) window.NAV.pushSub('members'); hubView(); };
         seg.appendChild(b);
       });
       wrap.appendChild(seg);

@@ -128,6 +128,8 @@
     /* 부서(유치부↔초등부)를 전환해도 보던 세부탭을 그대로 연다 — 부서 공통 키(교사관리와 같은 방식) */
     var TAB_KEY = 'church_stu_tab';
     try { var st0 = sessionStorage.getItem(TAB_KEY); if (st0 && ['att', 'stat', 'roster', 'tal', 'rank'].indexOf(st0) >= 0) tab = st0; } catch (e) {}
+    /* 1225-210: 첫 진입에도 기본 서브탭을 기록해 히스토리 state.sub 가 되돌릴 값을 갖게 한다 */
+    try { if (!sessionStorage.getItem(TAB_KEY)) sessionStorage.setItem(TAB_KEY, tab); } catch (e) {}
     /* 1224-175: 상위 세그먼트 3개(출석 | 달란트 | 학생 명단)로 묶고, 출석·달란트를 고르면 바로 아래 하위 세그먼트가 나뉜다.
        마지막으로 보던 하위 탭을 기억해 상위 탭을 다시 누르면 그 하위 탭으로 돌아간다 */
     var lastAtt = tab === 'stat' ? 'stat' : 'att', lastTal = tab === 'rank' ? 'rank' : 'tal';
@@ -138,6 +140,8 @@
       if (t !== 'roster') bulkOpen = false;
       jumpTo = null; hitId = '';
       try { sessionStorage.setItem(TAB_KEY, t); } catch (e) {}
+      /* 1225-210: 상위·하위 서브탭 전환도 뒤로가기 역순에 쌓는다(클릭 제스처 안에서 불린다) */
+      try { if (window.NAV && window.NAV.pushSub) window.NAV.pushSub('student'); } catch (e) {}
     }
     /* 개인 설정 「내 반 먼저 보기」: 담당 반이 기본 필터로 골라진다 (「전체 반」으로 언제든 바꿈) */
     var myFirst = !!(user && user.myFirst), fPickInit = false, fPickTouched = false;

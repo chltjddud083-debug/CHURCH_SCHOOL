@@ -67,7 +67,14 @@
   /* ---------- 로그인 / 회원가입 ---------- */
   function authView(mode) {
     var root = document.getElementById('authGate');
-    if (root.style.display !== 'block') history.pushState({ ch: 1, tab: (history.state && history.state.tab) || 'home', auth: 1 }, '');
+    /* 1225-210: 로그인 화면 칸도 지금 화면의 탭·서브·깊이를 그대로 물려받아 뒤로가기 순서가 꼬이지 않게 한다 */
+    if (root.style.display !== 'block') {
+      var _hs = history.state || {};
+      var _at = { ch: 1, tab: _hs.tab || sessionStorage.getItem('church_hub_tab') || 'home', auth: 1 };
+      if (typeof _hs.depth === 'number') _at.depth = _hs.depth;
+      if (_hs.sub) _at.sub = _hs.sub;
+      history.pushState(_at, '');
+    }
     root.style.display = 'block';
     root.innerHTML = '';
     var box = el('div', 'max-width:380px;margin:40px auto;background:#fff;border-radius:14px;padding:24px;box-shadow:0 4px 20px rgba(0,0,0,.1);');

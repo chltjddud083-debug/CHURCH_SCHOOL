@@ -129,6 +129,14 @@
     var adminOnly = isAdmin(user); /* 분류 관리는 오너·부관리자만 */
     var items = [], cats = normCats(null), loaded = false, loadErr = '', usingSamples = false;
     var cat = 'all', divTab = 'common', query = '', openIds = {}, editingId = null, editDraft = null, msg = '', catAdmin = false;
+    /* 1225-210: 부서 탭·분류 칩을 기억하고 뒤로가기 역순(히스토리 state.sub)으로 되돌린다 */
+    try { var sdv = sessionStorage.getItem('church_manual_div'); if (sdv === 'common' || sdv === 'kinder' || sdv === 'elem') divTab = sdv; } catch (e) {}
+    try { var sct = sessionStorage.getItem('church_manual_cat'); if (sct) cat = sct; } catch (e) {}
+    try { sessionStorage.setItem('church_manual_div', divTab); sessionStorage.setItem('church_manual_cat', String(cat)); } catch (e) {}
+    function pushManualHist() {
+      try { sessionStorage.setItem('church_manual_div', divTab); sessionStorage.setItem('church_manual_cat', String(cat)); } catch (e) {}
+      try { if (window.NAV && window.NAV.pushSub) window.NAV.pushSub('manual'); } catch (e) {}
+    }
 
     function catName(id) {
       for (var i = 0; i < cats.length; i++) if (cats[i].id === id) return cats[i].name;
@@ -142,7 +150,7 @@
     DIVS.forEach(function(d){
       var b=el('button','',d[1],'ch-btn ch-manual-divtab'+(divTab===d[0]?' primary':''));
       b.type='button'; b.setAttribute('data-div',d[0]);
-      b.onclick=function(){divTab=d[0]; paintDivTabs(); paintList();};
+      b.onclick=function(){divTab=d[0]; pushManualHist(); paintDivTabs(); paintList();};
       divTabs.appendChild(b);
     });
     root.appendChild(divTabs);
@@ -194,12 +202,12 @@
       catsEl.textContent = '';
       var allB = el('button', '', '전체', 'ch-btn sm ch-manual-cat' + (cat === 'all' ? ' primary' : ''));
       allB.type = 'button'; allB.setAttribute('data-cat', 'all');
-      allB.onclick = function () { cat = 'all'; paintCats(); paintList(); };
+      allB.onclick = function () { cat = 'all'; pushManualHist(); paintCats(); paintList(); };
       catsEl.appendChild(allB);
       cats.forEach(function (c) {
         var b = el('button', '', c.name, 'ch-btn sm ch-manual-cat' + (c.id === cat ? ' primary' : ''));
         b.type = 'button'; b.setAttribute('data-cat', c.id);
-        b.onclick = function () { cat = c.id; paintCats(); paintList(); };
+        b.onclick = function () { cat = c.id; pushManualHist(); paintCats(); paintList(); };
         catsEl.appendChild(b);
       });
     }
@@ -534,6 +542,7 @@
       C.loadPaths([PATH, CATS_PATH], function (vals, fromCache) {
         if (!C.alive(listBox)) return;
         cats = normCats(vals[1]);
+        if (cat !== 'all' && !hasCat(cat)) cat = 'all';
         items = normalize(vals[0], cats);
         loaded = true; loadErr = '';
         paintCats(); paintCatAdmin(); paintList();
