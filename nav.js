@@ -8,6 +8,10 @@
              「← 부서」·홈 버튼으로 portal 에서 home 으로 가는 길은 기존대로 한 번에 간다.
    1225-224: 메인 탭(portal)에서 뒤로가기하면 종료 안내 없이 첫 화면(home 부서 선택)으로 가고,
              home 에서 뒤로가기 두 번(1회차 안내, 3초 안 2회차) 해야 나간다.
+   1225-226: 첫 화면에서 세 번 눌러야 꺼지던 문제 — guard 칸이 base 위에 두 개 겹쳐 쌓여
+             2회차 뒤로가기가 프로그램 이동으로 base 칸까지만 가고, 실제 종료는 3회차 물리
+             뒤로가기에서 일어났다. guard 는 base 위 정확히 한 칸만 둔다(로드 guard 제거,
+             첫 터치 때 제스처 guard 한 칸). 1회차는 base 에 닿아 안내만, 2회차 물리 뒤로가기로 종료.
    1225-225: 켜자마자 뒤로가기하면 바로 꺼지던 문제 — 로드 직후 guard 칸은 Android Chrome 이
              제스처 없는 칸으로 보고 건너뛸 수 있어, 첫 터치 시작(pointerdown·touchstart) 시점에
              그 자리에서 바로 제스처 guard 칸을 쌓는다. 화면을 한 번이라도 만진 뒤에는
@@ -243,7 +247,7 @@
   function showHomeGuard() {
     cancelExitArm(); clearExitTip();
     curDepth = 0;
-    safeReplace({ ch: 1, tab: 'home', depth: 0, scroll: { y: 0, ly: 0 }, initialGuard: 1 }, hashUrl('home'));
+    safeReplace({ ch: 1, tab: 'home', depth: 0, scroll: { y: 0, ly: 0 }, initialGuard: 1, gestureGuard: 1 }, hashUrl('home'));
     sessionStorage.setItem(TAB_KEY, 'home');
     writeVisits(['home']);
     var g = document.getElementById('authGate');
@@ -263,15 +267,9 @@
      3초 동안 앱에 머물러 있으면(화면이 보이고, 아직 base 상태일 때만) guard 칸을 다시 쌓아 안전장치를 복구한다. */
   function onBaseBack() {
     armExitTip();
-    exitArmTimer = setTimeout(function () {
-      exitArmTimer = null;
-      exitArmUntil = 0;
-      if (document.hidden) return;
-      if (!(history.state && history.state.ch === 'base')) return;   /* 다른 탭으로 이동했거나 스택이 바뀌었으면 복구하지 않는다 */
-      var t = hashTab() || tabNow();
-      if (t !== 'home' && t !== 'portal') return;
-      try { history.pushState({ ch: 1, tab: t, depth: 0, scroll: { y: 0, ly: 0 }, initialGuard: 1 }, '', hashUrl(t)); } catch (e) {}
-    }, EXIT_TIP_MS);
+    /* guard 칸을 타이머로 다시 쌓지 않는다 — base 위에 guard 가 두 개 겹치면
+       2회차 뒤로가기가 base 칸까지만 가고 종료는 3회차에서 일어난다(1225-226).
+       안내가 지난 뒤 화면을 만지면 armGestureGuard 가 제스처 guard 한 칸을 다시 쌓는다. */
   }
 
   /* 탭을 떠날 때 그 탭의 스크롤 자리를 지금 히스토리 칸에 적어 둔다.
@@ -287,6 +285,8 @@
         var t = s.tab || tabNow();
         var ns = { ch: 1, tab: t, depth: (typeof s.depth === 'number') ? s.depth : 0, scroll: scrollNow() };
         if (s.sub) ns.sub = s.sub;
+        if (s.initialGuard) ns.initialGuard = 1;
+        if (s.gestureGuard) ns.gestureGuard = 1;
         history.replaceState(ns, '', hashUrl(t, ns.sub));
       }
     } catch (e) {}
@@ -318,7 +318,7 @@
       /* 해시만 #portal 이고 base 칸인 경우(딥링크·새로 열기) — 클릭 제스처 안이라 guard 칸을 쌓을 수 있다 */
       curDepth = 0;
       safeReplace({ ch: 'base' }, hashUrl('home'));
-      try { history.pushState({ ch: 1, tab: 'home', depth: 0, scroll: { y: 0, ly: 0 }, initialGuard: 1 }, '', hashUrl('home')); } catch (e) {}
+      try { history.pushState({ ch: 1, tab: 'home', depth: 0, scroll: { y: 0, ly: 0 }, initialGuard: 1, gestureGuard: 1 }, '', hashUrl('home')); } catch (e) {}
       sessionStorage.setItem(TAB_KEY, 'home');
       writeVisits(['home']);
       if (window.CH) window.CH.hubView();
@@ -428,6 +428,8 @@
     if (st && (st.ch === 1 || st.mh)) {
       curDepth = depthOf(st, startTab);
       var keep = { ch: 1, tab: startTab, depth: curDepth, scroll: st.scroll || { y: 0, ly: 0 } };
+      if (st.initialGuard) keep.initialGuard = 1;
+      if (st.gestureGuard) keep.gestureGuard = 1;
       if (startTab !== 'portal' && startTab !== 'home') {
         var ksub = subNow(startTab);
         if (ksub) keep.sub = ksub;
@@ -444,9 +446,6 @@
        로드 직후 쌓은 칸은 Android Chrome 이 건너뛸 수 있어, 첫 사용자 제스처가 끝난 뒤
        아직 같은 초기 화면 guard 칸 위에 있을 때 제스처 guard 칸을 한 개 더 쌓는다.
        제스처가 부서·메뉴 이동 클릭이면 이동이 끝난 뒤 상태가 달라져 있어 쌓지 않는다. */
-    if ((startTab === 'home' || startTab === 'portal') && !(st && (st.ch === 1 || st.mh))) {
-      try { history.pushState({ ch: 1, tab: startTab, depth: 0, scroll: { y: 0, ly: 0 }, initialGuard: 1, loadGuard: 1 }, '', hashUrl(startTab)); } catch (e) {}
-    }
     /* 1225-225: 첫 터치가 시작되는 순간(pointerdown·touchstart) 그 자리에서 바로 guard 칸을 쌓는다.
        기존에는 pointerup 뒤 setTimeout 으로 쌓아서, 화면을 살짝 만졌다 떼기 전에 뒤로가기를 누르거나
        터치가 스크롤로 이어지면 제스처 guard 가 늦게/안 쌓일 수 있었다.
@@ -455,7 +454,12 @@
       var t = tabNow();
       if (t !== 'home' && t !== 'portal') return;
       var cs = history.state || {};
-      if (!(cs.ch === 1 && cs.tab === t && cs.initialGuard && !cs.gestureGuard)) return;
+      /* guard 는 base 위 정확히 한 칸만 둔다(1225-226). 지금 칸이 base 일 때만
+         제스처 guard 한 칸을 쌓는다. 이미 guard·portal·home 칸 위에 있으면 그 칸이
+         1회차 뒤로가기를 받아 base 에 닿으므로 더 쌓지 않는다 — 두 개 겹치면
+         2회차는 base 칸까지만 가고 종료는 3회차 물리 뒤로가기에서 일어난다. */
+      if (cs.ch !== 'base') return;
+      cancelExitArm(); clearExitTip();
       try { history.pushState({ ch: 1, tab: t, depth: 0, scroll: scrollNow(), initialGuard: 1, gestureGuard: 1 }, '', hashUrl(t)); } catch (e) {}
     }
     var initialGuardPending = false;
