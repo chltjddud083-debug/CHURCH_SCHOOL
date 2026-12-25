@@ -1534,11 +1534,10 @@ body.viewer-mode .status-badge-btn { pointer-events: none; }
   #backupModal .modal-body div[style*="display: flex; gap: 6px"] { flex-wrap: wrap; width: 100%; }
   #backupModal .modal-body div[style*="display: flex; gap: 6px"] > * { flex: 1 1 45%; display: flex; align-items: center; justify-content: center; text-align: center; }
   #featPanel .btn-backup { min-height: 40px; }
-  .category-top { flex-wrap: wrap; gap: 8px; }
-  .category-name-wrap { flex: 1 1 100%; min-width: 0; }
+  .category-top { flex-wrap: nowrap; gap: 8px; }
+  .category-name-wrap { flex: 1 1 auto; min-width: 0; }
   .category-name { white-space: normal; word-break: keep-all; }
-  .category-actions { flex: 1 1 100%; display: flex; gap: 6px; }
-  .category-actions .btn-go-detail { flex: 1 1 auto; }
+  .category-actions { flex-shrink: 0; display: flex; gap: 6px; }
 }
 @media print { .report-sheet-wrapper { zoom: 1 !important; width: auto !important; } }
 
@@ -1624,14 +1623,24 @@ body.viewer-mode .status-badge-btn { pointer-events: none; }
 }
 
 
-/* 1225-214: 백업 줄·새 예산 항목 추가 접기 (기본 접힘, 눌러서 펼침) */
-.backup-fold-toggle, .cat-fold-toggle {
+/* 새 예산 항목 추가 접기 (기본 접힘, 눌러서 펼침) — 접힌 줄 높이는 낮게 */
+.cat-fold-toggle {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  width: 100%; background: none; border: none; padding: 2px 0;
+  width: 100%; background: none; border: none; padding: 2px 0; min-height: 32px;
   font: inherit; font-weight: 700; color: var(--ink-primary); cursor: pointer; text-align: left;
 }
-.backup-fold-toggle { font-size: 13px; }
-.backup-bar.folded .backup-btn-group { display: none; }
-.backup-bar:not(.folded) .backup-btn-group { width: 100%; }
+#categoryFormCard.folded { padding: 6px 16px; margin-bottom: 10px; }
 #categoryFormCard.folded #categoryFormBody { display: none; }
 #categoryFormBody { margin-top: 12px; }
+#btnSubmitCat { height: 36px; }
+/* 항목 이름 줄 우측 수정·삭제 (폰에서도 같은 줄) */
+.category-top { flex-wrap: nowrap; }
+.category-name-wrap { flex: 1 1 auto; min-width: 0; max-width: none; }
+.category-actions { flex-shrink: 0; }
+.category-actions .btn-action-icon { min-height: 36px; min-width: 40px; padding: 6px 8px; }
+/* 항목 세부내역 팝업 */
+.cat-detail-card { width: 560px; max-width: 94vw; }
+.cat-detail-body { text-align: left; }
+.cat-detail-foot { padding: 10px 14px; border-top: 1px solid var(--border-color); display: flex; }
+.cat-detail-foot .btn-go-detail { flex: 1; min-height: 40px; font-size: 13px; }
+body.viewer-mode .cat-detail-foot { display: none; }

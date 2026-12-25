@@ -1940,7 +1940,6 @@ function numberToKorean(number) {
 
 window.switchView = function(viewName) {
   state.activeView = viewName;
-  setBackupBarOpen(false); /* 1225-214: 탭을 옮기면 백업 줄은 기본 접힘으로 */
   const manageArea = document.getElementById('viewManageArea');
   const previewArea = document.getElementById('viewReportPreview');
   const voucherArea = document.getElementById('viewVoucherPreview');
@@ -2257,6 +2256,80 @@ function expenseDateTag(item, ym) {
   return ` <span class="other-month-tag">${parseInt(date.slice(5, 7), 10)}월 결제</span>`;
 }
 
+/* 항목 세부내역 팝업에 들어갈 지출 목록 HTML (기존 펼침 본문과 같은 내용) */
+function buildCatExpenseItemsHtml(catExpenses, ymText, currentYM) {
+  let expenseItemsHtml = '';
+  if (catExpenses.length === 0) {
+    expenseItemsHtml = `<div class="empty-state">${ymText}에 등록된 세부 지출이 없습니다. 아래 [+ 세부 지출 추가/수정하기] 버튼을 눌러 추가하세요.</div>`;
+  } else {
+    catExpenses.forEach(item => {
+      // 관리자 모드에서는 수정 화면에 들어가지 않고 배지 클릭만으로 송금완료 ↔ 미송금을 바꿀 수 있다
+      let statusBadge = '';
+      if (item.status === 'self') {
+        statusBadge = `<span class="status-badge-btn status-self">본인지출</span>`;
+      } else if (isAdmin) {
+        statusBadge = item.status === 'done'
+          ? `<button type="button" class="status-badge-btn status-done" style="cursor:pointer;" title="클릭하면 미송금으로 되돌립니다" onclick="toggleExpenseStatus(${item.id}, event)">송금완료 ✓</button>`
+          : `<button type="button" class="status-badge-btn status-pending" style="cursor:pointer;" title="클릭하면 송금완료로 표시합니다" onclick="toggleExpenseStatus(${item.id}, event)">미송금 · 클릭→완료</button>`;
+      } else {
+        statusBadge = item.status === 'done'
+          ? `<span class="status-badge-btn status-done">송금완료 ✓</span>`
+          : `<span class="status-badge-btn status-pending">미송금</span>`;
+      }
+
+      const isMe = item.buyer === '본인';
+      const imgs = getExpenseImages(item);
+      const receiptHtml = receiptThumbHtml(item, imgs);
+
+      expenseItemsHtml += `
+        <div class="expense-item">
+          <div class="expense-item-main">
+            <div class="expense-desc-wrap">
+              <div class="expense-desc">${escapeHtml(item.desc)}</div>
+              <div class="expense-amount">${formatWon(item.amount)}</div>
+            </div>
+            ${receiptHtml}
+          </div>
+          <div class="expense-meta-row">
+            <div>
+              <span class="buyer-badge ${isMe ? 'me' : ''}">결제: ${escapeHtml(item.buyer)}</span>
+              <span style="margin-left: 6px;">${escapeHtml(item.date)}${expenseDateTag(item, currentYM)}</span>
+            </div>
+            <div>${statusBadge}</div>
+          </div>
+        </div>
+      `;
+    });
+  }
+  return expenseItemsHtml;
+}
+
+let catDetailPopupCatId = null;
+window.openCategoryDetailPopup = function(catId, event) {
+  if (event && event.target.closest('.category-actions')) return;
+  const cat = state.categories.find(c => c.id === catId);
+  if (!cat) return;
+  catDetailPopupCatId = catId;
+  const ymText = formatYearMonthText(state.selectedYearMonth);
+  document.getElementById('catDetailTitle').innerText = `[${cat.name}] ${ymText} 세부 지출 조회`;
+  const bodyEl = document.getElementById('catDetailBody');
+  bodyEl.innerHTML = buildCatExpenseItemsHtml(state.expenses.filter(e => e.categoryId === cat.id), ymText, state.selectedYearMonth);
+  hydratePhotoSlots(bodyEl);
+  const goBtn = document.getElementById('catDetailGoBtn');
+  goBtn.onclick = function() { closeCategoryDetailPopup(); openDetailView(catId); };
+  const m = document.getElementById('catDetailModal');
+  m.classList.add('active');
+  if (window.MH) window.MH.open(m, function() { window.closeCategoryDetailPopup(); }); /* 뒤로가기 → 팝업만 닫힘 */
+};
+window.closeCategoryDetailPopup = function(e) {
+  if (e && e.target !== e.currentTarget) return;
+  const m = document.getElementById('catDetailModal');
+  if (!m || !m.classList.contains('active')) return;
+  m.classList.remove('active');
+  catDetailPopupCatId = null;
+  if (window.MH) window.MH.close(m);
+};
+
 function renderCategoryListView() {
   const currentYM = state.selectedYearMonth;
   const ymText = formatYearMonthText(currentYM);
@@ -2314,7 +2387,6 @@ function renderCategoryListView() {
     const spent = catExpenses.reduce((sum, item) => sum + item.amount, 0);
     const pendingTransfers = catExpenses.filter(e => e.status === 'pending').reduce((sum, item) => sum + item.amount, 0);
     const doneTransfers = spent - pendingTransfers;
-    const isOpen = state.openCategoryIds.includes(cat.id);
 
     const catSupport = cat.support || 0;
     const catReserve = cat.reserve || 0;
@@ -2334,60 +2406,15 @@ function renderCategoryListView() {
     const card = document.createElement('div');
     card.className = 'category-card';
 
-    let expenseItemsHtml = '';
-    if (catExpenses.length === 0) {
-      expenseItemsHtml = `<div class="empty-state">${ymText}에 등록된 세부 지출이 없습니다. 우측 [세부내역 기입/관리] 버튼을 눌러 추가하세요.</div>`;
-    } else {
-      catExpenses.forEach(item => {
-        // 관리자 모드에서는 수정 화면에 들어가지 않고 배지 클릭만으로 송금완료 ↔ 미송금을 바꿀 수 있다
-        let statusBadge = '';
-        if (item.status === 'self') {
-          statusBadge = `<span class="status-badge-btn status-self">본인지출</span>`;
-        } else if (isAdmin) {
-          statusBadge = item.status === 'done'
-            ? `<button type="button" class="status-badge-btn status-done" style="cursor:pointer;" title="클릭하면 미송금으로 되돌립니다" onclick="toggleExpenseStatus(${item.id}, event)">송금완료 ✓</button>`
-            : `<button type="button" class="status-badge-btn status-pending" style="cursor:pointer;" title="클릭하면 송금완료로 표시합니다" onclick="toggleExpenseStatus(${item.id}, event)">미송금 · 클릭→완료</button>`;
-        } else {
-          statusBadge = item.status === 'done'
-            ? `<span class="status-badge-btn status-done">송금완료 ✓</span>`
-            : `<span class="status-badge-btn status-pending">미송금</span>`;
-        }
-
-        const isMe = item.buyer === '본인';
-        const imgs = getExpenseImages(item);
-        const receiptHtml = receiptThumbHtml(item, imgs);
-
-        expenseItemsHtml += `
-          <div class="expense-item">
-            <div class="expense-item-main">
-              <div class="expense-desc-wrap">
-                <div class="expense-desc">${escapeHtml(item.desc)}</div>
-                <div class="expense-amount">${formatWon(item.amount)}</div>
-              </div>
-              ${receiptHtml}
-            </div>
-            <div class="expense-meta-row">
-              <div>
-                <span class="buyer-badge ${isMe ? 'me' : ''}">결제: ${escapeHtml(item.buyer)}</span>
-                <span style="margin-left: 6px;">${escapeHtml(item.date)}${expenseDateTag(item, currentYM)}</span>
-              </div>
-              <div>${statusBadge}</div>
-            </div>
-          </div>
-        `;
-      });
-    }
-
     card.innerHTML = `
-      <div class="category-card-header" onclick="toggleAccordion(${cat.id}, event)">
+      <div class="category-card-header" onclick="openCategoryDetailPopup(${cat.id}, event)">
         <div class="category-top">
           <div class="category-name-wrap">
-            <span class="toggle-badge ${isOpen ? 'open' : ''}" title="펼치기/접기">▶</span>
+            <span class="toggle-badge" title="세부내역 보기">▶</span>
             <span class="category-name">${escapeHtml(cat.name)}</span>
             <span style="font-size: 11.5px; color: var(--ink-secondary); font-weight: normal; flex-shrink: 0;">(${catExpenses.length}건)</span>
           </div>
           <div class="category-actions">
-            <button type="button" class="btn-go-detail" onclick="openDetailView(${cat.id})">세부내역 기입/관리 ✍</button>
             <button type="button" class="btn-action-icon" onclick="startEditCategory(${cat.id})">수정</button>
             <button type="button" class="btn-action-icon del" onclick="deleteCategory(${cat.id})">삭제</button>
           </div>
@@ -2421,16 +2448,6 @@ function renderCategoryListView() {
             ${catTotalSource > 0 ? Math.round((spent / catTotalSource) * 100) : 0}% 집행
           </span>
         </div>
-      </div>
-
-      <div class="category-card-body ${isOpen ? 'open' : ''}">
-        <div class="accordion-header-sub">
-          <h3 style="font-size: 13.5px; font-weight: 700; color: var(--ink-primary);">
-            [${escapeHtml(cat.name)}] ${ymText} 세부 지출 조회
-          </h3>
-          <button type="button" class="btn-go-detail" onclick="openDetailView(${cat.id})">+ 세부 지출 추가/수정하기</button>
-        </div>
-        ${expenseItemsHtml}
       </div>
     `;
     container.appendChild(card);
@@ -2986,6 +3003,7 @@ window.toggleExpenseStatus = function(expId, ev) {
   state.expenses = state.expenses.map(e => (e.id === expId ? { ...e, status: nextStatus } : e));
   markDirty();
   if (state.activeView === 'manage') renderCategoryListView();
+  if (catDetailPopupCatId !== null) { const _cid = catDetailPopupCatId; catDetailPopupCatId = null; openCategoryDetailPopup(_cid); }
   if (state.currentSubCategoryId !== null) renderSubExpenseList();
   if (state.activeView === 'receipts') renderReceiptsView();
   // 로컬 저장 + 서버 저장 + 변경 이력 기록이 한 번에 따라온다
@@ -3004,7 +3022,7 @@ window.deleteSubExpenseItem = async function(id) {
   showToast('지출 내역을 삭제했습니다.', '되돌리기', () => undoDelete(snap));
 };
 
-/* 1225-214: 백업 줄·새 예산 항목 추가 접기/펴기 (기본 접힘) */
+/* 새 예산 항목 추가 접기/펴기 (기본 접힘) */
 function setFoldOpen(barId, toggleId, badgeId, open) {
   const bar = document.getElementById(barId);
   if (!bar) return;
@@ -3018,17 +3036,11 @@ function isFoldOpen(barId) {
   const bar = document.getElementById(barId);
   return !!bar && !bar.classList.contains('folded');
 }
-window.toggleBackupBar = function() {
-  setFoldOpen('backupBar', 'backupFoldToggle', 'backupFoldBadge', !isFoldOpen('backupBar'));
-};
 window.toggleCategoryForm = function() {
   setFoldOpen('categoryFormCard', 'catFoldToggle', 'catFoldBadge', !isFoldOpen('categoryFormCard'));
 };
 function setCategoryFormOpen(open) {
   setFoldOpen('categoryFormCard', 'catFoldToggle', 'catFoldBadge', open);
-}
-function setBackupBarOpen(open) {
-  setFoldOpen('backupBar', 'backupFoldToggle', 'backupFoldBadge', open);
 }
 
 window.handleSaveCategory = function() {
@@ -3364,7 +3376,7 @@ function renderReceiptsView() {
   if (monthExpenses.length === 0) {
     container.innerHTML = `<div class="empty-state">
       ${ymText}에 등록된 지출 내역이 없습니다.<br>
-      [지출 관리] -> [세부내역 기입/관리]에서 지출 내역을 등록하시면 이곳에 지출건별 증빙 카드로 정리됩니다.
+      [지출 관리]에서 항목을 눌러 [+ 세부 지출 추가/수정하기]로 지출 내역을 등록하시면 이곳에 지출건별 증빙 카드로 정리됩니다.
     </div>`;
     return;
   }
