@@ -1315,8 +1315,9 @@
       function paint() {
         list.textContent = '';
         rows.forEach(function (r, i) {
-          var row = el('div', 'display:flex;gap:6px;align-items:center;margin-bottom:6px;');
-          var n = el('input', 'flex:1;min-width:0;max-width:170px;height:38px;margin:0;padding:0 9px;font-size:15px;font-weight:700;color:#111827;background:#fff;', undefined, 'ch-input'); n.value = r.n; n.placeholder = '항목 이름'; n.oninput = function () { r.n = n.value; };
+          var row = el('div', 'display:flex;flex-direction:column;gap:5px;margin-bottom:10px;');
+          var ctl = el('div', 'display:flex;gap:6px;align-items:center;');
+          var n = el('input', 'width:100%;box-sizing:border-box;height:38px;margin:0;padding:0 9px;font-size:15px;font-weight:700;color:#111827;background:#fff;', undefined, 'ch-input'); n.value = r.n; n.placeholder = '항목 이름'; n.oninput = function () { r.n = n.value; };
           var v = el('input', 'width:54px;height:38px;margin:0;padding:0 4px;font-size:15px;font-weight:700;color:#111827;background:#fff;text-align:center;', undefined, 'ch-input');
           v.type = 'number'; v.step = '1'; v.inputMode = 'numeric'; v.value = r.v == null ? '' : r.v; v.placeholder = '빈칸';
           v.title = '최대 달란트 · 빈칸이면 지급할 때 직접 입력 (마이너스 가능)';
@@ -1326,7 +1327,7 @@
           st.title = '한 번 누를 때 올라가는 양 · 비우면 한 번에 최대까지';
           st.oninput = function () { var q = catNum(st.value); r.s = (q != null && q >= 1) ? q : null; };
           var x = C.adminMark(el('button', '', '✕', 'ch-btn sm danger')); x.type = 'button'; x.style.minHeight = '38px'; x.onclick = function () { rows.splice(i, 1); paint(); };
-          row.appendChild(n); row.appendChild(el('span', 'font-size:13px;font-weight:700;color:#78350f;white-space:nowrap;', '최대')); row.appendChild(v); row.appendChild(el('span', 'font-size:13px;font-weight:700;color:#78350f;white-space:nowrap;', '개 · 한 번에')); row.appendChild(st); row.appendChild(el('span', 'font-size:13px;font-weight:700;color:#78350f;white-space:nowrap;', '개씩')); row.appendChild(x); list.appendChild(row);
+          row.appendChild(n); ctl.appendChild(el('span', 'font-size:13px;font-weight:700;color:#78350f;white-space:nowrap;', '최대')); ctl.appendChild(v); ctl.appendChild(el('span', 'font-size:13px;font-weight:700;color:#78350f;white-space:nowrap;', '개 · 한 번에')); ctl.appendChild(st); ctl.appendChild(el('span', 'font-size:13px;font-weight:700;color:#78350f;white-space:nowrap;', '개씩')); ctl.appendChild(x); row.appendChild(ctl); list.appendChild(row);
         });
       }
       paint(); wrap.appendChild(list);
