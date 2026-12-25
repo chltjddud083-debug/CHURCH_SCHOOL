@@ -98,7 +98,10 @@
     tip.id = 'chExitTip';
     tip.setAttribute('role', 'status');
     tip.textContent = text || '뒤로가기를 한 번 더 누르면 종료됩니다';
-    tip.style.cssText = 'position:fixed;left:50%;bottom:36px;transform:translateX(-50%);z-index:99999;background:rgba(15,23,42,.88);color:#fff;padding:12px 18px;border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.25);pointer-events:none';
+    /* 우측 아래 빠른 이동 버튼(맨위·맨아래·홈, 3×38px+간격)과 겹치지 않게 그 위로 올린다 */
+    var fab = document.getElementById('chFabStack');
+    var fabOn = !!(fab && !fab.classList.contains('ch-fab-hide'));
+    tip.style.cssText = 'position:fixed;left:50%;bottom:' + (fabOn ? 'calc(154px + env(safe-area-inset-bottom, 0px))' : '36px') + ';transform:translateX(-50%);z-index:99999;background:rgba(15,23,42,.88);color:#fff;padding:12px 18px;border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.25);pointer-events:none';
     document.body.appendChild(tip);
     exitTip = tip;
   }

@@ -76,7 +76,7 @@
   /* 삼성 인터넷 홈 화면 앱에서는 serviceWorker.ready가 다른 등록을 기다릴 수 있어
      이 앱 sw.js 등록을 직접 확인하고 활성 상태까지 기다린다. */
   function swRegistration() {
-    return navigator.serviceWorker.register('sw.js').then(function (reg) {
+    return navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
       if (reg.active) return reg;
       var worker = reg.installing || reg.waiting;
       if (!worker) return navigator.serviceWorker.ready;

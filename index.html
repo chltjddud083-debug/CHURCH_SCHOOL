@@ -29,9 +29,9 @@
 <!-- 암송 글꼴: 나눔스퀘어라운드 (저장소에 함께 두어 오프라인에서도 보이고, 없으면 hub.css 의 CDN 주소를 쓴다).
      1218-84: 암송 본문이 진짜 Bold(700) 로 보이도록 굵은 파일을 먼저 받아 둔다 -->
 <link rel="preload" href="assets/fonts/NanumSquareRoundB.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="app.css?v=1225-207">
-<link rel="stylesheet" href="hub.css?v=1225-207">
-<script src="inapp.js?v=1225-207"></script>
+<link rel="stylesheet" href="app.css?v=1225-208">
+<link rel="stylesheet" href="hub.css?v=1225-208">
+<script src="inapp.js?v=1225-208"></script>
 <!-- 새로고침 때 회계 화면이 잠깐 비치는 잔상 방지: 회계 부서가 선택된 경우에만 회계 컨테이너를 보인다 -->
 <style>.container{display:none}html.ch-acct .container{display:block}</style>
 <script>try{var __d=sessionStorage.getItem('church_program_dept');if(__d==='유초등부'||__d==='중고등부')document.documentElement.className+=' ch-acct';}catch(e){}</script>
@@ -511,38 +511,65 @@
 <div id="authGate" style="display:none;position:fixed;inset:0;z-index:100000;background:#f1f5f9;overflow:auto;padding:20px;"></div>
 <div id="deptLauncher" style="display:none;position:fixed;inset:0;z-index:99999;background:#f1f5f9;overflow:auto;padding:8px 12px;"></div>
 
-<script>if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+<script>(function () {
+  var sw = navigator.serviceWorker;
+  if (!sw || location.protocol.indexOf("http") !== 0) return;
+  /* 이미 서비스워커가 있던 앱에서만 새 버전 활성화(controllerchange) 때 1회 새로고침한다.
+     첫 설치 때는 controller 가 없으므로 불필요하게 새로고침하지 않는다. */
+  var hadController = !!sw.controller;
+  var reloaded = false;
+  var reg = null;
+  function checkUpdate() { if (reg) { try { var p = reg.update(); if (p && p.catch) p.catch(function () {}); } catch (e) {} } }
+  sw.addEventListener("controllerchange", function () {
+    if (!hadController || reloaded) return;
+    reloaded = true;
+    try {
+      var last = Number(sessionStorage.getItem("church_sw_reloaded_at") || 0);
+      if (last && Date.now() - last < 10000) return; /* 같은 전환에서 두 번 새로고침하지 않는다 */
+      sessionStorage.setItem("church_sw_reloaded_at", String(Date.now()));
+    } catch (e) {}
+    location.reload();
+  });
+  window.addEventListener("load", function () {
+    /* updateViaCache: 'none' — GitHub Pages 의 10분 HTTP 캐시를 건너뛰고 항상 새 sw.js 를 확인한다 */
+    sw.register("sw.js", { updateViaCache: "none" }).then(function (r) { reg = r; }).catch(function () {});
+  });
+  /* 백그라운드에 있다가 앱으로 돌아오면 바로 새 버전이 있는지 확인한다 */
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") checkUpdate();
+  });
+})();
 window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.__installEv = e; });</script>
-<script src="fbauth.js?v=1225-207"></script>
-<script src="session.js?v=1225-207"></script>
-<script src="modal-history.js?v=1225-207"></script>
-<script src="dialog.js?v=1225-207"></script>
-<script src="nav.js?v=1225-207"></script>
-<script src="hub-core.js?v=1225-207"></script>
-<script src="classes.js?v=1225-207"></script>
-<script src="auth.js?v=1225-207"></script>
-<script src="members.js?v=1225-207"></script>
-<script src="modules.js?v=1225-207"></script>
-<script src="grid.js?v=1225-207"></script>
-<script src="scores-data.js?v=1225-207"></script>
-<script src="masters-data.js?v=1225-207"></script>
-<script src="masters-admin.js?v=1225-207"></script>
-<script src="scores.js?v=1225-207"></script>
-<script src="autocomplete.js?v=1225-207"></script>
-<script src="weekly.js?v=1225-207"></script>
-<script src="events.js?v=1225-207"></script>
-<script src="students.js?v=1225-207"></script>
-<script src="teachers.js?v=1225-207"></script>
-<script src="notice.js?v=1225-207"></script>
-<script src="notify.js?v=1225-207"></script>
-<script src="push.js?v=1225-207"></script>
-<script src="feedback.js?v=1225-207"></script>
-<script src="manual.js?v=1225-207"></script>
-<script src="hub.js?v=1225-207"></script>
-<script src="accounting.js?v=1225-207"></script>
-<script src="page-fit.js?v=1225-207"></script>
-<script src="accounting-extras.js?v=1225-207"></script>
-<script src="portal-bar.js?v=1225-207"></script>
-<script src="scrolltop.js?v=1225-207"></script>
+<script src="fbauth.js?v=1225-208"></script>
+<script src="session.js?v=1225-208"></script>
+<script src="modal-history.js?v=1225-208"></script>
+<script src="dialog.js?v=1225-208"></script>
+<script src="nav.js?v=1225-208"></script>
+<script src="hub-core.js?v=1225-208"></script>
+<script src="classes.js?v=1225-208"></script>
+<script src="auth.js?v=1225-208"></script>
+<script src="members.js?v=1225-208"></script>
+<script src="modules.js?v=1225-208"></script>
+<script src="grid.js?v=1225-208"></script>
+<script src="scores-data.js?v=1225-208"></script>
+<script src="masters-data.js?v=1225-208"></script>
+<script src="masters-admin.js?v=1225-208"></script>
+<script src="scores.js?v=1225-208"></script>
+<script src="autocomplete.js?v=1225-208"></script>
+<script src="weekly.js?v=1225-208"></script>
+<script src="events.js?v=1225-208"></script>
+<script src="students.js?v=1225-208"></script>
+<script src="teachers.js?v=1225-208"></script>
+<script src="notice.js?v=1225-208"></script>
+<script src="notify.js?v=1225-208"></script>
+<script src="push.js?v=1225-208"></script>
+<script src="feedback.js?v=1225-208"></script>
+<script src="manual.js?v=1225-208"></script>
+<script src="hub.js?v=1225-208"></script>
+<script src="accounting.js?v=1225-208"></script>
+<script src="page-fit.js?v=1225-208"></script>
+<script src="accounting-extras.js?v=1225-208"></script>
+<script src="portal-bar.js?v=1225-208"></script>
+<script src="scrolltop.js?v=1225-208"></script>
 </body>
 </html>
