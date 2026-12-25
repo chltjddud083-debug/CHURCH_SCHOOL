@@ -62,7 +62,7 @@
   /* 부서별 기능 담당자 기본 역할 (입력 시 이 목록이 미리 채워지고, 추가/삭제/이름변경 가능) */
   var DIVS = {
     kinder: { name: '유치부', song: '체조', songCol: '체조', songUrlCol: '체조 링크', noMonth: true, roles: ['공과', '찬율', '손유희', '암송', '분반활동', '사진담당'] },
-    elem: { name: '초등부', song: '노래로 외우는 암송', songCol: '노래로 외우는 성경 제목', songUrlCol: '노래로 외우는 성경 링크', roles: ['공과', '찬율', '찬양', '반주', '손유희', '암송'] }
+    elem: { name: '초등부', song: '노래로 외우는 성경', songCol: '노래로 외우는 성경 제목', songUrlCol: '노래로 외우는 성경 링크', roles: ['공과', '찬율', '찬양', '반주', '손유희', '암송'] }
   };
   var NAME_LIKE = /^[가-힣A-Za-z]{2,5}(\s*[,/·&]\s*[가-힣A-Za-z]{2,5})*$/;
   function normRole(r) {
@@ -1710,7 +1710,7 @@
       });
       saved.forEach(function (s) { if (used.indexOf(s) < 0) ordered.push(s); });
       var staffLines = ordered.map(function (s) { return '• ' + String(s.role).trim() + ': ' + shareTeacher(s.name); }).join('\n');
-      /* 곡 블록: 찬율 + 노래로 외우는 암송(유치부는 체조)을 한 줄로, 링크는 넣지 않는다 */
+      /* 곡 블록: 찬율 + 노래로 외우는 성경(유치부는 체조)을 한 줄로, 링크는 넣지 않는다 */
       var songs = [];
       if (hymn) songs.push(hymn);
       if (song) songs.push(song);

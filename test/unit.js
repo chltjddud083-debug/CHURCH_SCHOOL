@@ -1553,7 +1553,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     pickItem = list && Array.from(list.querySelectorAll('.ch-ac-item')).find((b) => txt(b).indexOf('2-11 내가 증거하노니') >= 0);
     if (pickItem) pickItem.click();
     await tick(60);
-    const songBox = boxOf('🎶 ' + '노래로 외우는 암송');
+    const songBox = boxOf('🎶 ' + '노래로 외우는 성경');
     const sBox = songBox || Array.from(body.querySelectorAll('.ch-wk')).find((b) => /노래로 외우는/.test(txt(b.querySelector('.ch-wk-t'))));
     const sYt = sBox && sBox.querySelector('.ch-wk-h .ch-yt');
     ok('주일 수정: 성경노래 2-11 선택 → 제목·유튜브 아이콘 갱신', songInp.value === '2-11 내가 증거하노니' && !!sYt && sYt.getAttribute('href') === 'https://youtu.be/XBL15m0JiQ4', songInp.value + '/' + (sYt && sYt.getAttribute('href')));
@@ -4197,7 +4197,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       if (sheet) sheet.click();
     }
 
-    /* [2] 주일 교회학교 — 찬율·노래로 외우는 암송·체조가 나머지 박스와 같은 색테두리 박스 */
+    /* [2] 주일 교회학교 — 찬율·노래로 외우는 성경·체조가 나머지 박스와 같은 색테두리 박스 */
     {
       const w = makeDom({ db: baseDb() });
       w.eval(read('weekly.js'));
@@ -4207,7 +4207,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const boxes = Array.from(be.querySelectorAll('.ch-wk-grid > .ch-wk'));
       const tit = (b) => txt(b.querySelector('.ch-wk-t'));
       const bHymn = boxes.find((b) => tit(b).indexOf('찬율') >= 0), bSong = boxes.find((b) => tit(b).indexOf('노래로 외우는') >= 0), bTopic = boxes.find((b) => tit(b).indexOf('공과 주제') >= 0), bStaff = boxes.find((b) => tit(b).indexOf('기능 담당자') >= 0);
-      ok('1224-178 (2-1) 주일(초등부): 공과 주제·찬율(wk-hymn)·노래로 외우는 암송(wk-song)·기능 담당자(wk-staffbox) 색테두리 박스', !!bTopic && !!bHymn && !!bSong && !!bStaff && bHymn.className.indexOf('wk-hymn') >= 0 && bSong.className.indexOf('wk-song') >= 0 && bTopic.className.indexOf('wk-topic') >= 0 && bStaff.className.indexOf('wk-staffbox') >= 0 && !!bHymn.querySelector('.ch-wk-v') && !!bSong.querySelector('.ch-wk-v'), { h: bHymn && bHymn.className, s: bSong && bSong.className });
+      ok('1224-178 (2-1) 주일(초등부): 공과 주제·찬율(wk-hymn)·노래로 외우는 성경(wk-song)·기능 담당자(wk-staffbox) 색테두리 박스', !!bTopic && !!bHymn && !!bSong && !!bStaff && bHymn.className.indexOf('wk-hymn') >= 0 && bSong.className.indexOf('wk-song') >= 0 && bTopic.className.indexOf('wk-topic') >= 0 && bStaff.className.indexOf('wk-staffbox') >= 0 && !!bHymn.querySelector('.ch-wk-v') && !!bSong.querySelector('.ch-wk-v'), { h: bHymn && bHymn.className, s: bSong && bSong.className });
       ok('1224-178 (2-2) 찬율 박스 안에 제목·내용·유튜브 버튼 그대로', !!bHymn && !!bHymn.querySelector('.ch-wk-v') && !!bHymn.querySelector('.ch-wk-badges') && !!bHymn.querySelector('.ch-yt'), bHymn ? bHymn.querySelectorAll('button,a').length : null);
       const bk = w.document.createElement('div'); w.document.body.appendChild(bk);
       w.CH.weeklyView(bk, owner, 'kinder'); await tick(220);
