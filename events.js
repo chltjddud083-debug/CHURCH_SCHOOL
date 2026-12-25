@@ -22,13 +22,64 @@
   /* 분류 태그가 곧 색이다: 유치부=노랑 / 초등부=초록 / 공통=파랑.
      저장된 color 가 태그 색과 달라도 화면 표시는 분류 태그 색을 따른다. */
   var EV_TAG_COLOR = { kinder: 'yellow', elem: 'green', common: 'blue' };
-  function evColor(e) {
-    return EVCLR[evKind(e)];
+  /* 분류태그 설정(church_event_tags, 관리자 설정·전체 공통). 설정이 없으면 기본 3개.
+     일정은 tagId 로 태그를 가리키고, 옛 일정(tagId 없음)은 divs 로 기본 태그에 연결된다.
+     색은 태그로만 정해진다(일정별 임의 색 선택 없음). */
+  var EV_DEFAULT_TAGS = [
+    { id: 'kinder', label: '유치부', color: '#eab308', divs: { kinder: 1 } },
+    { id: 'elem', label: '초등부', color: '#16a34a', divs: { elem: 1 } },
+    { id: 'common', label: '공통', color: '#2563eb', divs: { kinder: 1, elem: 1 } }
+  ];
+  var evTagCfg = null;
+  function evTagDivs(d) {
+    var o = {};
+    if (d && d.kinder) o.kinder = 1;
+    if (d && d.elem) o.elem = 1;
+    return (o.kinder || o.elem) ? o : { kinder: 1, elem: 1 };
+  }
+  function evTagsList() {
+    var raw = evTagCfg, arr = [];
+    if (Array.isArray(raw)) arr = raw.slice();
+    else if (raw && typeof raw === 'object') {
+      arr = Object.keys(raw).map(function (k) { var t = raw[k] || {}; return { id: k, label: t.label, color: t.color, divs: t.divs, order: t.order }; });
+      arr.sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+    }
+    arr = arr.filter(function (t) { return t && t.id && String(t.label || '').trim(); }).map(function (t) {
+      return { id: String(t.id), label: String(t.label).trim(), color: /^#[0-9a-fA-F]{6}$/.test(t.color || '') ? t.color : '#2563eb', divs: evTagDivs(t.divs) };
+    });
+    return arr.length ? arr : EV_DEFAULT_TAGS.map(function (t) { return { id: t.id, label: t.label, color: t.color, divs: evTagDivs(t.divs) }; });
+  }
+  function evTagById(id) {
+    var list = evTagsList();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function evSetTags(cfg) { evTagCfg = cfg || null; }
+  function evMix(hex, ratio) {
+    var n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    function m(v) { return Math.round(v + (255 - v) * ratio); }
+    return 'rgb(' + m(r) + ',' + m(g) + ',' + m(b) + ')';
+  }
+  function evTagColorObj(t) {
+    var base = EVCLR[t.id];
+    if (base && base.line.toLowerCase() === String(t.color).toLowerCase()) {
+      return { label: t.label, line: base.line, edge: base.edge, chip: base.chip, chipInk: base.chipInk };
+    }
+    return { label: t.label, line: t.color, edge: evMix(t.color, .65), chip: evMix(t.color, .82), chipInk: '#1e293b' };
   }
   function evKind(e) {
+    if (e && e.tagId && evTagById(e.tagId)) return e.tagId;
     if (e && e.divs && e.divs.kinder && e.divs.elem) return 'common';
     return (e && e.divs && e.divs.kinder) ? 'kinder' : 'elem';
   }
+  function evTagOf(e) {
+    return evTagById(evKind(e)) || evTagsList()[0];
+  }
+  function evColor(e) {
+    return evTagColorObj(evTagOf(e));
+  }
+  C.eventsTagsSet = evSetTags;
+  C.eventsTagsList = evTagsList;
   /* 반복 일정: 원본 1건에 repeatFreq(daily|weekly|monthly|yearly)·repeatUntil(마지막 회차 시작일)·
      repeatCount(전체 횟수)를 저장하고, 화면에서는 회차별로 펼쳐 보여 준다.
      특정 회차만 삭제하면 exdates[회차 시작일]=1, 특정 회차만 수정하면 overrides[회차 시작일]에
@@ -174,15 +225,27 @@
       lb.onclick = function () { if (!user) C.authView('login'); else C.alert('수정 권한이 없습니다. 관리자에게 유초등부 수정 권한을 요청하세요.'); };
       bar.appendChild(lb);
     }
+    var isAdmin = !!(C.cls && C.cls.canAdmin(user));
+    if (isAdmin) {
+      var tb = el('button', '', '🏷️ 태그 설정', 'ch-btn sm'); tb.type = 'button'; tb.id = 'chEvTagSettings';
+      tb.title = '분류태그 추가·삭제·이름·색상 설정 (관리자)';
+      tb.onclick = function () { tagSettings(); };
+      bar.appendChild(tb);
+    }
     body.appendChild(bar);
     body.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin-bottom:4px;', 'ⓘ 공동 행사는 유치부·초등부 함께 표시'));
     var lg = el('div', 'display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:12px;color:#475569;margin:0 0 8px;');
-    [['common', '공통'], ['elem', '초등부'], ['kinder', '유치부']].forEach(function (x) {
-      var s = el('span', 'display:inline-flex;align-items:center;gap:5px;');
-      s.appendChild(el('span', 'display:inline-block;width:12px;height:12px;border-radius:3px;background:' + EVCLR[x[0]].chip + ';border-left:4px solid ' + EVCLR[x[0]].line + ';box-sizing:border-box;'));
-      s.appendChild(el('span', '', x[1]));
-      lg.appendChild(s);
-    });
+    function drawLegend() {
+      lg.textContent = '';
+      evTagsList().forEach(function (t) {
+        var kc = evTagColorObj(t);
+        var s = el('span', 'display:inline-flex;align-items:center;gap:5px;');
+        s.appendChild(el('span', 'display:inline-block;width:12px;height:12px;border-radius:3px;background:' + kc.chip + ';border-left:4px solid ' + kc.line + ';box-sizing:border-box;'));
+        s.appendChild(el('span', '', t.label));
+        lg.appendChild(s);
+      });
+    }
+    drawLegend();
     body.appendChild(lg);
     var formBox = el('div'), list = el('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;align-items:start;', '불러오는 중...', 'ch-list');
     /* 1224-170: 행사관리 진입 시 달력을 기본으로 펼쳐 둔다 (사용자 요청 "달력은 펴져있는게 디폴트") */
@@ -252,7 +315,15 @@
         var acts = el('div', '', undefined, 'ch-ev-sheet-acts');
         var go = el('button', '', '이동하기 ↓', 'ch-btn sm primary'); go.type = 'button';
         go.onclick = function () { closeDaySheet(); goToCard(id); };
-        acts.appendChild(go); box.appendChild(acts);
+        acts.appendChild(go);
+        if (canEdit) {
+          var seb = el('button', '', '수정', 'ch-btn sm'); seb.type = 'button';
+          seb.onclick = (function (eid, ev2) { return function () { closeDaySheet(); editEvent(eid, ev2); }; })(id, e);
+          var sdb = el('button', '', '삭제', 'ch-btn sm danger'); sdb.type = 'button';
+          sdb.onclick = (function (eid, ev2) { return function () { closeDaySheet(); deleteEvent(eid, ev2); }; })(id, e);
+          acts.appendChild(seb); acts.appendChild(sdb);
+        }
+        box.appendChild(acts);
         bx.appendChild(box);
       });
       if (canEdit) {
@@ -365,14 +436,53 @@
 
     function load() {
       /* 받아 둔 값이 있으면 바로 그리고, 서버 응답이 오면 달라졌을 때만 다시 그린다 */
-      C.loadPaths([P, 'church_evatt'], function (vals, fromCache) {
+      C.loadPaths([P, 'church_evatt', 'church_event_tags'], function (vals, fromCache) {
         if (!C.alive(list)) return;
         rawData = vals[0] || {}; data = expandEvents(rawData); evatt = vals[1] || {};
+        evSetTags(vals[2] || null); drawLegend();
         render();
       }, function (e) {
         if (!C.alive(list)) return;
         if (C.cacheGet(P) === undefined) C.retryBox(list, e, function () { list.textContent = '불러오는 중...'; load(); });
-      }, ['church_evatt']);
+      }, ['church_evatt', 'church_event_tags']);
+    }
+
+    async function editEvent(id, e) {
+      if (!e._repeat) { form(id, e, false); return; }
+      var how = await C.choice('반복 일정이에요. 어떻게 수정할까요?\n' + nice(e._occ) + ' · ' + (e.title || ''), [
+        { label: '이 일정만 수정', value: 'one' },
+        { label: '전체 반복 수정', value: 'all' }
+      ]);
+      if (how === 'one') form(id, e, false, 'one');
+      else if (how === 'all') form(e._base, rawData[e._base] || e, false, 'all');
+    }
+    async function deleteEvent(id, e) {
+      var both = evKind(e) === 'common' || (e.divs && e.divs.kinder && e.divs.elem);
+      try {
+        if (!e._repeat) {
+          if (await C.confirm('이 행사를 삭제할까요? (' + (both ? '유치부·초등부 양쪽에서 삭제됩니다' : '') + ')')) {
+            await req(P + '/' + id, 'DELETE');
+            await req('church_evatt/' + id, 'DELETE');
+            load();
+          }
+          return;
+        }
+        var how = await C.choice('반복 일정이에요. 어떻게 삭제할까요?\n' + nice(e._occ) + ' · ' + (e.title || ''), [
+          { label: '이 일정만 삭제', value: 'one' },
+          { label: '전체 반복 삭제', value: 'all', danger: true }
+        ]);
+        if (how === 'one') {
+          await req(P + '/' + e._base + '/exdates/' + e._occ, 'PUT', true);
+          await req(P + '/' + e._base + '/overrides/' + e._occ, 'DELETE').catch(function () {});
+          await req('church_evatt/' + id, 'DELETE').catch(function () {});
+          load();
+        } else if (how === 'all') {
+          await req(P + '/' + e._base, 'DELETE');
+          var attKeys = Object.keys(evatt).filter(function (k) { return k === e._base || k.indexOf(e._base + '@') === 0; });
+          await Promise.all(attKeys.map(function (k) { return req('church_evatt/' + k, 'DELETE').catch(function () {}); }));
+          load();
+        }
+      } catch (er) { C.alert('삭제 실패: ' + er.message); }
     }
 
     function card(id, e, past) {
@@ -382,7 +492,7 @@
       item.id = 'ev-card-' + id; item.dataset.eventId = id;
       var head = el('div', 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;');
       head.appendChild(el('b', 'font-size:16px;', e.title || '(제목 없음)'));
-      head.appendChild(el('span', '', both ? '공통' : (kind === 'kinder' ? '🐣 유치부' : '🎒 초등부'), 'ch-dep-badge ch-ev-badge ev-' + kind));
+      head.appendChild(el('span', '', (kind === 'kinder' ? '🐣 ' : kind === 'elem' ? '🎒 ' : '') + K.label, 'ch-dep-badge ch-ev-badge ev-' + kind));
       if (e._repeat) head.appendChild(el('span', 'font-size:11px;padding:2px 8px;border-radius:10px;background:#ede9fe;color:#5b21b6;', repeatText(e)));
       if (past) head.appendChild(el('span', 'font-size:11px;padding:2px 8px;border-radius:10px;background:#e2e8f0;color:#475569;', '지난 행사'));
       else if (e.start) {
@@ -425,45 +535,10 @@
       if (canEdit) {
         var act = el('div', '', undefined, 'ch-ev-acts');
         var eb = el('button', '', '수정', 'ch-btn sm'); eb.type = 'button';
-        eb.onclick = async function () {
-          if (!e._repeat) { form(id, e, false); return; }
-          var how = await C.choice('반복 일정이에요. 어떻게 수정할까요?\n' + nice(e._occ) + ' · ' + (e.title || ''), [
-            { label: '이 일정만 수정', value: 'one' },
-            { label: '전체 반복 수정', value: 'all' }
-          ]);
-          if (how === 'one') form(id, e, false, 'one');
-          else if (how === 'all') form(e._base, rawData[e._base] || e, false, 'all');
-        };
+        eb.onclick = function () { editEvent(id, e); };
         var cp = el('button', '', '복사', 'ch-btn sm'); cp.type = 'button'; cp.onclick = function () { form(null, e, true); };
         var db = el('button', '', '삭제', 'ch-btn sm danger'); db.type = 'button';
-        db.onclick = async function () {
-          try {
-            if (!e._repeat) {
-              if (await C.confirm('이 행사를 삭제할까요? (' + (both ? '유치부·초등부 양쪽에서 삭제됩니다' : '') + ')')) {
-                await req(P + '/' + id, 'DELETE');
-                await req('church_evatt/' + id, 'DELETE');
-                load();
-              }
-              return;
-            }
-            var how = await C.choice('반복 일정이에요. 어떻게 삭제할까요?\n' + nice(e._occ) + ' · ' + (e.title || ''), [
-              { label: '이 일정만 삭제', value: 'one' },
-              { label: '전체 반복 삭제', value: 'all', danger: true }
-            ]);
-            if (how === 'one') {
-              /* 이 회차만 예외로 빼고, 그 회차의 수정 기록·참가자 체크도 함께 지운다 */
-              await req(P + '/' + e._base + '/exdates/' + e._occ, 'PUT', true);
-              await req(P + '/' + e._base + '/overrides/' + e._occ, 'DELETE').catch(function () {});
-              await req('church_evatt/' + id, 'DELETE').catch(function () {});
-              load();
-            } else if (how === 'all') {
-              await req(P + '/' + e._base, 'DELETE');
-              var attKeys = Object.keys(evatt).filter(function (k) { return k === e._base || k.indexOf(e._base + '@') === 0; });
-              await Promise.all(attKeys.map(function (k) { return req('church_evatt/' + k, 'DELETE').catch(function () {}); }));
-              load();
-            }
-          } catch (er) { C.alert('삭제 실패: ' + er.message); }
-        };
+        db.onclick = function () { deleteEvent(id, e); };
         act.appendChild(pb); act.appendChild(eb); act.appendChild(cp); act.appendChild(db);
         item.appendChild(act);
       } else { pb.style.marginTop = '8px'; item.appendChild(pb); }
@@ -611,6 +686,91 @@
       }).catch(function (er) { bx.textContent = '불러오기 실패: ' + er.message; });
     }
 
+    function tagUsage(tagId) {
+      var n = 0;
+      Object.keys(rawData || {}).forEach(function (id) {
+        var e = rawData[id]; if (!e) return;
+        if (evKind(e) === tagId) { n++; return; }
+        if (e.overrides) Object.keys(e.overrides).forEach(function (k) {
+          var ov = e.overrides[k];
+          if (ov && ov.tagId === tagId) n++;
+        });
+      });
+      return n;
+    }
+    function tagSettings() {
+      if (!isAdmin) { C.alert('태그 설정은 관리자만 할 수 있어요.'); return; }
+      var ov = el('div', '', undefined, 'ch-ev-formov');
+      var box = el('div', '', undefined, 'ch-ev-formbx ch-form');
+      function closeSet() {
+        if (window.MH) { try { window.MH.close(ov); } catch (e) {} }
+        if (ov.parentNode) ov.parentNode.removeChild(ov);
+      }
+      ov.onclick = function (ev) { if (ev.target === ov) closeSet(); };
+      var fhd = el('div', '', undefined, 'ch-ev-form-hd');
+      fhd.appendChild(el('div', '', '🏷️ 분류태그 설정'));
+      var fxb = el('button', '', '✕ 닫기', 'ch-btn sm'); fxb.type = 'button'; fxb.onclick = closeSet; fhd.appendChild(fxb);
+      box.appendChild(fhd);
+      box.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:10px;', '태그 이름·색상·보이는 곳을 정하면 모든 사용자에게 함께 적용돼요. 일정 색은 태그로만 정해져요.'));
+      var rowsBox = el('div'), rows = [];
+      function scopeOf(d) { return d.kinder && d.elem ? 'common' : d.kinder ? 'kinder' : 'elem'; }
+      function addTagRow(t) {
+        var r = el('div', '', undefined, 'ch-ev-tagset-row');
+        var ci = el('input', '', undefined, 'ch-ev-tagset-color'); ci.type = 'color'; ci.value = t.color; ci.title = '태그 색상';
+        var ni = el('input', 'flex:1;min-width:0;', undefined, 'ch-input'); ni.value = t.label; ni.placeholder = '태그 이름'; ni.maxLength = 20;
+        var si = el('select', '', undefined, 'ch-input ch-ev-tagset-scope');
+        [['kinder', '유치부만'], ['elem', '초등부만'], ['common', '공통(양쪽)']].forEach(function (x) {
+          var o = el('option', '', x[1]); o.value = x[0]; si.appendChild(o);
+        });
+        si.value = scopeOf(t.divs);
+        var del = el('button', '', '삭제', 'ch-btn sm danger'); del.type = 'button';
+        var o2 = { id: t.id, ci: ci, ni: ni, si: si, r: r };
+        del.onclick = function () {
+          if (rows.length <= 1) { C.alert('태그는 최소 1개가 있어야 해요.'); return; }
+          var used = tagUsage(o2.id);
+          if (used) { C.alert('이 태그를 쓰는 일정이 ' + used + '건 있어 삭제할 수 없어요. 먼저 그 일정들의 태그를 바꿔 주세요.'); return; }
+          rowsBox.removeChild(r); rows.splice(rows.indexOf(o2), 1);
+        };
+        r.appendChild(ci); r.appendChild(ni); r.appendChild(si); r.appendChild(del);
+        rowsBox.appendChild(r); rows.push(o2);
+        return o2;
+      }
+      evTagsList().forEach(addTagRow);
+      box.appendChild(rowsBox);
+      var add = el('button', '', '+ 태그 추가', 'ch-btn sm'); add.type = 'button';
+      add.onclick = function () {
+        var nid = 'tag' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+        addTagRow({ id: nid, label: '', color: '#7c3aed', divs: { kinder: 1, elem: 1 } }).ni.focus();
+      };
+      box.appendChild(add);
+      var act = el('div', 'margin-top:12px;', undefined, 'ch-actions');
+      var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button';
+      var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = closeSet;
+      sv.onclick = function () {
+        var out = {}, seen = {}, bad = '';
+        rows.forEach(function (o2, i) {
+          var label = o2.ni.value.trim();
+          if (!label) bad = '태그 이름을 입력해 주세요.';
+          else if (seen[label]) bad = '같은 이름의 태그가 있어요: ' + label;
+          seen[label] = 1;
+          out[o2.id] = {
+            label: label, color: o2.ci.value, order: i,
+            divs: o2.si.value === 'common' ? { kinder: 1, elem: 1 } : (function () { var d = {}; d[o2.si.value] = 1; return d; })()
+          };
+        });
+        if (bad) { C.alert(bad); return; }
+        if (!rows.length) { C.alert('태그는 최소 1개가 있어야 해요.'); return; }
+        sv.disabled = true;
+        req('church_event_tags', 'PUT', out).then(function () {
+          evSetTags(out); drawLegend(); closeSet(); render();
+        }).catch(function (e) { sv.disabled = false; C.alert('저장 실패: ' + e.message); });
+      };
+      act.appendChild(sv); act.appendChild(cn); box.appendChild(act);
+      ov.appendChild(box);
+      document.body.appendChild(ov);
+      if (window.MH) window.MH.open(ov, closeSet);
+    }
+
     function form(id, rec, isCopy, mode) {
       formBox.textContent = '';
       /* 행사 추가·수정은 페이지 안 인라인 폼 대신 팝업(모달)으로 띄운다. 뒤로가기(popstate)로도 닫힌다(MH) */
@@ -686,13 +846,18 @@
       addIn('note', '내용/메모', 'ta');
       /* 분류 태그: 누르면 분류(보이는 곳)와 색이 함께 정해진다. 색만 따로 고를 수 없다. */
       box.appendChild(el('label', '', '분류 태그 (누르면 색도 함께 정해져요)', 'ch-flabel'));
-      var selTag = (rec.divs && (rec.divs.kinder || rec.divs.elem)) ? evKind(rec) : (div === 'kinder' ? 'kinder' : 'elem');
+      var selTag = evKind(rec);
+      if (!evTagById(selTag)) {
+        var pref = evTagsList().filter(function (t) { return t.divs[div]; })[0] || evTagsList()[0];
+        selTag = pref.id;
+      }
       var tagRow = el('div', '', undefined, 'ch-ev-tags');
       function paintTags() {
         tagRow.textContent = '';
-        [['kinder', '🐣 유치부'], ['elem', '🎒 초등부'], ['common', '공통']].forEach(function (x) {
-          var k = x[0], kc = EVCLR[k];
-          var b = el('button', 'background:' + kc.chip + ';border-color:' + kc.line + ';color:' + kc.chipInk + ';', x[1], 'ch-ev-tag' + (selTag === k ? ' on' : ''));
+        evTagsList().forEach(function (t) {
+          var k = t.id, kc = evTagColorObj(t);
+          var label = (k === 'kinder' ? '🐣 ' : k === 'elem' ? '🎒 ' : '') + t.label;
+          var b = el('button', 'background:' + kc.chip + ';border-color:' + kc.line + ';color:' + kc.chipInk + ';', label, 'ch-ev-tag' + (selTag === k ? ' on' : ''));
           b.type = 'button'; b.dataset.tag = k; b.setAttribute('aria-pressed', selTag === k ? 'true' : 'false');
           b.onclick = function () { selTag = k; paintTags(); };
           tagRow.appendChild(b);
@@ -755,10 +920,11 @@
       var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button';
       var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = closeForm;
       sv.onclick = function () {
-        var out = { title: f.title.value.trim(), color: EV_TAG_COLOR[selTag], start: selStart, end: (selEnd && selEnd !== selStart) ? selEnd : '', place: f.place.value.trim(), owner: f.owner.value.trim(), note: f.note.value.trim(), updatedBy: user.name, updatedAt: Date.now() };
+        var selTagObj = evTagById(selTag) || evTagsList()[0];
+        var out = { title: f.title.value.trim(), tagId: selTagObj.id, color: EV_TAG_COLOR[selTagObj.id] || selTagObj.color, start: selStart, end: (selEnd && selEnd !== selStart) ? selEnd : '', place: f.place.value.trim(), owner: f.owner.value.trim(), note: f.note.value.trim(), updatedBy: user.name, updatedAt: Date.now() };
         if (!out.title) { C.alert('행사명을 입력하세요.'); return; }
         if (!out.start) { C.alert('달력에서 날짜를 선택하세요.'); return; }
-        out.divs = selTag === 'common' ? { kinder: 1, elem: 1 } : (function () { var o = {}; o[selTag] = 1; return o; })();
+        out.divs = evTagDivs(selTagObj.divs);
         out.checklist = rows.filter(function (o) { return o.i.value.trim(); }).map(function (o) { return { t: o.i.value.trim(), d: o.d }; });
         sv.disabled = true;
         function saveFail(e) { sv.disabled = false; C.alert('저장 실패: ' + e.message); }
@@ -795,7 +961,7 @@
 
     search.oninput = render;
     load();
-    C.watch(list, ['church_events', 'church_evatt'], load, function () { return !!formBox.firstChild; });
+    C.watch(list, ['church_events', 'church_evatt', 'church_event_tags'], load, function () { return !!formBox.firstChild; });
   };
 
   /* ---------- 홈(유초등부 메뉴) '📅 다가오는 일정 (2주)' 기본 접힘 카드 ---------- */
@@ -905,10 +1071,12 @@
       host.appendChild(card);
     }
     var cached = C.cacheGet('church_events');
+    var cachedTags = C.cacheGet('church_event_tags');
+    if (cachedTags !== undefined) evSetTags(cachedTags || null);
     if (cached !== undefined) { events = cached || {}; draw(); }
-    C.loadPaths(['church_events'], function (vals) {
+    C.loadPaths(['church_events', 'church_event_tags'], function (vals) {
       if (!C.alive(host)) return;
-      events = vals[0] || {}; draw();
+      events = vals[0] || {}; evSetTags(vals[1] || null); draw();
     }, function () {
       if (C.cacheGet('church_events') !== undefined) return;
       if (!C.alive(host)) return;
@@ -918,6 +1086,6 @@
       var sum = el('div', '', undefined, 'ch-up-sum ch-up-static');
       sum.appendChild(el('span', '', '📅 다가오는 일정 (2주) · 불러오지 못함', 'ch-up-title'));
       card.appendChild(sum); host.appendChild(card);
-    }, ['church_events']);
+    }, ['church_events', 'church_event_tags']);
   };
 })();

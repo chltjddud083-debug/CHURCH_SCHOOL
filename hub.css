@@ -2208,3 +2208,9 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-ev-repeat { display:grid; grid-template-columns:1fr 1.2fr .8fr; gap:6px; margin:2px 0 4px; }
 .ch-ev-repeat .ch-input { min-width:0; }
 @media (max-width:480px) { .ch-ev-repeat { grid-template-columns:1fr 1fr; } .ch-ev-repeat #chEvRepeatCount { grid-column:1 / -1; } }
+
+/* 1225-204 분류태그 설정 줄 */
+.ch-ev-tagset-row { display:flex; gap:6px; align-items:center; margin-bottom:6px; }
+.ch-ev-tagset-color { width:44px; height:40px; padding:2px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; flex:0 0 auto; cursor:pointer; }
+.ch-ev-tagset-scope { width:auto; flex:0 0 auto; }
+.ch-ev-sheet-acts { flex-wrap:wrap; }

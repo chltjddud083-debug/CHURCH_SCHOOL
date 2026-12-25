@@ -78,9 +78,9 @@
       var s = t || fmt(new Date());
       return s <= addDays(sundayOf(s), -4) ? 'wed' : 'sun';
     }
-    var tab = 'att', day = defaultDay(), fDept = (initDiv === 'kinder' || initDiv === 'elem') ? initDiv : '', wk = sundayOf(fmt(new Date()));
+    var tab = 'fellow', day = defaultDay(), fDept = (initDiv === 'kinder' || initDiv === 'elem') ? initDiv : '', wk = sundayOf(fmt(new Date()));
     /* 부서·화면을 오가도 보던 세부탭(출석체크/출석현황/교사 현황)을 그대로 연다 */
-    var TCH_TAB_KEY = 'church_tchr_tab';
+    var TCH_TAB_KEY = 'church_tchr_tab_v2';
     try { var st0 = sessionStorage.getItem(TCH_TAB_KEY); if (st0 === 'att' || st0 === 'stat' || st0 === 'roster' || st0 === 'fellow') tab = st0; } catch (e) {}
     /* 교제록: 부서 서브탭(kinder/elem)과 검색어를 기억한다 */
     var FELL_DIV_KEY = 'church_tchr_fell_div';
@@ -265,7 +265,7 @@
 
     function drawTabs() {
       tabs.textContent = '';
-      [['att', '✅', '출석체크'], ['stat', '📊', '출석현황'], ['roster', '👩‍🏫', '교사 현황'], ['fellow', '📖', '교제록']].forEach(function (t) {
+      [['fellow', '📖', '교제록'], ['att', '✅', '출석체크'], ['stat', '📊', '출석현황'], ['roster', '👩‍🏫', '교사 현황']].forEach(function (t) {
         var b = el('button', '', undefined, 'ch-btn' + (tab === t[0] ? ' primary' : '')); b.type = 'button';
         b.appendChild(el('span', '', t[1], 'ic')); b.appendChild(el('span', '', t[2], 'tx'));
         b.onclick = function () { tab = t[0]; clearJump(); try { sessionStorage.setItem(TCH_TAB_KEY, tab); } catch (e) {} draw(); };
