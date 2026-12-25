@@ -293,7 +293,11 @@
         menu.appendChild(accItem('📲', '앱 설치', 'chAccInstall', function () { closeAcctMenu(); installApp(); }));
       }
       menu.appendChild(el('div', '', undefined, 'ch-acc-sep'));
-      menu.appendChild(accItem('🚪', '로그아웃', 'chAccLogout', function () { closeAcctMenu(); window.logoutUser(); }));
+      menu.appendChild(accItem('🚪', '로그아웃', 'chAccLogout', function () {
+        closeAcctMenu();
+        /* 로그아웃은 확인 팝업을 거쳐야 한다 (취소하면 그대로 머문다) */
+        C.confirm('로그아웃하시겠어요?').then(function (ok) { if (ok) window.logoutUser(); });
+      }));
       ab.onclick = function () { if (acctMenuEl === menu) closeAcctMenu(); else openAcctMenu(menu, ab); };
       acct.appendChild(ab); acct.appendChild(menu);
       who.appendChild(acct);
