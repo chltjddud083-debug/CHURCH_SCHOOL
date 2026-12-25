@@ -233,25 +233,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const sP = await st(page);
       ck(tag + ' T1-1 portal: #portal · depth 0', sP.hash === '#portal' && sP.state && sP.state.tab === 'portal' && sP.state.depth === 0 && sP.tab === 'portal' && sP.menu === 6, sP);
       await page.click('.ch-menu-item[data-tab="acct"]');
-      await sleep(1600);
+      await sleep(1700);
       const sA = await st(page);
-      ck(tag + ' T1-2 회계 진입: 클릭 안에서 #acct + #acct-guard 두 칸 push → state acctGuard · 해시 #acct-guard', sA.acct && sA.dept === '유초등부' && sA.hash === '#acct-guard' && sA.state && sA.state.ch === 'acctGuard' && sA.state.fromHub === 1 && sA.len === sP.len + 2, { sA, lenP: sP.len });
-      await goBack(page);                                            // 무터치 즉시 뒤로가기 1회차
+      ck(tag + ' T1-2 [1225-211] 회계 진입: 클릭 안에서 #acct 한 칸만 push → state {ch acct, fromHub 1, depth 1} · 해시 #acct · 길이 +1', sA.acct && sA.dept === '유초등부' && sA.hash === '#acct' && sA.state && sA.state.ch === 'acct' && sA.state.fromHub === 1 && sA.state.depth === 1 && sA.len === sP.len + 1, { sA, lenP: sP.len });
+      await goBack(page);                                            // 회계 맨 처음 화면에서 뒤로가기 1회
+      await sleep(1200);
       const sA1 = await st(page);
-      ck(tag + ' T1-3 무터치 즉시 뒤로가기 1회차: 앱 이탈 없이 회계 유지 + 안내 토스트', !page.leftApp && sA1.acct && sA1.dept === '유초등부' && sA1.tip === '뒤로가기를 한 번 더 누르면 유초등부 메뉴로 이동합니다' && sA1.hash === '#acct', { sA1, left: page.leftApp });
-      await shot(page, `1225_210_T1_acct_toast_${tag}.png`);
-      await goBack(page);                                            // 2.5초 안 2회차 → portal
-      await sleep(1400);
-      const sA2 = await st(page);
-      ck(tag + ' T1-4 2회차 뒤로가기(2.5초 안) → 유초등부 메뉴(portal) 복귀 · #portal · 부서 해제', !page.leftApp && sA2.hub && sA2.tab === 'portal' && sA2.dept === null && sA2.hash === '#portal' && sA2.menu === 6, { sA2, left: page.leftApp });
+      ck(tag + ' T1-3 [1225-211] 회계 맨 처음 화면에서 goBack 1회 → 곧바로 portal 복귀 (2회 토스트 없음) · #portal · 부서 해제', !page.leftApp && sA1.hub && sA1.tab === 'portal' && sA1.dept === null && sA1.hash === '#portal' && sA1.menu === 6 && !sA1.tip, { sA1, left: page.leftApp });
       await shot(page, `1225_210_T1_portal_${tag}.png`);
       await goBack(page);                                            // portal → home(부서 선택) + 종료 안내
-      const sA3 = await st(page);
-      ck(tag + ' T1-5 portal에서 뒤로가기 → 곧바로 부서 선택(home) + 종료 안내 토스트(앱 안 꺼짐)', !page.leftApp && sA3.tab === 'home' && sA3.state && sA3.state.ch === 'base' && sA3.hash === '#home' && sA3.tip === '뒤로가기를 한 번 더 누르면 종료됩니다', { sA3, left: page.leftApp });
+      const sA2 = await st(page);
+      ck(tag + ' T1-4 portal에서 뒤로가기 → 곧바로 부서 선택(home) + 종료 안내 토스트(앱 안 꺼짐)', !page.leftApp && sA2.tab === 'home' && sA2.state && sA2.state.ch === 'base' && sA2.hash === '#home' && sA2.tip === '뒤로가기를 한 번 더 누르면 종료됩니다', { sA2, left: page.leftApp });
       await shot(page, `1225_210_T1_home_toast_${tag}.png`);
-      await goBack(page);                                            // 2.5초 안 2회차 → 종료
-      await sleep(350);
-      ck(tag + ' T1-6 home에서 2.5초 안 2회차 뒤로가기 → 앱 실제 종료(페이지 이탈)', page.leftApp, { left: page.leftApp });
+      await page.goBack({ timeout: 700 }).catch(() => {});            // 2.5초 안 2회차 → 종료
+      await sleep(800);
+      ck(tag + ' T1-5 home에서 2.5초 안 2회차 뒤로가기 → 앱 실제 종료(페이지 이탈)', page.leftApp, { left: page.leftApp });
       await page.close();
     }
 
