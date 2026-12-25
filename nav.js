@@ -8,6 +8,12 @@
              「← 부서」·홈 버튼으로 portal 에서 home 으로 가는 길은 기존대로 한 번에 간다.
    1225-224: 메인 탭(portal)에서 뒤로가기하면 종료 안내 없이 첫 화면(home 부서 선택)으로 가고,
              home 에서 뒤로가기 두 번(1회차 안내, 3초 안 2회차) 해야 나간다.
+   1225-225: 켜자마자 뒤로가기하면 바로 꺼지던 문제 — 로드 직후 guard 칸은 Android Chrome 이
+             제스처 없는 칸으로 보고 건너뛸 수 있어, 첫 터치 시작(pointerdown·touchstart) 시점에
+             그 자리에서 바로 제스처 guard 칸을 쌓는다. 화면을 한 번이라도 만진 뒤에는
+             뒤로가기 1회차에 안내만 뜨고 머문다. 아무것도 만지지 않은 채 뒤로가기를 누르면
+             브라우저 정책상 막을 수 없다(제스처 없는 칸은 건너뛰고, beforeunload 확인창도
+             사용자 활성화가 있어야 뜬다).
    - Android Chrome 은 사용자 제스처(클릭·터치) 없이 로드/ popstate 안에서 쌓은 pushState 칸을
      '건너뛸 수 있는 칸'으로 표시하고, 뒤로가기 때 한 번에 건너뛰어 앱 밖으로 내보낸다.
    - 그래서 로드 시 히스토리를 다시 깔지 않는다. 탭 이동·서브탭 전환은 실제 클릭(제스처) 안에서만
@@ -441,19 +447,29 @@
     if ((startTab === 'home' || startTab === 'portal') && !(st && (st.ch === 1 || st.mh))) {
       try { history.pushState({ ch: 1, tab: startTab, depth: 0, scroll: { y: 0, ly: 0 }, initialGuard: 1, loadGuard: 1 }, '', hashUrl(startTab)); } catch (e) {}
     }
+    /* 1225-225: 첫 터치가 시작되는 순간(pointerdown·touchstart) 그 자리에서 바로 guard 칸을 쌓는다.
+       기존에는 pointerup 뒤 setTimeout 으로 쌓아서, 화면을 살짝 만졌다 떼기 전에 뒤로가기를 누르거나
+       터치가 스크롤로 이어지면 제스처 guard 가 늦게/안 쌓일 수 있었다.
+       부서·메뉴 이동 클릭이어도 guard 칸(home) 위에 portal 칸이 쌓일 뿐이라 뒤로가기 동선은 같다. */
+    function armGestureGuard() {
+      var t = tabNow();
+      if (t !== 'home' && t !== 'portal') return;
+      var cs = history.state || {};
+      if (!(cs.ch === 1 && cs.tab === t && cs.initialGuard && !cs.gestureGuard)) return;
+      try { history.pushState({ ch: 1, tab: t, depth: 0, scroll: scrollNow(), initialGuard: 1, gestureGuard: 1 }, '', hashUrl(t)); } catch (e) {}
+    }
     var initialGuardPending = false;
     function scheduleInitialGuard() {
       if (initialGuardPending) return;
       initialGuardPending = true;
       setTimeout(function () {
         initialGuardPending = false;
-        var t = tabNow();
-        if (t !== 'home' && t !== 'portal') return;
-        var cs = history.state || {};
-        if (!(cs.ch === 1 && cs.tab === t && cs.initialGuard && !cs.gestureGuard)) return;
-        try { history.pushState({ ch: 1, tab: t, depth: 0, scroll: scrollNow(), initialGuard: 1, gestureGuard: 1 }, '', hashUrl(t)); } catch (e) {}
+        armGestureGuard();
       }, 0);
     }
+    ['pointerdown', 'touchstart'].forEach(function (ev) {
+      window.addEventListener(ev, armGestureGuard, { passive: true, capture: false });
+    });
     ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (ev) {
       window.addEventListener(ev, scheduleInitialGuard, false);
     });
