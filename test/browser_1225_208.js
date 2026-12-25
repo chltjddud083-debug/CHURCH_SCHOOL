@@ -149,14 +149,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         localStorage.setItem('ch_push_intro_v3_u_owner', String(Date.now()));
         sessionStorage.setItem('church_fb', JSON.stringify({ id: 't', rt: 'Rt', uid: 'uid', exp: Date.now() + 86400000 }));
         sessionStorage.setItem('church_user', JSON.stringify(u));
-        sessionStorage.setItem('church_program_dept', '유초등부');
-        sessionStorage.removeItem('church_hub_tab');
+        /* 1225-209: 회계는 유초등부 메뉴(portal) 칸 위에 #acct 칸으로 쌓여야 뒤로가기 두 번 규칙이 성립한다 */
+        sessionStorage.removeItem('church_program_dept');
+        sessionStorage.setItem('church_hub_tab', 'home');
         sessionStorage.removeItem('church_div');
         sessionStorage.removeItem('ch_visit_stack');
       }, OWNER);
       await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => {});
       collecting = true;
       await sleep(1500);
+      /* 부서 선택(home) → 유초등부 메뉴(portal) → 회계 클릭으로 진입 */
+      await page.evaluate(() => { const b = document.querySelector('.ch-dept[data-dept="유초등부"]'); if (b) b.click(); });
+      await sleep(600);
+      await page.evaluate(() => { const b = document.querySelector('.ch-menu-item[data-tab="acct"]'); if (b) b.click(); });
+      await sleep(1800);
       const shot = async (name) => { const p = path.join(OUT, name); await page.screenshot({ path: p }); shots.push(p); return p; };
       const fab = () => page.evaluate(() => {
         const st = document.getElementById('chFabStack');
@@ -259,8 +265,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const navReload = navs;
     ck('같은 버전 재방문: 새로고침 1회만 (추가 리로드 없음)', navReload === 2, { navs, navReload });
 
-    /* 배포: sw.js(VERSION 1225-209) + index.html(V2) 로 교체 → 앱으로 돌아오면(visibilitychange) 바로 감지 */
-    state.swVer = '1225-209'; state.htmlVer = 'V2';
+    /* 배포: sw.js(VERSION 1225-210) + index.html(V2) 로 교체 → 앱으로 돌아오면(visibilitychange) 바로 감지 */
+    state.swVer = '1225-210'; state.htmlVer = 'V2';
     const navBefore = navs;
     const t0 = Date.now();
     await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
