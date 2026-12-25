@@ -1986,12 +1986,12 @@ window.switchView = function(viewName) {
 /* ================= 1225-212: 회계 상단 4개 탭 좌우 스와이프 전환 =================
    지출 관리 ↔ 지출결의서 ↔ 결산보고서 ↔ 영수증 모아보기 (index.html 탭 줄과 같은 순서).
    · 왼쪽으로 밀면(손가락이 왼쪽=dx<0) 다음 탭, 오른쪽으로 밀면 이전 탭. 처음·마지막 탭에서는 더 넘기지 않는다.
-   · 세로 스크롤 중 오발동 방지: 가로 이동 55px 이상이고 |dx| > |dy| × 1.4 일 때만 전환한다(events.js·weekly.js 와 같은 방식).
+   · 감도는 동행부(TOGETHER core.js 서브탭 스와이프)와 동일: 500ms 안에 |dx| > 56 이고 |dx| > |dy| × 1.6 일 때만 전환한다.
    · input·textarea·select·contenteditable·가로 스크롤 표(table·.sheet-scroll-container·.view-tabs·.table-scroll) 위에서
      시작한 터치, 세부 지출 상세 화면(#viewDetailInputArea 표시 중), 팝업이 열린 상태, 허브 화면(__gateMode)에서는 전환하지 않는다.
    · 탭 클릭과 똑같이 switchView(view) 를 부른다 → #acct?view=… 히스토리 연동·권한 처리가 그대로 따라간다. */
 const ACCT_SWIPE_TABS = ['manage', 'voucher', 'preview', 'receipts'];
-let acctSwipeX = null, acctSwipeY = null;
+let acctSwipeX = null, acctSwipeY = null, acctSwipeAt = 0;
 function acctPopupOpen() {
   try {
     const ovs = document.querySelectorAll('.modal-overlay, .ch-modal-ov, .ch-ev-sheet');
@@ -2028,7 +2028,7 @@ function acctSwipeMove(dir) {
 document.addEventListener('touchstart', function (e) {
   const t = e.touches && e.touches[0];
   if (!t || acctSwipeBlocked(e.target)) { acctSwipeX = null; acctSwipeY = null; return; }
-  acctSwipeX = t.clientX; acctSwipeY = t.clientY;
+  acctSwipeX = t.clientX; acctSwipeY = t.clientY; acctSwipeAt = Date.now();
 }, { passive: true });
 document.addEventListener('touchcancel', function () { acctSwipeX = null; acctSwipeY = null; }, { passive: true });
 document.addEventListener('touchend', function (e) {
@@ -2037,9 +2037,10 @@ document.addEventListener('touchend', function (e) {
   const sx = acctSwipeX, sy = acctSwipeY;
   acctSwipeX = null; acctSwipeY = null;
   if (!t || acctSwipeBlocked(e.target)) return;
-  const dx = t.clientX - sx, dy = t.clientY - sy;
-  if (Math.abs(dx) < 55) return;
-  if (Math.abs(dx) < Math.abs(dy) * 1.4) return;
+  const dx = t.clientX - sx, dy = t.clientY - sy, dt = Date.now() - acctSwipeAt;
+  if (dt > 500) return;
+  if (Math.abs(dx) <= 56) return;
+  if (Math.abs(dx) <= Math.abs(dy) * 1.6) return;
   acctSwipeMove(dx < 0 ? 1 : -1);
 }, { passive: true });
 
