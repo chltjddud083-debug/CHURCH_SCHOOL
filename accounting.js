@@ -2314,10 +2314,17 @@ function resetSubExpenseMoveMode() {
   if (bar) bar.style.display = 'none';
 }
 
-/* 같은 달의 현재 항목을 뺀 나머지 큰 항목들 */
+/* 같은 달의 현재 항목을 뺀 나머지 큰 항목들 (이동 대상 후보) */
 function subMoveTargetCategories() {
   const catId = state.currentSubCategoryId;
   return state.categories.filter(c => c.yearMonth === state.selectedYearMonth && c.id !== catId);
+}
+
+/* 지금 선택된 이동 대상이 실제로 옮길 수 있는 '다른' 항목인지 */
+function subMoveTargetValid() {
+  if (!subMoveTargetId) return false;
+  if (String(subMoveTargetId) === String(state.currentSubCategoryId)) return false;
+  return subMoveTargetCategories().some(c => String(c.id) === String(subMoveTargetId));
 }
 
 function subMoveSelectedExpenses() {
@@ -2335,7 +2342,7 @@ function updateSubMoveBarState() {
   const selAllBtn = document.getElementById('subMoveSelectAll');
   if (selAllBtn) selAllBtn.innerText = allSel ? '전체 해제' : '전체 선택';
   const applyBtn = document.getElementById('btnApplySubMove');
-  if (applyBtn) applyBtn.disabled = !(sel.length > 0 && subMoveTargetId && subMoveTargetCategories().length > 0);
+  if (applyBtn) applyBtn.disabled = !(sel.length > 0 && subMoveTargetValid());
 }
 
 function renderSubMoveBar() {
@@ -2344,30 +2351,34 @@ function renderSubMoveBar() {
   if (!subMoveMode) { bar.style.display = 'none'; return; }
   bar.style.display = 'flex';
 
+  const current = state.categories.find(c => c.id === state.currentSubCategoryId);
   const targets = subMoveTargetCategories();
   const selEl = document.getElementById('subMoveTarget');
   if (selEl) {
     selEl.innerHTML = '';
-    if (targets.length === 0) {
-      selEl.disabled = true;
-      subMoveTargetId = '';
-      const o = document.createElement('option');
-      o.value = '';
-      o.textContent = '옮길 수 있는 다른 항목 없음';
-      selEl.appendChild(o);
-    } else {
-      selEl.disabled = false;
-      targets.forEach(c => {
-        const spent = state.expenses.filter(e => e.categoryId === c.id).reduce((s, e) => s + (e.amount || 0), 0);
-        const remain = (c.budget || 0) + (c.support || 0) + (c.reserve || 0) - spent;
-        const o = document.createElement('option');
-        o.value = String(c.id);
-        o.textContent = `${c.name} (잔액 ${formatWon(remain)})`;
-        selEl.appendChild(o);
-      });
-      if (!targets.some(c => String(c.id) === String(subMoveTargetId))) subMoveTargetId = String(targets[0].id);
-      selEl.value = subMoveTargetId;
+    const currentId = current ? String(current.id) : '';
+    /* 처음 기본값은 현재 항목이다 — 다른 항목을 직접 골랐을 때만 이동 버튼이 켜진다 */
+    if (!subMoveTargetId || (subMoveTargetId !== currentId && !targets.some(c => String(c.id) === String(subMoveTargetId)))) {
+      subMoveTargetId = currentId;
     }
+    if (current) {
+      const spentCur = state.expenses.filter(e => e.categoryId === current.id).reduce((s, e) => s + (e.amount || 0), 0);
+      const remainCur = (current.budget || 0) + (current.support || 0) + (current.reserve || 0) - spentCur;
+      const o = document.createElement('option');
+      o.value = currentId;
+      o.textContent = `${current.name} (현재 · 잔액 ${formatWon(remainCur)})`;
+      selEl.appendChild(o);
+    }
+    targets.forEach(c => {
+      const spent = state.expenses.filter(e => e.categoryId === c.id).reduce((s, e) => s + (e.amount || 0), 0);
+      const remain = (c.budget || 0) + (c.support || 0) + (c.reserve || 0) - spent;
+      const o = document.createElement('option');
+      o.value = String(c.id);
+      o.textContent = `${c.name} (잔액 ${formatWon(remain)})`;
+      selEl.appendChild(o);
+    });
+    selEl.disabled = targets.length === 0;
+    if (current || targets.length > 0) selEl.value = subMoveTargetId;
   }
   const hint = document.getElementById('subMoveHint');
   if (hint) {
