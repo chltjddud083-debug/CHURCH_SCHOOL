@@ -2203,3 +2203,8 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-ev-tags { display:flex; gap:8px; flex-wrap:wrap; margin:2px 0 10px; }
 .ch-ev-tag { flex:1 1 0; min-height:40px; padding:8px 6px; border:2px solid #cbd5e1; border-radius:999px; font:inherit; font-size:14px; font-weight:700; cursor:pointer; box-sizing:border-box; opacity:.55; }
 .ch-ev-tag.on { opacity:1; box-shadow:0 0 0 2px #fff, 0 0 0 5px #334155; }
+
+/* 1225-201 반복 일정 설정 줄 */
+.ch-ev-repeat { display:grid; grid-template-columns:1fr 1.2fr .8fr; gap:6px; margin:2px 0 4px; }
+.ch-ev-repeat .ch-input { min-width:0; }
+@media (max-width:480px) { .ch-ev-repeat { grid-template-columns:1fr 1fr; } .ch-ev-repeat #chEvRepeatCount { grid-column:1 / -1; } }

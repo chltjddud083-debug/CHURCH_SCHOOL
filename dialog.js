@@ -3,6 +3,7 @@
    CHDialog.confirm(문구) → Promise<true|false>
    CHDialog.alert(문구)   → Promise<void> (확인 누른 뒤)
    CHDialog.prompt(문구, 기본값) → Promise<문자열|null> (취소·뒤로가기·배경 클릭이면 null)
+   CHDialog.choice(문구, [{label, value, danger}]) → Promise<value|null> (취소·뒤로가기·배경 클릭이면 null)
    여러 개가 한꺼번에 불리면 순서대로 하나씩 띄운다. */
 (function () {
   var queue = [], showing = false;
@@ -24,7 +25,7 @@
     ov.setAttribute('aria-label', String(job.message || ''));
     var card = el('div', 'background:#fff;border-radius:14px;max-width:360px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;padding:18px 16px 14px;box-sizing:border-box;box-shadow:0 18px 40px rgba(15,23,42,.28);');
     ov.appendChild(card);
-    var icon = job.kind === 'prompt' ? '✏️' : (job.kind === 'confirm' ? '⚠️' : '💬');
+    var icon = job.kind === 'prompt' ? '✏️' : (job.kind === 'confirm' ? '⚠️' : (job.kind === 'choice' ? '🔁' : '💬'));
     card.appendChild(el('div', 'font-size:26px;line-height:1;text-align:center;margin-bottom:8px;', icon));
     card.appendChild(el('div', 'font-weight:700;font-size:15.5px;color:#1e293b;line-height:1.55;white-space:pre-line;word-break:keep-all;text-align:center;', String(job.message == null ? '' : job.message)));
     var input = null;
@@ -35,17 +36,29 @@
       input.value = job.def == null ? '' : String(job.def);
       card.appendChild(input);
     }
-    var acts = el('div', 'display:flex;gap:8px;margin-top:16px;');
-    var cn = null;
-    if (job.kind !== 'alert') {
-      cn = el('button', 'flex:1;min-height:44px;font-size:15px;', '취소', 'ch-btn');
+    var acts = el('div', job.kind === 'choice' ? 'display:flex;flex-direction:column;gap:8px;margin-top:16px;' : 'display:flex;gap:8px;margin-top:16px;');
+    var cn = null, ok = null;
+    if (job.kind === 'choice') {
+      (job.options || []).forEach(function (opt) {
+        var b = el('button', 'min-height:44px;font-size:15px;width:100%;', opt.label, 'ch-btn ' + (opt.danger ? 'danger' : 'primary'));
+        b.type = 'button';
+        b.onclick = function () { finish(opt.value); };
+        acts.appendChild(b);
+      });
+      cn = el('button', 'min-height:44px;font-size:15px;width:100%;', '취소', 'ch-btn');
       cn.type = 'button';
       acts.appendChild(cn);
+    } else {
+      if (job.kind !== 'alert') {
+        cn = el('button', 'flex:1;min-height:44px;font-size:15px;', '취소', 'ch-btn');
+        cn.type = 'button';
+        acts.appendChild(cn);
+      }
+      var danger = job.kind === 'confirm' && /삭제|지울|지우|내릴|복원|덮어|해제|승급/.test(String(job.message || ''));
+      ok = el('button', 'flex:1;min-height:44px;font-size:15px;', '확인', 'ch-btn ' + (danger ? 'danger' : 'primary'));
+      ok.type = 'button';
+      acts.appendChild(ok);
     }
-    var danger = job.kind === 'confirm' && /삭제|지울|지우|내릴|복원|덮어|해제|승급/.test(String(job.message || ''));
-    var ok = el('button', 'flex:1;min-height:44px;font-size:15px;', '확인', 'ch-btn ' + (danger ? 'danger' : 'primary'));
-    ok.type = 'button';
-    acts.appendChild(ok);
     card.appendChild(acts);
 
     var done = false, watch = null;
@@ -62,13 +75,13 @@
       var next = queue.shift();
       if (next) show(next);
     }
-    function cancelValue() { return job.kind === 'confirm' ? false : (job.kind === 'prompt' ? null : undefined); }
+    function cancelValue() { return job.kind === 'confirm' ? false : ((job.kind === 'prompt' || job.kind === 'choice') ? null : undefined); }
     function onKey(e) {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(cancelValue()); }
-      else if (e.key === 'Enter' && job.kind !== 'prompt') { e.preventDefault(); e.stopPropagation(); finish(job.kind === 'confirm' ? true : undefined); }
+      else if (e.key === 'Enter' && job.kind !== 'prompt' && job.kind !== 'choice') { e.preventDefault(); e.stopPropagation(); finish(job.kind === 'confirm' ? true : undefined); }
     }
     if (cn) cn.onclick = function () { finish(cancelValue()); };
-    ok.onclick = function () { finish(job.kind === 'confirm' ? true : (job.kind === 'prompt' ? input.value : undefined)); };
+    if (ok) ok.onclick = function () { finish(job.kind === 'confirm' ? true : (job.kind === 'prompt' ? input.value : undefined)); };
     ov.onclick = function (e) { if (e.target === ov) finish(cancelValue()); };
     if (input) input.onkeydown = function (e) {
       if (e.key === 'Enter') { e.preventDefault(); finish(input.value); }
@@ -87,9 +100,9 @@
     }, 30);
   }
 
-  function enqueue(kind, message, def) {
+  function enqueue(kind, message, def, options) {
     return new Promise(function (resolve) {
-      var job = { kind: kind, message: message, def: def, resolve: resolve };
+      var job = { kind: kind, message: message, def: def, options: options, resolve: resolve };
       if (showing) queue.push(job);
       else show(job);
     });
@@ -98,6 +111,7 @@
   window.CHDialog = {
     confirm: function (message) { return enqueue('confirm', message); },
     alert: function (message) { return enqueue('alert', message); },
-    prompt: function (message, def) { return enqueue('prompt', message, def); }
+    prompt: function (message, def) { return enqueue('prompt', message, def); },
+    choice: function (message, options) { return enqueue('choice', message, null, options); }
   };
 })();

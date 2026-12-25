@@ -29,6 +29,58 @@
     if (e && e.divs && e.divs.kinder && e.divs.elem) return 'common';
     return (e && e.divs && e.divs.kinder) ? 'kinder' : 'elem';
   }
+  /* 반복 일정: 원본 1건에 repeatFreq(daily|weekly|monthly|yearly)·repeatUntil(마지막 회차 시작일)·
+     repeatCount(전체 횟수)를 저장하고, 화면에서는 회차별로 펼쳐 보여 준다.
+     특정 회차만 삭제하면 exdates[회차 시작일]=1, 특정 회차만 수정하면 overrides[회차 시작일]에
+     바꾼 내용을 저장한다. 참가자 체크(church_evatt)는 회차 id(원본id@회차시작일)로 따로 저장된다. */
+  var EV_REPEAT_LABEL = { daily: '매일', weekly: '매주', monthly: '매월', yearly: '매년' };
+  function evRepeatFreq(e) { return (e && EV_REPEAT_LABEL[e.repeatFreq]) ? e.repeatFreq : ''; }
+  function addDaysStr(k, n) { var d = parse(k); d.setDate(d.getDate() + n); return fmt(d); }
+  function occStartAt(start, freq, n) {
+    var d = parse(start);
+    if (freq === 'daily') return addDaysStr(start, n);
+    if (freq === 'weekly') return addDaysStr(start, n * 7);
+    if (freq === 'monthly') {
+      var lastM = new Date(d.getFullYear(), d.getMonth() + n + 1, 0).getDate();
+      return fmt(new Date(d.getFullYear(), d.getMonth() + n, Math.min(d.getDate(), lastM)));
+    }
+    var lastY = new Date(d.getFullYear() + n, d.getMonth() + 1, 0).getDate();
+    return fmt(new Date(d.getFullYear() + n, d.getMonth(), Math.min(d.getDate(), lastY)));
+  }
+  function expandEvents(raw) {
+    var out = {};
+    Object.keys(raw || {}).forEach(function (id) {
+      var e = raw[id];
+      if (!e || !e.start || !evRepeatFreq(e)) { out[id] = e; return; }
+      var freq = evRepeatFreq(e);
+      var dur = e.end ? Math.round((parse(e.end) - parse(e.start)) / 86400000) : 0;
+      if (!(dur > 0)) dur = 0;
+      var until = e.repeatUntil || '', count = parseInt(e.repeatCount, 10) || 0;
+      var limit = addDaysStr(fmt(new Date()), 732);
+      for (var n = 0; n < 2000; n++) {
+        if (count && n >= count) break;
+        var s = occStartAt(e.start, freq, n);
+        if (until && s > until) break;
+        if (!until && !count && s > limit) break;
+        if (e.exdates && e.exdates[s]) continue;
+        var ov = (e.overrides && e.overrides[s]) || null;
+        if (ov && ov.deleted) continue;
+        var c = {};
+        Object.keys(e).forEach(function (k) { c[k] = e[k]; });
+        if (ov) Object.keys(ov).forEach(function (k) { c[k] = ov[k]; });
+        if (!ov || !ov.start) c.start = s;
+        if (!ov || ov.end === undefined) c.end = dur ? addDaysStr(s, dur) : '';
+        c._base = id; c._occ = s; c._repeat = true;
+        out[id + '@' + s] = c;
+      }
+    });
+    return out;
+  }
+  C.eventsExpand = expandEvents;
+  function repeatText(e) {
+    var f = evRepeatFreq(e); if (!f) return '';
+    return '🔁 ' + EV_REPEAT_LABEL[f] + ' 반복' + (e.repeatUntil ? ' · ' + nice(e.repeatUntil) + '까지' : (e.repeatCount ? ' · ' + e.repeatCount + '회' : ''));
+  }
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function fmt(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -107,7 +159,7 @@
 
   C.eventsView = function (body, user, div) {
     var canEdit = C.featEdit(user, 'event');
-    var data = {}, evatt = {};
+    var rawData = {}, data = {}, evatt = {};
     var bar = el('div', '', undefined, 'ch-toolbar ch-evbar');
     var search = el('input', '', undefined, 'ch-input'); search.placeholder = '🔍 검색';
     bar.appendChild(search);
@@ -190,6 +242,7 @@
         if (en && en < fmt(new Date())) tr.appendChild(el('span', 'font-size:11px;padding:1px 7px;border-radius:10px;background:#e2e8f0;color:#475569;', '지난 행사'));
         box.appendChild(tr);
         if (e.start) box.appendChild(el('div', '', '📅 ' + nice(e.start) + (e.end && e.end !== e.start ? ' ~ ' + nice(e.end) + ' (' + (Math.round((parse(e.end) - parse(e.start)) / 86400000) + 1) + '일간)' : ''), 'ch-ev-sheet-line'));
+        if (e._repeat) box.appendChild(el('div', '', repeatText(e), 'ch-ev-sheet-line'));
         if (e.place) box.appendChild(el('div', '', '📍 ' + e.place, 'ch-ev-sheet-line'));
         if (e.owner) {
           var ow = el('div', '', undefined, 'ch-ev-sheet-line');
@@ -314,7 +367,7 @@
       /* 받아 둔 값이 있으면 바로 그리고, 서버 응답이 오면 달라졌을 때만 다시 그린다 */
       C.loadPaths([P, 'church_evatt'], function (vals, fromCache) {
         if (!C.alive(list)) return;
-        data = vals[0] || {}; evatt = vals[1] || {};
+        rawData = vals[0] || {}; data = expandEvents(rawData); evatt = vals[1] || {};
         render();
       }, function (e) {
         if (!C.alive(list)) return;
@@ -330,6 +383,7 @@
       var head = el('div', 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;');
       head.appendChild(el('b', 'font-size:16px;', e.title || '(제목 없음)'));
       head.appendChild(el('span', '', both ? '공통' : (kind === 'kinder' ? '🐣 유치부' : '🎒 초등부'), 'ch-dep-badge ch-ev-badge ev-' + kind));
+      if (e._repeat) head.appendChild(el('span', 'font-size:11px;padding:2px 8px;border-radius:10px;background:#ede9fe;color:#5b21b6;', repeatText(e)));
       if (past) head.appendChild(el('span', 'font-size:11px;padding:2px 8px;border-radius:10px;background:#e2e8f0;color:#475569;', '지난 행사'));
       else if (e.start) {
         var today = fmt(new Date()), dd = Math.round((parse(e.start) - parse(today)) / 86400000);
@@ -353,7 +407,11 @@
           var c = el('input'); c.type = 'checkbox'; c.checked = !!x.d; c.disabled = !canEdit;
           c.onchange = function () {
             var arr = (e.checklist || []).slice(); arr[i] = { t: x.t, d: c.checked };
-            req(P + '/' + id + '/checklist', 'PUT', arr).then(function () { e.checklist = arr; render(); })
+            /* 반복 회차의 체크는 그 회차에만 남긴다(overrides), 단일 일정은 기존 그대로 */
+            var saveReq = e._repeat
+              ? req(P + '/' + e._base + '/overrides/' + e._occ, 'PATCH', { checklist: arr })
+              : req(P + '/' + id + '/checklist', 'PUT', arr);
+            saveReq.then(function () { e.checklist = arr; render(); })
               .catch(function (er) { c.checked = !c.checked; C.alert('저장 실패: ' + er.message); });
           };
           row.appendChild(c); row.appendChild(el('span', '', x.t));
@@ -366,10 +424,46 @@
       pb.onclick = function () { partic(id, e); };
       if (canEdit) {
         var act = el('div', '', undefined, 'ch-ev-acts');
-        var eb = el('button', '', '수정', 'ch-btn sm'); eb.type = 'button'; eb.onclick = function () { form(id, e, false); };
+        var eb = el('button', '', '수정', 'ch-btn sm'); eb.type = 'button';
+        eb.onclick = async function () {
+          if (!e._repeat) { form(id, e, false); return; }
+          var how = await C.choice('반복 일정이에요. 어떻게 수정할까요?\n' + nice(e._occ) + ' · ' + (e.title || ''), [
+            { label: '이 일정만 수정', value: 'one' },
+            { label: '전체 반복 수정', value: 'all' }
+          ]);
+          if (how === 'one') form(id, e, false, 'one');
+          else if (how === 'all') form(e._base, rawData[e._base] || e, false, 'all');
+        };
         var cp = el('button', '', '복사', 'ch-btn sm'); cp.type = 'button'; cp.onclick = function () { form(null, e, true); };
         var db = el('button', '', '삭제', 'ch-btn sm danger'); db.type = 'button';
-        db.onclick = async function () { if (await C.confirm('이 행사를 삭제할까요? (' + (both ? '유치부·초등부 양쪽에서 삭제됩니다' : '') + ')')) req(P + '/' + id, 'DELETE').then(function () { return req('church_evatt/' + id, 'DELETE'); }).then(load).catch(function (er) { C.alert('삭제 실패: ' + er.message); }); };
+        db.onclick = async function () {
+          try {
+            if (!e._repeat) {
+              if (await C.confirm('이 행사를 삭제할까요? (' + (both ? '유치부·초등부 양쪽에서 삭제됩니다' : '') + ')')) {
+                await req(P + '/' + id, 'DELETE');
+                await req('church_evatt/' + id, 'DELETE');
+                load();
+              }
+              return;
+            }
+            var how = await C.choice('반복 일정이에요. 어떻게 삭제할까요?\n' + nice(e._occ) + ' · ' + (e.title || ''), [
+              { label: '이 일정만 삭제', value: 'one' },
+              { label: '전체 반복 삭제', value: 'all', danger: true }
+            ]);
+            if (how === 'one') {
+              /* 이 회차만 예외로 빼고, 그 회차의 수정 기록·참가자 체크도 함께 지운다 */
+              await req(P + '/' + e._base + '/exdates/' + e._occ, 'PUT', true);
+              await req(P + '/' + e._base + '/overrides/' + e._occ, 'DELETE').catch(function () {});
+              await req('church_evatt/' + id, 'DELETE').catch(function () {});
+              load();
+            } else if (how === 'all') {
+              await req(P + '/' + e._base, 'DELETE');
+              var attKeys = Object.keys(evatt).filter(function (k) { return k === e._base || k.indexOf(e._base + '@') === 0; });
+              await Promise.all(attKeys.map(function (k) { return req('church_evatt/' + k, 'DELETE').catch(function () {}); }));
+              load();
+            }
+          } catch (er) { C.alert('삭제 실패: ' + er.message); }
+        };
         act.appendChild(pb); act.appendChild(eb); act.appendChild(cp); act.appendChild(db);
         item.appendChild(act);
       } else { pb.style.marginTop = '8px'; item.appendChild(pb); }
@@ -396,8 +490,10 @@
         past.forEach(function (id) { list.appendChild(card(id, data[id], true)); });
       }
       /* 홈 '다가오는 일정'에서 넘어온 행사: 카드로 스크롤 + 잠깐 강조 */
-      if (pendingFocus && data[pendingFocus]) {
-        var pf = pendingFocus; pendingFocus = '';
+      if (pendingFocus && (data[pendingFocus] || Object.keys(data).some(function (k) { return data[k] && data[k]._base === pendingFocus; }))) {
+        var pf = data[pendingFocus] ? pendingFocus
+          : Object.keys(data).filter(function (k) { return data[k] && data[k]._base === pendingFocus; }).sort()[0];
+        pendingFocus = '';
         try { sessionStorage.removeItem('church_ev_focus'); } catch (e) {}
         setTimeout(function () { goToCard(pf); }, 80);
       }
@@ -442,7 +538,7 @@
           var total = list.length + tlist.length;
           var hd = el('div', 'display:flex;align-items:center;gap:8px;margin-bottom:6px;');
           var n = list.filter(function (x) { return cur[x.id]; }).length + tlist.filter(function (x) { return cur[x.key]; }).length;
-          hd.appendChild(el('b', 'flex:1;font-size:17px;', '👥 ' + (e.title || '행사') + ' 참가자 ' + n + ' / ' + total + '명'));
+          hd.appendChild(el('b', 'flex:1;font-size:17px;', '👥 ' + (e.title || '행사') + (e._repeat && e.start ? ' · ' + nice(e.start) : '') + ' 참가자 ' + n + ' / ' + total + '명'));
           var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { closePartic(); }; hd.appendChild(cl); bx.appendChild(hd);
           if (canEdit) {
             var bt = el('div', 'display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;');
@@ -515,7 +611,7 @@
       }).catch(function (er) { bx.textContent = '불러오기 실패: ' + er.message; });
     }
 
-    function form(id, rec, isCopy) {
+    function form(id, rec, isCopy, mode) {
       formBox.textContent = '';
       /* 행사 추가·수정은 페이지 안 인라인 폼 대신 팝업(모달)으로 띄운다. 뒤로가기(popstate)로도 닫힌다(MH) */
       var ov = el('div', '', undefined, 'ch-ev-formov');
@@ -526,7 +622,7 @@
       }
       ov.onclick = function (ev) { if (ev.target === ov) closeForm(); };
       var fhd = el('div', '', undefined, 'ch-ev-form-hd');
-      fhd.appendChild(el('div', '', isCopy ? '📄 행사 복사 (날짜 등을 고쳐서 저장하세요)' : id ? '행사 수정' : '행사 추가'));
+      fhd.appendChild(el('div', '', isCopy ? '📄 행사 복사 (날짜 등을 고쳐서 저장하세요)' : mode === 'one' ? '이 일정만 수정' : mode === 'all' ? '전체 반복 수정' : id ? '행사 수정' : '행사 추가'));
       var fxb = el('button', '', '✕ 닫기', 'ch-btn sm'); fxb.type = 'button'; fxb.id = 'chEvFormClose'; fxb.setAttribute('aria-label', '닫기');
       fxb.onclick = closeForm; fhd.appendChild(fxb);
       box.appendChild(fhd);
@@ -603,6 +699,44 @@
         });
       }
       paintTags(); box.appendChild(tagRow);
+      /* 반복 설정: 이 일정만 수정할 때는 반복 자체를 바꾸지 않는다 */
+      var repFreq = null, repUntil = null, repCount = null;
+      if (mode === 'one') {
+        box.appendChild(el('div', 'font-size:12.5px;color:#5b21b6;background:#ede9fe;border-radius:8px;padding:8px 10px;margin:2px 0 10px;', '🔁 이 날짜 일정만 수정해요. 다른 반복 일정은 그대로예요.'));
+      } else {
+        box.appendChild(el('label', '', '🔁 반복', 'ch-flabel'));
+        var repRow = el('div', '', undefined, 'ch-ev-repeat');
+        repFreq = el('select', '', undefined, 'ch-input'); repFreq.id = 'chEvRepeatFreq';
+        [['', '반복 없음'], ['daily', '매일'], ['weekly', '매주'], ['monthly', '매월'], ['yearly', '매년']].forEach(function (x) {
+          var o = el('option', '', x[1]); o.value = x[0]; repFreq.appendChild(o);
+        });
+        repFreq.value = isCopy || id ? evRepeatFreq(rec) : '';
+        repUntil = el('input', '', undefined, 'ch-input'); repUntil.type = 'date'; repUntil.id = 'chEvRepeatUntil';
+        repUntil.value = (isCopy || id) && rec.repeatUntil ? rec.repeatUntil : '';
+        repUntil.title = '반복 종료일 (마지막 회차 날짜)';
+        repCount = el('input', '', undefined, 'ch-input'); repCount.type = 'number'; repCount.min = '1'; repCount.max = '1000';
+        repCount.id = 'chEvRepeatCount'; repCount.placeholder = '횟수';
+        repCount.value = (isCopy || id) && rec.repeatCount ? rec.repeatCount : '';
+        repCount.title = '반복 횟수 (첫 일정 포함)';
+        repRow.appendChild(repFreq); repRow.appendChild(repUntil); repRow.appendChild(repCount);
+        box.appendChild(repRow);
+        var repHint = el('div', 'font-size:12px;color:#64748b;margin:2px 0 10px;', '');
+        box.appendChild(repHint);
+        function paintRepeat() {
+          var on = !!repFreq.value;
+          repUntil.disabled = !on; repCount.disabled = !on;
+          repHint.textContent = on
+            ? EV_REPEAT_LABEL[repFreq.value] + ' 반복해요. 종료일(마지막 회차 날짜)이나 횟수 중 먼저 닿는 쪽에서 끝나요. 비워 두면 시작일부터 1년으로 잡아요.'
+            : '반복하려면 매일·매주·매월·매년 중 하나를 고르세요.';
+        }
+        repFreq.onchange = function () {
+          if (repFreq.value && !repUntil.value && !repCount.value) {
+            repUntil.value = occStartAt(selStart || todayS, 'yearly', 1);
+          }
+          paintRepeat();
+        };
+        paintRepeat();
+      }
       box.appendChild(el('label', '', '✅ 준비 체크리스트', 'ch-flabel'));
       var clBox = el('div'), rows = [];
       function addRow(t, d) {
@@ -626,10 +760,32 @@
         if (!out.start) { C.alert('달력에서 날짜를 선택하세요.'); return; }
         out.divs = selTag === 'common' ? { kinder: 1, elem: 1 } : (function () { var o = {}; o[selTag] = 1; return o; })();
         out.checklist = rows.filter(function (o) { return o.i.value.trim(); }).map(function (o) { return { t: o.i.value.trim(), d: o.d }; });
-        var nid = id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
         sv.disabled = true;
-        req(P + '/' + nid, 'PUT', out).then(function () { closeForm(); load(); })
-          .catch(function (e) { sv.disabled = false; C.alert('저장 실패: ' + e.message); });
+        function saveFail(e) { sv.disabled = false; C.alert('저장 실패: ' + e.message); }
+        if (mode === 'one') {
+          /* 이 회차만: 원본은 그대로 두고 overrides[회차 날짜]에 바꾼 내용만 저장 */
+          req(P + '/' + rec._base + '/overrides/' + rec._occ, 'PUT', out)
+            .then(function () { closeForm(); load(); }).catch(saveFail);
+          return;
+        }
+        var freq = repFreq ? repFreq.value : '';
+        if (freq) {
+          var until = repUntil.value || '', cnt = parseInt(repCount.value, 10) || 0;
+          if (!until && !cnt) until = occStartAt(out.start, 'yearly', 1);
+          if (until && until < out.start) { sv.disabled = false; C.alert('반복 종료일은 시작일보다 빠를 수 없어요.'); return; }
+          if (cnt && (cnt < 1 || cnt > 1000)) { sv.disabled = false; C.alert('반복 횟수는 1~1000회로 넣어 주세요.'); return; }
+          out.repeatFreq = freq;
+          if (until) out.repeatUntil = until;
+          if (cnt) out.repeatCount = cnt;
+          if (Object.keys(expandEvents({ x: out })).length > 1000) {
+            sv.disabled = false; C.alert('반복 회차가 너무 많아요(1000회 초과). 종료일이나 횟수를 줄여 주세요.'); return;
+          }
+          /* 전체 수정이어도 일부 삭제·일부 수정 기록은 그대로 지킨다 */
+          if (id && !isCopy && rec.exdates) out.exdates = rec.exdates;
+          if (id && !isCopy && rec.overrides) out.overrides = rec.overrides;
+        }
+        var nid = id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+        req(P + '/' + nid, 'PUT', out).then(function () { closeForm(); load(); }).catch(saveFail);
       };
       act.appendChild(sv); act.appendChild(cn); box.appendChild(act);
       ov.appendChild(box);
@@ -659,15 +815,16 @@
   C.eventsUpcomingList = function (events, user, today) {
     var t = today || fmt(new Date()), until = ymdAdd(t, C.EV_UPCOMING_DAYS);
     var d = C.divOf ? C.divOf(user || {}) : '';
-    var ids = Object.keys(events || {}).filter(function (id) {
-      var e = events[id]; if (!e || !e.start) return false;
+    var expanded = expandEvents(events || {});
+    var ids = Object.keys(expanded).filter(function (id) {
+      var e = expanded[id]; if (!e || !e.start) return false;
       var en = endOf(e);
       if (!(e.start <= until && en >= t)) return false;
       if (d) return !!(e.divs && e.divs[d]);
       return true;
     });
     ids.sort(function (a, b) {
-      var A = events[a], B = events[b];
+      var A = expanded[a], B = expanded[b];
       var ao = (A.start < t && endOf(A) >= t) ? 0 : 1, bo = (B.start < t && endOf(B) >= t) ? 0 : 1;
       if (ao !== bo) return ao - bo;
       return String(A.start).localeCompare(String(B.start)) || String(A.title || '').localeCompare(String(B.title || ''), 'ko');
@@ -684,6 +841,7 @@
       if (!C.alive(host)) return;
       host.textContent = '';
       var today = fmt(new Date());
+      var expanded = expandEvents(events);
       var ids = C.eventsUpcomingList(events, user, today);
       var card = el('div', '', undefined, 'ch-upcard');
       card.id = 'chUpcomingEvents';
@@ -695,7 +853,7 @@
         host.appendChild(card);
         return;
       }
-      var near = events[ids[0]], nb = upBadge(near, today);
+      var near = expanded[ids[0]], nb = upBadge(near, today);
       var sum = el('button', '', undefined, 'ch-up-sum');
       sum.type = 'button'; sum.id = 'chUpSum';
       sum.setAttribute('aria-expanded', upOpen ? 'true' : 'false');
@@ -718,7 +876,7 @@
       body.id = 'chUpBody'; body.hidden = !upOpen;
       var listEl = el('div', '', undefined, 'ch-up-list');
       ids.slice(0, UP_MAX).forEach(function (id) {
-        var e = events[id], kd = evKind(e), kc = evColor(e), en = endOf(e), sb = upBadge(e, today);
+        var e = expanded[id], kd = evKind(e), kc = evColor(e), en = endOf(e), sb = upBadge(e, today);
         var row = el('button', '', undefined, 'ch-up-row');
         row.type = 'button'; row.id = 'chUpEv_' + id; row.dataset.eid = id;
         var dot = el('i', '', undefined, 'ch-up-dot'); dot.style.background = kc.line; dot.title = kc.label; row.appendChild(dot);
