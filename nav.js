@@ -6,6 +6,8 @@
              3초 안에 2회차면 나간다. 처음 열었을 때도 받을 수 있게 초기 화면 위에 guard 칸을 두고,
              첫 사용자 제스처 뒤에는 건너뛰지 않는 guard 칸을 한 번 더 쌓는다.
              「← 부서」·홈 버튼으로 portal 에서 home 으로 가는 길은 기존대로 한 번에 간다.
+   1225-224: 메인 탭(portal)에서 뒤로가기하면 종료 안내 없이 첫 화면(home 부서 선택)으로 가고,
+             home 에서 뒤로가기 두 번(1회차 안내, 3초 안 2회차) 해야 나간다.
    - Android Chrome 은 사용자 제스처(클릭·터치) 없이 로드/ popstate 안에서 쌓은 pushState 칸을
      '건너뛸 수 있는 칸'으로 표시하고, 뒤로가기 때 한 번에 건너뛰어 앱 밖으로 내보낸다.
    - 그래서 로드 시 히스토리를 다시 깔지 않는다. 탭 이동·서브탭 전환은 실제 클릭(제스처) 안에서만
@@ -13,8 +15,7 @@
    - 히스토리 구조: [base(home)] → [portal(depth 0)] → [세부 탭(depth 1)] → [서브탭·부서 전환(depth 2, 3 …)]
      · 세부 화면(주일·학생·교사·행사·매뉴얼·회원) 뒤로가기 = 그 안에서 누른 서브탭·부서 전환의 역순.
        맨 처음 서브탭에서 한 번 더 누르면 portal(유초등부 메뉴).
-     · portal(메인 탭)에서 뒤로가기 1회차 = 종료 안내 토스트를 띄우고 portal 에 머물며, 3초 안 2회차 = 종료.
-       이전 세부 탭으로 되돌아가지 않고, 「← 부서」 버튼으로만 home(부서 선택)에 간다.
+     · portal(메인 탭)에서 뒤로가기 = 종료 안내 없이 home(부서 선택)으로 간다.
      · home(부서 선택)에서 뒤로가기 1회차 = 종료 안내 토스트, 3초 안 2회차 = 종료. */
 (function () {
   var hubMode = !!window.__gateMode;
@@ -179,7 +180,7 @@
 
   var EXIT_TIP_MS = 3000;
   var exitTip = null, exitTipTimer = null, exitArmTimer = null;
-  var exitArmUntil = 0, exitForwarding = false, exitContinuing = false, intentionalHome = false;
+  var exitArmUntil = 0, exitForwarding = false, exitContinuing = false, intentionalHome = false, homeForwarding = false;
 
   function clearExitTip() {
     if (exitTipTimer) { clearTimeout(exitTipTimer); exitTipTimer = null; }
@@ -229,6 +230,26 @@
     exitForwarding = true;
     setTimeout(function () { exitForwarding = false; }, 600);
     try { history.forward(); } catch (e) { exitForwarding = false; }
+  }
+  /* 지금 칸을 home guard 칸으로 바꾸고 부서 선택 화면을 그린다.
+     portal 에서 뒤로가기로 home 에 도착한 길이라 종료 안내는 띄우지 않는다 —
+     home 에서 뒤로가기를 두 번 눌러야 나가므로, 도착 자체를 1회차로 세지 않는다. */
+  function showHomeGuard() {
+    cancelExitArm(); clearExitTip();
+    curDepth = 0;
+    safeReplace({ ch: 1, tab: 'home', depth: 0, scroll: { y: 0, ly: 0 }, initialGuard: 1 }, hashUrl('home'));
+    sessionStorage.setItem(TAB_KEY, 'home');
+    writeVisits(['home']);
+    var g = document.getElementById('authGate');
+    if (g) g.style.display = 'none';
+    if (window.CH) window.CH.hubView();
+  }
+  /* base 칸까지 되돌아온 뒤로가기(portal·세부에서 home 으로): 방금 지나온 칸으로 되돌아가
+     그 칸을 home guard 로 바꾼다. base 위에 guard 가 있어야 home 뒤로가기 1회차를 받을 수 있다. */
+  function forwardToHomeGuard() {
+    homeForwarding = true;
+    setTimeout(function () { homeForwarding = false; }, 600);
+    try { history.forward(); } catch (e) { homeForwarding = false; }
   }
   /* 첫 화면(base)에서 뒤로가기 1회: 팝업 없이 토스트만 띄운다.
      이때 바로 pushState 하지 않는다 — 3초 안에 뒤로가기를 한 번 더 누르면
@@ -282,18 +303,19 @@
     if (hubMode) visitPush('portal');
     if (window.CH) window.CH.hubView();
   }
-  /* 메인 탭(portal)에서 부서 선택(home)으로: 아래 base 칸으로 실제로 되돌아간다(popstate → home + 종료 안내). */
+  /* 메인 탭(portal)에서 부서 선택(home)으로: 아래 칸으로 실제로 되돌아간다(popstate → home).
+     도착 자체는 종료 뒤로가기 1회차로 세지 않는다 — home 에서 두 번 눌러야 나간다. */
   function homeFromPortal() {
     cancelExitArm(); clearExitTip();
     var cs = history.state || {};
     if (cs.ch === 'base') {
-      /* 해시만 #portal 이고 base 칸인 경우(딥링크·새로 열기) */
+      /* 해시만 #portal 이고 base 칸인 경우(딥링크·새로 열기) — 클릭 제스처 안이라 guard 칸을 쌓을 수 있다 */
       curDepth = 0;
       safeReplace({ ch: 'base' }, hashUrl('home'));
+      try { history.pushState({ ch: 1, tab: 'home', depth: 0, scroll: { y: 0, ly: 0 }, initialGuard: 1 }, '', hashUrl('home')); } catch (e) {}
       sessionStorage.setItem(TAB_KEY, 'home');
       writeVisits(['home']);
       if (window.CH) window.CH.hubView();
-      onBaseBack();
       return;
     }
     /* 버튼으로 가는 길은 뒤로가기 1회차로 세지 않는다 — popstate 에서 home 으로 바로 맞춘다 */
@@ -452,47 +474,52 @@
         curDepth = 0;
         return;
       }
-      /* 「← 부서」·홈 버튼으로 portal 에서 home 으로 가는 길은 기존대로 한 번에 간다 */
+      /* base 에서 방금 지나온 칸으로 되돌아온 도착 — 그 칸을 home guard 로 바꿔 부서 선택을 그린다 */
+      if (homeForwarding) {
+        homeForwarding = false;
+        showHomeGuard();
+        return;
+      }
+      /* 「← 부서」·홈 버튼으로 portal 에서 home 으로 가는 길은 기존대로 한 번에 간다.
+         도착은 종료 1회차로 세지 않는다 — home 에서 뒤로가기 두 번 눌러야 나간다. */
       if (intentionalHome) {
         intentionalHome = false;
-        curDepth = 0;
-        if (s && s.ch === 'base') safeReplace({ ch: 'base' }, hashUrl('home'));
-        else safeReplace({ ch: 1, tab: 'home', depth: 0, scroll: { y: 0, ly: 0 }, initialGuard: 1 }, hashUrl('home'));
-        sessionStorage.setItem(TAB_KEY, 'home');
-        writeVisits(['home']);
-        if (g) g.style.display = 'none';
-        if (window.CH) window.CH.hubView();
-        onBaseBack();
+        if (s && s.ch === 'base') { forwardToHomeGuard(); return; }
+        showHomeGuard();
         return;
       }
       var exitArmed = Date.now() <= exitArmUntil;
-      /* 1225-218: 초기 화면인 메인 탭(portal)에서 뒤로가기 1회차는 부서 선택으로 가지도, 나가지도 않고
-         종료 안내만 띄운 채 portal 에 머문다. 3초 안에 2회차면 나간다.
+      /* 1225-224: 메인 탭(portal)에서 뒤로가기하면 종료 안내 없이 첫 화면(home 부서 선택)으로 간다.
          세부 탭 칸으로의 이동(앞으로 가기 등)은 아래 역순 복원이 그대로 맡는다. */
       if (cur === 'portal' && !(s && s.ch === 1 && s.tab && s.tab !== 'home' && s.tab !== 'portal')) {
+        if (s && s.ch === 'base') { forwardToHomeGuard(); return; }
+        showHomeGuard();
+        return;
+      }
+      /* 부서 선택(home)에서 guard 칸에 닿은 뒤로가기 1회차는 종료 안내만 띄우고 머물며,
+         3초 안에 2회차면 나간다. guard 칸이 portal 로 남은 경우(portal 직접 진입)도 같다. */
+      if (cur === 'home' && s && s.initialGuard) {
         if (exitArmed) { continueExit(); return; }
         armExitTip();
         forwardToInitial();
         return;
       }
-      /* 초기 화면인 부서 선택(home)의 guard 칸에 닿은 뒤로가기도 같은 규칙이다 */
-      if (cur === 'home' && s && s.initialGuard && s.tab === 'home') {
-        if (exitArmed) { continueExit(); return; }
-        armExitTip();
-        forwardToInitial();
-        return;
-      }
-      /* 맨 아래 base 칸에 닿으면: 부서 선택(home)으로 가서 종료 안내를 띄운다.
-         이미 안내가 떠 있는 상태(2회차)에서 닿았으면 그대로 나간다. */
+      /* 맨 아래 base 칸에 닿으면:
+         · home 에서 온 뒤로가기면 1회차로 종료 안내를 띄우고 머문다(안내가 떠 있는 2회차면 나간다).
+         · portal·세부에서 온 뒤로가기면 home 도착일 뿐이라 안내 없이 guard 칸을 만들어 부서 선택을 그린다. */
       if (s && s.ch === 'base') {
-        if (cur === 'home' && exitArmed) { continueExit(); return; }
-        curDepth = 0;
-        if (hashTab() && hashTab() !== 'home') safeReplace({ ch: 'base' }, hashUrl('home'));
-        sessionStorage.setItem(TAB_KEY, 'home');
-        writeVisits(['home']);
-        if (g) g.style.display = 'none';
-        if (window.CH) window.CH.hubView();
-        onBaseBack();
+        if (cur === 'home') {
+          if (exitArmed) { continueExit(); return; }
+          curDepth = 0;
+          if (hashTab() && hashTab() !== 'home') safeReplace({ ch: 'base' }, hashUrl('home'));
+          sessionStorage.setItem(TAB_KEY, 'home');
+          writeVisits(['home']);
+          if (g) g.style.display = 'none';
+          if (window.CH) window.CH.hubView();
+          onBaseBack();
+          return;
+        }
+        forwardToHomeGuard();
         return;
       }
       /* state 가 없더라도 주소 해시(#학생?서브 …)를 읽어 그 탭·서브 상태로 정확히 간다 */
