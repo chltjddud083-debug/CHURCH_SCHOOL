@@ -72,13 +72,12 @@
   document.addEventListener('visibilitychange', saveView);
   window.addEventListener('pagehide', saveView);
   function restoreSavedView(){
+    if (!savedView) return;   /* 1225-211: 저장된 보기 상태가 없으면 화면 상태(히스토리 복원 포함)를 건드리지 않는다 */
     state.openCategoryIds = [];
-    if (savedView) {
-      if (savedView.v) state.activeView = savedView.v;
-      if (savedView.ym) state.selectedYearMonth = savedView.ym;
-      if (savedView.sub) state.currentSubCategoryId = savedView.sub;
-      if (Array.isArray(savedView.open)) state.openCategoryIds = savedView.open;
-    }
+    if (savedView.v) state.activeView = savedView.v;
+    if (savedView.ym) state.selectedYearMonth = savedView.ym;
+    if (savedView.sub) state.currentSubCategoryId = savedView.sub;
+    if (Array.isArray(savedView.open)) state.openCategoryIds = savedView.open;
   }
   applyLoadedDataToUI = function(){
     if (!collapsedDone) restoreSavedView();
@@ -95,7 +94,8 @@
     collapsedDone = true;
     restoreSavedView();
     origApply();
-    try { switchView(state.activeView || 'manage'); } catch (e) {}
+    /* 1225-211: 새로고침으로 돌아온 칸(히스토리 state)이면 그 화면을 그대로 보여 준다 */
+    try { if (window.__acctShowBootOrView) window.__acctShowBootOrView(); else switchView(state.activeView || 'manage'); } catch (e) {}
     if (savedView && savedView.y) setTimeout(function(){ window.scrollTo(0, savedView.y); }, 300);
   }, 200);
 

@@ -27,8 +27,74 @@ const defaultState = {
 
 state = JSON.parse(JSON.stringify(defaultState));
 
+/* ================= 1225-211: 회계 화면 히스토리 (다른 세부 탭과 같은 역순 뒤로가기) =================
+   히스토리 칸: [base(home)] → [portal] → [회계 첫 화면 depth 1 (#acct)] → [회계 내부 전환 depth 2,3… (#acct?view=…&ym=…&cat=…&open=…)]
+   · 화면이 바뀌는 모든 전환(탭·월·아코디언·세부 지출·목록 복귀)은 클릭(제스처) 안에서
+     history.pushState 로 한 칸씩 쌓는다. 같은 상태면 쌓지 않는다.
+   · popstate 복원 중(acctHistRestoring)에는 절대 pushState 하지 않는다.
+   · 뒤로가기는 nav.js popstate → __acctApplyHistState 로 정확한 역순 복원.
+   · 회계 첫 칸에서 한 번 더 뒤로가면 아래 허브 칸(portal · 중고등부는 home)으로 나간다(nav.js). */
+let acctHistRestoring = false;
+let acctHistBoot = null;
+let acctHistBootShown = false;
+let acctHistLastDepth = 1;
+let acctHistLastState = null;
+let acctHistLastUrl = '';
+function acctHistSnapOf(st) {
+  st = st || {};
+  return {
+    view: st.view || 'manage',
+    ym: st.ym || initYM,
+    cat: st.cat == null ? null : st.cat,
+    open: Array.isArray(st.open) ? st.open.slice() : []
+  };
+}
+function acctHistKey(s) {
+  return [s.view, s.ym, s.cat == null ? '' : String(s.cat), (s.open || []).join(',')].join('|');
+}
+function acctHistUrl(s, withQuery) {
+  var base = location.pathname;
+  if (!withQuery) return base + '#acct';
+  var q = 'view=' + encodeURIComponent(s.view) + '&ym=' + encodeURIComponent(s.ym || '');
+  if (s.cat != null) q += '&cat=' + encodeURIComponent(s.cat);
+  if (s.open && s.open.length) q += '&open=' + encodeURIComponent(s.open.join(','));
+  return base + '#acct?' + q;
+}
+function acctHistSnapFromHash() {
+  try {
+    var h = String(location.hash || '');
+    if (h.indexOf('#acct?') !== 0) return null;
+    var q = {}, parts = h.slice(6).split('&');
+    for (var i = 0; i < parts.length; i++) {
+      if (!parts[i]) continue;
+      var kv = parts[i].split('=');
+      q[decodeURIComponent(kv[0] || '')] = decodeURIComponent(kv[1] || '');
+    }
+    if (!q.view && !q.ym && q.cat == null) return null;
+    var o = { view: q.view || 'manage', ym: q.ym || initYM, cat: (q.cat != null && q.cat !== '') ? q.cat : null, open: [] };
+    if (q.open) o.open = q.open.split(',').map(function (x) { return x === '' ? '' : (isNaN(Number(x)) ? x : Number(x)); });
+    return o;
+  } catch (e) { return null; }
+}
+(function () {
+  try {
+    var hs = history.state;
+    if (hs && hs.ch === 'acct') {
+      if (typeof hs.depth === 'number' && hs.depth > 0) acctHistLastDepth = hs.depth;
+      acctHistLastState = Object.assign({}, hs);
+      acctHistLastUrl = location.pathname + (location.hash.indexOf('#acct') === 0 ? location.hash : '#acct');
+      if (hs.view || hs.ym || hs.cat != null || hs.open) acctHistBoot = hs;
+    }
+    if (!acctHistBoot) {
+      var hsn = acctHistSnapFromHash();
+      if (hsn) acctHistBoot = { ch: 'acct', depth: acctHistLastDepth, view: hsn.view, ym: hsn.ym, cat: hsn.cat, open: hsn.open };
+    }
+  } catch (e) {}
+})();
+
 /* 회계 화면에 들어올 때는 언제나 '이번 달'의 '지출 관리'부터 보여준다.
-   (지난번에 보던 달·화면이 서버·브라우저에 저장되어 있어도 무시한다. 월 이동 ‹ › 는 그대로 동작) */
+   (지난번에 보던 달·화면이 서버·브라우저에 저장되어 있어도 무시한다. 월 이동 ‹ › 는 그대로 동작)
+   단, 뒤로가기/앞으로가기·새로고침으로 돌아온 칸(해시에 view·ym·cat 이 있는 칸)은 그 화면 상태를 복원한다. */
 function applyEntryDefaults() {
   state.selectedYearMonth = initYM;
   state.activeView = 'manage';
@@ -36,8 +102,163 @@ function applyEntryDefaults() {
   state.editingCategoryId = null;
   state.editingExpenseId = null;
   state.openCategoryIds = [];
+  if (acctHistBoot) {
+    var bs = acctHistSnapOf(acctHistBoot);
+    state.activeView = bs.view;
+    state.selectedYearMonth = bs.ym;
+    state.currentSubCategoryId = bs.cat;
+    state.openCategoryIds = bs.open;
+  }
 }
 let firstRemoteLoad = true;
+
+/* 지금 화면의 회계 상태 스냅샷(히스토리 칸에 기록할 값) */
+function acctHistSnapCur() {
+  var detailEl = document.getElementById('viewDetailInputArea');
+  var detailVisible = !!detailEl && detailEl.style.display !== 'none';
+  var view = state.activeView || 'manage';
+  var cat = (detailVisible && state.currentSubCategoryId != null) ? state.currentSubCategoryId : null;
+  var open = (view === 'manage' && cat == null) ? (state.openCategoryIds || []).slice() : [];
+  return { view: view, ym: state.selectedYearMonth || initYM, cat: cat, open: open };
+}
+function acctHistRemember(st) {
+  if (!st) return;
+  acctHistLastState = Object.assign({}, st);
+  if (typeof st.depth === 'number' && st.depth > 0) acctHistLastDepth = st.depth;
+}
+/* 화면 전환이 끝난 뒤(클릭 제스처 안) 불러 한 칸 쌓는다 — 현재 히스토리 칸과 같은 상태면 쌓지 않는다 */
+function acctHistPush() {
+  if (acctHistRestoring) return false;
+  var hs = history.state;
+  if (!(hs && hs.ch === 'acct')) return false;   /* 허브 칸 위에 회계 칸을 얹지 않는다 */
+  var snap = acctHistSnapCur();
+  if (acctHistKey(snap) === acctHistKey(acctHistSnapOf(hs))) return false;
+  var d0 = (typeof hs.depth === 'number' && hs.depth > 0) ? hs.depth : acctHistLastDepth;
+  var depth = d0 + 1;
+  var ns = { ch: 'acct', depth: depth, view: snap.view, ym: snap.ym, cat: snap.cat };
+  if (snap.open.length) ns.open = snap.open;
+  if (hs.bottom) ns.bottom = 1;
+  if (hs.fromHub) ns.fromHub = 1;
+  var url = acctHistUrl(snap, true);
+  acctHistRemember(ns);
+  acctHistLastUrl = url;
+  try { history.pushState(ns, '', url); } catch (e) {}
+  return true;
+}
+window.__acctHistPush = acctHistPush;
+/* 미저장(작성 중 폼) 확인에서 취소했을 때 방금 보던 칸을 다시 놓는다 — 현재 화면 그대로 유지 */
+window.__acctHistResume = function () {
+  var snap = acctHistSnapCur();
+  var hs = history.state || {};
+  if (hs.ch === 'acct' && acctHistKey(acctHistSnapOf(hs)) === acctHistKey(snap)) return false;
+  var base = (acctHistLastState && acctHistLastState.ch === 'acct') ? acctHistLastState : null;
+  var depth = acctHistLastDepth || 1;
+  var ns = { ch: 'acct', depth: depth, view: snap.view, ym: snap.ym, cat: snap.cat };
+  if (snap.open.length) ns.open = snap.open;
+  if (base && base.bottom) ns.bottom = 1;
+  if (base && base.fromHub) ns.fromHub = 1;
+  var url = acctHistLastUrl || acctHistUrl(snap, depth > 1 || (base && base.view !== undefined));
+  acctHistRemember(ns);
+  /* 확인 팝업(MH)이 얹은 {mh:1} 칸 위라면 그 칸을 그대로 회계 칸으로 바꾼다(replaceState) —
+     mh 칸이 히스토리에 남아 다음 뒤로가기를 먹지 않게 하고, 원래 칸 자리도 그대로 지킨다 */
+  try { if (hs.mh) history.replaceState(ns, '', url); else history.pushState(ns, '', url); } catch (e) {}
+  return true;
+};
+window.__acctHistKeyCur = function () { return acctHistKey(acctHistSnapCur()); };
+window.__acctHistKeyOf = function (st) { return acctHistKey(acctHistSnapOf(st)); };
+/* 지금 화면에 보이는 입력 폼에 작성 중인 내용이 있을 때만 뒤로가기 전에 앱 팝업으로 확인한다.
+   (숨은 화면의 폼은 달 이동 같은 자동 갱신으로 값이 바뀌어도 작성 중으로 보지 않는다) */
+window.__acctHistGuard = function () {
+  if (!(typeof isAdmin !== 'undefined' && isAdmin)) return false;
+  var detailEl = document.getElementById('viewDetailInputArea');
+  var manageEl = document.getElementById('viewManageArea');
+  var detailVisible = !!detailEl && detailEl.style.display !== 'none' && state.currentSubCategoryId !== null;
+  if (detailVisible) return hasUnsavedExpenseForm();
+  var manageVisible = !!manageEl && manageEl.style.display !== 'none' && (state.activeView || 'manage') === 'manage';
+  if (manageVisible) return hasUnsavedCatForm();
+  return false;
+};
+/* 히스토리 칸의 화면 상태(view·ym·cat·open)를 화면에 그대로 되살린다 (popstate 복원 — pushState 금지) */
+function acctShowHistSnapshot(snap) {
+  var manageArea = document.getElementById('viewManageArea');
+  var detailArea = document.getElementById('viewDetailInputArea');
+  var previewArea = document.getElementById('viewReportPreview');
+  var voucherArea = document.getElementById('viewVoucherPreview');
+  var receiptsArea = document.getElementById('viewReceiptsArea');
+  var tabs = { manage: document.getElementById('tabBtnManage'), preview: document.getElementById('tabBtnPreview'), voucher: document.getElementById('tabBtnVoucher'), receipts: document.getElementById('tabBtnReceipts') };
+  [manageArea, previewArea, voucherArea, receiptsArea, detailArea].forEach(function (el) { if (el) el.style.display = 'none'; });
+  Object.keys(tabs).forEach(function (k) { if (tabs[k]) tabs[k].classList.remove('active'); });
+  var mi = document.getElementById('selectedMonthInput');
+  if (mi) mi.value = state.selectedYearMonth;
+  if (snap.cat != null) {
+    var cat = state.categories.find(function (c) { return c.id === snap.cat; });
+    if (cat) {
+      if (tabs.manage) tabs.manage.classList.add('active');
+      if (detailArea) detailArea.style.display = 'block';
+      var dt = document.getElementById('detailViewNavTitle');
+      if (dt) dt.innerText = `[${cat.name}] ${formatYearMonthText(state.selectedYearMonth)} 세부 내역 기입`;
+      var sd = document.getElementById('subExpDate');
+      if (sd) sd.value = defaultExpenseDate();
+      renderSubExpenseList();
+      return;
+    }
+    state.currentSubCategoryId = null;   /* 항목이 사라졌으면 항목 목록으로 */
+  }
+  if (snap.view === 'voucher') {
+    if (voucherArea) voucherArea.style.display = 'block';
+    if (tabs.voucher) tabs.voucher.classList.add('active');
+    renderVoucherPreview();
+  } else if (snap.view === 'preview') {
+    if (previewArea) previewArea.style.display = 'block';
+    if (tabs.preview) tabs.preview.classList.add('active');
+    renderReportPreviewTable();
+  } else if (snap.view === 'receipts') {
+    if (receiptsArea) receiptsArea.style.display = 'block';
+    if (tabs.receipts) tabs.receipts.classList.add('active');
+    renderReceiptsView();
+  } else {
+    if (manageArea) manageArea.style.display = 'block';
+    if (tabs.manage) tabs.manage.classList.add('active');
+    renderCategoryListView();
+  }
+}
+window.__acctApplyHistState = function (st) {
+  if (!state) return;
+  var snap = acctHistSnapOf(st);
+  acctHistRestoring = true;
+  try {
+    if (st && st.ch === 'acct') acctHistRemember(st);
+    acctHistLastUrl = location.pathname + location.hash;
+    state.activeView = snap.view;
+    state.selectedYearMonth = snap.ym;
+    state.editingCategoryId = null;
+    state.editingExpenseId = null;
+    if (snap.cat !== state.currentSubCategoryId) { try { cancelSubExpenseEdit(); } catch (e) {} }
+    state.currentSubCategoryId = snap.cat;
+    if (snap.view === 'manage' && snap.cat == null) state.openCategoryIds = (snap.open || []).slice();
+    try { resetSubExpenseMoveMode(); } catch (e) {}
+    acctShowHistSnapshot(snap);
+    try { resetAcctFormBaseline(); } catch (e) {}
+  } finally { acctHistRestoring = false; }
+};
+/* extras 의 처음 그리기에서 호출: 새로고침으로 돌아온 칸이면 그 화면을, 아니면 지금 activeView 화면을 보여 준다 */
+window.__acctShowBootOrView = function () {
+  if (acctHistBoot && !acctHistBootShown) {
+    acctHistBootShown = true;
+    window.__acctApplyHistState(acctHistBoot);
+    return;
+  }
+  var snap = acctHistSnapCur();
+  acctHistRestoring = true;
+  try {
+    acctShowHistSnapshot(snap);
+  } catch (e) {
+    acctHistRestoring = false;
+    try { switchView(state.activeView || 'manage'); } catch (err) {}
+    return;
+  }
+  acctHistRestoring = false;
+};
 
 const STORAGE_KEY = 'church_budget_system_data_v1' + DB_SUFFIX;
 const SNAPSHOTS_KEY = 'church_budget_snapshots_v1' + DB_SUFFIX;
@@ -97,6 +318,11 @@ function applyLoadedDataToUI() {
   if (state.activeView === 'preview') renderReportPreviewTable();
   if (state.activeView === 'voucher') renderVoucherPreview();
   if (state.activeView === 'receipts') renderReceiptsView();
+  /* 1225-211: 새로고침·뒤로가기로 돌아온 칸이면 그 화면(세부 지출 포함)을 그대로 보여 준다 */
+  if (acctHistBoot && !acctHistBootShown) {
+    acctHistBootShown = true;
+    try { window.__acctApplyHistState(acctHistBoot); } catch (e) {}
+  }
 }
 
 
@@ -1753,6 +1979,8 @@ window.switchView = function(viewName) {
     tabReceipts.classList.add('active');
     renderReceiptsView();
   }
+  /* 1225-211: 탭 전환도 히스토리에 한 칸(같은 상태면 안 쌓임 · 복원 중에는 안 쌓음) */
+  acctHistPush();
 };
 
 let lastShiftAt = 0;
@@ -1800,6 +2028,8 @@ async function setYearMonth(ym) {
   if (state.activeView === 'receipts') {
     renderReceiptsView();
   }
+  /* 1225-211: 달 이동도 히스토리에 한 칸 */
+  acctHistPush();
   /* 달 이동만으로는 미저장 변경이 생기지 않는다 (새로고침 경고 방지) */
 }
 
@@ -1812,6 +2042,7 @@ window.toggleAccordion = function(catId, event) {
     state.openCategoryIds.push(catId);
   }
   renderCategoryListView();
+  acctHistPush();   /* 1225-211: 아코디언 펼침/접힘도 역순 대상 */
 };
 
 function getExpenseImages(item) {
@@ -2147,13 +2378,8 @@ function renderCategoryListView() {
   hydratePhotoSlots(container);
 }
 
-/* 세부 화면 여부와 항목 목록 스크롤 위치 — 뒤로가기(nav.js)가 세부→항목전체로 돌아올 때 쓴다 */
+/* 항목 목록 스크롤 위치 — 세부 지출에서 항목 목록으로 돌아올 때 그 자리로 복귀한다 */
 let acctListScrollY = null;
-window.__acctInDetail = function() {
-  const el = document.getElementById('viewDetailInputArea');
-  return !!(el && el.style.display !== 'none' && state.currentSubCategoryId !== null);
-};
-window.__acctBackToList = function() { return window.backToMainManage(); };
 
 window.openDetailView = async function(catId) {
   if (hasUnsavedExpenseForm() && !(await CHDialog.confirm('작성 중인 지출 내용이 사라져요. 이동할까요?'))) return;
@@ -2173,6 +2399,7 @@ window.openDetailView = async function(catId) {
 
   cancelSubExpenseEdit();
   renderSubExpenseList();
+  acctHistPush();   /* 1225-211: 항목 목록 → 세부 지출 화면도 히스토리에 한 칸 */
 };
 
 window.backToMainManage = async function() {
@@ -2189,6 +2416,7 @@ window.backToMainManage = async function() {
     window.scrollTo(0, y);
     if (window.requestAnimationFrame) window.requestAnimationFrame(function() { window.scrollTo(0, y); });
   }
+  acctHistPush();   /* 1225-211: 세부 지출 → 항목 목록 복귀도 히스토리에 한 칸 */
   return true;
 };
 

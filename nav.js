@@ -1,5 +1,7 @@
 /* 뒤로가기 처리: 화면 단계 이동 + 첫 화면에서 두 번 눌러 종료
-   1225-210: 세부 화면 안 서브탭 역순 + 메인 탭(portal) 뒤로가기 → 부서 선택(home) + 회계 진입 2칸(#acct·#acct-guard)
+   1225-210: 세부 화면 안 서브탭 역순 + 메인 탭(portal) 뒤로가기 → 부서 선택(home)
+   1225-211: 회계도 다른 세부 탭과 같은 역순 히스토리 — 진입 #acct 한 칸, 내부 전환(탭·월·아코디언·세부 지출) 역순 복원,
+             회계 첫 화면에서 뒤로가기 1회 = portal(중고등부는 home). home 에서 1회차 종료 안내 토스트 → 2회차 종료는 그대로
    - Android Chrome 은 사용자 제스처(클릭·터치) 없이 로드/ popstate 안에서 쌓은 pushState 칸을
      '건너뛸 수 있는 칸'으로 표시하고, 뒤로가기 때 한 번에 건너뛰어 앱 밖으로 내보낸다.
    - 그래서 로드 시 히스토리를 다시 깔지 않는다. 탭 이동·서브탭 전환은 실제 클릭(제스처) 안에서만
@@ -335,12 +337,12 @@
     toPortal: toPortal,
     homeFromPortal: homeFromPortal,
     /* 우측 아래 동그라미 홈 버튼: 허브에서는 유초등부 메뉴(portal)로, 부서 선택에서는 그대로,
-       회계에서는 메뉴 버튼과 같은 길(미저장 확인 후 한 번에)로 나간다 */
+       회계에서는 메뉴 버튼과 같은 길(미저장 확인 후 쌓인 깊이만큼 되돌아가 한 번에)로 나간다 */
     goHome: function () {
       if (!hubMode) {
         var leave = function () {
           if (window.__acctLeave) window.__acctLeave();
-          else { window.__acctLeaveNow = true; history.back(); }
+          else history.back();
         };
         if (window.__acctConfirmLeave) { window.__acctConfirmLeave().then(function (ok) { if (ok) leave(); }); }
         else leave();
@@ -422,39 +424,53 @@
 
     if (fromAcctHome) onBaseBack();
   } else {
-    /* 회계 화면: 세부에서는 뒤로가기로 항목전체로 돌아가고, 항목전체에서는 뒤로가기 두 번으로 유초등부 메뉴(portal)에 간다.
-       1번째는 머물며 안내만 띄우고, 안내가 떠 있는 동안(2.5초) 2번째를 누르면 나간다.
-       상단 「← 메뉴」 버튼·홈 버튼은 확인 후 __acctLeave 로 한 번에 나간다.
-       로드 시·popstate 안에서는 pushState 하지 않는다(Android Chrome 이 건너뛴다).
-       진입은 session.js chooseProgramDept 가 클릭(제스처) 안에서 #acct·#acct-guard 두 칸을 쌓는다. */
+    /* 회계 화면: 다른 세부 탭과 100% 같은 역순 히스토리 규칙 (1225-211)
+       · 히스토리 구조: [base(home)] → [portal(depth 0)] → [회계 첫 화면 depth 1 (#acct)] → [회계 내부 전환 depth 2, 3 … (#acct?view=…&ym=…&cat=…&open=…)]
+       · 회계 내부 전환(탭·월·아코디언·세부 지출·목록 복귀)은 accounting.js 가 클릭(제스처) 안에서 history.pushState 로 한 칸씩 쌓는다.
+       · 뒤로가기: 쌓인 칸을 정확히 역순으로 복원(popstate → __acctApplyHistState).
+       · 회계 맨 처음 칸에서 한 번 더 뒤로가기 → 아래 허브 칸(유초등부 portal · 중고등부 base/home)으로 곧바로 나간다.
+         2회 뒤로가기 안내 토스트는 없다 — 앱 종료 2회 규칙은 도착한 home(부서 선택)에서 그대로 유지된다.
+       · 상단 「← 메뉴」·우하단 홈 버튼은 쌓인 깊이만큼 실제로 되돌아가 history.go(-depth) 로 한 번에 나간다.
+       · 팝업(MH)이 떠 있으면 modal-history.js 가 먼저 가로채 팝업만 닫는다.
+       · 미저장 변경이 있으면 __acctConfirmLeave 앱 팝업으로 확인하고, 취소하면 방금 보던 칸(__acctHistResume)을 그대로 유지한다.
+       로드 시·popstate 안에서는 pushState 하지 않는다(Android Chrome 이 건너뛴다). 진입은 session.js chooseProgramDept 가
+       클릭(제스처) 안에서 #acct 한 칸(depth 1)을 쌓는다. */
     /* 뒤로가기 때 브라우저가 이전 히스토리 칸의 스크롤(맨 위)로 되돌리지 않게 한다 — 그 자리에서 뒤로가기 */
     try { history.scrollRestoration = 'manual'; } catch (e) {}
-    var acctArmed = false, acctArmTimer = null, leaveSteps = 0;
-    function disarmAcct() {
-      acctArmed = false;
-      if (acctArmTimer) { clearTimeout(acctArmTimer); acctArmTimer = null; }
-      clearExitTip();
-    }
+    var leaveSteps = 0, acctConfirmBusy = false;
     function acctTarget() { return sessionStorage.getItem('church_program_dept') === '유초등부' ? 'portal' : 'home'; }
-    /* 도착한 허브 칸을 허브 화면 상태로 바꾸고 새로 연다 (아래의 base 칸은 그대로 둔다) */
+    function acctHashFromState(s) {
+      if (!s || !s.view) return '#acct';
+      var q = 'view=' + encodeURIComponent(s.view) + '&ym=' + encodeURIComponent(s.ym || '');
+      if (s.cat != null) q += '&cat=' + encodeURIComponent(s.cat);
+      if (s.open && s.open.length) q += '&open=' + encodeURIComponent(s.open.join(','));
+      return '#acct?' + q;
+    }
+    /* 확인 팝업이 얹은 mh 칸이 닫혀 원래 칸으로 돌아온 뒤(history.back 이 비동기라) 이어서 실행한다 */
+    function whenDialogClosed(fn) {
+      var tries = 0;
+      (function wait() {
+        var hs = history.state || {};
+        if (!hs.mh || tries++ > 40) { fn(); return; }
+        setTimeout(wait, 15);
+      })();
+    }
+    /* 도착한 허브 칸(portal 또는 base)을 허브 화면 상태로 바꾸고 새로 연다 — 아래의 base 칸은 그대로 남는다 */
     function finishLeaveAcct() {
-      var t = sessionStorage.getItem(TAB_KEY) || acctTarget();
+      var t = acctTarget();
+      try { sessionStorage.setItem(TAB_KEY, t); sessionStorage.removeItem('church_program_dept'); } catch (e) {}
       if (t === 'home') safeReplace({ ch: 'base', tab: 'home', fromAcct: 1 }, hashUrl('home'));
       else safeReplace({ ch: 1, tab: 'portal', depth: 0, fromAcct: 1 }, hashUrl('portal'));
       location.reload();
     }
     function leaveAcct() {
-      disarmAcct();
-      var t = acctTarget();
-      sessionStorage.setItem(TAB_KEY, t);
-      sessionStorage.removeItem('church_program_dept');
+      /* 확인 팝업에서 확인을 누른 직후면 아직 mh 칸 위 — 그 칸이 닫혀 본래 칸으로 돌아온 뒤에 나간다 */
+      if (history.state && history.state.mh) { whenDialogClosed(leaveAcct); return; }
       var s = history.state || {};
-      /* 1225-210: 회계 진입 때 클릭(제스처) 안에서 #acct · #acct-guard 두 칸을 쌓았다.
-         ← 메뉴·홈 버튼처럼 허브 칸을 밟지 않고 나갈 때는 그 두 칸을 실제로 되돌아간 뒤(history.go)
-         도착한 유초등부 메뉴 칸을 그대로 portal 칸으로 새로 연다 — 아래 허브 칸(base)이 그대로 남아
-         portal 에서 뒤로가기를 누르면 부서 선택(home)으로 가고 절대 앱이 꺼지지 않는다 */
-      var steps = 0;
-      if (s.fromHub) steps = s.ch === 'acctGuard' ? 2 : (s.ch === 'acct' ? 1 : 0);
+      var depth = (s.ch === 'acct' && typeof s.depth === 'number' && s.depth > 0) ? s.depth : 0;
+      var steps = s.ch === 'acct' ? depth : 0;
+      /* 아래 허브 칸 없이 처음 열린 회계(bottom)는 되돌아갈 허브 칸이 없다 — 그 자리에서 바로 나간다 */
+      if (s.bottom) steps = Math.max(0, depth - 1);
       if (steps > 0) {
         leaveSteps = steps;
         try { history.go(-steps); return; } catch (e) { leaveSteps = 0; }
@@ -462,69 +478,54 @@
       finishLeaveAcct();
     }
     window.__acctLeave = leaveAcct;
-    /* 미저장 변경이 있으면 앱 팝업으로 확인하고, 취소하면 회계에 머문다 */
-    function requestLeave() {
-      disarmAcct();
-      if (window.__acctUnsaved && window.__acctUnsaved() && window.__acctConfirmLeave) {
-        window.__acctConfirmLeave().then(function (ok) { if (ok) leaveAcct(); });
-        return;
+
+    /* 시작 칸 정리 — 위에 칸을 얹지 않는다. state 가 없는 채로 열린 회계(처음 열기·딥링크)는 이 칸을
+       회계 칸(depth 1·bottom)으로 표시만 하고 해시는 #acct… 로 맞춘다. */
+    if (st && st.ch === 'acct') {
+      if (typeof st.depth !== 'number' || st.depth < 1) {
+        safeReplace(Object.assign({}, st, { depth: 1 }), location.pathname + (location.hash.indexOf('#acct') === 0 ? location.hash : '#acct'));
+      } else if (location.hash.indexOf('#acct') !== 0) {
+        safeReplace(st, location.pathname + acctHashFromState(st));
       }
-      leaveAcct();
+    } else if (!st || st.ch !== 'mh') {
+      try { history.replaceState({ ch: 'acct', depth: 1, bottom: 1 }, '', location.pathname + (location.hash.indexOf('#acct') === 0 ? location.hash : '#acct')); } catch (e) {}
     }
-
-    /* 히스토리 상태가 없는 채로 열린 회계 화면(처음 열기 등): 이 칸을 회계 칸으로 표시하고
-       아래에 돌아갈 칸이 없다는 표시(bottom)를 남긴다 — 바닥에서 뒤로가기를 누르면 앱을 나가지 않고 메뉴로 간다 */
-    if (!(st && (st.ch === 'acct' || st.ch === 'acctGuard'))) {
-      safeReplace({ ch: 'acct', bottom: 1 }, hashUrl('acct'));
-    } else if (!hashTab() && location.hash !== '#acct' && location.hash !== '#acct-guard') {
-      safeReplace(st.ch === 'acct' && st.bottom ? { ch: 'acct', bottom: 1 } : { ch: 'acct' }, hashUrl('acct'));
-    }
-
-    /* 실제 사용자 제스처가 들어올 때만 안전판 칸을 놓는다 (제스처 안의 pushState 는 Android Chrome 이 건너뛰지 않는다).
-       터치의 pointerdown 은 아직 사용자 활성화 전이라 거르고, click·touchend·keydown·마우스 pointerdown 에서 놓는다.
-       메뉴로 나가는 버튼(← 메뉴·홈)은 안전판을 얹지 않는다(그 칸을 허브 칸으로 바꿔 나간다). */
-    function ensureGuard(ev) {
-      if (window.MH && window.MH.holding && window.MH.holding()) return; /* 팝업은 자기 mh 칸으로 뒤로가기를 가로챈다 */
-      var s = history.state;
-      if (s && (s.ch === 'acctGuard' || s.mh)) return;
-      try { history.pushState({ ch: 'acctGuard', fromHub: 1 }, '', hashUrl('acct-guard')); } catch (e) {}
-    }
-    function onGesture(ev) {
-      if (ev && ev.type === 'pointerdown' && ev.pointerType && ev.pointerType !== 'mouse') return;
-      var t = ev && ev.target;
-      try { if (t && t.closest && t.closest('.ch-pbar, #homeBtn')) return; } catch (e) {}
-      ensureGuard(ev);
-    }
-    window.addEventListener('click', onGesture, true);
-    window.addEventListener('touchend', onGesture, true);
-    window.addEventListener('keydown', onGesture, true);
-    window.addEventListener('pointerdown', onGesture, true);
 
     window.addEventListener('popstate', function (e) {
       if (window.MH && window.MH.holding()) return; /* 팝업이 떠 있으면 뒤로가기는 팝업 닫기에 쓴다 */
       var s = e.state || {};
       if (leaveSteps) { leaveSteps = 0; finishLeaveAcct(); return; }
-      if (window.__acctLeaveNow) { window.__acctLeaveNow = false; leaveAcct(); return; }
-      /* 세부 화면에서 뒤로가기: 홈으로 나가지 않고 항목전체(항목 목록)로 돌아간다. */
-      if (window.__acctInDetail && window.__acctInDetail()) {
-        disarmAcct();
-        if (window.__acctBackToList) window.__acctBackToList();
+      if (acctConfirmBusy) return;
+      /* 회계 칸(내부 전환 포함)으로 돌아왔다 → 그 칸의 화면 상태(view·ym·cat·open)로 정확히 복원 */
+      if (s.ch === 'acct') {
+        var curKey = window.__acctHistKeyCur ? window.__acctHistKeyCur() : '';
+        var toKey = window.__acctHistKeyOf ? window.__acctHistKeyOf(s) : '';
+        if (curKey === toKey) return;
+        if (window.__acctHistGuard && window.__acctHistGuard() && window.__acctConfirmLeave) {
+          /* 작성 중인 폼이 있으면 앱 팝업으로 먼저 확인 — 취소하면 방금 보던 칸을 다시 놓고 화면을 그대로 유지한다 */
+          acctConfirmBusy = true;
+          window.__acctConfirmLeave().then(function (ok) {
+            acctConfirmBusy = false;
+            if (ok) { if (window.__acctApplyHistState) window.__acctApplyHistState(s); }
+            else { if (window.__acctHistResume) window.__acctHistResume(); }
+          });
+          return;
+        }
+        if (window.__acctApplyHistState) window.__acctApplyHistState(s);
         return;
       }
-      /* 아래에 돌아갈 칸이 없는 맨 아래 칸(처음 연 회계 칸, 또는 허브 칸)에 닿았으면
-         여기서 한 번 더 누르면 앱이 나가버리므로 안내 없이 곧바로 메뉴로 나간다 */
-      if (s.bottom || s.ch === 'base' || (s.ch === 1 && s.tab)) { requestLeave(); return; }
-      if (!acctArmed) {
-        acctArmed = true;
-        clearExitTip();
-        showExitTip(acctTarget() === 'portal'
-          ? '뒤로가기를 한 번 더 누르면 유초등부 메뉴로 이동합니다'
-          : '뒤로가기를 한 번 더 누르면 홈으로 이동합니다');
-        acctArmTimer = setTimeout(disarmAcct, EXIT_TIP_MS);
+      /* 회계 맨 처음 칸에서 한 번 더 뒤로가기 → 아래 허브 칸(유초등부 portal · 중고등부 base/home)에 도착.
+         다른 세부 탭과 똑같이 곧바로 그 허브 화면으로 나간다(2회 토스트 없음). 아래 base 칸은 그대로 남는다. */
+      if (window.__acctUnsaved && window.__acctUnsaved() && window.__acctConfirmLeave) {
+        acctConfirmBusy = true;
+        window.__acctConfirmLeave().then(function (ok) {
+          acctConfirmBusy = false;
+          if (!ok) { if (window.__acctHistResume) window.__acctHistResume(); return; }
+          whenDialogClosed(finishLeaveAcct);
+        });
         return;
       }
-      /* 2번째 뒤로가기: 미저장 확인 후 메뉴로 */
-      requestLeave();
+      finishLeaveAcct();
     });
   }
 })();
