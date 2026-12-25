@@ -4621,6 +4621,114 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     }
   }
 
+  /* --- 22) 1225-208: 서비스워커 즉시 업데이트 + 우하단 빠른 이동 버튼(메인 탭 숨김·축소) --- */
+  {
+    const html = read('index.html'), sw = read('sw.js'), push = read('push.js'), hcss = read('hub.css'), navSrc = read('nav.js'), stSrc = read('scrolltop.js');
+    ok('1225-208 (1-1) index.html: sw.js 등록에 updateViaCache none', /register\("sw\.js",\s*\{\s*updateViaCache:\s*"none"\s*\}\)/.test(html), null);
+    ok('1225-208 (1-2) push.js: sw.js 등록에도 updateViaCache none', /register\('sw\.js',\s*\{\s*updateViaCache:\s*'none'\s*\}\)/.test(push), null);
+    ok('1225-208 (1-3) index.html: 기존 controller 가 있을 때만 controllerchange 1회 자동 새로고침 가드', /hadController\s*=\s*!!sw\.controller/.test(html) && /addEventListener\("controllerchange"/.test(html) && /if \(!hadController \|\| reloaded\) return;/.test(html) && /church_sw_reloaded_at/.test(html) && /location\.reload\(\)/.test(html), null);
+    ok('1225-208 (1-4) index.html: 백그라운드에서 돌아오면(visibilitychange) reg.update()', /visibilitychange/.test(html) && /reg\.update\(\)/.test(html), null);
+    ok('1225-208 (1-5) sw.js: VERSION 1225-208 + index.html ?v= 전부 1225-208', /var VERSION = "1225-208"/.test(sw) && /\?v=1225-208/.test(html) && !/\?v=1225-207/.test(html), null);
+    ok('1225-208 (1-6) sw.js: isPage 요청은 fetch(r, { cache: "no-store" })로 항상 최신 HTML', /if \(isPage\) \{[\s\S]*?fetch\(r, \{ cache: "no-store" \}\)/.test(sw), null);
+    ok('1225-208 (1-7) sw.js: install 프리캐시 ?v= JS/CSS 도 no-store', /new Request\(url, \{ cache: "no-store" \}\)/.test(sw), null);
+    ok('1225-208 (1-8) sw.js: push·notificationclick 핸들러는 그대로 남아 있음', /addEventListener\("push"/.test(sw) && /addEventListener\("notificationclick"/.test(sw) && /showNotification/.test(sw), null);
+
+    /* 인라인 등록 스크립트를 가짜 serviceWorker 로 실행해 동작까지 확인 */
+    {
+      const m = html.match(/<script>(\(function \(\) \{\s*var sw = navigator\.serviceWorker;[\s\S]*?)<\/script>/);
+      ok('1225-208 (1-9) index.html 안에 서비스워커 등록 인라인 스크립트가 있다', !!m && m[1].indexOf('})();') >= 0, null);
+      const run = (hadCtrl, storage) => {
+        const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://church.example/', runScripts: 'outside-only', pretendToBeVisual: true });
+        const w = dom.window;
+        const listeners = {};
+        const st = {};
+        const fakeStorage = storage || { getItem: (k) => (st[k] === undefined ? null : st[k]), setItem: (k, v) => { st[k] = String(v); }, removeItem: (k) => { delete st[k]; } };
+        const fakeLoc = { protocol: 'https:', reload: function () { w.__reloads = (w.__reloads || 0) + 1; } };
+        const o = { updateCalls: 0, registered: null };
+        const fakeSW = {
+          controller: hadCtrl ? {} : null,
+          addEventListener: function (t, fn) { listeners[t] = fn; },
+          register: function (u, opt) { o.registered = { u: u, opt: opt }; return Promise.resolve({ update: function () { o.updateCalls++; return Promise.resolve(); } }); }
+        };
+        w.__loc = fakeLoc; w.__nav = { serviceWorker: fakeSW }; w.__st = fakeStorage;
+        w.eval('(function (location, navigator, sessionStorage) {' + m[1] + '})(__loc, __nav, __st);');
+        return { w, o, listeners };
+      };
+      const t1 = run(true);
+      t1.w.dispatchEvent(new t1.w.Event('load'));
+      await tick(20);
+      ok('1225-208 (1-10) 로드 시 sw.js 를 updateViaCache none 으로 등록', !!t1.o.registered && t1.o.registered.u === 'sw.js' && t1.o.registered.opt && t1.o.registered.opt.updateViaCache === 'none', t1.o.registered);
+      t1.w.document.dispatchEvent(new t1.w.Event('visibilitychange'));
+      ok('1225-208 (1-11) 앱으로 돌아오면(visibilitychange visible) reg.update() 호출', t1.o.updateCalls >= 1, t1.o.updateCalls);
+      t1.listeners.controllerchange && t1.listeners.controllerchange();
+      ok('1225-208 (1-12) 새 SW 활성화(controllerchange) → 1회 자동 새로고침', t1.w.__reloads === 1, t1.w.__reloads);
+      t1.listeners.controllerchange && t1.listeners.controllerchange();
+      ok('1225-208 (1-13) 같은 페이지에서 두 번은 새로고침하지 않는다', t1.w.__reloads === 1, t1.w.__reloads);
+      const t2 = run(false);
+      t2.w.dispatchEvent(new t2.w.Event('load'));
+      await tick(20);
+      t2.listeners.controllerchange && t2.listeners.controllerchange();
+      ok('1225-208 (1-14) 첫 설치(기존 controller 없음) 때는 자동 새로고침하지 않는다', !t2.w.__reloads, t2.w.__reloads);
+      const st3 = { church_sw_reloaded_at: String(Date.now()) };
+      const t3 = run(true, { getItem: (k) => (st3[k] === undefined ? null : st3[k]), setItem: (k, v) => { st3[k] = String(v); } });
+      t3.listeners.controllerchange && t3.listeners.controllerchange();
+      ok('1225-208 (1-15) 10초 안에 반복된 controllerchange 는 sessionStorage 가드로 다시 새로고침하지 않는다', !t3.w.__reloads, t3.w.__reloads);
+    }
+
+    /* 우하단 빠른 이동 버튼: 메인 화면(부서 선택·유초등부 메뉴) 숨김, 세부 탭·회계 표시 + 크기 축소 */
+    {
+      const fabCss = (hcss.match(/\.ch-fab \{[^}]*\}/) || [''])[0];
+      const mW = fabCss.match(/width:\s*(\d+)px/), mH = fabCss.match(/height:\s*(\d+)px/);
+      ok('1225-208 (2-1) 빠른 이동 버튼 크기 축소(46 → 38px, 간격 6px)', !!mW && !!mH && Number(mW[1]) === 38 && Number(mH[1]) === 38 && /gap: 6px/.test(hcss), fabCss.slice(0, 120));
+
+      const makeFabWin = (setup) => {
+        const dom = new JSDOM('<!doctype html><html><body><div id="authGate" style="display:none"></div><div id="deptLauncher" style="display:block"></div><div id="chFabStack" class="ch-fab-stack"><button id="toTopBtn" class="ch-fab">↑</button><button id="toBottomBtn" class="ch-fab">↓</button><button id="homeBtn" class="ch-fab ch-fab-home">⌂</button></div></body></html>', { url: 'https://church.example/', runScripts: 'outside-only', pretendToBeVisual: true });
+        const w = dom.window;
+        w.setInterval = () => 0;
+        w.scrollTo = function () {};
+        w.NAV = { goHome: function () { w.__home = (w.__home || 0) + 1; } };
+        if (setup) setup(w);
+        w.eval(stSrc);
+        return w;
+      };
+      const hidden = (w) => w.document.getElementById('chFabStack').classList.contains('ch-fab-hide');
+      const w1 = makeFabWin((x) => { x.__gateMode = 'hub'; x.sessionStorage.setItem('church_hub_tab', 'home'); });
+      ok('1225-208 (2-2) 부서 선택(home)에서는 숨김', hidden(w1), w1.document.getElementById('chFabStack').className);
+      const w2 = makeFabWin((x) => { x.__gateMode = 'hub'; x.sessionStorage.setItem('church_hub_tab', 'portal'); });
+      ok('1225-208 (2-3) 유초등부 메인 메뉴(portal)에서는 숨김', hidden(w2), w2.document.getElementById('chFabStack').className);
+      const w3 = makeFabWin((x) => { x.__gateMode = 'hub'; x.sessionStorage.setItem('church_hub_tab', 'sunday'); });
+      ok('1225-208 (2-4) 세부 탭(sunday)에서는 표시', !hidden(w3), w3.document.getElementById('chFabStack').className);
+      let detailOk = true, showDetail = '';
+      ['event', 'student', 'teacher', 'manual', 'members'].forEach((t) => {
+        const ww = makeFabWin((x) => { x.__gateMode = 'hub'; x.sessionStorage.setItem('church_hub_tab', t); });
+        if (hidden(ww)) { detailOk = false; showDetail = t; }
+      });
+      ok('1225-208 (2-4b) 행사·학생·교사·매뉴얼·회원관리 세부 탭에서도 모두 표시', detailOk, showDetail);
+      w2.sessionStorage.setItem('church_hub_tab', 'sunday');
+      w2.document.body.click(); await tick(20);
+      ok('1225-208 (2-5) 메인 메뉴에서 세부 탭으로 들어가면 표시', !hidden(w2), w2.document.getElementById('chFabStack').className);
+      w2.sessionStorage.setItem('church_hub_tab', 'portal');
+      w2.document.body.click(); await tick(20);
+      ok('1225-208 (2-6) 세부 탭에서 메인 메뉴로 돌아가면 다시 숨김', hidden(w2), w2.document.getElementById('chFabStack').className);
+      const w4 = makeFabWin();
+      ok('1225-208 (2-7) 회계 화면(__gateMode 없음)에서는 표시', !hidden(w4), w4.document.getElementById('chFabStack').className);
+      const w6 = makeFabWin((x) => { x.__gateMode = 'hub'; x.sessionStorage.setItem('church_hub_tab', 'sunday'); const md = x.document.createElement('div'); md.className = 'ch-modal-ov'; md.style.display = 'block'; x.document.body.appendChild(md); });
+      ok('1225-208 (2-8) 세부 탭이라도 팝업이 열려 있으면 숨김', hidden(w6), w6.document.getElementById('chFabStack').className);
+      w3.document.getElementById('homeBtn').click();
+      ok('1225-208 (2-9) 홈 버튼은 NAV.goHome 호출', w3.__home === 1, w3.__home);
+
+      const dom = new JSDOM('<!doctype html><html><body><div id="authGate"></div><div id="deptLauncher"></div><div id="chFabStack" class="ch-fab-stack"></div></body></html>', { url: 'https://church.example/', runScripts: 'outside-only', pretendToBeVisual: true });
+      const w5 = dom.window;
+      w5.scrollTo = function () {};
+      w5.CH = { hubView: function () {} };
+      w5.sessionStorage.setItem('church_program_dept', '유초등부');
+      w5.eval(navSrc);
+      w5.history.back(); await tick(60);
+      const tip = w5.document.getElementById('chExitTip');
+      ok('1225-208 (2-10) 회계 뒤로가기 안내 토스트는 빠른 이동 버튼 위로 올라간다(bottom 154px)', !!tip && /154px/.test(tip.style.bottom), tip && tip.style.bottom);
+    }
+  }
+
   const pass = results.filter((r) => r.pass).length;
   results.forEach((r) => { if (!r.pass) console.log('FAIL ' + r.name, JSON.stringify(r.detail)); });
   console.log(`\n${pass}/${results.length} 통과`);

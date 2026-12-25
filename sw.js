@@ -1,7 +1,7 @@
 /* 첫 화면만 네트워크 우선(새 버전 즉시 반영), ?v= 붙은 JS/CSS·아이콘·폰트는 저장본 즉시 사용. Firebase 요청은 건드리지 않음
    설치할 때 아래 파일 목록을 미리 받아 두어, 한 번도 안 연 화면(교사 매뉴얼 등)도 오프라인에서 열리게 한다. */
 var CACHE = "church-app-v4";
-var VERSION = "1225-207";
+var VERSION = "1225-208";
 var ASSETS = [
   "index.html", "manifest.webmanifest", "app.css", "hub.css",
   "inapp.js", "fbauth.js", "session.js", "modal-history.js", "dialog.js", "nav.js",
@@ -19,7 +19,9 @@ self.addEventListener("install", function (e) {
       var url = f + (/\.(css|js)$/.test(f) ? "?v=" + VERSION : "");
       return ch.match(url).then(function (hit) {
         if (hit) return null; /* 이미 받아 둔 파일은 다시 받지 않는다 */
-        return fetch(new Request(url)).then(function (res) {
+        /* ?v= JS/CSS 는 HTTP 캐시(max-age=600)를 건너뛰고 최신본을 받는다 */
+        var req = /\.(css|js)$/.test(f) ? new Request(url, { cache: "no-store" }) : new Request(url);
+        return fetch(req).then(function (res) {
           if (res && res.ok) return ch.put(url, res);
         });
       }).catch(function () {});
@@ -43,8 +45,9 @@ self.addEventListener("fetch", function (e) {
   var url = new URL(r.url);
   var isPage = r.mode === "navigate" || /\/(index\.html)?$/.test(url.pathname);
   if (isPage) {
-    /* 첫 화면(index)은 네트워크 우선이라 새 버전이 바로 닿고, 오프라인이면 저장본 */
-    e.respondWith(fetch(r).then(function (res) {
+    /* 첫 화면(index)은 네트워크 우선이라 새 버전이 바로 닿고, 오프라인이면 저장본.
+       no-store 로 브라우저 HTTP 캐시(10분)를 건너뛰고 서버 최신 index.html 을 받는다 */
+    e.respondWith(fetch(r, { cache: "no-store" }).then(function (res) {
       var c = res.clone(); caches.open(CACHE).then(function (ch) { ch.put("index.html", c); }).catch(function () {});
       return res;
     }).catch(function () { return caches.match("index.html"); }));
