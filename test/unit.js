@@ -789,7 +789,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
 
     /* 교사 출석체크도 보던 세부탭을 기억한다 */
     const body2 = w.document.createElement('div'); w.document.body.appendChild(body2);
-    w.sessionStorage.setItem('church_tchr_tab', 'roster');
+    w.sessionStorage.setItem('church_tchr_tab_v2', 'roster');
     w.CH.teachersView(body2, owner, ''); await tick(220);
     const tActive = txt(body2.querySelector('.ch-tchr-tabs .ch-btn.primary'));
     ok('부서전환: 교사관리도 보던 세부탭(교사 현황) 유지', tActive.indexOf('교사 현황') >= 0, tActive);
@@ -3655,12 +3655,15 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     /* 18-1) 제목·4개 서브탭·교제록 열기·기본 접힘 */
     {
       const { w, body } = mk();
-      w.CH.teachersView(body, owner, 'elem'); await tick(220);
+      w.CH.teachersView(body, owner, ''); await tick(220);
       ok('1224-170 (0-3) 교사모임 화면 안 중복 제목(.ch-h2) 없음 — 상단 바 제목만 쓴다', !body.querySelector('.ch-h2'), txt(body.querySelector('.ch-h2')));
       const tabBtns = Array.from(body.querySelectorAll('.ch-tchr-tabs .ch-btn'));
-      ok('1224-159 (1-2) 서브탭 4개(출석체크·출석현황·교사 현황·교제록)', tabBtns.length === 4 && txt(tabBtns[3]).indexOf('교제록') >= 0, tabBtns.map(txt));
-      tabBtns[3].click(); await tick(80);
-      ok('1224-159 (1-3) 교제록 탭 기억(church_tchr_tab=fellow)', w.sessionStorage.getItem('church_tchr_tab') === 'fellow', w.sessionStorage.getItem('church_tchr_tab'));
+      const tabLabels = tabBtns.map(txt);
+      ok('1224-159 (1-2) 서브탭 4개(교제록·출석체크·출석현황·교사 현황)', tabBtns.length === 4 && ['교제록', '출석체크', '출석현황', '교사 현황'].every((n) => tabLabels.some((l) => l.indexOf(n) >= 0)), tabLabels);
+      /* 1225-204: 교제록이 맨 앞·기본 탭 — 교제록 탭을 찾아 누른다 */
+      const fellowTab = tabBtns.find((b) => txt(b).indexOf('교제록') >= 0);
+      if (fellowTab) fellowTab.click(); await tick(80);
+      ok('1224-159 (1-3) 교제록 탭 기억(church_tchr_tab_v2=fellow)', w.sessionStorage.getItem('church_tchr_tab_v2') === 'fellow', w.sessionStorage.getItem('church_tchr_tab_v2'));
       const subBtns = Array.from(body.querySelectorAll('.ch-tf-div .ch-btn'));
       ok('1224-159 (1-4) 부서 서브탭 2개(유치부 교제록·초등부 교제록), 기본 유치부', subBtns.length === 2 && txt(subBtns[0]).indexOf('유치부 교제록') >= 0 && txt(subBtns[1]).indexOf('초등부 교제록') >= 0 && subBtns[0].className.indexOf('primary') >= 0, subBtns.map(txt));
       ok('1224-159 (1-5) 상단은 검색창 + + 새 기록 한 줄, 날짜 범위 필터 없음', !!body.querySelector('.ch-tf-tools .ch-tf-search') && !!body.querySelector('#chTfNew') && body.querySelectorAll('.ch-tf-tools input').length === 1 && !body.querySelector('.ch-tf-tools input[type="date"]'), body.querySelector('.ch-tf-tools') && txt(body.querySelector('.ch-tf-tools')));
@@ -4322,11 +4325,11 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1225-202 (1-4) 이동 모드 카드 3건: 체크박스(role=checkbox·aria-checked=false) 표시', cards.length === 3 && cards.every((c) => c.getAttribute('role') === 'checkbox' && c.getAttribute('aria-checked') === 'false' && !!c.querySelector('.sub-move-check')), cards.length);
       ok('1225-202 (1-5) 이동 모드에서는 수정·삭제·영수증 확대 버튼을 두지 않는다(오탭 방지)', cards.every((c) => !c.querySelector('button.btn-action-icon') && !c.querySelector('.receipt-thumb-btn[onclick]') && c.innerHTML.indexOf('openExpenseGallery') < 0 && c.innerHTML.indexOf('startEditSubExpense') < 0 && c.innerHTML.indexOf('deleteSubExpenseItem') < 0), null);
       const opts = Array.from(D.querySelectorAll('#subMoveTarget option'));
-      ok('1225-202 (1-6) 대상 select: 같은 달의 다른 항목만(현재 항목·다른 달 제외) + 잔액 표시', opts.length === 1 && opts[0].value === '12' && opts[0].textContent === '교재비 (잔액 60,000원)', opts.map((o) => o.textContent + '|' + o.value));
+      ok('1225-202 (1-6) 대상 select: 현재 항목이 맨 앞·기본 선택(현재 표시) + 같은 달 다른 항목 + 잔액 표시', opts.length === 2 && opts[0].value === '11' && opts[0].textContent === '간식비 (현재 · 잔액 60,000원)' && opts[1].value === '12' && opts[1].textContent === '교재비 (잔액 60,000원)' && D.getElementById('subMoveTarget').value === '11', opts.map((o) => o.textContent + '|' + o.value));
       ok('1225-202 (1-7) 선택 전에는 선택 0건·이동 버튼 비활성', itxt(D.getElementById('subMoveSummary')) === '선택 0건 · 0원' && D.getElementById('btnApplySubMove').disabled === true, itxt(D.getElementById('subMoveSummary')));
 
       w.toggleSubExpenseMoveSelect(101); await tick(10);
-      ok('1225-202 (1-8) 1건 선택: 선택 1건·12,000원·이동 버튼 활성·카드 selected', itxt(D.getElementById('subMoveSummary')) === '선택 1건 · 12,000원' && D.getElementById('btnApplySubMove').disabled === false && D.querySelector('.move-item[data-expense-id="101"]').className.indexOf('selected') >= 0 && D.querySelector('.move-item[data-expense-id="101"]').getAttribute('aria-checked') === 'true', itxt(D.getElementById('subMoveSummary')));
+      ok('1225-202 (1-8) 1건 선택: 선택 1건·12,000원·카드 selected — 대상이 기본값인 현재 항목이라 이동 버튼은 비활성 유지', itxt(D.getElementById('subMoveSummary')) === '선택 1건 · 12,000원' && D.getElementById('btnApplySubMove').disabled === true && D.querySelector('.move-item[data-expense-id="101"]').className.indexOf('selected') >= 0 && D.querySelector('.move-item[data-expense-id="101"]').getAttribute('aria-checked') === 'true', itxt(D.getElementById('subMoveSummary')));
       w.toggleSubExpenseMoveSelect(102); await tick(10);
       ok('1225-202 (1-9) 여러 건 선택: 선택 2건 · 35,000원', itxt(D.getElementById('subMoveSummary')) === '선택 2건 · 35,000원' && D.querySelectorAll('#subExpenseListContainer .move-item.selected').length === 2, itxt(D.getElementById('subMoveSummary')));
       w.toggleSubExpenseMoveAll(); await tick(10);
@@ -4334,6 +4337,11 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       w.toggleSubExpenseMoveAll(); await tick(10);
       ok('1225-202 (1-11) 전체 해제 → 0건 · 이동 버튼 비활성', itxt(D.getElementById('subMoveSummary')) === '선택 0건 · 0원' && D.getElementById('btnApplySubMove').disabled === true, itxt(D.getElementById('subMoveSummary')));
       w.toggleSubExpenseMoveSelect(101); await tick(10);
+      const selEl1 = D.getElementById('subMoveTarget');
+      selEl1.value = '12'; w.onSubMoveTargetChange(selEl1.value); await tick(10);
+      ok('1225-202 (1-11b) 다른 항목(교재비)을 골랐을 때만 이동 버튼 활성', D.getElementById('subMoveTarget').value === '12' && D.getElementById('btnApplySubMove').disabled === false, { v: D.getElementById('subMoveTarget').value, d: D.getElementById('btnApplySubMove').disabled });
+      selEl1.value = '11'; w.onSubMoveTargetChange(selEl1.value); await tick(10);
+      ok('1225-202 (1-11c) 현재 항목으로 되돌리면 다시 비활성', D.getElementById('subMoveTarget').value === '11' && D.getElementById('btnApplySubMove').disabled === true, D.getElementById('btnApplySubMove').disabled);
       w.cancelSubExpenseMoveMode(); await tick(10);
       ok('1225-202 (1-12) 취소 → 이동 모드 종료·선택 초기화·일반 카드(수정/삭제)로 복귀', w.__acct.subMoveMode === false && w.__acct.subMoveSelected.size === 0 && D.getElementById('subMoveBar').style.display === 'none' && D.querySelectorAll('#subExpenseListContainer .move-item').length === 0 && D.querySelectorAll('#subExpenseListContainer .expense-item button.btn-action-icon').length === 6, D.querySelectorAll('#subExpenseListContainer .move-item').length);
     }
@@ -4346,6 +4354,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       w.startEditSubExpense(101); await tick(30);
       ok('1225-202 (2-1) 101 수정 폼 열림(editingExpenseId=101)', w.__acct.editingExpenseId === 101 && D.getElementById('subExpDesc').value === '과자', w.__acct.editingExpenseId);
       w.openSubExpenseMoveMode(); await tick(10);
+      w.onSubMoveTargetChange('12'); await tick(10);
       w.toggleSubExpenseMoveSelect(101); await tick(10);
       let confirmMsg = '';
       w.CHDialog = { confirm: (m) => { confirmMsg = String(m); return Promise.resolve(true); }, alert: () => Promise.resolve() };
@@ -4387,6 +4396,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const D = w.document;
       await w.openDetailView(11); await tick(30);
       w.openSubExpenseMoveMode(); await tick(10);
+      w.onSubMoveTargetChange('12'); await tick(10);
       w.toggleSubExpenseMoveSelect(101); await tick(5);
       w.toggleSubExpenseMoveSelect(103); await tick(5);
       w.CHDialog = { confirm: () => Promise.resolve(true), alert: () => Promise.resolve() };
@@ -4397,6 +4407,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1225-202 (3-3) 다중 이동 뒤 교재비 지출 합계 17,000·잔액 43,000, 간식비 지출 23,000', (() => { const c = catCard(D, '교재비'); return !!c && txt(c).indexOf('지출 합계: 17,000원') >= 0 && txt(c).indexOf('잔액: 43,000원') >= 0; })(), catCard(D, '교재비') && txt(catCard(D, '교재비').querySelector('.category-amounts')));
       /* 남은 1건을 전체 선택으로 옮기면 간식비가 빈다 */
       w.openSubExpenseMoveMode(); await tick(10);
+      w.onSubMoveTargetChange('12'); await tick(10);
       w.toggleSubExpenseMoveAll(); await tick(10);
       ok('1225-202 (3-4) 이동 후 목록이 줄어 전체 선택은 남은 1건만 잡는다', w.__acct.subMoveSelected.size === 1 && w.__acct.subMoveSelected.has(102), Array.from(w.__acct.subMoveSelected));
       await w.confirmMoveSubExpenses(); await tick(30);
@@ -4417,7 +4428,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       w.toggleSubExpenseMoveAll(); await tick(10);
       const selEl = D.getElementById('subMoveTarget');
       const hint = D.getElementById('subMoveHint');
-      ok('1225-202 (4-1) 같은 달 다른 항목이 없으면 select 비활성 + 안내 문구', selEl.disabled === true && selEl.options.length === 1 && selEl.options[0].value === '' && hint.style.display === 'block' && txt(hint).indexOf('옮길 수 있는 다른 큰 항목이 없습니다') >= 0, { d: selEl.disabled, o: selEl.options.length, h: txt(hint) });
+      ok('1225-202 (4-1) 같은 달 다른 항목이 없으면 select 비활성 + 현재 항목만 표시 + 안내 문구', selEl.disabled === true && selEl.options.length === 1 && selEl.options[0].value === '11' && selEl.options[0].textContent.indexOf('간식비 (현재 · 잔액') === 0 && selEl.value === '11' && hint.style.display === 'block' && txt(hint).indexOf('옮길 수 있는 다른 큰 항목이 없습니다') >= 0, { d: selEl.disabled, o: Array.from(selEl.options).map((o) => o.textContent), h: txt(hint) });
       ok('1225-202 (4-2) 이때는 전체 선택해도 이동 버튼은 비활성', w.__acct.subMoveSelected.size === 3 && D.getElementById('btnApplySubMove').disabled === true, w.__acct.subMoveSelected.size);
       w.CHDialog = { confirm: () => Promise.resolve(true), alert: () => Promise.resolve() };
       await w.confirmMoveSubExpenses(); await tick(20);
@@ -4475,6 +4486,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       let saveCalls = 0;
       w.saveToFirebase = function () { saveCalls++; if (typeof w.onBeforeFirebaseSave === 'function') w.onBeforeFirebaseSave(); };
       w.openSubExpenseMoveMode(); await tick(10);
+      w.onSubMoveTargetChange('12'); await tick(10);
       w.toggleSubExpenseMoveSelect(101); await tick(5);
       w.toggleSubExpenseMoveSelect(102); await tick(5);
       w.CHDialog = { confirm: () => Promise.resolve(true), alert: () => Promise.resolve() };
@@ -4482,6 +4494,130 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const logs = (w.changeLog || []).filter((l) => l && l.k === '지출');
       ok('1225-202 (7-1) 이동한 2건이 변경 이력에 "수정"으로 남고 새 항목명([교재비])으로 표시된다', logs.length === 2 && logs.every((l) => l.a === '수정' && l.x.indexOf('[교재비]') >= 0) && logs.some((l) => l.x.indexOf('과자') >= 0) && logs.some((l) => l.x.indexOf('음료') >= 0), logs);
       ok('1225-202 (7-2) 이동 후 서버 저장 경로(saveToFirebase)가 한 번 호출된다', saveCalls === 1, saveCalls);
+    }
+  }
+
+  /* --- 21) 1225-207: 방문 역순 뒤로가기(새로고침 유지) + 회계 뒤로가기 두 번 → 유초등부 메뉴 --- */
+  {
+    const navSrc = read('nav.js');
+    const makeNavWin = (setup) => {
+      const dom = new JSDOM('<!doctype html><html><body><div id="authGate"></div><div id="deptLauncher"></div></body></html>', { url: 'https://church.example/', runScripts: 'outside-only', pretendToBeVisual: true });
+      const w = dom.window;
+      w.HTMLElement.prototype.scrollIntoView = function () {};
+      w.scrollTo = function () {};
+      w.__views = 0;
+      w.HTMLMediaElement.prototype.play = function () { return Promise.resolve(); };
+      w.CH = { hubView: function () { w.__views++; } };
+      w.MH = { holding: function () { return !!w.__mhHold; } };
+      if (setup) setup(w);
+      w.eval(navSrc);
+      return w;
+    };
+    const visitsOf = (w) => { try { return JSON.parse(w.sessionStorage.getItem('ch_visit_stack') || '[]'); } catch (e) { return []; } };
+
+    /* 21-1) 허브: 실제 방문 순서(portal → sunday → student → event)를 그대로 쌓고 뒤로가기는 역순 */
+    {
+      const w = makeNavWin((x) => { x.__gateMode = 'hub'; });
+      ok('1225-207 (1-1) 허브 시작: base→home 히스토리 + 방문 스택 [home]', w.history.state && w.history.state.tab === 'home' && JSON.stringify(visitsOf(w)) === JSON.stringify(['home']), { st: w.history.state, v: visitsOf(w) });
+      w.NAV.push('portal'); w.NAV.push('sunday'); w.NAV.push('student'); w.NAV.push('event');
+      ok('1225-207 (1-2) 이동한 순서 그대로 히스토리·방문 스택에 기록', w.history.state.tab === 'event' && JSON.stringify(visitsOf(w)) === JSON.stringify(['home', 'portal', 'sunday', 'student', 'event']), visitsOf(w));
+      const seq = [];
+      for (let i = 0; i < 4; i++) { w.history.back(); await tick(50); seq.push(w.sessionStorage.getItem('church_hub_tab')); }
+      ok('1225-207 (1-3) 뒤로가기 = 들어갔던 순서의 역방향(event→student→sunday→portal)', seq.join('>') === 'student>sunday>portal>home' && w.__views >= 4, seq.join('>'));
+      ok('1225-207 (1-4) 뒤로갈 때마다 방문 스택도 그 위치까지 줄어든다', JSON.stringify(visitsOf(w)) === JSON.stringify(['home']), visitsOf(w));
+      w.history.back(); await tick(50);
+      const tip = w.document.getElementById('chExitTip');
+      ok('1225-207 (1-5) 홈(base)에서 뒤로가기 1회: 기존처럼 종료 안내 토스트 + 스택 [home] 유지', w.history.state && w.history.state.ch === 'base' && !!tip && tip.textContent.indexOf('한 번 더 누르면 종료') >= 0 && JSON.stringify(visitsOf(w)) === JSON.stringify(['home']), tip && tip.textContent);
+    }
+
+    /* 21-2) 새로고침: 브라우저 히스토리가 비어도 sessionStorage 방문 스택으로 실제 순서를 되살린다 */
+    {
+      const w = makeNavWin((x) => {
+        x.__gateMode = 'hub';
+        x.sessionStorage.setItem('church_hub_tab', 'event');
+        x.sessionStorage.setItem('ch_visit_stack', JSON.stringify(['home', 'portal', 'sunday', 'student', 'event']));
+      });
+      const seq = [];
+      for (let i = 0; i < 5; i++) { w.history.back(); await tick(50); seq.push((w.history.state && w.history.state.ch === 'base') ? 'base' : w.sessionStorage.getItem('church_hub_tab')); }
+      ok('1225-207 (2-1) 새로고침 뒤에도 방문 역순(event→student→sunday→portal→home→base)으로 돌아간다', seq.join('>') === 'student>sunday>portal>home>base', seq.join('>'));
+    }
+    {
+      const w = makeNavWin((x) => {
+        x.__gateMode = 'hub';
+        x.sessionStorage.setItem('church_hub_tab', 'student');
+        x.sessionStorage.setItem('ch_visit_stack', JSON.stringify(['home', 'portal', 'sunday', 'student']));
+        x.history.replaceState({ ch: 1, tab: 'student', scroll: { y: 0, ly: 0 } }, '');
+      });
+      ok('1225-207 (2-2) 새로고침(히스토리 칸이 이미 ch:1) 때는 칸을 다시 쌓지 않고 스택만 현재 탭에 맞춘다', w.history.state.tab === 'student' && JSON.stringify(visitsOf(w)) === JSON.stringify(['home', 'portal', 'sunday', 'student']), { st: w.history.state, v: visitsOf(w) });
+    }
+    {
+      const w = makeNavWin((x) => { x.__gateMode = 'hub'; });
+      w.NAV.push('portal'); w.NAV.push('portal'); w.NAV.push('sunday');
+      ok('1225-207 (2-3) 연속으로 같은 탭을 넣어도 방문 스택에 중복으로 쌓지 않는다', JSON.stringify(visitsOf(w)) === JSON.stringify(['home', 'portal', 'sunday']), visitsOf(w));
+      for (let i = 0; i < 60; i++) w.NAV.push('t' + i);
+      const v = visitsOf(w);
+      ok('1225-207 (2-4) 방문 스택은 최대 길이(40)로 제한되고 home이 맨 앞에 남는다', v.length === 40 && v[0] === 'home' && v[v.length - 1] === 't59', { len: v.length, head: v.slice(0, 3), tail: v.slice(-2) });
+    }
+
+    /* 21-3) 홈 버튼: 서브 탭에서 바로 메인 탭(portal)으로 */
+    {
+      const w = makeNavWin((x) => { x.__gateMode = 'hub'; });
+      w.NAV.push('portal'); w.NAV.push('sunday'); w.NAV.push('student');
+      w.sessionStorage.setItem('church_hub_tab', 'student');
+      const v0 = w.__views;
+      w.NAV.goHome();
+      ok('1225-207 (3-1) 홈 버튼 → 바로 유초등부 메뉴(portal)로 이동 + 방문 기록에 남김', w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.history.state.tab === 'portal' && w.__views === v0 + 1 && JSON.stringify(visitsOf(w)) === JSON.stringify(['home', 'portal', 'sunday', 'student', 'portal']), { tab: w.sessionStorage.getItem('church_hub_tab'), v: visitsOf(w) });
+      w.history.back(); await tick(50);
+      ok('1225-207 (3-2) 홈 버튼 뒤 뒤로가기는 그 전에 보던 탭(student)으로 돌아간다', w.sessionStorage.getItem('church_hub_tab') === 'student', w.sessionStorage.getItem('church_hub_tab'));
+    }
+
+    /* 21-4) 회계: 최상위 뒤로가기 1회 안내 토스트 → 2회(2.5초 안) 유초등부 메뉴(portal) 이동 + 예외 처리 */
+    {
+      const acctSetup = (x, o) => {
+        o = o || {};
+        x.sessionStorage.setItem('church_program_dept', '유초등부');
+        x.__acctUnsaved = function () { return !!o.unsaved; };
+        x.__acctConfirmCalled = 0;
+        x.__acctConfirmLeave = function () { x.__acctConfirmCalled++; return Promise.resolve(o.confirm !== false); };
+        x.__acctInDetail = function () { return !!o.inDetail; };
+        x.__acctBackToList = function () { x.__backToList = (x.__backToList || 0) + 1; };
+        if (o.mhHold) x.__mhHold = true;
+      };
+      {
+        const w = makeNavWin((x) => acctSetup(x));
+        ok('1225-207 (4-1) 회계 시작: 맨 위에 뒤로가기를 가로챌 안전판(acctGuard)이 놓인다', w.history.state && w.history.state.ch === 'acctGuard', w.history.state);
+        w.history.back(); await tick(60);
+        const tip = w.document.getElementById('chExitTip');
+        ok('1225-207 (4-2) 1회차 뒤로가기: 팝업 없이 안내 토스트만 + 안전판 다시 놓임', !!tip && tip.textContent === '뒤로가기를 한 번 더 누르면 유초등부 메뉴로 이동합니다' && w.history.state.ch === 'acctGuard' && w.sessionStorage.getItem('church_program_dept') === '유초등부' && w.sessionStorage.getItem('church_hub_tab') === null, { tip: tip && tip.textContent, st: w.history.state });
+        w.history.back(); await tick(80);
+        ok('1225-207 (4-3) 2회차(2.5초 안) 뒤로가기 → 유초등부 메뉴(portal)로 이동 표시 + 부서 해제', w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.sessionStorage.getItem('church_program_dept') === null, { tab: w.sessionStorage.getItem('church_hub_tab'), dept: w.sessionStorage.getItem('church_program_dept') });
+      }
+      {
+        const w = makeNavWin((x) => acctSetup(x, { unsaved: true, confirm: false }));
+        w.history.back(); await tick(60); w.history.back(); await tick(80);
+        ok('1225-207 (4-4) 미저장 변경이 있고 확인을 취소하면 회계에 머문다', w.__acctConfirmCalled === 1 && w.sessionStorage.getItem('church_hub_tab') === null && w.sessionStorage.getItem('church_program_dept') === '유초등부' && w.history.state.ch === 'acctGuard', { c: w.__acctConfirmCalled, tab: w.sessionStorage.getItem('church_hub_tab'), st: w.history.state });
+      }
+      {
+        const w = makeNavWin((x) => acctSetup(x, { unsaved: true, confirm: true }));
+        w.history.back(); await tick(60); w.history.back(); await tick(120);
+        ok('1225-207 (4-5) 미저장 변경이 있어도 확인을 누르면 유초등부 메뉴로 나간다', w.__acctConfirmCalled === 1 && w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.sessionStorage.getItem('church_program_dept') === null, { c: w.__acctConfirmCalled, tab: w.sessionStorage.getItem('church_hub_tab') });
+      }
+      {
+        const w = makeNavWin((x) => acctSetup(x));
+        w.__acctLeaveNow = true;
+        w.history.back(); await tick(80);
+        ok('1225-207 (4-6) ← 메뉴·홈 버튼(__acctLeaveNow)은 두 번 기다리지 않고 한 번에 portal로', w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.sessionStorage.getItem('church_program_dept') === null && !w.document.getElementById('chExitTip'), { tab: w.sessionStorage.getItem('church_hub_tab'), dept: w.sessionStorage.getItem('church_program_dept') });
+      }
+      {
+        const w = makeNavWin((x) => acctSetup(x, { inDetail: true }));
+        w.history.back(); await tick(60);
+        ok('1225-207 (4-7) 세부 지출 화면에서 뒤로가기는 유초등부 메뉴가 아니라 항목 목록으로 돌아간다', w.__backToList === 1 && !w.document.getElementById('chExitTip') && w.sessionStorage.getItem('church_program_dept') === '유초등부' && w.history.state.ch === 'acctGuard', { b: w.__backToList, st: w.history.state });
+      }
+      {
+        const w = makeNavWin((x) => acctSetup(x, { mhHold: true }));
+        w.history.back(); await tick(60);
+        ok('1225-207 (4-8) 팝업(MH.holding)이 떠 있으면 뒤로가기는 팝업 닫기에 맡기고 아무것도 하지 않는다', !w.document.getElementById('chExitTip') && w.sessionStorage.getItem('church_program_dept') === '유초등부' && w.sessionStorage.getItem('church_hub_tab') === null, w.history.state);
+      }
     }
   }
 
