@@ -234,15 +234,32 @@
     }
     body.appendChild(bar);
     body.appendChild(el('div', 'font-size:11.5px;color:#64748b;margin-bottom:4px;', 'ⓘ 공동 행사는 유치부·초등부 함께 표시'));
-    var lg = el('div', 'display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:12px;color:#475569;margin:0 0 8px;');
+    /* 색별 표시(분류 범례) 토글: 하나 누르면 그것만, 더 누르면 추가(중복 선택), 다시 누르면 해제, 다 풀면 전체 */
+    var tagSel = {};
+    function tagSelCount() { return Object.keys(tagSel).length; }
+    var lg = el('div', '', undefined, 'ch-ev-legend');
     function drawLegend() {
       lg.textContent = '';
-      evTagsList().forEach(function (t) {
+      var tags = evTagsList();
+      Object.keys(tagSel).forEach(function (id) { if (!tags.some(function (t) { return t.id === id; })) delete tagSel[id]; });
+      var allBtn = el('button', '', '전체', 'ch-ev-legend-btn' + (tagSelCount() ? ' dim' : ' on'));
+      allBtn.type = 'button'; allBtn.dataset.tag = 'all';
+      allBtn.setAttribute('aria-pressed', tagSelCount() ? 'false' : 'true');
+      allBtn.onclick = function () { tagSel = {}; drawLegend(); render(); };
+      lg.appendChild(allBtn);
+      tags.forEach(function (t) {
         var kc = evTagColorObj(t);
-        var s = el('span', 'display:inline-flex;align-items:center;gap:5px;');
-        s.appendChild(el('span', 'display:inline-block;width:12px;height:12px;border-radius:3px;background:' + kc.chip + ';border-left:4px solid ' + kc.line + ';box-sizing:border-box;'));
-        s.appendChild(el('span', '', t.label));
-        lg.appendChild(s);
+        var on = !!tagSel[t.id];
+        var b = el('button', '', undefined, 'ch-ev-legend-btn' + (on ? ' on' : (tagSelCount() ? ' dim' : '')));
+        b.type = 'button'; b.dataset.tag = t.id; b.title = t.label;
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.appendChild(el('span', 'display:inline-block;width:12px;height:12px;flex:0 0 auto;border-radius:3px;background:' + kc.chip + ';border-left:4px solid ' + kc.line + ';box-sizing:border-box;'));
+        b.appendChild(el('span', '', t.label, 'ch-ev-legend-name'));
+        b.onclick = function () {
+          if (tagSel[t.id]) delete tagSel[t.id]; else tagSel[t.id] = 1;
+          drawLegend(); render();
+        };
+        lg.appendChild(b);
       });
     }
     drawLegend();
@@ -340,7 +357,7 @@
     /* 아래 등록된 행사 카드로 부드럽게 이동 + 잠깐 강조. 검색어 때문에 안 보이면 검색을 풀어서 찾는다 */
     function goToCard(id) {
       var card = document.getElementById('ev-card-' + id);
-      if (!card && search.value.trim()) { search.value = ''; render(); card = document.getElementById('ev-card-' + id); }
+      if (!card && (search.value.trim() || tagSelCount())) { search.value = ''; tagSel = {}; drawLegend(); render(); card = document.getElementById('ev-card-' + id); }
       if (!card) return;
       if (card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
       card.classList.remove('ch-ev-flash');
@@ -551,6 +568,7 @@
       var q = search.value.trim().toLowerCase(), today = fmt(new Date());
       var ids = Object.keys(data).filter(function (id) {
         var e = data[id]; if (!e || !e.divs || !e.divs[div]) return false;
+        if (tagSelCount() && !tagSel[evKind(e)]) return false;
         return !q || [e.title, e.place, e.owner, e.note].join(' ').toLowerCase().indexOf(q) >= 0;
       });
       drawCal(ids);
@@ -558,7 +576,7 @@
       var past = ids.filter(function (id) { return endOf(data[id]) && endOf(data[id]) < today; });
       up.sort(function (a, b) { return (data[a].start || '9999') < (data[b].start || '9999') ? -1 : 1; });
       past.sort(function (a, b) { return (data[a].start || '') < (data[b].start || '') ? 1 : -1; });
-      if (!ids.length) { list.appendChild(el('div', 'grid-column:1/-1;', q ? '검색 결과가 없습니다.' : '등록된 행사가 없습니다.', 'ch-empty')); return; }
+      if (!ids.length) { list.appendChild(el('div', 'grid-column:1/-1;', (q || tagSelCount()) ? '조건에 맞는 행사가 없습니다.' : '등록된 행사가 없습니다.', 'ch-empty')); return; }
       up.forEach(function (id) { list.appendChild(card(id, data[id], false)); });
       if (past.length) {
         list.appendChild(el('div', 'grid-column:1/-1;margin:14px 0 4px;font-weight:700;color:#475569;border-top:3px dashed #94a3b8;padding-top:10px;', '🗂 지난 행사 (' + past.length + ')'));
