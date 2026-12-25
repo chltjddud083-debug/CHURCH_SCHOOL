@@ -2,6 +2,10 @@
    1225-210: 세부 화면 안 서브탭 역순 + 메인 탭(portal) 뒤로가기 → 부서 선택(home)
    1225-211: 회계도 다른 세부 탭과 같은 역순 히스토리 — 진입 #acct 한 칸, 내부 전환(탭·월·아코디언·세부 지출) 역순 복원,
              회계 첫 화면에서 뒤로가기 1회 = portal(중고등부는 home). home 에서 1회차 종료 안내 토스트 → 2회차 종료는 그대로
+   1225-218: 초기 화면(home 부서 선택·portal 메인)에서는 뒤로가기 1회차에 나가지 않고 종료 안내만 띄우며,
+             3초 안에 2회차면 나간다. 처음 열었을 때도 받을 수 있게 초기 화면 위에 guard 칸을 두고,
+             첫 사용자 제스처 뒤에는 건너뛰지 않는 guard 칸을 한 번 더 쌓는다.
+             「← 부서」·홈 버튼으로 portal 에서 home 으로 가는 길은 기존대로 한 번에 간다.
    - Android Chrome 은 사용자 제스처(클릭·터치) 없이 로드/ popstate 안에서 쌓은 pushState 칸을
      '건너뛸 수 있는 칸'으로 표시하고, 뒤로가기 때 한 번에 건너뛰어 앱 밖으로 내보낸다.
    - 그래서 로드 시 히스토리를 다시 깔지 않는다. 탭 이동·서브탭 전환은 실제 클릭(제스처) 안에서만
@@ -9,8 +13,9 @@
    - 히스토리 구조: [base(home)] → [portal(depth 0)] → [세부 탭(depth 1)] → [서브탭·부서 전환(depth 2, 3 …)]
      · 세부 화면(주일·학생·교사·행사·매뉴얼·회원) 뒤로가기 = 그 안에서 누른 서브탭·부서 전환의 역순.
        맨 처음 서브탭에서 한 번 더 누르면 portal(유초등부 메뉴).
-     · portal(메인 탭)에서 뒤로가기 = 무조건 home(부서 선택). 이전 세부 탭으로 되돌아가지 않는다.
-     · home(부서 선택)에서 뒤로가기 1회차 = 종료 안내 토스트, 2.5초 안 2회차 = 종료. */
+     · portal(메인 탭)에서 뒤로가기 1회차 = 종료 안내 토스트를 띄우고 portal 에 머물며, 3초 안 2회차 = 종료.
+       이전 세부 탭으로 되돌아가지 않고, 「← 부서」 버튼으로만 home(부서 선택)에 간다.
+     · home(부서 선택)에서 뒤로가기 1회차 = 종료 안내 토스트, 3초 안 2회차 = 종료. */
 (function () {
   var hubMode = !!window.__gateMode;
   var TAB_KEY = 'church_hub_tab';
@@ -172,8 +177,9 @@
     writeVisits(a);
   }
 
-  var EXIT_TIP_MS = 2500;
+  var EXIT_TIP_MS = 3000;
   var exitTip = null, exitTipTimer = null, exitArmTimer = null;
+  var exitArmUntil = 0, exitForwarding = false, exitContinuing = false, intentionalHome = false;
 
   function clearExitTip() {
     if (exitTipTimer) { clearTimeout(exitTipTimer); exitTipTimer = null; }
@@ -182,6 +188,7 @@
   }
   function cancelExitArm() {
     if (exitArmTimer) { clearTimeout(exitArmTimer); exitArmTimer = null; }
+    exitArmUntil = 0;
   }
   function showExitTip(text) {
     if (exitTip) return;
@@ -196,25 +203,47 @@
     document.body.appendChild(tip);
     exitTip = tip;
   }
-  /* 첫 화면(base)에서 뒤로가기 1회: 팝업 없이 토스트만 띄운다.
-     이때 바로 pushState 하지 않는다 — 2.5초 안에 뒤로가기를 한 번 더 누르면
-     첫 히스토리 엔트리에서 OS/브라우저가 앱을 실제로 종료한다.
-     2.5초 동안 앱에 머물러 있으면(화면이 보이고, 아직 base 상태일 때만) 현재 탭 칸을 다시 쌓아 안전장치를 복구한다. */
-  function onBaseBack() {
+  /* 초기 화면 뒤로가기 1회차: 종료 안내를 띄우고 3초 동안 2회차를 기다린다.
+     시간이 지나면 무장만 풀려 다음 뒤로가기가 다시 1회차가 된다. */
+  function armExitTip() {
     cancelExitArm();
     clearExitTip();
     showExitTip();
+    exitArmUntil = Date.now() + EXIT_TIP_MS;
     exitTipTimer = setTimeout(function () {
       exitTipTimer = null;
-      if (exitTip && exitTip.parentNode) exitTip.parentNode.removeChild(exitTip);
-      exitTip = null;
+      clearExitTip();
     }, EXIT_TIP_MS);
+  }
+  /* 2회차 뒤로가기: 지금 도착한 칸 아래로 계속 되돌아가 앱 밖으로 나간다.
+     guard 칸이 한두 개 겹쳐 있어도 popstate 마다 한 칸씩 이어서 나가므로,
+     사용자는 뒤로가기를 두 번만 누르면 된다. */
+  function continueExit() {
+    exitContinuing = true;
+    cancelExitArm();
+    clearExitTip();
+    try { history.back(); } catch (e) { exitContinuing = false; }
+  }
+  /* 1회차 뒤로가기로 guard/base 칸에 도착했을 때, 보던 초기 화면 칸으로 되돌아가 머문다. */
+  function forwardToInitial() {
+    exitForwarding = true;
+    setTimeout(function () { exitForwarding = false; }, 600);
+    try { history.forward(); } catch (e) { exitForwarding = false; }
+  }
+  /* 첫 화면(base)에서 뒤로가기 1회: 팝업 없이 토스트만 띄운다.
+     이때 바로 pushState 하지 않는다 — 3초 안에 뒤로가기를 한 번 더 누르면
+     첫 히스토리 엔트리에서 OS/브라우저가 앱을 실제로 종료한다.
+     3초 동안 앱에 머물러 있으면(화면이 보이고, 아직 base 상태일 때만) guard 칸을 다시 쌓아 안전장치를 복구한다. */
+  function onBaseBack() {
+    armExitTip();
     exitArmTimer = setTimeout(function () {
       exitArmTimer = null;
+      exitArmUntil = 0;
       if (document.hidden) return;
       if (!(history.state && history.state.ch === 'base')) return;   /* 다른 탭으로 이동했거나 스택이 바뀌었으면 복구하지 않는다 */
       var t = hashTab() || tabNow();
-      try { history.pushState({ ch: 1, tab: t, depth: 0, scroll: { y: 0, ly: 0 } }, '', hashUrl(t)); } catch (e) {}
+      if (t !== 'home' && t !== 'portal') return;
+      try { history.pushState({ ch: 1, tab: t, depth: 0, scroll: { y: 0, ly: 0 }, initialGuard: 1 }, '', hashUrl(t)); } catch (e) {}
     }, EXIT_TIP_MS);
   }
 
@@ -267,7 +296,10 @@
       onBaseBack();
       return;
     }
-    try { history.back(); } catch (e) {}
+    /* 버튼으로 가는 길은 뒤로가기 1회차로 세지 않는다 — popstate 에서 home 으로 바로 맞춘다 */
+    intentionalHome = true;
+    setTimeout(function () { intentionalHome = false; }, 1000);
+    try { history.back(); } catch (e) { intentionalHome = false; }
   }
 
   window.NAV = {
@@ -379,16 +411,53 @@
     }
     visitsInit(startTab);
 
+    /* 처음 연 화면이 초기 화면(home·portal)이면 그 위에 guard 칸을 한 개 둔다.
+       이 칸이 없으면 뒤로가기 1회에 popstate 없이 바로 나가 버린다.
+       로드 직후 쌓은 칸은 Android Chrome 이 건너뛸 수 있어, 첫 사용자 제스처가 끝난 뒤
+       아직 같은 초기 화면 guard 칸 위에 있을 때 제스처 guard 칸을 한 개 더 쌓는다.
+       제스처가 부서·메뉴 이동 클릭이면 이동이 끝난 뒤 상태가 달라져 있어 쌓지 않는다. */
+    if ((startTab === 'home' || startTab === 'portal') && !(st && (st.ch === 1 || st.mh))) {
+      try { history.pushState({ ch: 1, tab: startTab, depth: 0, scroll: { y: 0, ly: 0 }, initialGuard: 1, loadGuard: 1 }, '', hashUrl(startTab)); } catch (e) {}
+    }
+    var initialGuardPending = false;
+    function scheduleInitialGuard() {
+      if (initialGuardPending) return;
+      initialGuardPending = true;
+      setTimeout(function () {
+        initialGuardPending = false;
+        var t = tabNow();
+        if (t !== 'home' && t !== 'portal') return;
+        var cs = history.state || {};
+        if (!(cs.ch === 1 && cs.tab === t && cs.initialGuard && !cs.gestureGuard)) return;
+        try { history.pushState({ ch: 1, tab: t, depth: 0, scroll: scrollNow(), initialGuard: 1, gestureGuard: 1 }, '', hashUrl(t)); } catch (e) {}
+      }, 0);
+    }
+    ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (ev) {
+      window.addEventListener(ev, scheduleInitialGuard, false);
+    });
+
     window.addEventListener('popstate', function (e) {
       if (window.MH && window.MH.holding()) return; /* 팝업이 떠 있으면 뒤로가기는 팝업 닫기에 쓴다 */
       var s = e.state;
       var cur = tabNow();   /* 뒤로가기를 누른 순간 보던 화면 */
       var g = document.getElementById('authGate');
-      /* 1225-210: 메인 탭(portal)에서 뒤로가기 → 이전에 들렀던 세부 탭으로 절대 돌아가지 않고
-         곧바로 부서 선택(home)으로 간다(1회차 종료 안내). 목적지 칸이 무엇이든 home 으로 맞춘다. */
-      if (cur === 'portal' && !(s && s.ch === 'base')) {
+      /* 2회차 뒤로가기로 나가는 중이면 guard/base 칸을 지나 앱 밖까지 한 칸씩 이어서 되돌아간다 */
+      if (exitContinuing) {
+        try { history.back(); } catch (err) { exitContinuing = false; }
+        return;
+      }
+      /* 1회차 뒤로가기 뒤 보던 초기 화면 칸으로 되돌아온 도착 — 화면은 그대로 두고 무장만 유지한다 */
+      if (exitForwarding) {
+        exitForwarding = false;
         curDepth = 0;
-        safeReplace({ ch: 'base' }, hashUrl('home'));
+        return;
+      }
+      /* 「← 부서」·홈 버튼으로 portal 에서 home 으로 가는 길은 기존대로 한 번에 간다 */
+      if (intentionalHome) {
+        intentionalHome = false;
+        curDepth = 0;
+        if (s && s.ch === 'base') safeReplace({ ch: 'base' }, hashUrl('home'));
+        else safeReplace({ ch: 1, tab: 'home', depth: 0, scroll: { y: 0, ly: 0 }, initialGuard: 1 }, hashUrl('home'));
         sessionStorage.setItem(TAB_KEY, 'home');
         writeVisits(['home']);
         if (g) g.style.display = 'none';
@@ -396,8 +465,27 @@
         onBaseBack();
         return;
       }
-      /* 맨 아래 base 칸에 닿으면: 주소 해시가 어느 탭이든 부서 선택(home)으로 가서 종료 안내를 띄운다 */
+      var exitArmed = Date.now() <= exitArmUntil;
+      /* 1225-218: 초기 화면인 메인 탭(portal)에서 뒤로가기 1회차는 부서 선택으로 가지도, 나가지도 않고
+         종료 안내만 띄운 채 portal 에 머문다. 3초 안에 2회차면 나간다.
+         세부 탭 칸으로의 이동(앞으로 가기 등)은 아래 역순 복원이 그대로 맡는다. */
+      if (cur === 'portal' && !(s && s.ch === 1 && s.tab && s.tab !== 'home' && s.tab !== 'portal')) {
+        if (exitArmed) { continueExit(); return; }
+        armExitTip();
+        forwardToInitial();
+        return;
+      }
+      /* 초기 화면인 부서 선택(home)의 guard 칸에 닿은 뒤로가기도 같은 규칙이다 */
+      if (cur === 'home' && s && s.initialGuard && s.tab === 'home') {
+        if (exitArmed) { continueExit(); return; }
+        armExitTip();
+        forwardToInitial();
+        return;
+      }
+      /* 맨 아래 base 칸에 닿으면: 부서 선택(home)으로 가서 종료 안내를 띄운다.
+         이미 안내가 떠 있는 상태(2회차)에서 닿았으면 그대로 나간다. */
       if (s && s.ch === 'base') {
+        if (cur === 'home' && exitArmed) { continueExit(); return; }
         curDepth = 0;
         if (hashTab() && hashTab() !== 'home') safeReplace({ ch: 'base' }, hashUrl('home'));
         sessionStorage.setItem(TAB_KEY, 'home');
