@@ -7,7 +7,11 @@
   b.type = 'button';
   b.className = 'ch-btn sm';
   b.textContent = '← 메뉴';
-  b.onclick = function () { history.back(); };
+  b.onclick = async function () {
+    /* 미저장 변경이 있으면 브라우저 창이 아니라 앱 디자인 팝업으로 확인한다 */
+    if (window.__acctConfirmLeave && !(await window.__acctConfirmLeave())) return;
+    history.back();
+  };
   var t = document.createElement('strong');
   t.textContent = '💰 교회학교 회계';
   bar.appendChild(b);

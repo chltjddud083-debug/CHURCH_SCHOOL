@@ -83,11 +83,18 @@ window.CH_DL = CH_DL;
 })();
 const DEPT_SESSION_KEY = 'church_program_dept';
 const USER_KEY = 'church_user';
-window.chooseProgramDept = function(d) { sessionStorage.setItem(DEPT_SESSION_KEY, d); try { history.pushState({ ch: 'acct' }, ''); } catch (e) {} location.reload(); };
-window.changeProgramDept = function() { sessionStorage.setItem('church_hub_tab', 'home'); sessionStorage.removeItem(DEPT_SESSION_KEY); location.reload(); };
-window.goHubTab = function(t) { sessionStorage.setItem('church_hub_tab', t); sessionStorage.removeItem(DEPT_SESSION_KEY); location.reload(); };
-window.logoutUser = function() { try { if (window.FBA && FBA.clear) FBA.clear(); } catch (e) {} try { if (window.CH && CH.cacheClear) CH.cacheClear(); } catch (e) {} try { localStorage.removeItem('church_user_keep'); } catch (e) {} sessionStorage.removeItem(USER_KEY); sessionStorage.removeItem(DEPT_SESSION_KEY); sessionStorage.removeItem('church_admin_off'); sessionStorage.removeItem('church_last_seen'); location.reload(); };
-window.goLogin = function() { sessionStorage.setItem('church_want_login', '1'); sessionStorage.removeItem(DEPT_SESSION_KEY); location.reload(); };
+/* 회계 화면에서 새로고침으로 이동하는 경로: 미저장 변경이 있으면 앱 팝업으로 먼저 확인한다.
+   force=true(권한 회수 등 자동 이동)는 확인 없이 나가되 브라우저 창에 다시 막히지 않게 한다. */
+function acctLeaveGuard(force, go) {
+  if (force) { if (window.__acctApproveUnload) window.__acctApproveUnload(); go(); return; }
+  if (window.__acctConfirmLeave) { window.__acctConfirmLeave().then(function (ok) { if (ok) go(); }); return; }
+  go();
+}
+window.chooseProgramDept = function(d) { acctLeaveGuard(false, function () { sessionStorage.setItem(DEPT_SESSION_KEY, d); try { history.pushState({ ch: 'acct' }, ''); } catch (e) {} location.reload(); }); };
+window.changeProgramDept = function(force) { acctLeaveGuard(force === true, function () { sessionStorage.setItem('church_hub_tab', 'home'); sessionStorage.removeItem(DEPT_SESSION_KEY); location.reload(); }); };
+window.goHubTab = function(t) { acctLeaveGuard(false, function () { sessionStorage.setItem('church_hub_tab', t); sessionStorage.removeItem(DEPT_SESSION_KEY); location.reload(); }); };
+window.logoutUser = function(force) { acctLeaveGuard(force === true, function () { try { if (window.FBA && FBA.clear) FBA.clear(); } catch (e) {} try { if (window.CH && CH.cacheClear) CH.cacheClear(); } catch (e) {} try { localStorage.removeItem('church_user_keep'); } catch (e) {} sessionStorage.removeItem(USER_KEY); sessionStorage.removeItem(DEPT_SESSION_KEY); sessionStorage.removeItem('church_admin_off'); sessionStorage.removeItem('church_last_seen'); location.reload(); }); };
+window.goLogin = function() { acctLeaveGuard(false, function () { sessionStorage.setItem('church_want_login', '1'); sessionStorage.removeItem(DEPT_SESSION_KEY); location.reload(); }); };
 window.authBtnClick = function() { if (sessionStorage.getItem(USER_KEY)) window.logoutUser(); else window.goLogin(); };
 const DEPT = sessionStorage.getItem(DEPT_SESSION_KEY);
 // 예전 '보기 전용으로 전환' 버튼 시절에 남은 플래그는 권한자도 보기 전용으로 묶어 두었으므로 항상 지운다.

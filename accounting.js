@@ -524,6 +524,54 @@ let savedVersion = 0;
 function markDirty() { dirtyVersion++; }
 function hasUnsavedChanges() { return dirtyVersion > savedVersion; }
 
+/* 입력 중인 폼(항목·지출 등록/수정)은 아직 데이터에 들어가지 않았으므로
+   폼 값 스냅샷과 비교해 '작성 중'인지 판정한다. 저장·취소·수정 불러오기 때 기준을 다시 잡는다. */
+const ACCT_FORM_FIELDS = ['catName', 'catBudget', 'catSupport', 'catReserve',
+  'subExpDesc', 'subExpAmount', 'subExpDate', 'subExpBuyer', 'subExpStatus'];
+let acctFormBaseline = null;
+function acctFormValues() {
+  const vals = ACCT_FORM_FIELDS.map(id => {
+    const e = document.getElementById(id);
+    return e ? e.value : '';
+  });
+  let receipts = 0;
+  try { receipts = currentSubReceiptDataUrls.length; } catch (e) {}
+  return vals.join('\u0001') + '|' + receipts;
+}
+function resetAcctFormBaseline() { acctFormBaseline = acctFormValues(); }
+function hasUnsavedFormInput() {
+  if (acctFormBaseline === null) return false;
+  return acctFormValues() !== acctFormBaseline;
+}
+/* 폼별 판정: 항목 폼은 앞 4칸, 지출 폼은 뒤 5칸+영수증 장수 */
+function hasUnsavedCatForm() {
+  if (acctFormBaseline === null) return false;
+  return acctFormValues().split('|')[0].split('\u0001').slice(0, 4).join('\u0001')
+    !== acctFormBaseline.split('|')[0].split('\u0001').slice(0, 4).join('\u0001');
+}
+function hasUnsavedExpenseForm() {
+  if (acctFormBaseline === null) return false;
+  const cur = acctFormValues(), base = acctFormBaseline;
+  return cur.split('|')[0].split('\u0001').slice(4).join('\u0001')
+      !== base.split('|')[0].split('\u0001').slice(4).join('\u0001')
+    || cur.split('|')[1] !== base.split('|')[1];
+}
+/* 앱 안에서 이동할 때 이미 확인을 받았으면 새로고침·이동이 브라우저 창에 다시 막히지 않게 한다 */
+let acctUnloadApproved = false;
+function acctUnsaved() { return isAdmin && (hasUnsavedChanges() || hasUnsavedFormInput()); }
+window.__acctUnsaved = acctUnsaved;
+window.__acctApproveUnload = function () {
+  acctUnloadApproved = true;
+  /* 이동이 실제로 일어나지 않고 화면에 남아 있으면 승인 표시를 거둬 다시 경고하게 한다 */
+  setTimeout(function () { acctUnloadApproved = false; }, 4000);
+};
+window.__acctConfirmLeave = async function () {
+  if (!acctUnsaved()) return true;
+  const ok = await CHDialog.confirm('아직 저장되지 않은 회계 내용이 있어요.\n이동하면 작성 중인 내용이 사라질 수 있어요. 이동할까요?');
+  if (ok) window.__acctApproveUnload();
+  return ok;
+};
+
 /* ================= XSS 방지용 HTML 이스케이프 ================= */
 // 사용자가 입력한 값(항목명·지출내역·결제자 등)은 innerHTML 에 넣기 전에 반드시 이 함수를 통과시킨다.
 function escapeHtml(value) {
@@ -838,7 +886,10 @@ async function saveToFirebase(options) {
 }
 
 window.addEventListener('beforeunload', e => {
-  if (isAdmin && (pendingSaves > 0 || hasUnsavedChanges())) { e.preventDefault(); e.returnValue = ''; }
+  /* 저장 중(pendingSaves)이라는 이유만으로는 막지 않는다. 서버에 아직 못 올린 변경이나
+     작성 중인 폼이 실제로 있을 때만 브라우저 경고가 뜬다.
+     (이 창 자체는 브라우저가 강제하는 것이라 디자인을 바꿀 수 없다) */
+  if (!acctUnloadApproved && acctUnsaved()) { e.preventDefault(); e.returnValue = ''; }
 });
 
 document.addEventListener('visibilitychange', () => {
@@ -1040,8 +1091,10 @@ function saveSnapshotsToLocalStorage() {
   return false;
 }
 
-function saveToLocalStorage() {
-  markDirty();
+function saveToLocalStorage(opts) {
+  /* 자동 백업처럼 사용자가 만든 변경이 아닌 저장은 미저장 경고 대상이 아니다.
+     로컬에는 이미 기록되므로 새로고침해도 사라지지 않는다. */
+  if (!opts || !opts.noDirty) markDirty();
   // 1) 회계 데이터(state)는 항상 먼저 저장한다 — 백업 저장에 실패해도 본 데이터는 남는다
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -1214,7 +1267,7 @@ window.onDeptChange = function(newDept) {
   renderReportPreviewTable();
   renderVoucherPreview();
   renderReceiptsView();
-  triggerAutoSave();
+  /* 부서 선택은 보기 상태라 저장·미저장 경고 대상이 아니다 */
   showToast(`부서가 [${newDept}]로 변경되었습니다.`);
 };
 
@@ -1225,7 +1278,7 @@ window.onVoucherDeptChange = function(newDept) {
   renderReportPreviewTable();
   renderVoucherPreview();
   renderReceiptsView();
-  triggerAutoSave();
+  /* 부서 선택은 보기 상태라 저장·미저장 경고 대상이 아니다 */
   showToast(`부서가 [${newDept}]로 변경되었습니다.`);
 };
 
@@ -1236,7 +1289,7 @@ window.onReceiptDeptChange = function(newDept) {
   renderReportPreviewTable();
   renderVoucherPreview();
   renderReceiptsView();
-  triggerAutoSave();
+  /* 부서 선택은 보기 상태라 저장·미저장 경고 대상이 아니다 */
   showToast(`부서가 [${newDept}]로 변경되었습니다.`);
 };
 
@@ -1718,7 +1771,14 @@ window.onMonthInputChange = function(val) {
   if (val) setYearMonth(val);
 };
 
-function setYearMonth(ym) {
+async function setYearMonth(ym) {
+  /* 달 이동은 보기 상태라 저장하지 않는다. 다만 작성 중인 항목 폼은 달을 바꾸면 비워지므로 먼저 확인한다 */
+  if (hasUnsavedCatForm()) {
+    if (!(await CHDialog.confirm('작성 중인 항목 내용이 사라져요. 달을 바꿀까요?'))) {
+      document.getElementById('selectedMonthInput').value = state.selectedYearMonth;
+      return;
+    }
+  }
   state.selectedYearMonth = ym;
   document.getElementById('selectedMonthInput').value = ym;
   cancelCategoryEdit();
@@ -1739,8 +1799,7 @@ function setYearMonth(ym) {
   if (state.activeView === 'receipts') {
     renderReceiptsView();
   }
-
-  triggerAutoSave();
+  /* 달 이동만으로는 미저장 변경이 생기지 않는다 (새로고침 경고 방지) */
 }
 
 window.toggleAccordion = function(catId, event) {
@@ -2077,7 +2136,8 @@ function renderCategoryListView() {
   hydratePhotoSlots(container);
 }
 
-window.openDetailView = function(catId) {
+window.openDetailView = async function(catId) {
+  if (hasUnsavedExpenseForm() && !(await CHDialog.confirm('작성 중인 지출 내용이 사라져요. 이동할까요?'))) return;
   state.currentSubCategoryId = catId;
   const cat = state.categories.find(c => c.id === catId);
   if (!cat) return;
@@ -2091,7 +2151,9 @@ window.openDetailView = function(catId) {
   renderSubExpenseList();
 };
 
-window.backToMainManage = function() {
+window.backToMainManage = async function() {
+  if (hasUnsavedExpenseForm() && !(await CHDialog.confirm('작성 중인 지출 내용이 사라져요. 목록으로 돌아갈까요?'))) return;
+  cancelSubExpenseEdit();
   state.currentSubCategoryId = null;
   document.getElementById('viewDetailInputArea').style.display = 'none';
   document.getElementById('viewManageArea').style.display = 'block';
@@ -2330,6 +2392,7 @@ window.startEditSubExpense = function(expId) {
   document.getElementById('expFormTitle').innerText = '세부 지출 내역 수정';
   document.getElementById('btnSubmitSubExp').innerText = '수정 완료';
   document.getElementById('btnCancelSubExpEdit').style.display = 'inline-block';
+  resetAcctFormBaseline();
   document.getElementById('expenseFormCard').scrollIntoView({ behavior: 'smooth' });
 };
 
@@ -2345,6 +2408,7 @@ window.cancelSubExpenseEdit = function() {
   document.getElementById('btnSubmitSubExp').innerText = '내역 저장';
   document.getElementById('btnCancelSubExpEdit').style.display = 'none';
   clearAllSubReceiptImages();
+  resetAcctFormBaseline();
 };
 
 window.toggleSubExpenseStatus = function(id) {
@@ -2434,6 +2498,7 @@ window.handleSaveCategory = function() {
   budgetInput.value = '';
   supportInput.value = '';
   reserveInput.value = '';
+  resetAcctFormBaseline();
   triggerAutoSave();
 };
 
@@ -2449,6 +2514,7 @@ window.startEditCategory = function(id) {
   document.getElementById('catFormTitle').innerText = '예산 항목 수정';
   document.getElementById('btnSubmitCat').innerText = '수정 완료';
   document.getElementById('btnCancelCatEdit').style.display = 'inline-block';
+  resetAcctFormBaseline();
   document.getElementById('categoryFormCard').scrollIntoView({ behavior: 'smooth' });
 };
 
@@ -2462,6 +2528,7 @@ window.cancelCategoryEdit = function() {
   document.getElementById('btnSubmitCat').innerText = '+ 항목 등록하기';
   document.getElementById('btnCancelCatEdit').style.display = 'none';
   document.getElementById('catErrorMsg').style.display = 'none';
+  resetAcctFormBaseline();
 };
 
 window.deleteCategory = async function(id) {
@@ -3786,6 +3853,7 @@ renderCategoryListView();
     return original.apply(this, args);
   };
 });
+resetAcctFormBaseline();
 applyAdminMode();
 
 // 부서별 하단 로고: 중고등부는 엠블럼은 그대로, 부서명 글자만 교체

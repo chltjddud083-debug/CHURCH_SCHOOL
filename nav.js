@@ -90,6 +90,12 @@
       if (window.MH && window.MH.holding()) return; /* 팝업이 떠 있으면 뒤로가기는 팝업 닫기에 쓴다 */
       var s = e.state;
       if (s && s.ch === 'acct') return;
+      /* 회계를 벗어나는 뒤로가기: 미저장 변경이 있으면 앱 팝업으로 확인하고, 취소하면 회계에 머문다 */
+      if (window.__acctUnsaved && window.__acctUnsaved() && window.__acctConfirmLeave) {
+        history.pushState({ ch: 'acct' }, '');
+        window.__acctConfirmLeave().then(function (ok) { if (ok) history.back(); });
+        return;
+      }
       var t = s && s.ch === 1 && s.tab ? s.tab : 'home';
       if (t === 'acct') t = 'portal';
       sessionStorage.setItem(TAB_KEY, t);

@@ -131,7 +131,7 @@
     });
     var n = 0;
     backupSnapshots = backupSnapshots.filter(function(s){ if (!s.auto) return true; n++; return n <= 14; });
-    saveToLocalStorage();
+    saveToLocalStorage({ noDirty: true });
     updateBackupCountBadge();
     showToast('오늘의 자동 백업이 저장되었습니다.');
   }
@@ -239,9 +239,9 @@
   function checkPerm(){
     if (!CUR_USER) return;
     fetch(FIREBASE_DB_URL + '/church_users/' + CUR_USER.key + '.json?_=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(rec){
-      if (!rec) { window.logoutUser(); return; }
+      if (!rec) { window.logoutUser(true); return; }
       var np = permOf({ role: rec.role || 'user', perms: rec.perms || {}, permAdmin: rec.permAdmin === true }, DEPT);
-      if (np === 'none') { window.changeProgramDept(); return; }
+      if (np === 'none') { window.changeProgramDept(true); return; }
       var ne = np === 'edit';
       if (ne !== canEdit || isAdmin !== ne) {
         var was = isAdmin;
