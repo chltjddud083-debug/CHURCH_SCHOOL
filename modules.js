@@ -154,13 +154,16 @@
        다만 딥링크(?tab=weekly&div=kinder 등)로 들어온 화면은 가입 부서와 달라도 링크의 부서로 연다. */
     var dl = C.deeplinkApplied ? C.deeplinkApplied(key) : null;
     var myDiv = (dl && (dl.div === 'kinder' || dl.div === 'elem')) ? dl.div : (C.divOf ? C.divOf(user) : '');
-    if (myDiv) sessionStorage.setItem('church_div', myDiv);
+    /* 1225-210: 뒤로가기로 서브(부서) 상태를 되돌릴 때는 되돌린 부서값을 그대로 쓴다 */
+    if (myDiv && !window.__chRestoreSub) sessionStorage.setItem('church_div', myDiv);
     var wrap = el('div', 'border-radius:12px;padding:6px;', undefined, 'ch-deptscope');
     var box = el('div');
     var sw = el('div', '', undefined, 'ch-div');
     function draw() {
       var cur = sessionStorage.getItem('church_div') === 'kinder' ? 'kinder' : 'elem';
       if (!sessionStorage.getItem('church_div')) cur = 'kinder';
+      /* 1225-210: 처음 열어 기본 부서로 보여 줄 때도 그 값을 기록해 히스토리 state.sub 가 되돌릴 값을 갖게 한다 */
+      if (!window.__chRestoreSub) { try { if (sessionStorage.getItem('church_div') !== cur) sessionStorage.setItem('church_div', cur); } catch (e) {} }
       /* 1224-175: 유치부·초등부 바탕을 같은 화이트/슬레이트(#f8fafc)로 통일. 부서 구별은 박스 왼쪽 띠 색으로만 */
       wrap.style.background = cur === 'kinder' ? '#fffdf5' : '#f8fbff'; /* 유치=연한 노랑 · 초등=연한 파랑 바탕 */
       /* 부서 색 구별: 왼쪽 포인트 띠만 유치부=앰버 · 초등부=블루 (hub.css 의 .ch-deptscope 변수) */
@@ -172,6 +175,8 @@
           sessionStorage.setItem('church_div', d[0]);
           var ap = C.deeplinkApplied ? C.deeplinkApplied(key) : null;
           if (ap) { ap.div = d[0]; try { sessionStorage.setItem('church_deeplink_applied', JSON.stringify(ap)); } catch (e) {} }
+          /* 1225-210: 부서 전환도 뒤로가기 역순에 쌓는다(실제 클릭 제스처 안) */
+          if (window.NAV && window.NAV.pushSub) window.NAV.pushSub(key);
           draw();
           /* 부서를 바꾸면 맨 위(부서 버튼이 있는 자리)에서부터 보여 준다 */
           try { window.scrollTo(0, 0); } catch (e) {}

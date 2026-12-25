@@ -86,6 +86,10 @@
     var FELL_DIV_KEY = 'church_tchr_fell_div';
     var fDiv = 'kinder', fMeet = '', fellowOpen = {}, fq = { kinder: '', elem: '' };
     try { var fd0 = sessionStorage.getItem(FELL_DIV_KEY); if (fd0 === 'kinder' || fd0 === 'elem') fDiv = fd0; } catch (e) {}
+    /* 1225-210: 첫 진입에도 기본 서브탭·부서를 기록해 히스토리 state.sub 가 되돌릴 값을 갖게 한다 */
+    try { if (!sessionStorage.getItem(TCH_TAB_KEY)) sessionStorage.setItem(TCH_TAB_KEY, tab); if (!sessionStorage.getItem(FELL_DIV_KEY)) sessionStorage.setItem(FELL_DIV_KEY, fDiv); } catch (e) {}
+    /* 1225-210: 교사모임 안 서브탭·교제록 부서 전환도 뒤로가기 역순에 쌓는다 */
+    function pushHist() { try { if (window.NAV && window.NAV.pushSub) window.NAV.pushSub('teacher'); } catch (e) {} }
     /* 내 반 먼저 보기: 교사의 담당 반 부서가 하나면 그 부서로 시작 (한 번만) */
     var myFirstDone = false;
     /* 출석현황 보기: '' 전체(수요+주일) · 'wed' 수요일만 · 'sun' 주일만 */
@@ -268,7 +272,7 @@
       [['fellow', '📖', '교제록'], ['att', '✅', '출석체크'], ['stat', '📊', '출석현황'], ['roster', '👩‍🏫', '교사 현황']].forEach(function (t) {
         var b = el('button', '', undefined, 'ch-btn' + (tab === t[0] ? ' primary' : '')); b.type = 'button';
         b.appendChild(el('span', '', t[1], 'ic')); b.appendChild(el('span', '', t[2], 'tx'));
-        b.onclick = function () { tab = t[0]; clearJump(); try { sessionStorage.setItem(TCH_TAB_KEY, tab); } catch (e) {} draw(); };
+        b.onclick = function () { tab = t[0]; clearJump(); try { sessionStorage.setItem(TCH_TAB_KEY, tab); } catch (e) {} pushHist(); draw(); };
         tabs.appendChild(b);
       });
     }
@@ -289,6 +293,7 @@
         filt.appendChild(seg('ch-tchr-dept ch-tf-div', [['kinder', '🐥 유치부 교제록', 'kinder'], ['elem', '🎒 초등부 교제록', 'elem']], fDiv, function (v) {
           fDiv = v === 'elem' ? 'elem' : 'kinder'; fellowOpen = {};
           try { sessionStorage.setItem(FELL_DIV_KEY, fDiv); } catch (e) {}
+          pushHist();
         }));
         filt.appendChild(seg('ch-tf-meetfilter', [['', '전체'], ['wed', '수요 교사모임'], ['sun', '주일 교사모임']], fMeet, function (v) {
           fMeet = (v === 'wed' || v === 'sun') ? v : ''; fellowOpen = {};
@@ -1227,6 +1232,7 @@
           C.cacheSet(FP, fellow);
           fDiv = fd; if (fMeet && fMeet !== fm) fMeet = fm;
           try { sessionStorage.setItem(FELL_DIV_KEY, fDiv); } catch (e) {}
+          pushHist();
           closeNow();
           if (tab === 'fellow') draw();
         }).catch(function (err) { C.alert('저장 실패: ' + err.message).then(function () { saveB.disabled = false; }); });

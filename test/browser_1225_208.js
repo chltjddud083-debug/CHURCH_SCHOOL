@@ -265,8 +265,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const navReload = navs;
     ck('같은 버전 재방문: 새로고침 1회만 (추가 리로드 없음)', navReload === 2, { navs, navReload });
 
-    /* 배포: sw.js(VERSION 1225-210) + index.html(V2) 로 교체 → 앱으로 돌아오면(visibilitychange) 바로 감지 */
-    state.swVer = '1225-210'; state.htmlVer = 'V2';
+    /* 배포: sw.js(VERSION 1225-211) + index.html(V2) 로 교체 → 앱으로 돌아오면(visibilitychange) 바로 감지 */
+    state.swVer = '1225-211'; state.htmlVer = 'V2';
     const navBefore = navs;
     const t0 = Date.now();
     await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });

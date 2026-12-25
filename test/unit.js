@@ -4497,9 +4497,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     }
   }
 
-  /* --- 21) 1225-207·209: 실제 해시(#탭) 히스토리 기반 역순 뒤로가기 + 회계 뒤로가기 두 번 → 유초등부 메뉴 ---
-     1225-209: 로드 시·popstate 안에서 pushState 로 히스토리를 다시 깔지 않는다(Android Chrome 이 건너뛴다).
-     탭 이동은 클릭(제스처) 안에서 실제 해시(#home·#portal·#sunday …)로 쌓고, 뒤로가기는 그 칸을 역순으로 밟는다. */
+  /* --- 21) 1225-210: 세부 화면 안 서브탭 역순 뒤로가기 + 메인 탭(portal) 뒤로가기 → 부서 선택(home)
+     + 회계 진입 2칸(#acct·#acct-guard) · leaveAcct 는 아래 base 칸을 보존한다 --- */
   {
     const navSrc = read('nav.js');
     const makeNavWin = (setup, url) => {
@@ -4517,64 +4516,143 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     };
     const visitsOf = (w) => { try { return JSON.parse(w.sessionStorage.getItem('ch_visit_stack') || '[]'); } catch (e) { return []; } };
     const gesture = (w) => { w.dispatchEvent(new w.Event('pointerdown')); };
+    const setSub = (w, o) => { Object.keys(o).forEach((k) => w.sessionStorage.setItem(k, o[k])); };
 
-    /* 21-1) 허브: 클릭으로 옮긴 탭이 해시(#탭) 히스토리로 쌓이고 뒤로가기는 역순 */
+    /* 21-1~4) 허브: base → portal → student(서브탭 전환) → 뒤로가기 역순 → portal → home + 종료 안내 */
     {
       const w = makeNavWin((x) => { x.__gateMode = 'hub'; });
-      ok('1225-209 (1-1) 허브 시작: 로드 때 위에 칸을 얹지 않고 현재 칸을 base(#home)로만 바꾼다', w.history.state && w.history.state.ch === 'base' && w.history.length === 1 && w.location.hash === '#home' && JSON.stringify(visitsOf(w)) === JSON.stringify(['home']), { st: w.history.state, len: w.history.length, hash: w.location.hash, v: visitsOf(w) });
-      w.NAV.push('portal'); w.NAV.push('sunday'); w.NAV.push('student'); w.NAV.push('event');
-      ok('1225-209 (1-2) 탭 이동은 실제 해시(#portal→#sunday→#student→#event)와 함께 기록된다', w.history.state.tab === 'event' && w.location.hash === '#event' && JSON.stringify(visitsOf(w)) === JSON.stringify(['home', 'portal', 'sunday', 'student', 'event']), { st: w.history.state, hash: w.location.hash, v: visitsOf(w) });
+      ok('1225-210 (1-1) 허브 시작: 로드 때 위에 칸을 얹지 않고 현재 칸을 base(#home)로만 바꾼다', w.history.state && w.history.state.ch === 'base' && w.history.length === 1 && w.location.hash === '#home' && JSON.stringify(visitsOf(w)) === JSON.stringify(['home']), { st: w.history.state, len: w.history.length, hash: w.location.hash });
+      w.NAV.push('portal');
+      ok('1225-210 (1-2) portal: 실제 해시 #portal · depth 0', w.history.state && w.history.state.tab === 'portal' && w.history.state.depth === 0 && w.location.hash === '#portal' && w.history.length === 2, { st: w.history.state, hash: w.location.hash });
+      setSub(w, { church_div: 'elem', church_stu_tab: 'att' });
+      w.NAV.push('student');
+      ok('1225-210 (1-3) 세부 탭(student): depth 1 · state.sub · 해시 #student?키=값', w.history.state.tab === 'student' && w.history.state.depth === 1 && w.history.state.sub && w.history.state.sub.church_stu_tab === 'att' && w.history.state.sub.church_div === 'elem' && w.location.hash === '#student?church_div=elem&church_stu_tab=att' && w.history.length === 3, { st: w.history.state, hash: w.location.hash });
+      setSub(w, { church_stu_tab: 'stat' }); w.NAV.pushSub('student');
+      setSub(w, { church_stu_tab: 'tal' }); w.NAV.pushSub('student');
+      setSub(w, { church_stu_tab: 'rank' }); w.NAV.pushSub('student');
+      setSub(w, { church_stu_tab: 'roster' }); w.NAV.pushSub('student');
+      ok('1225-210 (1-4) 서브탭 전환(출석현황→달란트→달란트 현황→학생 명단)이 depth 2~5 로 쌓이고 해시·state.sub 도 따라간다', w.history.state.depth === 5 && w.history.state.sub.church_stu_tab === 'roster' && w.location.hash.indexOf('church_stu_tab=roster') >= 0 && w.history.length === 7, { st: w.history.state, hash: w.location.hash, len: w.history.length });
       const seq = [], hashSeq = [];
-      for (let i = 0; i < 4; i++) { w.history.back(); await tick(50); seq.push(w.sessionStorage.getItem('church_hub_tab')); hashSeq.push(w.location.hash); }
-      ok('1225-209 (1-3) 뒤로가기 = 들어갔던 순서의 역방향(event→student→sunday→portal→home) + 해시도 함께 되돌아간다', seq.join('>') === 'student>sunday>portal>home' && hashSeq.join('>') === '#student>#sunday>#portal>#home' && w.__views >= 4, { seq: seq.join('>'), hashSeq: hashSeq.join('>') });
-      ok('1225-209 (1-4) 뒤로갈 때마다 방문 기록도 그 위치까지 줄어든다', JSON.stringify(visitsOf(w)) === JSON.stringify(['home']), visitsOf(w));
+      for (let i = 0; i < 5; i++) {
+        w.history.back(); await tick(50);
+        const stt = w.history.state || {};
+        seq.push(stt.tab === 'student' ? w.sessionStorage.getItem('church_stu_tab') : stt.tab);
+        hashSeq.push(w.location.hash.split('?')[0]);
+      }
+      ok('1225-210 (1-5) page.goBack() ×5 = 달란트 현황 → 달란트 지급 → 출석현황 → 출석(첫 서브탭) → portal 정확히 역순 + sessionStorage 도 복원', seq.join('>') === 'rank>tal>stat>att>portal' && hashSeq.join('>') === '#student>#student>#student>#student>#portal', { seq: seq.join('>'), hashSeq: hashSeq.join('>') });
       w.history.back(); await tick(50);
       const tip = w.document.getElementById('chExitTip');
-      ok('1225-209 (1-5) 홈(base)에서 뒤로가기 1회: 종료 안내 토스트 + 방문 기록 [home] 유지', w.history.state && w.history.state.ch === 'base' && !!tip && tip.textContent.indexOf('한 번 더 누르면 종료') >= 0 && JSON.stringify(visitsOf(w)) === JSON.stringify(['home']), tip && tip.textContent);
+      ok('1225-210 (1-6) portal 에서 뒤로가기 → 곧바로 부서 선택(home) + 종료 안내 토스트 (이전 세부 탭으로 가지 않음)', w.sessionStorage.getItem('church_hub_tab') === 'home' && w.history.state && w.history.state.ch === 'base' && w.location.hash === '#home' && !!tip && tip.textContent === '뒤로가기를 한 번 더 누르면 종료됩니다', { tab: w.sessionStorage.getItem('church_hub_tab'), st: w.history.state, hash: w.location.hash, tip: tip && tip.textContent });
     }
 
-    /* 21-2) 새로고침: 브라우저 히스토리 칸(state·해시)을 그대로 두고 다시 깔지 않는다 */
+    /* 21-2) portal 은 이전에 들렀던 세부 탭으로 절대 돌아가지 않는다: portal → sunday → toPortal → portal → back → home */
+    {
+      const w = makeNavWin((x) => { x.__gateMode = 'hub'; });
+      w.NAV.push('portal'); w.NAV.push('sunday');
+      w.NAV.toPortal(); await tick(120);
+      ok('1225-210 (2-1) NAV.toPortal: sunday → 유초등부 메뉴(portal)로 한 번에 복귀 · 해시 #portal', w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.location.hash === '#portal' && w.history.state && w.history.state.tab === 'portal' && w.history.state.depth === 0, { tab: w.sessionStorage.getItem('church_hub_tab'), hash: w.location.hash, st: w.history.state });
+      w.history.back(); await tick(60);
+      const tip = w.document.getElementById('chExitTip');
+      ok('1225-210 (2-2) portal 뒤로가기 → home(부서 선택) + 종료 안내 (sunday 로 되돌아가지 않음)', w.sessionStorage.getItem('church_hub_tab') === 'home' && w.history.state.ch === 'base' && w.location.hash === '#home' && !!tip, { tab: w.sessionStorage.getItem('church_hub_tab'), st: w.history.state, tip: tip && tip.textContent });
+    }
+    {
+      const w = makeNavWin((x) => { x.__gateMode = 'hub'; });
+      w.NAV.push('portal');
+      setSub(w, { church_div: 'elem', church_stu_tab: 'stat' });
+      w.NAV.push('student'); w.NAV.pushSub('student');
+      w.NAV.toPortal(); await tick(150);
+      ok('1225-210 (2-3) sub 가 쌓인 세부 화면에서도 NAV.toPortal: 쌓인 깊이만큼 되돌아가 한 번에 portal', w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.location.hash === '#portal' && w.history.state.tab === 'portal' && w.history.state.depth === 0 && w.history.state.ch === 1, { tab: w.sessionStorage.getItem('church_hub_tab'), hash: w.location.hash, st: w.history.state });
+      w.history.back(); await tick(60);
+      ok('1225-210 (2-4) 그 portal 에서 뒤로가기 → home(부서 선택) + 종료 안내 (student 로 되돌아가지 않음)', w.sessionStorage.getItem('church_hub_tab') === 'home' && w.history.state.ch === 'base' && w.location.hash === '#home' && !!w.document.getElementById('chExitTip'), { tab: w.sessionStorage.getItem('church_hub_tab'), st: w.history.state });
+    }
+
+    /* 21-3) 우하단 홈 버튼(goHome)·상단 ← 부서(homeFromPortal) */
+    {
+      const w = makeNavWin((x) => { x.__gateMode = 'hub'; });
+      w.NAV.push('portal'); w.NAV.push('teacher'); setSub(w, { church_tchr_tab_v2: 'att', church_tchr_fell_div: 'elem' }); w.NAV.pushSub('teacher');
+      w.NAV.goHome(); await tick(150);
+      ok('1225-210 (3-1) 세부 화면에서 우하단 홈 버튼 → portal 로 (서브탭 칸까지 한 번에 되돌아감)', w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.location.hash === '#portal' && w.history.state.tab === 'portal', { tab: w.sessionStorage.getItem('church_hub_tab'), hash: w.location.hash, st: w.history.state });
+      w.NAV.homeFromPortal(); await tick(80);
+      const tip = w.document.getElementById('chExitTip');
+      ok('1225-210 (3-2) portal 의 「← 부서」(homeFromPortal) → home + 종료 안내', w.sessionStorage.getItem('church_hub_tab') === 'home' && w.history.state.ch === 'base' && w.location.hash === '#home' && !!tip, { tab: w.sessionStorage.getItem('church_hub_tab'), st: w.history.state });
+    }
+
+    /* 21-4) 연속 중복 방지 */
+    {
+      const w = makeNavWin((x) => { x.__gateMode = 'hub'; });
+      w.NAV.push('portal'); setSub(w, { church_div: 'elem', church_stu_tab: 'att' });
+      w.NAV.push('student');
+      const len1 = w.history.length;
+      w.NAV.pushSub('student'); w.NAV.pushSub('student');
+      ok('1225-210 (4-1) 같은 탭 + 같은 sub 상태는 중복으로 쌓지 않는다', w.history.length === len1, { len: w.history.length, len1 });
+      setSub(w, { church_stu_tab: 'tal' }); w.NAV.pushSub('student');
+      ok('1225-210 (4-2) 서브 상태가 바뀌면 한 칸 쌓인다', w.history.length === len1 + 1 && w.history.state.sub.church_stu_tab === 'tal', { len: w.history.length, st: w.history.state });
+    }
+
+    /* 21-5) 새로고침: 칸을 다시 쌓지 않고 state.sub·depth 유지, 뒤로가기로 서브 상태 복원 */
     {
       const w = makeNavWin((x) => {
         x.__gateMode = 'hub';
         x.history.replaceState({ ch: 'base' }, '', '/#home');
-        x.history.pushState({ ch: 1, tab: 'portal', scroll: { y: 0, ly: 0 } }, '', '/#portal');
-        x.history.pushState({ ch: 1, tab: 'sunday', scroll: { y: 0, ly: 0 } }, '', '/#sunday');
-        x.history.pushState({ ch: 1, tab: 'student', scroll: { y: 0, ly: 0 } }, '', '/#student');
+        x.history.pushState({ ch: 1, tab: 'portal', depth: 0, scroll: { y: 0, ly: 0 } }, '', '/#portal');
+        x.history.pushState({ ch: 1, tab: 'student', depth: 1, sub: { church_div: 'elem', church_stu_tab: 'att' }, scroll: { y: 10, ly: 20 } }, '', '/#student?church_div=elem&church_stu_tab=att');
+        x.history.pushState({ ch: 1, tab: 'student', depth: 2, sub: { church_div: 'elem', church_stu_tab: 'tal' }, scroll: { y: 30, ly: 40 } }, '', '/#student?church_div=elem&church_stu_tab=tal');
         x.sessionStorage.setItem('church_hub_tab', 'student');
+        x.sessionStorage.setItem('church_div', 'elem'); x.sessionStorage.setItem('church_stu_tab', 'tal');
       });
-      ok('1225-209 (2-1) 새로고침: 칸을 다시 쌓지 않고(길이 4 그대로) 현재 칸 student·해시 유지', w.history.length === 4 && w.history.state.tab === 'student' && w.location.hash === '#student', { len: w.history.length, st: w.history.state, hash: w.location.hash });
-      const seq = [];
-      for (let i = 0; i < 3; i++) { w.history.back(); await tick(50); seq.push((w.history.state && w.history.state.ch === 'base') ? 'base' : w.sessionStorage.getItem('church_hub_tab')); }
-      ok('1225-209 (2-2) 새로고침 뒤 뒤로가기: sunday → portal → base(종료 안내)', seq.join('>') === 'sunday>portal>base' && !!w.document.getElementById('chExitTip'), seq.join('>'));
-    }
-    {
-      const w = makeNavWin((x) => { x.__gateMode = 'hub'; }, 'https://church.example/#sunday');
-      ok('1225-209 (2-3) 히스토리 상태가 없어도 주소 해시(#sunday)를 현재 탭으로 존중한다', w.sessionStorage.getItem('church_hub_tab') === 'sunday' && w.history.state.ch === 'base' && w.location.hash === '#sunday', { tab: w.sessionStorage.getItem('church_hub_tab'), st: w.history.state });
-    }
-    {
-      const w = makeNavWin((x) => { x.__gateMode = 'hub'; });
-      w.NAV.push('portal'); w.NAV.push('portal'); w.NAV.push('sunday');
-      ok('1225-209 (2-5) 연속으로 같은 탭을 넣어도 방문 기록에 중복으로 쌓지 않는다', JSON.stringify(visitsOf(w)) === JSON.stringify(['home', 'portal', 'sunday']), visitsOf(w));
-      for (let i = 0; i < 60; i++) w.NAV.push('t' + i);
-      const v = visitsOf(w);
-      ok('1225-209 (2-6) 방문 기록은 최대 길이(40)로 제한되고 home이 맨 앞에 남는다', v.length === 40 && v[0] === 'home' && v[v.length - 1] === 't59', { len: v.length, head: v.slice(0, 3), tail: v.slice(-2) });
+      ok('1225-210 (5-1) 새로고침: 길이 4 그대로 · student·depth 2·sub(tal)·해시 유지', w.history.length === 4 && w.history.state.tab === 'student' && w.history.state.depth === 2 && w.history.state.sub && w.history.state.sub.church_stu_tab === 'tal' && w.location.hash.indexOf('church_stu_tab=tal') >= 0, { len: w.history.length, st: w.history.state, hash: w.location.hash });
+      w.history.back(); await tick(60);
+      ok('1225-210 (5-2) 새로고침 뒤 뒤로가기 → 이전 서브 상태(att) 복원 · hubView 다시 그림', w.history.state.tab === 'student' && w.sessionStorage.getItem('church_stu_tab') === 'att' && w.__views >= 1 && w.__chRestoreSub === false, { st: w.history.state, tab: w.sessionStorage.getItem('church_stu_tab'), views: w.__views });
+      w.history.back(); await tick(60);
+      ok('1225-210 (5-3) 이어서 뒤로가기 → portal', w.history.state.tab === 'portal' && w.sessionStorage.getItem('church_hub_tab') === 'portal', { st: w.history.state, tab: w.sessionStorage.getItem('church_hub_tab') });
+      w.history.back(); await tick(60);
+      ok('1225-210 (5-4) 이어서 뒤로가기 → base(home) + 종료 안내', w.history.state.ch === 'base' && w.sessionStorage.getItem('church_hub_tab') === 'home' && !!w.document.getElementById('chExitTip'), { st: w.history.state, tab: w.sessionStorage.getItem('church_hub_tab') });
     }
 
-    /* 21-3) 홈 버튼: 서브 탭에서 바로 메인 탭(portal)으로 (해시 포함) */
+    /* 21-6) 서브 상태 복원: 교사모임·매뉴얼·회원관리 키 */
     {
-      const w = makeNavWin((x) => { x.__gateMode = 'hub'; });
-      w.NAV.push('portal'); w.NAV.push('sunday'); w.NAV.push('student');
-      w.sessionStorage.setItem('church_hub_tab', 'student');
-      const v0 = w.__views;
-      w.NAV.goHome();
-      ok('1225-209 (3-1) 홈 버튼 → 바로 유초등부 메뉴(portal)로 이동 + 해시 #portal', w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.history.state.tab === 'portal' && w.location.hash === '#portal' && w.__views === v0 + 1 && JSON.stringify(visitsOf(w)) === JSON.stringify(['home', 'portal', 'sunday', 'student', 'portal']), { tab: w.sessionStorage.getItem('church_hub_tab'), hash: w.location.hash, v: visitsOf(w) });
-      w.history.back(); await tick(50);
-      ok('1225-209 (3-2) 홈 버튼 뒤 뒤로가기는 그 전에 보던 탭(student)으로 돌아간다', w.sessionStorage.getItem('church_hub_tab') === 'student', w.sessionStorage.getItem('church_hub_tab'));
+      const w = makeNavWin((x) => {
+        x.__gateMode = 'hub';
+        x.history.replaceState({ ch: 'base' }, '', '/#home');
+        x.history.pushState({ ch: 1, tab: 'portal', depth: 0, scroll: { y: 0, ly: 0 } }, '', '/#portal');
+        x.history.pushState({ ch: 1, tab: 'teacher', depth: 1, sub: { church_tchr_tab_v2: 'fellow', church_tchr_fell_div: 'kinder' }, scroll: { y: 0, ly: 0 } }, '', '/#teacher?church_tchr_fell_div=kinder&church_tchr_tab_v2=fellow');
+        x.history.pushState({ ch: 1, tab: 'teacher', depth: 2, sub: { church_tchr_tab_v2: 'att', church_tchr_fell_div: 'elem' }, scroll: { y: 0, ly: 0 } }, '', '/#teacher?church_tchr_fell_div=elem&church_tchr_tab_v2=att');
+        x.sessionStorage.setItem('church_hub_tab', 'teacher');
+        x.sessionStorage.setItem('church_tchr_tab_v2', 'att'); x.sessionStorage.setItem('church_tchr_fell_div', 'elem');
+      });
+      w.history.back(); await tick(60);
+      ok('1225-210 (6-1) 교사모임 서브 상태(교제록·유치부) 복원', w.sessionStorage.getItem('church_tchr_tab_v2') === 'fellow' && w.sessionStorage.getItem('church_tchr_fell_div') === 'kinder', { t: w.sessionStorage.getItem('church_tchr_tab_v2'), d: w.sessionStorage.getItem('church_tchr_fell_div') });
+      w.history.back(); await tick(60);
+      w.NAV.push('manual');
+      w.history.back(); await tick(60);
+      const w2 = makeNavWin((x) => {
+        x.__gateMode = 'hub';
+        x.history.replaceState({ ch: 'base' }, '', '/#home');
+        x.history.pushState({ ch: 1, tab: 'portal', depth: 0, scroll: { y: 0, ly: 0 } }, '', '/#portal');
+        x.history.pushState({ ch: 1, tab: 'manual', depth: 1, sub: { church_manual_div: 'common', church_manual_cat: 'all' }, scroll: { y: 0, ly: 0 } }, '', '/#manual?church_manual_cat=all&church_manual_div=common');
+        x.history.pushState({ ch: 1, tab: 'manual', depth: 2, sub: { church_manual_div: 'kinder', church_manual_cat: 'talent' }, scroll: { y: 0, ly: 0 } }, '', '/#manual?church_manual_cat=talent&church_manual_div=kinder');
+        x.sessionStorage.setItem('church_hub_tab', 'manual');
+        x.sessionStorage.setItem('church_manual_div', 'kinder'); x.sessionStorage.setItem('church_manual_cat', 'talent');
+      });
+      w2.history.back(); await tick(60);
+      ok('1225-210 (6-2) 매뉴얼 서브 상태(공통·전체) 복원', w2.sessionStorage.getItem('church_manual_div') === 'common' && w2.sessionStorage.getItem('church_manual_cat') === 'all', { d: w2.sessionStorage.getItem('church_manual_div'), c: w2.sessionStorage.getItem('church_manual_cat') });
     }
 
-    /* 21-4) 회계: 로드 시 안전판을 얹지 않고, 터치(제스처) 때만 #acct-guard 를 놓는다.
-       뒤로가기 1회 안내 토스트 → 2회(2.5초 안) 유초등부 메뉴(portal) 이동 + 예외 처리 */
+    /* 21-7) base 칸에 non-home 해시가 붙어 있으면 home 으로 이동 + 종료 안내 (바로 종료 아님) */
+    {
+      const w = makeNavWin((x) => {
+        x.__gateMode = 'hub';
+        x.history.replaceState({ ch: 'base' }, '', '/#home');
+        x.history.pushState({ ch: 'base' }, '', '/#portal');
+        x.history.pushState({ ch: 1, tab: 'portal', depth: 0, scroll: { y: 0, ly: 0 } }, '', '/#portal');
+        x.sessionStorage.setItem('church_hub_tab', 'portal');
+      });
+      w.history.back(); await tick(60);
+      ok('1225-210 (7-1) base 인데 해시가 #portal → home 으로 이동 + 종료 안내 토스트', w.sessionStorage.getItem('church_hub_tab') === 'home' && w.history.state.ch === 'base' && w.location.hash === '#home' && !!w.document.getElementById('chExitTip'), { tab: w.sessionStorage.getItem('church_hub_tab'), st: w.history.state, hash: w.location.hash });
+    }
+
+    /* 21-8) 회계: chooseProgramDept 가 클릭 안에서 #acct·#acct-guard 두 칸을 쌓고(무터치 1회차 토스트 → 2회차 portal),
+       leaveAcct 는 아래 base 칸을 보존한다 (portal 에서 뒤로가기 → home) */
     {
       const acctSetup = (x, o) => {
         o = o || {};
@@ -4585,72 +4663,112 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
         x.__acctInDetail = function () { return !!o.inDetail; };
         x.__acctBackToList = function () { x.__backToList = (x.__backToList || 0) + 1; };
         if (o.mhHold) x.__mhHold = true;
-        if (o.fresh) return; /* 아래 칸이 없는 채로 회계만 열린 경우 */
+        if (o.fresh) return;
         x.history.replaceState({ ch: 'base' }, '', '/#home');
-        x.history.pushState({ ch: 1, tab: 'portal', scroll: { y: 0, ly: 0 } }, '', '/#portal');
-        x.history.pushState({ ch: 'acct' }, '', '/#acct');
+        x.history.pushState({ ch: 1, tab: 'portal', depth: 0, scroll: { y: 0, ly: 0 } }, '', '/#portal');
+        x.history.pushState({ ch: 'acct', fromHub: 1 }, '', '/#acct');
+        x.history.pushState({ ch: 'acctGuard', fromHub: 1 }, '', '/#acct-guard');
       };
+      /* chooseProgramDept: 클릭 하나에서 두 칸 push + reload */
       {
-        const w = makeNavWin((x) => acctSetup(x));
-        ok('1225-209 (4-1) 회계 시작: 로드 때 안전판 칸을 얹지 않는다(state ch:acct · #acct · 길이 3 그대로)', w.history.state && w.history.state.ch === 'acct' && !w.history.state.bottom && w.location.hash === '#acct' && w.history.length === 3, { st: w.history.state, hash: w.location.hash, len: w.history.length });
-        w.history.back(); await tick(60);
-        const tip = w.document.getElementById('chExitTip');
-        ok('1225-209 (4-2) 터치 없이 1회차 뒤로가기: 안내 토스트만 띄우고 회계에 머문다(앱 이탈 없음)', !!tip && tip.textContent === '뒤로가기를 한 번 더 누르면 유초등부 메뉴로 이동합니다' && w.sessionStorage.getItem('church_program_dept') === '유초등부' && w.sessionStorage.getItem('church_hub_tab') === null, { tip: tip && tip.textContent, st: w.history.state });
-        w.history.back(); await tick(80);
-        ok('1225-209 (4-3) 2회차(2.5초 안) 뒤로가기 → 유초등부 메뉴(portal)로 이동 표시 + 부서 해제 + 주소 #portal', w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.sessionStorage.getItem('church_program_dept') === null && w.location.hash === '#portal' && !w.document.getElementById('chExitTip'), { tab: w.sessionStorage.getItem('church_hub_tab'), dept: w.sessionStorage.getItem('church_program_dept'), hash: w.location.hash });
+        const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://church.example/#portal', runScripts: 'outside-only', pretendToBeVisual: true });
+        const w = dom.window;
+        w.history.replaceState({ ch: 1, tab: 'portal', depth: 0, scroll: { y: 0, ly: 0 } }, '', '/#portal');
+        w.history.pushState({ ch: 'acct', fromHub: 1 }, '', '/#acct');
+        w.history.pushState({ ch: 'acctGuard', fromHub: 1 }, '', '/#acct-guard');
+        const sessSrc = read('session.js');
+        const pick = sessSrc.slice(sessSrc.indexOf('window.chooseProgramDept'), sessSrc.indexOf('window.changeProgramDept'));
+        w.location.reload = function () { w.__reloaded = (w.__reloaded || 0) + 1; };
+        w.acctLeaveGuard = function (f, go) { go(); };
+        w.DEPT_SESSION_KEY = 'church_program_dept';
+        w.eval(pick);
+        const len0 = w.history.length;
+        w.chooseProgramDept('유초등부');
+        ok('1225-210 (8-1) chooseProgramDept: 클릭 안에서 #acct 와 #acct-guard 두 칸을 함께 push 한다', w.history.length === len0 + 2 && w.location.hash === '#acct-guard' && w.history.state && w.history.state.ch === 'acctGuard' && w.history.state.fromHub === 1 && w.sessionStorage.getItem('church_program_dept') === '유초등부', { len: w.history.length, hash: w.location.hash, st: w.history.state, dept: w.sessionStorage.getItem('church_program_dept') });
       }
       {
         const w = makeNavWin((x) => acctSetup(x));
-        gesture(w);
-        ok('1225-209 (4-4a) 실제 터치(pointerdown)가 들어오면 그 안에서 안전판 칸(#acct-guard)을 놓는다', w.history.state && w.history.state.ch === 'acctGuard' && w.location.hash === '#acct-guard' && w.history.length === 4, { st: w.history.state, hash: w.location.hash, len: w.history.length });
+        ok('1225-210 (8-2) 회계 시작(acctGuard): 로드 때 칸을 더 얹거나 상태를 바꾸지 않는다', w.history.state && w.history.state.ch === 'acctGuard' && w.location.hash === '#acct-guard' && w.history.length === 4, { st: w.history.state, len: w.history.length, hash: w.location.hash });
         w.history.back(); await tick(60);
-        ok('1225-209 (4-4b) 제스처 뒤 1회차 뒤로가기: 안전판을 밟고 안내 토스트 + 회계 유지', !!w.document.getElementById('chExitTip') && w.sessionStorage.getItem('church_program_dept') === '유초등부' && w.history.state && w.history.state.ch === 'acct', { st: w.history.state });
-        w.history.back(); await tick(80);
-        ok('1225-209 (4-4c) 이어서 2회차 뒤로가기 → portal 이동', w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.sessionStorage.getItem('church_program_dept') === null, { tab: w.sessionStorage.getItem('church_hub_tab') });
+        const tip = w.document.getElementById('chExitTip');
+        ok('1225-210 (8-3) 무터치 1회차 뒤로가기(#acct-guard→#acct): 회계 유지 + 안내 토스트', !!tip && tip.textContent === '뒤로가기를 한 번 더 누르면 유초등부 메뉴로 이동합니다' && w.sessionStorage.getItem('church_program_dept') === '유초등부' && w.history.state.ch === 'acct', { tip: tip && tip.textContent, st: w.history.state });
+        w.history.back(); await tick(100);
+        ok('1225-210 (8-4) 2회차 뒤로가기(#acct→portal 칸): 유초등부 메뉴(portal)로 이동 · state 보존(ch:1 portal depth 0) · 아래 base 칸 유지', w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.sessionStorage.getItem('church_program_dept') === null && w.location.hash === '#portal' && w.history.state && w.history.state.ch === 1 && w.history.state.tab === 'portal' && w.history.state.depth === 0 && !w.document.getElementById('chExitTip'), { tab: w.sessionStorage.getItem('church_hub_tab'), dept: w.sessionStorage.getItem('church_program_dept'), st: w.history.state, hash: w.location.hash });
+      }
+      {
+        const w = makeNavWin((x) => acctSetup(x));
+        w.__acctLeave(); await tick(150);
+        ok('1225-210 (8-5) ← 메뉴(__acctLeave) from acctGuard: 두 칸을 실제로 되돌아가(go -2) portal 칸을 portal 로 — 아래 base 칸 그대로', w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.sessionStorage.getItem('church_program_dept') === null && w.location.hash === '#portal' && w.history.state && w.history.state.tab === 'portal' && w.history.state.depth === 0 && w.history.state.ch === 1, { tab: w.sessionStorage.getItem('church_hub_tab'), st: w.history.state, hash: w.location.hash });
+      }
+      {
+        const w = makeNavWin((x) => acctSetup(x));
+        w.history.back(); await tick(60);   /* → state acct (토스트) */
+        w.__acctLeave(); await tick(120);   /* acct 상태에서 ← 메뉴 → go(-1) */
+        ok('1225-210 (8-6) acct 상태에서 ← 메뉴: 한 칸 되돌아가 portal 칸을 portal 로', w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.sessionStorage.getItem('church_program_dept') === null && w.location.hash === '#portal' && w.history.state && w.history.state.tab === 'portal', { tab: w.sessionStorage.getItem('church_hub_tab'), st: w.history.state, hash: w.location.hash });
       }
       {
         const w = makeNavWin((x) => acctSetup(x, { unsaved: true, confirm: false }));
-        w.history.back(); await tick(60); w.history.back(); await tick(80);
-        ok('1225-209 (4-5) 미저장 변경이 있고 확인을 취소하면 회계에 머문다', w.__acctConfirmCalled === 1 && w.sessionStorage.getItem('church_hub_tab') === null && w.sessionStorage.getItem('church_program_dept') === '유초등부', { c: w.__acctConfirmCalled, tab: w.sessionStorage.getItem('church_hub_tab'), st: w.history.state });
+        w.history.back(); await tick(60); w.history.back(); await tick(100);
+        ok('1225-210 (8-7) 미저장 변경이 있고 확인을 취소하면 회계에 머문다', w.__acctConfirmCalled === 1 && w.sessionStorage.getItem('church_program_dept') === '유초등부' && w.sessionStorage.getItem('church_hub_tab') === null, { c: w.__acctConfirmCalled, tab: w.sessionStorage.getItem('church_hub_tab'), dept: w.sessionStorage.getItem('church_program_dept') });
       }
       {
         const w = makeNavWin((x) => acctSetup(x, { unsaved: true, confirm: true }));
-        w.history.back(); await tick(60); w.history.back(); await tick(120);
-        ok('1225-209 (4-6) 미저장 변경이 있어도 확인을 누르면 유초등부 메뉴로 나간다', w.__acctConfirmCalled === 1 && w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.sessionStorage.getItem('church_program_dept') === null, { c: w.__acctConfirmCalled, tab: w.sessionStorage.getItem('church_hub_tab') });
+        w.history.back(); await tick(60); w.history.back(); await tick(150);
+        ok('1225-210 (8-8) 미저장 변경이 있어도 확인을 누르면 유초등부 메뉴로 나간다', w.__acctConfirmCalled === 1 && w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.sessionStorage.getItem('church_program_dept') === null, { c: w.__acctConfirmCalled, tab: w.sessionStorage.getItem('church_hub_tab') });
       }
       {
         const w = makeNavWin((x) => acctSetup(x));
-        w.__acctLeave();
-        ok('1225-209 (4-7a) ← 메뉴(__acctLeave)는 두 번 기다리지 않고 한 번에 portal로', w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.sessionStorage.getItem('church_program_dept') === null && w.location.hash === '#portal' && !w.document.getElementById('chExitTip'), { tab: w.sessionStorage.getItem('church_hub_tab'), dept: w.sessionStorage.getItem('church_program_dept'), hash: w.location.hash });
-      }
-      {
-        const w = makeNavWin((x) => acctSetup(x, { unsaved: false, confirm: true }));
-        w.NAV.goHome(); await tick(60);
-        ok('1225-209 (4-7b) 회계에서 우하단 홈 버튼 → 확인 후 한 번에 portal로', w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.sessionStorage.getItem('church_program_dept') === null, { tab: w.sessionStorage.getItem('church_hub_tab'), dept: w.sessionStorage.getItem('church_program_dept') });
+        w.NAV.goHome(); await tick(150);
+        ok('1225-210 (8-9) 회계에서 우하단 홈 버튼 → 확인 후 한 번에 portal로', w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.sessionStorage.getItem('church_program_dept') === null && w.location.hash === '#portal', { tab: w.sessionStorage.getItem('church_hub_tab'), hash: w.location.hash });
       }
       {
         const w = makeNavWin((x) => acctSetup(x, { inDetail: true }));
-        gesture(w); w.history.back(); await tick(60);
-        ok('1225-209 (4-8a) 세부 지출에서 뒤로가기는 유초등부 메뉴가 아니라 항목 목록으로 돌아간다', w.__backToList === 1 && !w.document.getElementById('chExitTip') && w.sessionStorage.getItem('church_program_dept') === '유초등부' && w.history.state.ch === 'acct', { b: w.__backToList, st: w.history.state });
-        w.__acctInDetail = function () { return false; };
         w.history.back(); await tick(60);
-        ok('1225-209 (4-8b) 항목 목록에서 바로 뒤로가기 1회차 → 안내 토스트 + 유지', !!w.document.getElementById('chExitTip') && w.sessionStorage.getItem('church_program_dept') === '유초등부', !!w.document.getElementById('chExitTip'));
-        w.history.back(); await tick(80);
-        ok('1225-209 (4-8c) 2회차 → portal', w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.sessionStorage.getItem('church_program_dept') === null, w.sessionStorage.getItem('church_hub_tab'));
+        ok('1225-210 (8-10) 세부 지출에서 뒤로가기는 유초등부 메뉴가 아니라 항목 목록으로 돌아간다', w.__backToList === 1 && !w.document.getElementById('chExitTip') && w.sessionStorage.getItem('church_program_dept') === '유초등부' && w.history.state.ch === 'acct', { b: w.__backToList, st: w.history.state });
       }
       {
         const w = makeNavWin((x) => acctSetup(x, { mhHold: true }));
         w.history.back(); await tick(60);
-        ok('1225-209 (4-9) 팝업(MH.holding)이 떠 있으면 뒤로가기는 팝업 닫기에 맡기고 아무것도 하지 않는다', !w.document.getElementById('chExitTip') && w.sessionStorage.getItem('church_program_dept') === '유초등부' && w.sessionStorage.getItem('church_hub_tab') === null, w.history.state);
+        ok('1225-210 (8-11) 팝업(MH.holding)이 떠 있으면 뒤로가기는 팝업 닫기에 맡기고 아무것도 하지 않는다', !w.document.getElementById('chExitTip') && w.sessionStorage.getItem('church_program_dept') === '유초등부' && w.sessionStorage.getItem('church_hub_tab') === null, w.history.state);
+      }
+      {
+        /* 1회차 토스트 뒤 시간이 지나 안내가 꺼진 상태(state acct)에서 터치 → 안전판 #acct-guard 한 칸 */
+        const w = makeNavWin((x) => {
+          x.sessionStorage.setItem('church_program_dept', '유초등부');
+          x.__acctUnsaved = function () { return false; };
+          x.__acctConfirmLeave = function () { return Promise.resolve(true); };
+          x.__acctInDetail = function () { return false; };
+          x.history.replaceState({ ch: 'base' }, '', '/#home');
+          x.history.pushState({ ch: 1, tab: 'portal', depth: 0, scroll: { y: 0, ly: 0 } }, '', '/#portal');
+          x.history.pushState({ ch: 'acct', fromHub: 1 }, '', '/#acct');
+        });
+        gesture(w);
+        ok('1225-210 (8-12) acct 상태에서 실제 터치(pointerdown)가 들어오면 그 안에서 안전판 칸(#acct-guard)을 놓는다', w.history.state && w.history.state.ch === 'acctGuard' && w.location.hash === '#acct-guard', { st: w.history.state, len: w.history.length, hash: w.location.hash });
+        w.history.back(); await tick(60);
+        const tip1 = w.document.getElementById('chExitTip');
+        ok('1225-210 (8-13) 제스처 뒤 1회차 뒤로가기: 안전판을 밟고 안내 토스트 + 회계 유지', !!tip1 && w.sessionStorage.getItem('church_program_dept') === '유초등부' && w.history.state.ch === 'acct', { tip: tip1 && tip1.textContent, st: w.history.state });
+        w.history.back(); await tick(120);
+        ok('1225-210 (8-14) 이어서 2회차 뒤로가기 → portal 이동', w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.sessionStorage.getItem('church_program_dept') === null && w.location.hash === '#portal', { tab: w.sessionStorage.getItem('church_hub_tab'), hash: w.location.hash });
       }
       {
         const w = makeNavWin((x) => acctSetup(x, { fresh: true }));
-        ok('1225-209 (4-10a) 아래 칸 없이 처음 열린 회계: 칸을 acct(bottom)로만 표시하고 위에 얹지 않는다', w.history.state && w.history.state.ch === 'acct' && w.history.state.bottom === 1 && w.history.length === 1 && w.location.hash === '#acct', { st: w.history.state, len: w.history.length });
-        gesture(w); w.history.back(); await tick(80);
-        ok('1225-209 (4-10b) 바닥 칸에 닿으면 한 번 더 누르기 전에 안전하게 portal로 나간다(앱 이탈 방지)', w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.sessionStorage.getItem('church_program_dept') === null, { tab: w.sessionStorage.getItem('church_hub_tab'), dept: w.sessionStorage.getItem('church_program_dept') });
+        ok('1225-210 (8-15) 아래 칸 없이 처음 열린 회계: 칸을 acct(bottom)로만 표시하고 위에 얹지 않는다', w.history.state && w.history.state.ch === 'acct' && w.history.state.bottom === 1 && w.history.length === 1 && w.location.hash === '#acct', { st: w.history.state, len: w.history.length });
+        gesture(w); w.history.back(); await tick(100);
+        ok('1225-210 (8-16) 바닥 칸에 닿으면 한 번 더 누르기 전에 안전하게 portal로 나간다(앱 이탈 방지)', w.sessionStorage.getItem('church_hub_tab') === 'portal' && w.sessionStorage.getItem('church_program_dept') === null, { tab: w.sessionStorage.getItem('church_hub_tab'), dept: w.sessionStorage.getItem('church_program_dept') });
+      }
+      {
+        /* 중고등부 회계에서 돌아오면 home(base, fromAcct) → hub 시작 시 종료 안내 */
+        const w = makeNavWin((x) => {
+          x.__gateMode = 'hub';
+          x.sessionStorage.setItem('church_hub_tab', 'home');
+          x.history.replaceState({ ch: 'base', tab: 'home', fromAcct: 1 }, '', '/#home');
+        });
+        const tip = w.document.getElementById('chExitTip');
+        ok('1225-210 (8-17) 중고등부 회계에서 홈으로 복귀(base·fromAcct): home 화면 + 종료 안내', w.sessionStorage.getItem('church_hub_tab') === 'home' && w.history.state.ch === 'base' && !!tip, { st: w.history.state, tip: tip && tip.textContent });
       }
     }
   }
+
 
   /* --- 22) 1225-208: 서비스워커 즉시 업데이트 + 우하단 빠른 이동 버튼(메인 탭 숨김·축소) --- */
   {
@@ -4659,7 +4777,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('1225-208 (1-2) push.js: sw.js 등록에도 updateViaCache none', /register\('sw\.js',\s*\{\s*updateViaCache:\s*'none'\s*\}\)/.test(push), null);
     ok('1225-208 (1-3) index.html: 기존 controller 가 있을 때만 controllerchange 1회 자동 새로고침 가드', /hadController\s*=\s*!!sw\.controller/.test(html) && /addEventListener\("controllerchange"/.test(html) && /if \(!hadController \|\| reloaded\) return;/.test(html) && /church_sw_reloaded_at/.test(html) && /location\.reload\(\)/.test(html), null);
     ok('1225-208 (1-4) index.html: 백그라운드에서 돌아오면(visibilitychange) reg.update()', /visibilitychange/.test(html) && /reg\.update\(\)/.test(html), null);
-    ok('1225-208 (1-5) sw.js: VERSION 1225-209 + index.html ?v= 전부 1225-209 (208→209 승계)', /var VERSION = "1225-209"/.test(sw) && /\?v=1225-209/.test(html) && !/\?v=1225-208/.test(html), null);
+    ok('1225-208 (1-5) sw.js: VERSION 1225-210 + index.html ?v= 전부 1225-210 (208→209→210 승계)', /var VERSION = "1225-210"/.test(sw) && /\?v=1225-210/.test(html) && !/\?v=1225-209/.test(html) && !/\?v=1225-208/.test(html), null);
     ok('1225-208 (1-6) sw.js: isPage 요청은 fetch(r, { cache: "no-store" })로 항상 최신 HTML', /if \(isPage\) \{[\s\S]*?fetch\(r, \{ cache: "no-store" \}\)/.test(sw), null);
     ok('1225-208 (1-7) sw.js: install 프리캐시 ?v= JS/CSS 도 no-store', /new Request\(url, \{ cache: "no-store" \}\)/.test(sw), null);
     ok('1225-208 (1-8) sw.js: push·notificationclick 핸들러는 그대로 남아 있음', /addEventListener\("push"/.test(sw) && /addEventListener\("notificationclick"/.test(sw) && /showNotification/.test(sw), null);
@@ -4754,9 +4872,11 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       w5.CH = { hubView: function () {} };
       w5.MH = { holding: function () { return false; } };
       w5.sessionStorage.setItem('church_program_dept', '유초등부');
-      /* 1225-209: 회계는 허브(portal) 칸 위에 #acct 칸으로 쌓여 있다 — 뒤로가기는 그 칸으로 간다 */
-      w5.history.replaceState({ ch: 1, tab: 'portal', scroll: { y: 0, ly: 0 } }, '', '/#portal');
-      w5.history.pushState({ ch: 'acct' }, '', '/#acct');
+      /* 1225-210: 회계는 허브(portal) 칸 위에 #acct·#acct-guard 두 칸으로 쌓여 있다 — 뒤로가기 1회차는 #acct 칸에서 안내 토스트 */
+      w5.history.replaceState({ ch: 'base' }, '', '/#home');
+      w5.history.pushState({ ch: 1, tab: 'portal', depth: 0, scroll: { y: 0, ly: 0 } }, '', '/#portal');
+      w5.history.pushState({ ch: 'acct', fromHub: 1 }, '', '/#acct');
+      w5.history.pushState({ ch: 'acctGuard', fromHub: 1 }, '', '/#acct-guard');
       w5.eval(navSrc);
       w5.history.back(); await tick(60);
       const tip = w5.document.getElementById('chExitTip');
@@ -4764,18 +4884,27 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     }
   }
 
-  /* --- 23) 1225-209: 실제 해시 히스토리·제스처 안전판(안드로이드 Chrome 뒤로가기 개입) 소스 확인 --- */
+  /* --- 23) 1225-210: 서브탭 히스토리·portal→home·회계 두 칸·leaveAcct 보존 소스 확인 --- */
   {
     const nav = read('nav.js'), sess = read('session.js'), pbar = read('portal-bar.js'), html = read('index.html'), sw = read('sw.js');
+    const stud = read('students.js'), teach = read('teachers.js'), mods = read('modules.js'), man = read('manual.js'), hub = read('hub.js');
     const popIdx = nav.lastIndexOf("addEventListener('popstate'");
-    ok('1225-209 (0-1) index.html·sw.js 버전 1225-209', /var VERSION = "1225-209"/.test(sw) && /\?v=1225-209/.test(html) && !/\?v=1225-208/.test(html), null);
-    ok('1225-209 (0-2) nav.js: 로드 때 방문 스택을 히스토리로 다시 까는 pushState 루프가 없다', !/for \(var vi = 0; vi < vs\.length/.test(nav) && !/history\.pushState\(\{ ch: 1, tab: vs\[vi\]/.test(nav), null);
-    ok('1225-209 (0-3) nav.js: 탭 이동 pushState 는 실제 해시(#탭)를 쓴다', /history\.pushState\(\{ ch: 1, tab: tab, scroll: \{ y: 0, ly: 0 \} \}, '', hashUrl\(tab\)\)/.test(nav) && /HUB_TABS/.test(nav) && /location\.hash/.test(nav), null);
-    ok('1225-209 (0-4) nav.js: 회계 안전판은 제스처(click·touchend·keydown·마우스 pointerdown)에서만 놓는다', /addEventListener\('click', onGesture, true\)/.test(nav) && /addEventListener\('touchend', onGesture, true\)/.test(nav) && /addEventListener\('keydown', onGesture, true\)/.test(nav) && /addEventListener\('pointerdown', onGesture, true\)/.test(nav) && /pointerType !== 'mouse'/.test(nav) && /#acct-guard/.test(nav), null);
-    ok('1225-209 (0-5) nav.js: 회계 popstate 처리 안에서는 pushState 를 하지 않는다(Android Chrome 건너뛰기 방지)', popIdx > 0 && nav.slice(popIdx).indexOf('history.pushState') < 0, popIdx);
-    ok('1225-209 (0-6) session.js chooseProgramDept: 클릭 안에서 해시 #acct 로 pushState', /history\.pushState\(\{ ch: 'acct' \}, '', location\.pathname \+ '#acct'\)/.test(sess), null);
-    ok('1225-209 (0-7) portal-bar.js ← 메뉴: __acctLeave 로 한 번에 나간다', /window\.__acctLeave/.test(pbar), null);
+    ok('1225-210 (0-1) index.html·sw.js 버전 1225-210', /var VERSION = "1225-210"/.test(sw) && /\?v=1225-210/.test(html) && !/\?v=1225-209/.test(html), null);
+    ok('1225-210 (0-2) nav.js: 로드 때 방문 스택을 히스토리로 다시 까는 pushState 루프가 없다', !/for \(var vi = 0; vi < vs\.length/.test(nav) && !/history\.pushState\(\{ ch: 1, tab: vs\[vi\]/.test(nav), null);
+    ok('1225-210 (0-3) nav.js: 해시에 탭과 서브 상태를 함께 쓴다(HUB_SUB_KEYS · hashUrl(tab, sub) · pushSub)', /HUB_SUB_KEYS/.test(nav) && /function hashUrl\(tab, sub\)/.test(nav) && /pushSub: function \(tab\)/.test(nav) && /encodeURIComponent\(ks\[i\]\)/.test(nav), null);
+    ok('1225-210 (0-4) nav.js: 회계 안전판은 제스처(click·touchend·keydown·마우스 pointerdown)에서만 놓는다', /addEventListener\('click', onGesture, true\)/.test(nav) && /addEventListener\('touchend', onGesture, true\)/.test(nav) && /addEventListener\('keydown', onGesture, true\)/.test(nav) && /addEventListener\('pointerdown', onGesture, true\)/.test(nav) && /pointerType !== 'mouse'/.test(nav) && /#acct-guard/.test(nav), null);
+    ok('1225-210 (0-5) nav.js: 회계 popstate 처리 안에서는 pushState 를 하지 않는다(Android Chrome 건너뛰기 방지)', popIdx > 0 && nav.slice(popIdx).indexOf('history.pushState') < 0, popIdx);
+    ok('1225-210 (0-6) session.js chooseProgramDept: 클릭 안에서 #acct 와 #acct-guard 두 칸을 함께 pushState + reload', /pushState\(\{ ch: 'acct', fromHub: 1 \}, '', location\.pathname \+ '#acct'\)/.test(sess) && /pushState\(\{ ch: 'acctGuard', fromHub: 1 \}, '', location\.pathname \+ '#acct-guard'\)/.test(sess) && /location\.reload\(\)/.test(sess), null);
+    ok('1225-210 (0-7) nav.js: portal 에서 뒤로가기 → 무조건 home(base)·종료 안내(이전 세부 탭으로 안 감)', /cur === 'portal' && !\(s && s\.ch === 'base'\)/.test(nav) && /safeReplace\(\{ ch: 'base' \}, hashUrl\('home'\)\)/.test(nav) && /onBaseBack\(\)/.test(nav), null);
+    ok('1225-210 (0-8) nav.js leaveAcct: fromHub 칸을 history.go(-steps) 로 되돌아가 portal 칸·base 칸을 보존한다', /if \(s\.fromHub\) steps = s\.ch === 'acctGuard' \? 2 : \(s\.ch === 'acct' \? 1 : 0\)/.test(nav) && /history\.go\(-steps\)/.test(nav) && /safeReplace\(\{ ch: 1, tab: 'portal', depth: 0, fromAcct: 1 \}, hashUrl\('portal'\)\)/.test(nav) && /safeReplace\(\{ ch: 'base', tab: 'home', fromAcct: 1 \}, hashUrl\('home'\)\)/.test(nav) && !/safeReplace\(null, hashUrl\(t\)\)/.test(nav), null);
+    ok('1225-210 (0-9) students.js: 상·하위 서브탭 전환(setTab)과 modules.js 부서 전환이 NAV.pushSub 로 히스토리에 쌓인다', /window\.NAV\.pushSub\('student'\)/.test(stud) && /window\.NAV\.pushSub\(key\)/.test(mods) && /__chRestoreSub/.test(mods), null);
+    ok('1225-210 (0-10) teachers.js·manual.js·hub.js: 교사모임 서브탭·매뉴얼 부서/분류·회원 관리 탭도 NAV.pushSub 로 쌓인다', /window\.NAV\.pushSub\('teacher'\)/.test(teach) && /window\.NAV\.pushSub\('manual'\)/.test(man) && /window\.NAV\.pushSub\('members'\)/.test(hub) && /church_manual_div/.test(man) && /church_manual_cat/.test(man), null);
+    ok('1225-210 (0-11) hub.js: 세부 화면 「← 메뉴」는 NAV.toPortal · portal 의 「← 부서」는 NAV.homeFromPortal — portal 을 새로 push 하지 않는다', /window\.NAV\.toPortal\(\)/.test(hub) && /window\.NAV\.homeFromPortal\(\)/.test(hub) && !/go\(tab === 'portal' \? 'home' : 'portal'\)/.test(hub), null);
+    ok('1225-210 (0-12) nav.js: popstate 에서 state.sub 를 sessionStorage 로 되돌린 뒤 hubView(서브 복원 플래그) 로 다시 그린다', /applySub\(tab, sub\); hubViewRestoringSub\(\);/.test(nav) && /window\.__chRestoreSub = true/.test(nav) && /function applySub\(tab, sub\)/.test(nav), null);
+    ok('1225-210 (0-13) portal-bar.js ← 메뉴: __acctLeave 로 한 번에 나간다', /window\.__acctLeave/.test(pbar), null);
+    ok('1225-210 (0-14) modal-history.js 것은 그대로: MH popstate 가 먼저(파일 순서) 가로채고 nav 는 holding() 이면 아무것도 안 한다', html.indexOf('modal-history.js') > 0 && html.indexOf('modal-history.js') < html.indexOf('nav.js') && /if \(window\.MH && window\.MH\.holding\(\)\) return;/.test(nav), null);
   }
+
 
   const pass = results.filter((r) => r.pass).length;
   results.forEach((r) => { if (!r.pass) console.log('FAIL ' + r.name, JSON.stringify(r.detail)); });
