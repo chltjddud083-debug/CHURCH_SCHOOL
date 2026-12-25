@@ -10,6 +10,7 @@
   b.onclick = async function () {
     /* 미저장 변경이 있으면 브라우저 창이 아니라 앱 디자인 팝업으로 확인한다 */
     if (window.__acctConfirmLeave && !(await window.__acctConfirmLeave())) return;
+    window.__acctLeaveNow = true; /* 메뉴 버튼은 뒤로가기 두 번 규칙을 거치지 않고 한 번에 나간다 */
     history.back();
   };
   var t = document.createElement('strong');

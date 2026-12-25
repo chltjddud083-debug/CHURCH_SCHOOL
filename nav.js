@@ -16,12 +16,12 @@
   function cancelExitArm() {
     if (exitArmTimer) { clearTimeout(exitArmTimer); exitArmTimer = null; }
   }
-  function showExitTip() {
+  function showExitTip(text) {
     if (exitTip) return;
     var tip = document.createElement('div');
     tip.id = 'chExitTip';
     tip.setAttribute('role', 'status');
-    tip.textContent = '뒤로가기를 한 번 더 누르면 종료됩니다';
+    tip.textContent = text || '뒤로가기를 한 번 더 누르면 종료됩니다';
     tip.style.cssText = 'position:fixed;left:50%;bottom:36px;transform:translateX(-50%);z-index:99999;background:rgba(15,23,42,.88);color:#fff;padding:12px 18px;border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.25);pointer-events:none';
     document.body.appendChild(tip);
     exitTip = tip;
@@ -79,28 +79,53 @@
       }
     });
   } else {
-    if (!(st && st.ch === 'acct')) {
+    /* 회계 화면: 뒤로가기 두 번으로 홈(메인 메뉴)에 간다.
+       1번째는 머물며 안내만 띄우고, 안내가 떠 있는 동안(3초) 2번째를 누르면 나간다.
+       상단 「← 메뉴」 버튼은 __acctLeaveNow 표시를 달고 한 번에 나간다(portal-bar.js). */
+    var acctArmed = false, acctArmTimer = null;
+    function disarmAcct() {
+      acctArmed = false;
+      if (acctArmTimer) { clearTimeout(acctArmTimer); acctArmTimer = null; }
+      clearExitTip();
+    }
+    function leaveAcct(s) {
+      disarmAcct();
+      var t = s && s.ch === 1 && s.tab ? s.tab : null;
+      if (!t || t === 'acct') t = sessionStorage.getItem('church_program_dept') === '유초등부' ? 'portal' : 'home';
+      sessionStorage.setItem(TAB_KEY, t);
+      sessionStorage.removeItem('church_program_dept');
+      location.reload();
+    }
+    if (!(st && (st.ch === 'acct' || st.ch === 'acctGuard'))) {
       history.replaceState({ ch: 'base' }, '');
       history.pushState({ ch: 1, tab: 'home' }, '');
       if (sessionStorage.getItem('church_program_dept') === '유초등부') history.pushState({ ch: 1, tab: 'portal' }, '');
       history.pushState({ ch: 'acct' }, '');
-      history.pushState({ ch: 'acct' }, '');
     }
+    /* 뒤로가기 1번째를 가로챌 칸을 항상 맨 위에 둔다 (진입 경로와 상관없이 두 번 눌러야 나가게) */
+    if (!(history.state && history.state.ch === 'acctGuard')) history.pushState({ ch: 'acctGuard' }, '');
     window.addEventListener('popstate', function (e) {
       if (window.MH && window.MH.holding()) return; /* 팝업이 떠 있으면 뒤로가기는 팝업 닫기에 쓴다 */
       var s = e.state;
-      if (s && s.ch === 'acct') return;
-      /* 회계를 벗어나는 뒤로가기: 미저장 변경이 있으면 앱 팝업으로 확인하고, 취소하면 회계에 머문다 */
-      if (window.__acctUnsaved && window.__acctUnsaved() && window.__acctConfirmLeave) {
-        history.pushState({ ch: 'acct' }, '');
-        window.__acctConfirmLeave().then(function (ok) { if (ok) history.back(); });
+      if (window.__acctLeaveNow) { window.__acctLeaveNow = false; leaveAcct(s); return; }
+      if (!acctArmed) {
+        acctArmed = true;
+        history.pushState({ ch: 'acctGuard' }, '');
+        clearExitTip();
+        showExitTip('뒤로가기를 한 번 더 누르면 홈으로 이동합니다');
+        acctArmTimer = setTimeout(disarmAcct, 3000);
         return;
       }
-      var t = s && s.ch === 1 && s.tab ? s.tab : 'home';
-      if (t === 'acct') t = 'portal';
-      sessionStorage.setItem(TAB_KEY, t);
-      sessionStorage.removeItem('church_program_dept');
-      location.reload();
+      /* 2번째 뒤로가기: 미저장 변경이 있으면 앱 팝업으로 확인하고, 취소하면 회계에 머문다 */
+      if (window.__acctUnsaved && window.__acctUnsaved() && window.__acctConfirmLeave) {
+        history.pushState({ ch: 'acctGuard' }, '');
+        disarmAcct();
+        window.__acctConfirmLeave().then(function (ok) {
+          if (ok) { window.__acctLeaveNow = true; history.back(); }
+        });
+        return;
+      }
+      leaveAcct(s);
     });
   }
 })();
