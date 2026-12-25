@@ -1542,3 +1542,84 @@ body.viewer-mode .status-badge-btn { pointer-events: none; }
 }
 @media print { .report-sheet-wrapper { zoom: 1 !important; width: auto !important; } }
 
+/* 1225-202 세부 지출 항목 이동(체크 선택 → 다른 큰 항목으로 일괄 이동) */
+#btnSubMoveMode { white-space: nowrap; flex-shrink: 0; }
+#subDetailExpenseCount { white-space: nowrap; }
+.sub-move-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.sub-move-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sub-move-summary {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent-color);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sub-move-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 38px;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+.sub-move-apply, .sub-move-cancel {
+  flex: 0 0 auto;
+  margin-top: 0;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+.sub-move-apply:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.sub-move-hint {
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+.expense-item.move-item {
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.expense-item.move-item:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 1px;
+}
+.expense-item.move-item.selected {
+  border-color: var(--accent-color);
+  background: #EFF6FF;
+}
+.sub-move-check {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border-radius: 6px;
+  border: 2px solid #CBD5E1;
+  background: #fff;
+  color: transparent;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  margin-top: 1px;
+  box-sizing: border-box;
+}
+.sub-move-check.on {
+  border-color: var(--accent-color);
+  background: var(--accent-color);
+  color: #fff;
+}
+

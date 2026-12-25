@@ -1782,6 +1782,7 @@ async function setYearMonth(ym) {
   state.selectedYearMonth = ym;
   document.getElementById('selectedMonthInput').value = ym;
   cancelCategoryEdit();
+  resetSubExpenseMoveMode();
 
   renderCategoryListView();
 
@@ -1825,17 +1826,27 @@ function getExpenseImages(item) {
 
 // 영수증 썸네일 한 칸. 사진이 아직 없으면 🧾 자리만 보여 주고,
 // 사진은 화면에 보일 때(또는 누를 때) 그 한 장만 받는다 (목록은 사진을 기다리지 않는다).
-function receiptThumbHtml(item, imgs) {
+function receiptThumbHtml(item, imgs, staticOnly) {
   if (!imgs || imgs.length === 0) {
     return `<div class="receipt-thumb-btn" style="cursor: default;"><span>영수증<br>없음</span></div>`;
   }
   const ref = imgs[0];
   const src = cachedPhoto(ref);
+  const inner = `
+        <img data-photo-ref="${escapeHtml(ref)}" src="${escapeHtml(src || PHOTO_PLACEHOLDER_SRC)}" class="receipt-thumb-img${src ? '' : ' photo-pending'}" alt="영수증">
+        ${imgs.length > 1 ? `<span class="receipt-count-badge">+${imgs.length}</span>` : ''}
+      `;
+  /* 항목 이동 모드에서는 카드 전체가 선택 버튼이라 영수증 확대 버튼을 두지 않는다 */
+  if (staticOnly) {
+    return `
+    <div class="receipt-thumbs-group">
+      <div class="receipt-thumb-btn" style="cursor: default;">${inner}</div>
+    </div>`;
+  }
   return `
     <div class="receipt-thumbs-group">
       <button type="button" class="receipt-thumb-btn" onclick="openExpenseGallery(${item.id})" title="영수증 확인 (총 ${imgs.length}장)">
-        <img data-photo-ref="${escapeHtml(ref)}" src="${escapeHtml(src || PHOTO_PLACEHOLDER_SRC)}" class="receipt-thumb-img${src ? '' : ' photo-pending'}" alt="영수증">
-        ${imgs.length > 1 ? `<span class="receipt-count-badge">+${imgs.length}</span>` : ''}
+        ${inner}
       </button>
     </div>`;
 }
@@ -2138,6 +2149,7 @@ function renderCategoryListView() {
 
 window.openDetailView = async function(catId) {
   if (hasUnsavedExpenseForm() && !(await CHDialog.confirm('작성 중인 지출 내용이 사라져요. 이동할까요?'))) return;
+  resetSubExpenseMoveMode();
   state.currentSubCategoryId = catId;
   const cat = state.categories.find(c => c.id === catId);
   if (!cat) return;
@@ -2153,6 +2165,7 @@ window.openDetailView = async function(catId) {
 
 window.backToMainManage = async function() {
   if (hasUnsavedExpenseForm() && !(await CHDialog.confirm('작성 중인 지출 내용이 사라져요. 목록으로 돌아갈까요?'))) return;
+  resetSubExpenseMoveMode();
   cancelSubExpenseEdit();
   state.currentSubCategoryId = null;
   document.getElementById('viewDetailInputArea').style.display = 'none';
@@ -2169,12 +2182,61 @@ function renderSubExpenseList() {
   container.innerHTML = '';
   countEl.innerText = `${formatYearMonthText(currentYM)}: ${catExpenses.length}건`;
 
+  /* 항목 이동 모드: 이 항목에 없는 선택은 버리고, 지출이 없으면 모드를 끈다 */
+  if (subMoveSelected.size > 0) {
+    const here = new Set(catExpenses.map(e => e.id));
+    Array.from(subMoveSelected).forEach(id => { if (!here.has(id)) subMoveSelected.delete(id); });
+  }
+  if (catExpenses.length === 0 && subMoveMode) {
+    subMoveMode = false;
+    subMoveSelected = new Set();
+    subMoveTargetId = '';
+  }
+  const moveBtn = document.getElementById('btnSubMoveMode');
+  if (moveBtn) moveBtn.style.display = (isAdmin && catExpenses.length > 0 && !subMoveMode) ? 'inline-block' : 'none';
+
   if (catExpenses.length === 0) {
     container.innerHTML = `<div class="empty-state">${formatYearMonthText(currentYM)}에 등록된 세부 지출 내역이 없습니다.<br>위 폼에서 내역을 작성해 주세요.</div>`;
+    renderSubMoveBar();
     return;
   }
 
   catExpenses.forEach(item => {
+    /* 이동 모드: 카드 전체를 눌러 선택/해제한다. 수정·삭제·영수증 확대 버튼은 두지 않는다 */
+    if (subMoveMode) {
+      const isSel = subMoveSelected.has(item.id);
+      const imgs = getExpenseImages(item);
+      const receiptHtml = receiptThumbHtml(item, imgs, true);
+      const isMe = item.buyer === '본인';
+      const card = document.createElement('div');
+      card.className = `expense-item move-item${isSel ? ' selected' : ''}`;
+      card.setAttribute('role', 'checkbox');
+      card.setAttribute('aria-checked', isSel ? 'true' : 'false');
+      card.setAttribute('tabindex', '0');
+      card.setAttribute('data-expense-id', String(item.id));
+      card.setAttribute('onclick', `toggleSubExpenseMoveSelect(${item.id})`);
+      card.setAttribute('onkeydown', `if(event.key===' '||event.key==='Enter'){event.preventDefault();toggleSubExpenseMoveSelect(${item.id});}`);
+      card.innerHTML = `
+        <div class="expense-item-main">
+          <span class="sub-move-check${isSel ? ' on' : ''}" aria-hidden="true">✓</span>
+          <div class="expense-desc-wrap">
+            <div class="expense-desc">${escapeHtml(item.desc)}</div>
+            <div class="expense-amount">${formatWon(item.amount)}</div>
+          </div>
+          ${receiptHtml}
+        </div>
+        <div class="expense-meta-row">
+          <div>
+            <span class="buyer-badge ${isMe ? 'me' : ''}">결제: ${escapeHtml(item.buyer)}</span>
+            <span style="margin-left: 6px;">${escapeHtml(item.date)}${expenseDateTag(item, currentYM)}</span>
+          </div>
+          <div style="font-size: 11px;">${imgs.length ? `영수증 ${imgs.length}장` : '영수증 없음'}</div>
+        </div>
+      `;
+      container.appendChild(card);
+      return;
+    }
+
     let statusBtn = '';
     if (item.status === 'done') {
       statusBtn = `<button type="button" class="status-badge-btn status-done" onclick="toggleSubExpenseStatus(${item.id})">송금완료 ✓</button>`;
@@ -2214,7 +2276,174 @@ function renderSubExpenseList() {
   });
 
   hydratePhotoSlots(container);
+  renderSubMoveBar();
 }
+
+/* ================= 세부 지출 항목 이동 =================
+   체크한 세부 지출의 categoryId 만 같은 달의 다른 큰 항목으로 바꾼다.
+   영수증(receiptImgs)·송금 상태·일자·결제자는 지출 객체에 붙어 있으므로 그대로 따라가고,
+   항목별 사용액·잔액, 영수증 모아보기, 지출결의서, 결산보고서, 검색도 categoryId 로 계산하므로 함께 바뀐다. */
+let subMoveMode = false;
+let subMoveSelected = new Set();
+let subMoveTargetId = '';
+
+function resetSubExpenseMoveMode() {
+  subMoveMode = false;
+  subMoveSelected = new Set();
+  subMoveTargetId = '';
+  const bar = document.getElementById('subMoveBar');
+  if (bar) bar.style.display = 'none';
+}
+
+/* 같은 달의 현재 항목을 뺀 나머지 큰 항목들 */
+function subMoveTargetCategories() {
+  const catId = state.currentSubCategoryId;
+  return state.categories.filter(c => c.yearMonth === state.selectedYearMonth && c.id !== catId);
+}
+
+function subMoveSelectedExpenses() {
+  const catId = state.currentSubCategoryId;
+  return state.expenses.filter(e => e.categoryId === catId && subMoveSelected.has(e.id));
+}
+
+function updateSubMoveBarState() {
+  const sel = subMoveSelectedExpenses();
+  const total = sel.reduce((s, e) => s + (e.amount || 0), 0);
+  const summaryEl = document.getElementById('subMoveSummary');
+  if (summaryEl) summaryEl.innerText = `선택 ${sel.length}건 · ${formatWon(total)}`;
+  const catExpenses = state.expenses.filter(e => e.categoryId === state.currentSubCategoryId);
+  const allSel = catExpenses.length > 0 && catExpenses.every(e => subMoveSelected.has(e.id));
+  const selAllBtn = document.getElementById('subMoveSelectAll');
+  if (selAllBtn) selAllBtn.innerText = allSel ? '전체 해제' : '전체 선택';
+  const applyBtn = document.getElementById('btnApplySubMove');
+  if (applyBtn) applyBtn.disabled = !(sel.length > 0 && subMoveTargetId && subMoveTargetCategories().length > 0);
+}
+
+function renderSubMoveBar() {
+  const bar = document.getElementById('subMoveBar');
+  if (!bar) return;
+  if (!subMoveMode) { bar.style.display = 'none'; return; }
+  bar.style.display = 'flex';
+
+  const targets = subMoveTargetCategories();
+  const selEl = document.getElementById('subMoveTarget');
+  if (selEl) {
+    selEl.innerHTML = '';
+    if (targets.length === 0) {
+      selEl.disabled = true;
+      subMoveTargetId = '';
+      const o = document.createElement('option');
+      o.value = '';
+      o.textContent = '옮길 수 있는 다른 항목 없음';
+      selEl.appendChild(o);
+    } else {
+      selEl.disabled = false;
+      targets.forEach(c => {
+        const spent = state.expenses.filter(e => e.categoryId === c.id).reduce((s, e) => s + (e.amount || 0), 0);
+        const remain = (c.budget || 0) + (c.support || 0) + (c.reserve || 0) - spent;
+        const o = document.createElement('option');
+        o.value = String(c.id);
+        o.textContent = `${c.name} (잔액 ${formatWon(remain)})`;
+        selEl.appendChild(o);
+      });
+      if (!targets.some(c => String(c.id) === String(subMoveTargetId))) subMoveTargetId = String(targets[0].id);
+      selEl.value = subMoveTargetId;
+    }
+  }
+  const hint = document.getElementById('subMoveHint');
+  if (hint) {
+    if (targets.length === 0) {
+      hint.textContent = '같은 달에 옮길 수 있는 다른 큰 항목이 없습니다. 먼저 항목을 만들어 주세요.';
+      hint.style.display = 'block';
+    } else {
+      hint.textContent = '';
+      hint.style.display = 'none';
+    }
+  }
+  updateSubMoveBarState();
+}
+
+window.onSubMoveTargetChange = function(v) {
+  subMoveTargetId = v == null ? '' : String(v);
+  updateSubMoveBarState();
+};
+
+window.openSubExpenseMoveMode = function() {
+  if (!isAdmin) { showToast('보기 전용 상태입니다. 수정 권한이 있는 계정만 변경할 수 있습니다.'); return; }
+  const catExpenses = state.expenses.filter(e => e.categoryId === state.currentSubCategoryId);
+  if (catExpenses.length === 0) return;
+  subMoveMode = true;
+  subMoveSelected = new Set();
+  subMoveTargetId = '';
+  renderSubExpenseList();
+};
+
+window.cancelSubExpenseMoveMode = function() {
+  resetSubExpenseMoveMode();
+  renderSubExpenseList();
+};
+
+window.toggleSubExpenseMoveSelect = function(id) {
+  if (!subMoveMode) return;
+  const exp = state.expenses.find(e => e.id === id && e.categoryId === state.currentSubCategoryId);
+  if (!exp) return;
+  if (subMoveSelected.has(id)) subMoveSelected.delete(id); else subMoveSelected.add(id);
+  renderSubExpenseList();
+};
+
+window.toggleSubExpenseMoveAll = function() {
+  if (!subMoveMode) return;
+  const ids = state.expenses.filter(e => e.categoryId === state.currentSubCategoryId).map(e => e.id);
+  if (ids.length > 0 && ids.every(id => subMoveSelected.has(id))) subMoveSelected = new Set();
+  else subMoveSelected = new Set(ids);
+  renderSubExpenseList();
+};
+
+/* 선택된 지출의 categoryId 를 바꾸는 핵심 동작. 성공하면 결과 요약, 실패하면 null */
+function moveSubExpensesToCategory(ids, targetId) {
+  if (!isAdmin) return null;
+  const idSet = new Set(ids);
+  const target = state.categories.find(c => c.id === targetId && c.yearMonth === state.selectedYearMonth && c.id !== state.currentSubCategoryId);
+  if (!target) return null;
+  const moving = state.expenses.filter(e => idSet.has(e.id) && e.categoryId === state.currentSubCategoryId);
+  if (moving.length === 0) return null;
+  const movingIds = new Set(moving.map(e => e.id));
+  let total = 0, receiptCount = 0;
+  moving.forEach(e => { total += (e.amount || 0); receiptCount += getExpenseImages(e).length; });
+  state.expenses = state.expenses.map(e => movingIds.has(e.id) ? { ...e, categoryId: target.id } : e);
+  /* 수정 중이던 지출을 옮겼다면 수정 폼을 비워 충돌을 막는다 */
+  if (state.editingExpenseId !== null && movingIds.has(state.editingExpenseId)) cancelSubExpenseEdit();
+  return { moved: moving.length, total, receiptCount, target };
+}
+
+window.confirmMoveSubExpenses = async function() {
+  if (!isAdmin) { showToast('보기 전용 상태입니다. 수정 권한이 있는 계정만 변경할 수 있습니다.'); return; }
+  if (!subMoveMode) return;
+  const sel = subMoveSelectedExpenses();
+  if (sel.length === 0) { showToast('옮길 세부 지출을 먼저 선택해 주세요.'); return; }
+  const target = state.categories.find(c => String(c.id) === String(subMoveTargetId) && c.yearMonth === state.selectedYearMonth && c.id !== state.currentSubCategoryId);
+  const source = state.categories.find(c => c.id === state.currentSubCategoryId);
+  if (!target) { showToast('옮길 큰 항목을 선택해 주세요.'); return; }
+  const ids = sel.map(e => e.id);
+  const total = sel.reduce((s, e) => s + (e.amount || 0), 0);
+  const receiptCount = sel.reduce((s, e) => s + getExpenseImages(e).length, 0);
+  const ok = await CHDialog.confirm(
+    `세부 지출 ${sel.length}건 (${formatWon(total)})을\n'${source ? source.name : ''}' → '${target.name}' 항목으로 이동할까요?` +
+    (receiptCount > 0 ? `\n영수증 ${receiptCount}장도 함께 이동됩니다.` : '')
+  );
+  if (!ok) return;
+  const result = moveSubExpensesToCategory(ids, target.id);
+  if (!result) { showToast('이동할 세부 지출을 찾지 못했습니다.'); renderSubExpenseList(); return; }
+  resetSubExpenseMoveMode();
+  renderSubExpenseList();
+  renderCategoryListView();
+  if (state.activeView === 'receipts') renderReceiptsView();
+  if (state.activeView === 'voucher') renderVoucherPreview();
+  if (state.activeView === 'preview') renderReportPreviewTable();
+  triggerAutoSave();
+  const receiptNote = result.receiptCount > 0 ? ` (영수증 ${result.receiptCount}장 포함)` : '';
+  showToast(`${result.moved}건 (${formatWon(result.total)})을 '${result.target.name}' 항목으로 이동했습니다.${receiptNote}`);
+};
 
 document.getElementById('subExpBuyer').addEventListener('input', function(e) {
   const statusEl = document.getElementById('subExpStatus');
@@ -3841,6 +4070,7 @@ renderCategoryListView();
   'createManualBackup', 'deleteSnapshot', 'importBackupFile', 'restoreFromSnapshot',
   'handleSubReceiptMultiSelect', 'removeSingleReceipt', 'clearAllSubReceiptImages',
   'handleSaveSubExpense', 'startEditSubExpense', 'toggleSubExpenseStatus', 'deleteSubExpenseItem',
+  'openSubExpenseMoveMode', 'confirmMoveSubExpenses',
   'handleSaveCategory', 'startEditCategory', 'deleteCategory', 'onVoucherAccountInputChange'
 ].forEach(name => {
   const original = window[name];
