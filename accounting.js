@@ -1940,6 +1940,7 @@ function numberToKorean(number) {
 
 window.switchView = function(viewName) {
   state.activeView = viewName;
+  setBackupBarOpen(false); /* 1225-214: 탭을 옮기면 백업 줄은 기본 접힘으로 */
   const manageArea = document.getElementById('viewManageArea');
   const previewArea = document.getElementById('viewReportPreview');
   const voucherArea = document.getElementById('viewVoucherPreview');
@@ -3003,6 +3004,33 @@ window.deleteSubExpenseItem = async function(id) {
   showToast('지출 내역을 삭제했습니다.', '되돌리기', () => undoDelete(snap));
 };
 
+/* 1225-214: 백업 줄·새 예산 항목 추가 접기/펴기 (기본 접힘) */
+function setFoldOpen(barId, toggleId, badgeId, open) {
+  const bar = document.getElementById(barId);
+  if (!bar) return;
+  bar.classList.toggle('folded', !open);
+  const t = document.getElementById(toggleId);
+  if (t) t.setAttribute('aria-expanded', open ? 'true' : 'false');
+  const b = document.getElementById(badgeId);
+  if (b) b.classList.toggle('open', !!open);
+}
+function isFoldOpen(barId) {
+  const bar = document.getElementById(barId);
+  return !!bar && !bar.classList.contains('folded');
+}
+window.toggleBackupBar = function() {
+  setFoldOpen('backupBar', 'backupFoldToggle', 'backupFoldBadge', !isFoldOpen('backupBar'));
+};
+window.toggleCategoryForm = function() {
+  setFoldOpen('categoryFormCard', 'catFoldToggle', 'catFoldBadge', !isFoldOpen('categoryFormCard'));
+};
+function setCategoryFormOpen(open) {
+  setFoldOpen('categoryFormCard', 'catFoldToggle', 'catFoldBadge', open);
+}
+function setBackupBarOpen(open) {
+  setFoldOpen('backupBar', 'backupFoldToggle', 'backupFoldBadge', open);
+}
+
 window.handleSaveCategory = function() {
   const nameInput = document.getElementById('catName');
   const budgetInput = document.getElementById('catBudget');
@@ -3063,6 +3091,7 @@ window.startEditCategory = function(id) {
   document.getElementById('btnSubmitCat').innerText = '수정 완료';
   document.getElementById('btnCancelCatEdit').style.display = 'inline-block';
   resetAcctFormBaseline();
+  setCategoryFormOpen(true); /* 1225-214: 수정할 때는 폼을 펼쳐서 보여준다 */
   document.getElementById('categoryFormCard').scrollIntoView({ behavior: 'smooth' });
 };
 
@@ -3076,6 +3105,7 @@ window.cancelCategoryEdit = function() {
   document.getElementById('btnSubmitCat').innerText = '+ 항목 등록하기';
   document.getElementById('btnCancelCatEdit').style.display = 'none';
   document.getElementById('catErrorMsg').style.display = 'none';
+  setCategoryFormOpen(false); /* 1225-214: 기본 접힘으로 되돌린다 */
   resetAcctFormBaseline();
 };
 

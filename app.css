@@ -1623,3 +1623,15 @@ body.viewer-mode .status-badge-btn { pointer-events: none; }
   color: #fff;
 }
 
+
+/* 1225-214: 백업 줄·새 예산 항목 추가 접기 (기본 접힘, 눌러서 펼침) */
+.backup-fold-toggle, .cat-fold-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; background: none; border: none; padding: 2px 0;
+  font: inherit; font-weight: 700; color: var(--ink-primary); cursor: pointer; text-align: left;
+}
+.backup-fold-toggle { font-size: 13px; }
+.backup-bar.folded .backup-btn-group { display: none; }
+.backup-bar:not(.folded) .backup-btn-group { width: 100%; }
+#categoryFormCard.folded #categoryFormBody { display: none; }
+#categoryFormBody { margin-top: 12px; }
