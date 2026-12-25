@@ -1047,10 +1047,12 @@
     };
   })();})();
 
-/* 버튼을 누르면 살짝 진동 (안드로이드 등 지원 기기만, iOS 사파리는 미지원) */
+/* 버튼을 누르면 살짝 진동 (안드로이드 등 지원 기기만, iOS 사파리는 미지원)
+   1225-212: pointerdown 은 스크롤을 시작할 때(손을 대기만 해도) 울려서, 실제로 누른 click 에서만 울린다.
+   스크롤·드래그 끝에는 click 이 발생하지 않으므로 스크롤 중 오발동이 없다. */
 (function () {
   var last = 0;
-  document.addEventListener('pointerdown', function (e) {
+  document.addEventListener('click', function (e) {
     try {
       if (!navigator.vibrate) return;
       var t = e.target && e.target.closest ? e.target.closest('button, a, [role="button"], .ch-menu-item, .ch-btn') : null;

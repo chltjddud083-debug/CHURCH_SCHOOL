@@ -1795,7 +1795,7 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-tchr-tabs, .ch-stu-tabs, .ch-stu-subtabs, .ch-tchr-day, .ch-tchr-dept, .ch-tchr-mf,
 .ch-rk-sorts, .ch-tchr-gsel, .ch-tchr-gmet, .ch-tchr-seg, .ch-tchr-pvseg,
 .ch-rec-gtabs, .ch-share-tabs, .ch-fb-tabs, .ch-mst-tabs, .ch-mst-subs, .ch-admintabs,
-.ch-manual-cats {
+.ch-manual-cats, .ch-manual-divtabs {
   background: #e8edf3 !important;
   border: 0 !important;
   border-radius: 12px !important;
@@ -1823,6 +1823,7 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-mst-subs > .ch-btn,
 .ch-admintabs > .ch-btn,
 .ch-manual-cats > .ch-btn,
+.ch-manual-divtabs > .ch-btn,
 .ch-drow-stat .ch-stat-seg > .ch-btn,
 .ch-rec-gtab,
 .ch-share-tab {
@@ -1853,6 +1854,7 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-mst-subs > .ch-btn.primary,
 .ch-admintabs > .ch-btn.primary,
 .ch-manual-cats > .ch-btn.primary,
+.ch-manual-divtabs > .ch-btn.primary,
 .ch-drow-stat .ch-stat-seg > .ch-btn.primary,
 .ch-rec-gtab.on,
 .ch-share-tab.on {
@@ -1882,6 +1884,7 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   .ch-mst-subs > .ch-btn:hover:not(:disabled),
   .ch-admintabs > .ch-btn:hover:not(:disabled),
   .ch-manual-cats > .ch-btn:hover:not(:disabled),
+  .ch-manual-divtabs > .ch-btn:hover:not(:disabled),
   .ch-drow-stat .ch-stat-seg > .ch-btn:hover:not(:disabled),
   .ch-rec-gtab:hover,
   .ch-share-tab:hover {
@@ -1905,6 +1908,7 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   .ch-mst-subs > .ch-btn.primary:hover:not(:disabled),
   .ch-admintabs > .ch-btn.primary:hover:not(:disabled),
   .ch-manual-cats > .ch-btn.primary:hover:not(:disabled),
+  .ch-manual-divtabs > .ch-btn.primary:hover:not(:disabled),
   .ch-drow-stat .ch-stat-seg > .ch-btn.primary:hover:not(:disabled),
   .ch-rec-gtab.on:hover,
   .ch-share-tab.on:hover {
@@ -1926,6 +1930,7 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-wrap .ch-rk-total .ch-rk-sorts .ch-btn { min-height: 28px; padding: 0 4px; }
 .ch-wrap .ch-admintabs .ch-btn, .ch-wrap .ch-mst-tabs .ch-btn, .ch-wrap .ch-mst-subs .ch-btn { min-height: 34px; padding: 4px 9px; }
 .ch-wrap .ch-manual-cats .ch-btn.sm { min-height: 34px; padding: 4px 10px; }
+.ch-wrap .ch-manual-divtabs .ch-btn { min-height: 36px; padding: 4px 8px; }
 .ch-tchr-pvseg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 8px; }
 
 /* 6) 실행 버튼(저장·추가·삭제) 글씨는 더 진하게 — 「+ 추가」 가 연해 보이던 부분 보완 */
@@ -2181,11 +2186,11 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   #deptLauncher .ch-card.tab-teacher.ch-deptscope.ch-tchr-scope.dept-elem { border-top:4px solid #db2777 !important; }
 }
 
-/* 교사 매뉴얼 공통·유치부·초등부 탭 + 체크리스트 */
-.ch-manual-divtabs{display:flex;gap:6px;margin:0 0 8px}
-.ch-manual-divtab{flex:1 1 0;min-height:42px;font-weight:800}
-.ch-manual-divtab.div-kinder.primary{background:#facc15!important;border-color:#eab308!important;color:#713f12!important}
-.ch-manual-divtab.div-elem.primary{background:#2563eb!important;border-color:#2563eb!important;color:#fff!important}
+/* 교사 매뉴얼 공통·유치부·초등부 탭 + 체크리스트
+   1225-212: 탭 버튼은 위 1224-174 세그먼트 스타일(연회색 트랙 + 흰 알약 + 파란 글씨)을 그대로 쓴다.
+   예전 유치부 노랑·초등부 파랑 primary 덮어쓰기 규칙은 없앴다. */
+.ch-manual-divtabs{display:flex;margin:0 0 8px}
+.ch-manual-divtab{flex:1 1 0}
 .ch-manual-checklist{margin-top:10px;padding:10px;border:1.5px solid #cbd5e1;border-radius:10px;background:#f8fafc}
 .ch-manual-checklist-t{font-weight:800;margin-bottom:6px}
 .ch-manual-checkitem{display:flex;align-items:flex-start;gap:8px;padding:7px 4px;cursor:pointer}
@@ -2220,14 +2225,15 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-fab-stack { position: fixed; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   display: flex; flex-direction: column; gap: 6px; z-index: 100000; }
 .ch-fab-stack.ch-fab-hide { display: none !important; }
-.ch-fab { width: 38px; height: 38px; padding: 0; box-sizing: border-box;
+/* 1225-212: 38px → 42px 로 살짝 키움(아이콘 글씨도 같은 비율로 17→18px · 홈 19→21px) */
+.ch-fab { width: 42px; height: 42px; padding: 0; box-sizing: border-box;
   display: flex; align-items: center; justify-content: center;
   border: 1px solid #cbd5e1; border-radius: 50%;
   background: rgba(255,255,255,.96); color: #1d4ed8;
-  font-size: 17px; font-weight: 800; line-height: 1;
+  font-size: 18px; font-weight: 800; line-height: 1;
   box-shadow: 0 4px 14px rgba(15,23,42,.18); cursor: pointer;
   -webkit-tap-highlight-color: transparent; }
 .ch-fab:active { transform: scale(.94); }
-.ch-fab-home { background: #1d4ed8; border-color: #1d4ed8; color: #fff; font-size: 19px; }
+.ch-fab-home { background: #1d4ed8; border-color: #1d4ed8; color: #fff; font-size: 21px; }
 @media (min-width: 900px) { .ch-fab-stack { right: 18px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); } }
 @media print { .ch-fab-stack { display: none !important; } }

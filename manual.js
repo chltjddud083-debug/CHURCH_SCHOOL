@@ -157,7 +157,8 @@
     function paintDivTabs(){
       Array.prototype.forEach.call(divTabs.children,function(b){
         var on=b.getAttribute('data-div')===divTab;
-        b.className='ch-btn ch-manual-divtab div-'+b.getAttribute('data-div')+(on?' primary':'');
+        /* 1225-212: 다른 탭과 같은 세그먼트 스타일(.ch-manual-divtabs 트랙 + .ch-btn / .primary 알약) */
+        b.className='ch-btn ch-manual-divtab'+(on?' primary':'');
         b.setAttribute('aria-pressed',on?'true':'false');
       });
     }
