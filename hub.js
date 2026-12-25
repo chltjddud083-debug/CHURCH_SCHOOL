@@ -428,13 +428,15 @@
   var prefetched = false;
   function prefetchMain(u) {
     if (prefetched || !u || !C.loadPaths) return;
-    var tab = sessionStorage.getItem(C.HUB_TAB_KEY) || 'home';
-    if (tab !== 'home' && tab !== 'portal') return;
+    /* 처음부터 세부 탭으로 복원돼 열려도 미리 받아 둔다 (예전에는 메인에서만 받아
+       바로 학생관리로 들어가면 캐시가 비어 「불러오는 중...」이 길었다) */
     prefetched = true;
-    var paths = ['church_teachers', 'church_classes', 'church_curriculum', 'church_sharefmt', 'church_teacher_att', 'church_teacher_absn', 'church_teacher_off', 'church_teacher_fellowship', 'church_events', 'church_evatt', 'church_manual', 'church_manual_cats'];
+    var paths = ['church_teachers', 'church_classes', 'church_curriculum', 'church_sharefmt', 'church_teacher_att', 'church_teacher_absn', 'church_teacher_off', 'church_teacher_fellowship', 'church_events', 'church_evatt', 'church_event_tags', 'church_users', 'church_manual', 'church_manual_cats'];
     ['elem', 'kinder'].forEach(function (d) {
       paths.push('church_week_' + d, 'church_stu_' + d, 'church_att_' + d, 'church_tal_' + d, 'church_talset_' + d, 'church_absn_' + d, 'church_off_' + d, 'church_talper_' + d, 'church_taluse_' + d);
     });
+    /* 생활기록부는 크기가 커서 맨 뒤에 받는다 (학생관리 핵심 데이터가 먼저 채워지게) */
+    paths.push('church_record_elem', 'church_record_kinder');
     /* 이미 캐시에 있는 경로는 건너뛴다 (탭을 먼저 눌러 받아 둔 값은 다시 받지 않음) */
     var queue = paths.filter(function (p) { try { return C.cacheGet(p) === undefined; } catch (e) { return true; } });
     function next() {

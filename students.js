@@ -161,7 +161,8 @@
     var tabs = el('div', '', undefined, 'ch-stu-tabs');
     var subTabs = el('div', '', undefined, 'ch-stu-subtabs');
     var filt = el('div', 'display:flex;flex-direction:column;gap:4px;margin-bottom:3px;', undefined, 'ch-stu-filt');
-    var main = el('div', '', '불러오는 중...');
+    /* 핵심 데이터(명단·출석)가 받아 둔 값으로 있으면 「불러오는 중...」을 아예 띄우지 않는다 */
+    var main = el('div', '', (C.cacheGet(SP) !== undefined && C.cacheGet(AP) !== undefined) ? '' : '불러오는 중...');
     body.appendChild(tabs); body.appendChild(subTabs); body.appendChild(filt); body.appendChild(main);
 
     function applyAll(r) {

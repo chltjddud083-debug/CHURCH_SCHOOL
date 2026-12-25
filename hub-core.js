@@ -80,12 +80,27 @@
     var s = store(); if (!s) return v;
     var key = lsKey(ns, p), raw;
     try { raw = JSON.stringify(v); } catch (e) { return v; }
+    /* 아주 큰 값은 기기 저장소에 넣지 않는다 (메모리 캐시만). 넣으려다 다른 경로 캐시까지
+       밀어내면 다음에 열 때 전부 다시 받아야 해서 「불러오는 중...」이 길어진다 */
+    if (raw.length > 2500000) return v;
     try { s.setItem(key, raw); }
     catch (e) {
-      /* 기기 저장소가 꽉 찼을 때: 이 회원의 캐시를 비우고 지금 값만 다시 저장해 본다 (실패해도 메모리 캐시는 유지) */
+      /* 기기 저장소가 꽉 찼을 때: 전부 지우지 말고 큰 캐시부터 하나씩 비우며 다시 저장해 본다.
+         전부 지우면 학생 명단 같은 핵심 캐시까지 사라져 다음 진입이 처음부터 느려진다 */
       try {
-        lsPurge(function (k) { return k.indexOf(CH_PREFIX + ns + '_') === 0; });
-        s.setItem(key, raw);
+        var others = [];
+        for (var i = 0; i < s.length; i++) {
+          var k = s.key(i);
+          if (k && k !== key && k.indexOf(CH_PREFIX + ns + '_') === 0) {
+            var old = ''; try { old = s.getItem(k) || ''; } catch (e3) {}
+            others.push({ k: k, n: old.length });
+          }
+        }
+        others.sort(function (a, b) { return b.n - a.n; });
+        for (var j = 0; j < others.length; j++) {
+          try { s.removeItem(others[j].k); } catch (e4) {}
+          try { s.setItem(key, raw); break; } catch (e5) {}
+        }
       } catch (e2) {}
     }
     return v;
@@ -171,30 +186,45 @@
      캐시가 모두 있으면 onData(vals, true) 로 곧바로 한 번, 서버 응답이 오면 값이 달라졌을 때만 onData(vals, false) 로 한 번 더.
      각 요청에 타임아웃을 걸고, onData(렌더링)가 던진 오류도 onError 로 넘겨 화면이 멈추지 않게 한다. */
   C.loadPaths = function (paths, onData, onError, soft) {
-    var got = [], allHit = paths.length > 0, i, softMap = {};
+    var got = [], allHit = paths.length > 0, coreHit = paths.length > 0, i, softMap = {};
     (soft || []).forEach(function (p) { softMap[p] = 1; });
     function fail(e) { try { if (onError) onError(e); } catch (e2) {} }
     for (i = 0; i < paths.length; i++) {
       var v = C.cacheGet(paths[i]);
-      if (v === undefined) { allHit = false; break; }
-      got.push(v);
+      if (v === undefined) {
+        allHit = false;
+        /* 핵심(soft 아님) 경로가 하나라도 없으면 먼저 그리지 않는다.
+           soft 경로만 없으면 그 값은 null 로 두고 핵심 데이터로 곧바로 그린다.
+           예전에는 11개 중 1개(생활기록부 등)만 없어도 전부 받을 때까지
+           「불러오는 중...」만 보여 학생관리 진입이 느렸다 */
+        if (!softMap[paths[i]]) coreHit = false;
+        got.push(null);
+      } else got.push(v);
     }
-    if (allHit) {
+    if (coreHit) {
       try { onData(got, true); }
       catch (e) {
-        /* 캐시 값이 깨져 그리지 못했으면 그 캐시를 버리고 서버 값으로 다시 그린다 */
-        allHit = false;
-        paths.forEach(function (p) { C.cacheDrop(p); });
-        fail(e);
+        if (allHit) {
+          /* 캐시 값이 깨져 그리지 못했으면 그 캐시를 버리고 서버 값으로 다시 그린다 */
+          allHit = false; coreHit = false;
+          paths.forEach(function (p) { C.cacheDrop(p); });
+          fail(e);
+        }
+        /* soft 값이 비어 그리지 못한 경우: 캐시는 버리지 않고 서버 응답으로 다시 그린다 */
+        else coreHit = false;
       }
     }
     return Promise.all(paths.map(function (p) {
-      return C.fetchPath(p).then(function (x) { return x.v; })
-        .catch(function (e) { if (softMap[p]) return null; throw e; });
-    })).then(function (vals) {
-      var out = vals.map(function (x) { return x == null ? null : x; });
-      var changed = !allHit || JSON.stringify(out) !== JSON.stringify(got);
-      out.forEach(function (x, k) { C.cacheSet(paths[k], x); });
+      return C.fetchPath(p)
+        .catch(function (e) { if (softMap[p]) return { v: null, same: false }; throw e; });
+    })).then(function (xs) {
+      var out = xs.map(function (x) { return x.v == null ? null : x.v; });
+      /* 안 바뀐(304·방금 확인) 경로는 다시 저장하지 않는다. 큰 JSON 을 매번
+         문자열로 만들어 기기 저장소에 쓰는 일이 진입·폴링마다 반복돼 느렸다 */
+      var changed = !coreHit;
+      xs.forEach(function (x, k) {
+        if (!x.same) { changed = true; C.cacheSet(paths[k], out[k]); }
+      });
       if (changed) {
         try { onData(out, false); }
         catch (e) { fail(e); }
