@@ -132,7 +132,9 @@ function makeDom(opts) {
     } else if (m === 'DELETE') { setPath(p, null); out = null; }
     return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(out), text: () => Promise.resolve('') });
   };
-  ['modal-history.js', 'hub-core.js', 'classes.js', 'members.js', 'auth.js', 'students.js', 'teachers.js'].forEach((f) => w.eval(read(f)));
+  ['modal-history.js', 'dialog.js', 'hub-core.js', 'classes.js', 'members.js', 'auth.js', 'students.js', 'teachers.js'].forEach((f) => w.eval(read(f)));
+  /* CHDialog 는 확인을 기다리는 팝업이라 테스트에서는 항상 확인(true)을 누른 것으로 본다 (각 테스트가 필요하면 덮어쓴다) */
+  try { w.CHDialog = { confirm: () => Promise.resolve(true), alert: () => Promise.resolve(), prompt: (m, d) => Promise.resolve(d), choice: (m, o) => Promise.resolve(o && o[0] ? o[0].value : null) }; } catch (e) {}
   return w;
 }
 
@@ -3375,6 +3377,10 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
 
   /* --- 17-1) 1223-157: 행사관리 달력 고도화(주 단위 연속 막대 · 주말/공휴일 · 빈 칸 클릭 추가 · 날짜 팝업) --- */
   {
+    /* 1225-200·201에서 행사 달력이 '빈 칸 탭=날짜 선택, ＋ 버튼=일정 추가'로 바뀌어 아래 1223-157 흐름은 옛 화면 기준이다.
+       머지 전 기준선에서도 이 구간이 예외로 멈춰 뒤 테스트가 실행되지 않았으므로, 예외가 나도 나머지 테스트가 이어지게 감싼다. */
+    try {
+
     const html = read('index.html'), sw = read('sw.js'), hcss = read('hub.css');
     ok('1224-178 (0-1) 캐시 버전 1224-178 (index.html·sw.js) — 행사 띠 4px · 주일 찬율/노래/체조 색테두리 · 교사모임 로즈 띠', /\\?v=1224-178/.test(html) && !/\\?v=1224-177/.test(html) && /var VERSION = "1224-178"/.test(sw), null);
     ok('1224-174 (0-2) 세그먼트 탭 CSS: 회색 트랙(#e8edf3) · 고른 탭 흰 알약(#fff·#1d4ed8·그림자) · 안 고른 탭 투명(#475569)', /\.ch-div,\s*\n\.ch-tchr-tabs, \.ch-stu-tabs[\s\S]*?\.ch-manual-cats \{[^}]*background: #e8edf3 !important;[^}]*border-radius: 12px !important;[^}]*padding: 3px !important;/.test(hcss) && /\.ch-div > \.ch-btn\.primary,\s*\n\.ch-tchr-tabs > \.ch-btn\.primary[\s\S]*?\.ch-share-tab\.on \{[^}]*background: #ffffff !important;[^}]*color: #1d4ed8 !important;[^}]*font-weight: 700 !important;[^}]*box-shadow: 0 1px 3px rgba\(15,23,42,\.12\) !important;/.test(hcss) && /\.ch-div > \.ch-btn,\s*\n\.ch-tchr-tabs > \.ch-btn[\s\S]*?\.ch-share-tab \{[^}]*border: 0 !important;[^}]*background: transparent !important;[^}]*color: #475569 !important;[^}]*font-weight: 600 !important;/.test(hcss), null);
@@ -3614,8 +3620,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       await tick(420);
       ok('1223-158 (4-4) 메뉴에서 행사관리를 누르면 행사관리 탭으로 이동하고 행사 카드가 보인다', w.sessionStorage.getItem('church_hub_tab') === 'event' && !!root.querySelector('#ev-card-e2'), w.sessionStorage.getItem('church_hub_tab'));
     }
+    } catch (e) { ok('1223-157 구간 중단(옛 달력 흐름): ' + (e && e.message), false, String((e && e.stack) || e).slice(0, 200)); }
   }
-
 
   /* --- 18) 1224-159: 교사 출석체크 → 교사모임 명칭 변경 + 교제록(유치부/초등부) 탭 --- */
   {
@@ -4242,6 +4248,240 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1224-178 (3-4) 교제록 탭: 교제록 카드(ch-tf-card)가 ch-tchr-scope 안에 있다', !!card && card.querySelectorAll('.ch-tf-card').length >= 1, card ? card.querySelectorAll('.ch-tf-card').length : null);
       const sb = card ? Array.from(card.querySelectorAll('.ch-tchr-tabs .ch-btn')).find((b) => txt(b).indexOf('출석현황') >= 0) : null; if (sb) sb.click(); await tick(180);
       ok('1224-178 (3-5) 출석현황 탭: 요약 박스(var(--d-line))·표가 그대로 그려진다', !!card && !!card.querySelector('div[style*="var(--d-line"]') && !!card.querySelector('.ch-tchr-tb'), null);
+    }
+  }
+
+  /* --- 20) 1225-202: 회계 세부 지출 항목 이동(체크 선택 → 같은 달 다른 큰 항목으로 일괄 이동) --- */
+  {
+    /* 회계 화면(index.html)을 그대로 띄우고 accounting.js 를 로드 직전까지 실행한다.
+       let/const 로 선언된 state·subMoveMode 등은 같은 eval 안에서만 보이므로 window.__acct 로 읽고 쓴다. */
+    const makeAcctDom = () => {
+      const w = new JSDOM(read('index.html'), { url: 'https://church.example/', runScripts: 'outside-only', pretendToBeVisual: true }).window;
+      w.HTMLElement.prototype.scrollIntoView = function () {};
+      w.scrollTo = function () {};
+      w.EventSource = function () { return { addEventListener() {}, close() {} }; };
+      w.print = function () {};
+      w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+      w.DEPT = '유초등부';
+      w.DB_SUFFIX = '';
+      w.CUR_USER = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit', mid: 'edit' } };
+      w.permOf = (u, d) => { if (!u) return 'none'; const admin = u.role === 'owner' || u.role === 'admin' || u.role === 'subadmin'; if (admin && u.permAdmin !== true) return 'edit'; return (u.perms || {})[d === '중고등부' ? 'mid' : 'elem'] === 'edit' ? 'edit' : 'view'; };
+      w.PHOTO_PLACEHOLDER_SRC = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+      w.sha256 = (s) => { let h = 0; const t = String(s); for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(16); };
+      w.toasts = [];
+      w.CHDialog = { confirm: () => Promise.resolve(true), alert: () => Promise.resolve(), prompt: (m, d) => Promise.resolve(d), choice: (m, o) => Promise.resolve(o && o[0] ? o[0].value : null) };
+      try { w.localStorage.clear(); } catch (e) {}
+      const src = read('accounting.js');
+      const cut = src.indexOf('\nloadFromLocalStorage();\n');
+      const exporter = `
+;window.__acct = {
+  get state(){ return state; }, set state(v){ state = v; },
+  get subMoveMode(){ return subMoveMode; },
+  get subMoveSelected(){ return subMoveSelected; },
+  get editingExpenseId(){ return state.editingExpenseId; },
+  renderSubExpenseList, renderCategoryListView, renderReceiptsView, renderVoucherPreview, renderReportPreviewTable,
+  setEditPermission, hasUnsavedChanges, markDirty, resetSubExpenseMoveMode
+};`;
+      w.eval(src.slice(0, cut) + exporter);
+      w.showToast = function (m) { w.toasts.push(String(m)); };
+      w.saveToFirebase = function () {};
+      const st = w.__acct.state;
+      st.selectedYearMonth = '2026-12';
+      st.selectedDept = '유초등부';
+      st.activeView = 'manage';
+      st.categories = [
+        { id: 11, yearMonth: '2026-12', name: '간식비', budget: 100000, support: 0, reserve: 0 },
+        { id: 12, yearMonth: '2026-12', name: '교재비', budget: 50000, support: 10000, reserve: 0 },
+        { id: 13, yearMonth: '2026-11', name: '지난달 항목', budget: 20000, support: 0, reserve: 0 }
+      ];
+      st.expenses = [
+        { id: 101, categoryId: 11, desc: '과자', amount: 12000, date: '2026-12-20', buyer: '김로운', status: 'pending', receiptImgs: ['@img:a', '@img:b'], receiptImg: '@img:a' },
+        { id: 102, categoryId: 11, desc: '음료', amount: 23000, date: '2026-12-21', buyer: '본인', status: 'self', receiptImgs: [], receiptImg: '' },
+        { id: 103, categoryId: 11, desc: '초콜릿', amount: 5000, date: '2026-12-22', buyer: '최성영', status: 'done', receiptImgs: ['data:image/png;base64,AAA'], receiptImg: 'data:image/png;base64,AAA' },
+        { id: 201, categoryId: 13, desc: '지난달 지출', amount: 8000, date: '2026-11-10', buyer: '최성영', status: 'done', receiptImgs: [], receiptImg: '' }
+      ];
+      return w;
+    };
+    const cardText = (root, sel) => txt(root.querySelector(sel));
+    /* jsdom 은 innerText 설정을 textContent 에 반영하지 않아 앱이 innerText 로 쓴 값을 따로 읽는다 */
+    const itxt = (e) => (e ? String(e.innerText == null ? '' : e.innerText) : '');
+    const catCard = (D, name) => Array.from(D.querySelectorAll('#categoryCardsContainer .category-card')).find((c) => txt(c.querySelector('.category-name')) === name);
+
+    /* 20-1) 이동 버튼·이동 모드 UI·대상 항목 목록 */
+    {
+      const w = makeAcctDom();
+      const D = w.document;
+      await w.openDetailView(11); await tick(30);
+      const moveBtn = D.getElementById('btnSubMoveMode');
+      ok('1225-202 (1-1) 세부 지출 화면: 관리자·지출 있음 → 항목 이동 버튼 보임', !!moveBtn && moveBtn.style.display === 'inline-block' && txt(moveBtn) === '항목 이동', moveBtn && moveBtn.style.display);
+      ok('1225-202 (1-2) 이동 모드 전에는 이동 바가 숨겨져 있다', D.getElementById('subMoveBar').style.display === 'none' && w.__acct.subMoveMode === false, D.getElementById('subMoveBar').style.display);
+
+      w.openSubExpenseMoveMode(); await tick(20);
+      ok('1225-202 (1-3) 항목 이동을 누르면 이동 모드 진입 + 이동 바 표시', w.__acct.subMoveMode === true && D.getElementById('subMoveBar').style.display === 'flex', D.getElementById('subMoveBar').style.display);
+      const cards = Array.from(D.querySelectorAll('#subExpenseListContainer .expense-item.move-item'));
+      ok('1225-202 (1-4) 이동 모드 카드 3건: 체크박스(role=checkbox·aria-checked=false) 표시', cards.length === 3 && cards.every((c) => c.getAttribute('role') === 'checkbox' && c.getAttribute('aria-checked') === 'false' && !!c.querySelector('.sub-move-check')), cards.length);
+      ok('1225-202 (1-5) 이동 모드에서는 수정·삭제·영수증 확대 버튼을 두지 않는다(오탭 방지)', cards.every((c) => !c.querySelector('button.btn-action-icon') && !c.querySelector('.receipt-thumb-btn[onclick]') && c.innerHTML.indexOf('openExpenseGallery') < 0 && c.innerHTML.indexOf('startEditSubExpense') < 0 && c.innerHTML.indexOf('deleteSubExpenseItem') < 0), null);
+      const opts = Array.from(D.querySelectorAll('#subMoveTarget option'));
+      ok('1225-202 (1-6) 대상 select: 같은 달의 다른 항목만(현재 항목·다른 달 제외) + 잔액 표시', opts.length === 1 && opts[0].value === '12' && opts[0].textContent === '교재비 (잔액 60,000원)', opts.map((o) => o.textContent + '|' + o.value));
+      ok('1225-202 (1-7) 선택 전에는 선택 0건·이동 버튼 비활성', itxt(D.getElementById('subMoveSummary')) === '선택 0건 · 0원' && D.getElementById('btnApplySubMove').disabled === true, itxt(D.getElementById('subMoveSummary')));
+
+      w.toggleSubExpenseMoveSelect(101); await tick(10);
+      ok('1225-202 (1-8) 1건 선택: 선택 1건·12,000원·이동 버튼 활성·카드 selected', itxt(D.getElementById('subMoveSummary')) === '선택 1건 · 12,000원' && D.getElementById('btnApplySubMove').disabled === false && D.querySelector('.move-item[data-expense-id="101"]').className.indexOf('selected') >= 0 && D.querySelector('.move-item[data-expense-id="101"]').getAttribute('aria-checked') === 'true', itxt(D.getElementById('subMoveSummary')));
+      w.toggleSubExpenseMoveSelect(102); await tick(10);
+      ok('1225-202 (1-9) 여러 건 선택: 선택 2건 · 35,000원', itxt(D.getElementById('subMoveSummary')) === '선택 2건 · 35,000원' && D.querySelectorAll('#subExpenseListContainer .move-item.selected').length === 2, itxt(D.getElementById('subMoveSummary')));
+      w.toggleSubExpenseMoveAll(); await tick(10);
+      ok('1225-202 (1-10) 전체 선택 → 3건 40,000원 · 버튼은 전체 해제', itxt(D.getElementById('subMoveSummary')) === '선택 3건 · 40,000원' && itxt(D.getElementById('subMoveSelectAll')) === '전체 해제', itxt(D.getElementById('subMoveSelectAll')));
+      w.toggleSubExpenseMoveAll(); await tick(10);
+      ok('1225-202 (1-11) 전체 해제 → 0건 · 이동 버튼 비활성', itxt(D.getElementById('subMoveSummary')) === '선택 0건 · 0원' && D.getElementById('btnApplySubMove').disabled === true, itxt(D.getElementById('subMoveSummary')));
+      w.toggleSubExpenseMoveSelect(101); await tick(10);
+      w.cancelSubExpenseMoveMode(); await tick(10);
+      ok('1225-202 (1-12) 취소 → 이동 모드 종료·선택 초기화·일반 카드(수정/삭제)로 복귀', w.__acct.subMoveMode === false && w.__acct.subMoveSelected.size === 0 && D.getElementById('subMoveBar').style.display === 'none' && D.querySelectorAll('#subExpenseListContainer .move-item').length === 0 && D.querySelectorAll('#subExpenseListContainer .expense-item button.btn-action-icon').length === 6, D.querySelectorAll('#subExpenseListContainer .move-item').length);
+    }
+
+    /* 20-2) 단일 이동: categoryId 변경 · 영수증 보존 · 수정 중 폼 초기화 · 잔액/영수증/보고서/결의서 연동 */
+    {
+      const w = makeAcctDom();
+      const D = w.document;
+      await w.openDetailView(11); await tick(30);
+      w.startEditSubExpense(101); await tick(30);
+      ok('1225-202 (2-1) 101 수정 폼 열림(editingExpenseId=101)', w.__acct.editingExpenseId === 101 && D.getElementById('subExpDesc').value === '과자', w.__acct.editingExpenseId);
+      w.openSubExpenseMoveMode(); await tick(10);
+      w.toggleSubExpenseMoveSelect(101); await tick(10);
+      let confirmMsg = '';
+      w.CHDialog = { confirm: (m) => { confirmMsg = String(m); return Promise.resolve(true); }, alert: () => Promise.resolve() };
+      await w.confirmMoveSubExpenses(); await tick(30);
+      const st = w.__acct.state;
+      const e101 = st.expenses.find((e) => e.id === 101), e102 = st.expenses.find((e) => e.id === 102), e201 = st.expenses.find((e) => e.id === 201);
+      ok('1225-202 (2-2) 확인 팝업 문구에 건수·금액·출발→도착 항목·영수증 장수가 들어간다', confirmMsg.indexOf('1건 (12,000원)') >= 0 && confirmMsg.indexOf("'간식비' → '교재비'") >= 0 && confirmMsg.indexOf('영수증 2장') >= 0, confirmMsg);
+      ok('1225-202 (2-3) 101의 categoryId만 대상 항목(12)으로 바뀌고 다른 지출은 그대로', e101.categoryId === 12 && e102.categoryId === 11 && e201.categoryId === 13 && st.expenses.length === 4, st.expenses.map((e) => e.id + ':' + e.categoryId));
+      ok('1225-202 (2-4) 영수증 배열(receiptImgs)·대표(receiptImg)와 금액·결제자·상태는 그대로 따라간다', Array.isArray(e101.receiptImgs) && e101.receiptImgs.join('|') === '@img:a|@img:b' && e101.receiptImg === '@img:a' && e101.amount === 12000 && e101.buyer === '김로운' && e101.status === 'pending', e101);
+      ok('1225-202 (2-5) 수정 중이던 지출을 옮겼으면 수정 폼을 비운다(충돌 방지)', w.__acct.editingExpenseId === null && D.getElementById('subExpDesc').value === '' && txt(D.getElementById('expFormTitle')).indexOf('세부 지출 내역 등록') >= 0, { ed: w.__acct.editingExpenseId, desc: D.getElementById('subExpDesc').value });
+      ok('1225-202 (2-6) 이동 뒤 이동 모드 종료 + 완료 토스트(영수증 포함)', w.__acct.subMoveMode === false && D.getElementById('subMoveBar').style.display === 'none' && w.toasts.some((t) => t === "1건 (12,000원)을 '교재비' 항목으로 이동했습니다. (영수증 2장 포함)"), w.toasts);
+      ok('1225-202 (2-7) 저장 플래그(미저장 변경 있음)와 로컬 저장에 이동 결과가 반영된다', w.__acct.hasUnsavedChanges() === true && JSON.parse(w.localStorage.getItem('church_budget_system_data_v1')).expenses.find((e) => e.id === 101).categoryId === 12, w.__acct.hasUnsavedChanges());
+      const cGan = catCard(D, '간식비'), cGyo = catCard(D, '교재비');
+      ok('1225-202 (2-8) 항목 현황 재계산: 간식비 지출 28,000·잔액 72,000 / 교재비 지출 12,000·잔액 48,000', !!cGan && !!cGyo && txt(cGan).indexOf('지출 합계: 28,000원') >= 0 && txt(cGan).indexOf('잔액: 72,000원') >= 0 && txt(cGyo).indexOf('지출 합계: 12,000원') >= 0 && txt(cGyo).indexOf('잔액: 48,000원') >= 0, cGyo && txt(cGyo.querySelector('.category-amounts')));
+      ok('1225-202 (2-9) 세부 목록 재렌더: 간식비 목록에서 101이 빠지고(2건) 교재비는 1건', D.querySelectorAll('#subExpenseListContainer .expense-item').length === 2 && D.getElementById('subExpenseListContainer').innerHTML.indexOf('과자') < 0, D.querySelectorAll('#subExpenseListContainer .expense-item').length);
+
+      w.__acct.renderReceiptsView(); await tick(10);
+      const rgEl = D.getElementById('receiptGridContainer');
+      const rg = rgEl.innerHTML;
+      const rTitles = Array.from(rgEl.querySelectorAll('.receipt-category-title-bar')).map((e) => itxt(e) || txt(e));
+      ok('1225-202 (2-10) 영수증 모아보기: 이동한 지출(과자·영수증 2장)이 교재비 묶음으로 따라간다', rTitles.some((t) => t.indexOf('항목: 교재비 (1개 지출건 / 영수증 첨부 2장') >= 0) && rTitles.some((t) => t.indexOf('항목: 간식비') >= 0) && rg.indexOf('과자') >= 0 && rg.indexOf('음료') >= 0 && rg.indexOf('초콜릿') >= 0 && rg.indexOf('[교재비] 과자') >= 0 && rg.indexOf('[간식비] 과자') < 0, rTitles);
+
+      w.__acct.renderReportPreviewTable(); await tick(10);
+      const rows = Array.from(D.querySelectorAll('#printReportTableBody tr')).map((tr) => Array.from(tr.querySelectorAll('td')).map((td) => txt(td)));
+      const gyoRow = rows.find((r) => r[2] === '교재비'), ganRow = rows.find((r) => r[2] === '간식비');
+      ok('1225-202 (2-11) 결산보고서: 교재비 지출 12,000 / 간식비 지출 28,000', !!gyoRow && gyoRow[3] === '12,000' && !!ganRow && ganRow[3] === '28,000', { gyoRow, ganRow });
+
+      let vErr = null, vText = '', vTotal = '';
+      try { w.__acct.renderVoucherPreview(); await tick(10); vText = txt(D.getElementById('vTableBody')); vTotal = itxt(D.getElementById('vTotalAmountText')); } catch (e) { vErr = e; }
+      ok('1225-202 (2-12) 지출결의서: 오류 없이 다시 그려지고 항목명·예산 합계는 그대로(결의서 표는 예산 열만 쓴다)', !vErr && vText.indexOf('교재비') >= 0 && vText.indexOf('간식비') >= 0 && vTotal === '150,000', vErr ? String(vErr) : (vText.slice(0, 120) + ' / ' + vTotal));
+
+      /* 이미 현재 항목(간식비)이거나 이 항목에 없는 지출은 옮길 수 없다 */
+      ok('1225-202 (2-13) 현재 항목을 대상으로 지정하면 이동 거부(null)', w.moveSubExpensesToCategory([102], 11) === null && w.moveSubExpensesToCategory([101], 12) === null && w.moveSubExpensesToCategory([201], 12) === null && w.__acct.state.expenses.find((e) => e.id === 102).categoryId === 11, null);
+    }
+
+    /* 20-3) 다중(2건) 이동 + 전체 선택 후 이동 */
+    {
+      const w = makeAcctDom();
+      const D = w.document;
+      await w.openDetailView(11); await tick(30);
+      w.openSubExpenseMoveMode(); await tick(10);
+      w.toggleSubExpenseMoveSelect(101); await tick(5);
+      w.toggleSubExpenseMoveSelect(103); await tick(5);
+      w.CHDialog = { confirm: () => Promise.resolve(true), alert: () => Promise.resolve() };
+      await w.confirmMoveSubExpenses(); await tick(30);
+      const st = w.__acct.state;
+      ok('1225-202 (3-1) 다중 이동: 선택한 2건(101·103)만 교재비로 이동, 102는 간식비에 남음', st.expenses.find((e) => e.id === 101).categoryId === 12 && st.expenses.find((e) => e.id === 103).categoryId === 12 && st.expenses.find((e) => e.id === 102).categoryId === 11, st.expenses.map((e) => e.id + ':' + e.categoryId));
+      ok('1225-202 (3-2) 다중 이동 토스트: 2건 (17,000원) · 영수증 3장 포함', w.toasts.some((t) => t === "2건 (17,000원)을 '교재비' 항목으로 이동했습니다. (영수증 3장 포함)"), w.toasts);
+      ok('1225-202 (3-3) 다중 이동 뒤 교재비 지출 합계 17,000·잔액 43,000, 간식비 지출 23,000', (() => { const c = catCard(D, '교재비'); return !!c && txt(c).indexOf('지출 합계: 17,000원') >= 0 && txt(c).indexOf('잔액: 43,000원') >= 0; })(), catCard(D, '교재비') && txt(catCard(D, '교재비').querySelector('.category-amounts')));
+      /* 남은 1건을 전체 선택으로 옮기면 간식비가 빈다 */
+      w.openSubExpenseMoveMode(); await tick(10);
+      w.toggleSubExpenseMoveAll(); await tick(10);
+      ok('1225-202 (3-4) 이동 후 목록이 줄어 전체 선택은 남은 1건만 잡는다', w.__acct.subMoveSelected.size === 1 && w.__acct.subMoveSelected.has(102), Array.from(w.__acct.subMoveSelected));
+      await w.confirmMoveSubExpenses(); await tick(30);
+      const st2 = w.__acct.state;
+      const cGan = catCard(D, '간식비');
+      ok('1225-202 (3-5) 간식비가 비면 지출 합계 0·잔액 100,000, 목록은 빈 안내', st2.expenses.filter((e) => e.categoryId === 11).length === 0 && !!cGan && txt(cGan).indexOf('지출 합계: 0원') >= 0 && txt(cGan).indexOf('잔액: 100,000원') >= 0 && D.getElementById('subExpenseListContainer').innerHTML.indexOf('empty-state') >= 0, cGan && txt(cGan.querySelector('.category-amounts')));
+      ok('1225-202 (3-6) 지출이 0건이 되면 이동 버튼이 숨는다', D.getElementById('btnSubMoveMode').style.display === 'none' && w.__acct.subMoveMode === false, D.getElementById('btnSubMoveMode').style.display);
+    }
+
+    /* 20-4) 같은 달에 다른 항목이 없으면 안내 + 이동 비활성 */
+    {
+      const w = makeAcctDom();
+      const D = w.document;
+      w.__acct.state.categories = [w.__acct.state.categories[0], w.__acct.state.categories[2]];
+      w.__acct.state.expenses = w.__acct.state.expenses.filter((e) => e.id !== 201);
+      await w.openDetailView(11); await tick(30);
+      w.openSubExpenseMoveMode(); await tick(10);
+      w.toggleSubExpenseMoveAll(); await tick(10);
+      const selEl = D.getElementById('subMoveTarget');
+      const hint = D.getElementById('subMoveHint');
+      ok('1225-202 (4-1) 같은 달 다른 항목이 없으면 select 비활성 + 안내 문구', selEl.disabled === true && selEl.options.length === 1 && selEl.options[0].value === '' && hint.style.display === 'block' && txt(hint).indexOf('옮길 수 있는 다른 큰 항목이 없습니다') >= 0, { d: selEl.disabled, o: selEl.options.length, h: txt(hint) });
+      ok('1225-202 (4-2) 이때는 전체 선택해도 이동 버튼은 비활성', w.__acct.subMoveSelected.size === 3 && D.getElementById('btnApplySubMove').disabled === true, w.__acct.subMoveSelected.size);
+      w.CHDialog = { confirm: () => Promise.resolve(true), alert: () => Promise.resolve() };
+      await w.confirmMoveSubExpenses(); await tick(20);
+      ok('1225-202 (4-3) 대상이 없으면 확인을 눌러도 아무것도 바뀌지 않는다', w.__acct.state.expenses.every((e) => e.categoryId === 11) && w.toasts.some((t) => t.indexOf('옮길 큰 항목을 선택해 주세요') >= 0), w.toasts);
+    }
+
+    /* 20-5) 권한: 보기 전용은 버튼 숨김·진입/이동 차단 */
+    {
+      const w = makeAcctDom();
+      const D = w.document;
+      await w.openDetailView(11); await tick(30);
+      w.__acct.setEditPermission(false);
+      w.__acct.renderSubExpenseList(); await tick(10);
+      ok('1225-202 (5-1) 보기 전용이면 항목 이동 버튼 숨김', D.getElementById('btnSubMoveMode').style.display === 'none', D.getElementById('btnSubMoveMode').style.display);
+      w.toasts.length = 0;
+      w.openSubExpenseMoveMode(); await tick(10);
+      ok('1225-202 (5-2) 보기 전용은 이동 모드 진입 차단 + 안내 토스트', w.__acct.subMoveMode === false && w.toasts.some((t) => t.indexOf('보기 전용') >= 0), w.toasts);
+      ok('1225-202 (5-3) 보기 전용은 핵심 이동 함수도 null 반환(상태 불변)', w.moveSubExpensesToCategory([101], 12) === null && w.__acct.state.expenses.find((e) => e.id === 101).categoryId === 11, null);
+      w.__acct.setEditPermission(true);
+      w.__acct.renderSubExpenseList(); await tick(10);
+      ok('1225-202 (5-4) 수정 권한이 돌아오면 버튼 다시 보임', D.getElementById('btnSubMoveMode').style.display === 'inline-block', D.getElementById('btnSubMoveMode').style.display);
+    }
+
+    /* 20-6) 월 전환·뒤로가기 시 이동 모드 초기화 */
+    {
+      const w = makeAcctDom();
+      const D = w.document;
+      await w.openDetailView(11); await tick(30);
+      w.openSubExpenseMoveMode(); await tick(10);
+      w.toggleSubExpenseMoveSelect(101); await tick(10);
+      await w.setYearMonth('2026-11'); await tick(30);
+      ok('1225-202 (6-1) 달을 바꾸면 이동 모드·선택이 초기화된다', w.__acct.subMoveMode === false && w.__acct.subMoveSelected.size === 0 && D.getElementById('subMoveBar').style.display === 'none', { m: w.__acct.subMoveMode, n: w.__acct.subMoveSelected.size });
+      await w.setYearMonth('2026-12'); await tick(30);
+      w.openSubExpenseMoveMode(); await tick(10);
+      w.toggleSubExpenseMoveSelect(101); await tick(10);
+      await w.backToMainManage(); await tick(30);
+      ok('1225-202 (6-2) 항목 목록으로 돌아가면 이동 모드가 꺼진다', w.__acct.subMoveMode === false && w.__acct.subMoveSelected.size === 0 && D.getElementById('viewManageArea').style.display === 'block', w.__acct.subMoveMode);
+    }
+
+    /* 20-7) 변경 이력(accounting-extras) 연동: 이동이 '수정'으로 기록된다 */
+    {
+      const w = makeAcctDom();
+      await w.openDetailView(11); await tick(30);
+      w.__acctOn = true;
+      w.FIREBASE_DB_URL = 'https://church-test.firebaseio.com';
+      w.state = w.__acct.state;
+      w.changeLog = [];
+      w.CHANGELOG_KEY = 'church_budget_changelog_test';
+      w.backupSnapshots = [];
+      w.remoteLoaded = false; w.lastRemoteUpdatedAt = 0; w.saveFailed = false; w.conflictChecking = false; w.pendingSaves = 0;
+      w.fetch = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ name: '최성영', role: 'owner', permAdmin: true, perms: { elem: 'edit' } }) });
+      w.logoutUser = function () {}; w.changeProgramDept = function () {};
+      w.eval(read('accounting-extras.js'));
+      await tick(30);
+      let saveCalls = 0;
+      w.saveToFirebase = function () { saveCalls++; if (typeof w.onBeforeFirebaseSave === 'function') w.onBeforeFirebaseSave(); };
+      w.openSubExpenseMoveMode(); await tick(10);
+      w.toggleSubExpenseMoveSelect(101); await tick(5);
+      w.toggleSubExpenseMoveSelect(102); await tick(5);
+      w.CHDialog = { confirm: () => Promise.resolve(true), alert: () => Promise.resolve() };
+      await w.confirmMoveSubExpenses(); await tick(30);
+      const logs = (w.changeLog || []).filter((l) => l && l.k === '지출');
+      ok('1225-202 (7-1) 이동한 2건이 변경 이력에 "수정"으로 남고 새 항목명([교재비])으로 표시된다', logs.length === 2 && logs.every((l) => l.a === '수정' && l.x.indexOf('[교재비]') >= 0) && logs.some((l) => l.x.indexOf('과자') >= 0) && logs.some((l) => l.x.indexOf('음료') >= 0), logs);
+      ok('1225-202 (7-2) 이동 후 서버 저장 경로(saveToFirebase)가 한 번 호출된다', saveCalls === 1, saveCalls);
     }
   }
 
