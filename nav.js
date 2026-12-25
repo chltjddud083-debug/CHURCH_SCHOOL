@@ -438,6 +438,10 @@
     /* 뒤로가기 때 브라우저가 이전 히스토리 칸의 스크롤(맨 위)로 되돌리지 않게 한다 — 그 자리에서 뒤로가기 */
     try { history.scrollRestoration = 'manual'; } catch (e) {}
     var leaveSteps = 0, acctConfirmBusy = false;
+    /* 1225-217: 회계 첫 화면에서 메인으로 나갈 때는 뒤로가기 두 번 — 1회차는 안내만 띄우고
+       방금 지나온 회계 칸으로 되돌아가(forward) 머물고, 3초 안에 2회차면 나간다.
+       세부→항목전체 역순 복원과 「← 메뉴」·홈 버튼 한 번 이동은 그대로다. */
+    var acctLeaveArmUntil = 0, acctArmForward = false;
     function acctTarget() { return sessionStorage.getItem('church_program_dept') === '유초등부' ? 'portal' : 'home'; }
     function acctHashFromState(s) {
       if (!s || !s.view) return '#acct';
@@ -498,6 +502,7 @@
       if (acctConfirmBusy) return;
       /* 회계 칸(내부 전환 포함)으로 돌아왔다 → 그 칸의 화면 상태(view·ym·cat·open)로 정확히 복원 */
       if (s.ch === 'acct') {
+        if (acctArmForward) { acctArmForward = false; return; } /* 1회차 뒤로가기 후 되돌아온 칸 — 화면 그대로 */
         var curKey = window.__acctHistKeyCur ? window.__acctHistKeyCur() : '';
         var toKey = window.__acctHistKeyOf ? window.__acctHistKeyOf(s) : '';
         if (curKey === toKey) return;
@@ -514,8 +519,21 @@
         if (window.__acctApplyHistState) window.__acctApplyHistState(s);
         return;
       }
-      /* 회계 맨 처음 칸에서 한 번 더 뒤로가기 → 아래 허브 칸(유초등부 portal · 중고등부 base/home)에 도착.
-         다른 세부 탭과 똑같이 곧바로 그 허브 화면으로 나간다(2회 토스트 없음). 아래 base 칸은 그대로 남는다. */
+      /* 회계 맨 처음 칸에서 뒤로가기 → 아래 허브 칸(유초등부 portal · 중고등부 base/home)에 도착.
+         1225-217: 곧바로 나가지 않고 1회차는 안내만 띄운 뒤 회계 칸으로 되돌아가 머문다.
+         3초 안에 2회차면 그때 나간다(미저장 확인은 2회차에). 아래 base 칸은 그대로 남는다. */
+      if (Date.now() > acctLeaveArmUntil) {
+        acctLeaveArmUntil = Date.now() + 3000;
+        clearExitTip();
+        showExitTip('뒤로가기를 한 번 더 누르면 ' + (acctTarget() === 'portal' ? '메인으로' : '부서 선택으로') + ' 이동합니다');
+        exitTipTimer = setTimeout(function () { exitTipTimer = null; clearExitTip(); }, 3000);
+        acctArmForward = true;
+        setTimeout(function () { acctArmForward = false; }, 600);
+        try { history.forward(); } catch (e) { acctArmForward = false; }
+        return;
+      }
+      acctLeaveArmUntil = 0;
+      clearExitTip();
       if (window.__acctUnsaved && window.__acctUnsaved() && window.__acctConfirmLeave) {
         acctConfirmBusy = true;
         window.__acctConfirmLeave().then(function (ok) {

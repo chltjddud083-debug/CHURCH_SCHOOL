@@ -2237,3 +2237,27 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-fab-home { background: #1d4ed8; border-color: #1d4ed8; color: #fff; font-size: 21px; }
 @media (min-width: 900px) { .ch-fab-stack { right: 18px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); } }
 @media print { .ch-fab-stack { display: none !important; } }
+
+/* ===== 1225-217: 맨 위 라인 배열·너비·높이 통일 =====
+   메인(portal)만 좌우 6px 여백이 더 있어 상단 줄이 세부 탭보다 좁아졌고,
+   회계 상단바(.ch-pbar)는 여백·높이·글자가 달랐다. 상단 줄 자체에 같은
+   좌우 여백(6px)·높이(28px)·간격(6px)·아래 여백(6px)을 줘서 어느 탭에
+   들어가도 맨 위 라인이 같은 자리·같은 너비로 보이게 한다.
+   본문 여백·색 구분·배치는 그대로다. */
+@media screen {
+  .ch-wrap .ch-top { box-sizing:border-box; width:100%; max-width:1168px; min-height:28px; margin:0 auto 6px; padding:0 6px; gap:6px; flex-wrap:nowrap; align-items:center; }
+  #deptLauncher .ch-wrap.ch-portal .ch-top { padding:0; }
+  .ch-pbar { box-sizing:border-box; width:100%; max-width:1188px; min-height:28px; margin:6px auto 6px; padding:0 10px; gap:6px; flex-wrap:nowrap; }
+  .ch-pbar .ch-btn.sm { flex:0 0 auto; min-height:28px; padding:3px 8px; font-size:13px; white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; }
+  .ch-pbar strong { flex:1 1 auto; min-width:0; font-size:15px; font-weight:800; color:#1d4ed8; }
+  html.ch-acct body > .container { margin-top:0; }
+}
+@media screen and (max-width:600px) {
+  .ch-pbar { margin-top:4px; padding:0 8px; }
+}
+@media screen and (max-width:430px) {
+  .ch-wrap .ch-top { gap:4px; }
+  .ch-pbar { gap:4px; }
+  .ch-pbar .ch-btn.sm { padding:3px 6px; font-size:12.5px; }
+  .ch-pbar strong { font-size:14px; }
+}
