@@ -79,9 +79,11 @@
       }
     });
   } else {
-    /* 회계 화면: 뒤로가기 두 번으로 홈(메인 메뉴)에 간다.
+    /* 회계 화면: 세부에서는 뒤로가기로 항목전체로 돌아가고, 항목전체에서는 뒤로가기 두 번으로 홈(메인 메뉴)에 간다.
        1번째는 머물며 안내만 띄우고, 안내가 떠 있는 동안(3초) 2번째를 누르면 나간다.
        상단 「← 메뉴」 버튼은 __acctLeaveNow 표시를 달고 한 번에 나간다(portal-bar.js). */
+    /* 뒤로가기 때 브라우저가 이전 히스토리 칸의 스크롤(맨 위)로 되돌리지 않게 한다 — 그 자리에서 뒤로가기 */
+    try { history.scrollRestoration = 'manual'; } catch (e) {}
     var acctArmed = false, acctArmTimer = null;
     function disarmAcct() {
       acctArmed = false;
@@ -108,6 +110,14 @@
       if (window.MH && window.MH.holding()) return; /* 팝업이 떠 있으면 뒤로가기는 팝업 닫기에 쓴다 */
       var s = e.state;
       if (window.__acctLeaveNow) { window.__acctLeaveNow = false; leaveAcct(s); return; }
+      /* 세부 화면에서 뒤로가기: 홈으로 나가지 않고 항목전체(항목 목록)로 돌아간다.
+         작성 중 지출 확인 팝업에서 취소하면 세부 화면에 그대로 머문다. */
+      if (window.__acctInDetail && window.__acctInDetail()) {
+        disarmAcct();
+        history.pushState({ ch: 'acctGuard' }, '');
+        if (window.__acctBackToList) window.__acctBackToList();
+        return;
+      }
       if (!acctArmed) {
         acctArmed = true;
         history.pushState({ ch: 'acctGuard' }, '');

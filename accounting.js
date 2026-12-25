@@ -2147,12 +2147,24 @@ function renderCategoryListView() {
   hydratePhotoSlots(container);
 }
 
+/* 세부 화면 여부와 항목 목록 스크롤 위치 — 뒤로가기(nav.js)가 세부→항목전체로 돌아올 때 쓴다 */
+let acctListScrollY = null;
+window.__acctInDetail = function() {
+  const el = document.getElementById('viewDetailInputArea');
+  return !!(el && el.style.display !== 'none' && state.currentSubCategoryId !== null);
+};
+window.__acctBackToList = function() { return window.backToMainManage(); };
+
 window.openDetailView = async function(catId) {
   if (hasUnsavedExpenseForm() && !(await CHDialog.confirm('작성 중인 지출 내용이 사라져요. 이동할까요?'))) return;
   resetSubExpenseMoveMode();
-  state.currentSubCategoryId = catId;
   const cat = state.categories.find(c => c.id === catId);
   if (!cat) return;
+  /* 항목 목록에서 들어갈 때만 보던 위치를 기억한다 (세부끼리 옮길 때는 덮지 않음) */
+  if (document.getElementById('viewManageArea').style.display !== 'none') {
+    acctListScrollY = window.pageYOffset || 0;
+  }
+  state.currentSubCategoryId = catId;
 
   document.getElementById('viewManageArea').style.display = 'none';
   document.getElementById('viewDetailInputArea').style.display = 'block';
@@ -2164,13 +2176,20 @@ window.openDetailView = async function(catId) {
 };
 
 window.backToMainManage = async function() {
-  if (hasUnsavedExpenseForm() && !(await CHDialog.confirm('작성 중인 지출 내용이 사라져요. 목록으로 돌아갈까요?'))) return;
+  if (hasUnsavedExpenseForm() && !(await CHDialog.confirm('작성 중인 지출 내용이 사라져요. 목록으로 돌아갈까요?'))) return false;
   resetSubExpenseMoveMode();
   cancelSubExpenseEdit();
   state.currentSubCategoryId = null;
   document.getElementById('viewDetailInputArea').style.display = 'none';
   document.getElementById('viewManageArea').style.display = 'block';
   renderCategoryListView();
+  /* 맨 위로 올리지 않고, 세부로 들어가기 전 항목 목록에서 보던 그 자리로 돌아간다 */
+  if (acctListScrollY !== null) {
+    const y = acctListScrollY;
+    window.scrollTo(0, y);
+    if (window.requestAnimationFrame) window.requestAnimationFrame(function() { window.scrollTo(0, y); });
+  }
+  return true;
 };
 
 function renderSubExpenseList() {
