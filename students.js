@@ -11,8 +11,13 @@
   /* 달란트 표 머리글: 좁은 화면(≤480px)에서는 짧은 이름으로 줄여 390px 폭에도 들어가게 */
   var SHORTN = { att: '출석', stone: '머릿돌', verse: '암송', offer: '헌금', morning: '아침', song: '노래' };
   function catHead(c) {
-    var full = c.old ? c.n : (c.k === 'etc' || c.v == null ? c.n + (c.k === 'etc' ? '' : ' (±)') : c.n + ' (최대 ' + c.v + (c.s && c.v > 0 && c.s < c.v ? ' · ' + c.s + '씩' : '') + ')');
-    var sh = SHORTN[c.k] || String(c.n).slice(0, 4);
+    var full = c.old ? c.n : (c.v == null ? c.n + (c.k === 'etc' ? '' : ' (±)') : c.n + ' (최대 ' + c.v + (c.s && c.v > 0 && c.s < c.v ? ' · ' + c.s + '씩' : '') + ')');
+    /* 짧은 머리글은 기본 이름일 때만 줄여 쓰고, 설정에서 바꾼 이름은 정한 그대로 보여 준다 */
+    var defN = null;
+    ['kinder', 'elem'].forEach(function (d) { CATS[d].forEach(function (x) { if (x[0] === c.k) defN = x[1]; }); });
+    var sh = (SHORTN[c.k] && c.n === defN) ? SHORTN[c.k] : String(c.n);
+    /* 폰 표 머리글에도 설정한 최대값을 함께 보여 줘 설정과 표가 같은지 바로 보이게 한다 */
+    if (!c.old && c.v != null) sh += '(' + c.v + ')';
     if (!c.old && c.k !== 'etc' && c.v == null) sh += '±';
     var th = el('th', '', undefined, 'cath');
     th.title = full;
@@ -253,14 +258,20 @@
     // 달란트 항목 설정: v 는 최대 달란트, s 는 한 번 누를 때 올라가는 양(없으면 한 번에 최대까지).
     // v 가 빈칸(또는 숫자 아님)이면 지급할 때 직접 입력하는 '임의' 항목으로 본다.
     function parseCats(list) {
+      /* Firebase가 배열을 숫자 키 객체({"0":{...},"1":{...}})로 돌려줄 수 있어 배열로 되돌린다.
+         이걸 안 하면 정해 둔 항목이 기본값(전부 최대 1)으로 되돌아가 보인다 */
+      if (list && !Array.isArray(list) && typeof list === 'object') {
+        list = Object.keys(list).sort(function (a, b) { return (Number(a) || 0) - (Number(b) || 0); }).map(function (k) { return list[k]; });
+      }
       if (!list || !list.length) return cats;
-      return list.filter(function (c) { return c && c.k && c.n; }).map(function (c) {
+      var out = list.filter(function (c) { return c && c.k && c.n; }).map(function (c) {
         var v = c.v;
         if (v === '' || v == null) v = null;
         else { v = Number(v); v = isFinite(v) ? Math.trunc(v) : null; }
         var st = Number(c.s); st = (v != null && v > 0 && isFinite(st) && Math.trunc(st) >= 1) ? Math.min(Math.trunc(st), v) : null;
         return { k: c.k, n: c.n, v: v, s: st };
       });
+      return out.length ? out : cats;
     }
     function sortAge(a, b) {
       var x = stu[a], y = stu[b];
@@ -1302,9 +1313,15 @@
       (v === '' || v === 0 || v == null ? C.queuedReq(p, 'DELETE') : C.queuedReq(p, 'PUT', v)).catch(function () { load(); });
     }
     function saveCats(list) {
+      var prev = cats;
       cats = list;
       // 서버에는 빈칸을 ''로 보낸다 (빈칸 = 임의 지급 항목)
-      return req(TS, 'PUT', list.map(function (c) { var o = { k: c.k, n: c.n, v: c.v == null ? '' : c.v }; if (c.s) o.s = c.s; return o; }));
+      var payload = list.map(function (c) { var o = { k: c.k, n: c.n, v: c.v == null ? '' : c.v }; if (c.s) o.s = c.s; return o; });
+      return req(TS, 'PUT', payload).then(function (v) {
+        /* 저장한 설정을 캐시에도 넣어, 탭을 다시 열거나 폴링이 돌 때 옛 설정으로 표가 되돌아가지 않게 한다 */
+        if (C.cacheSet) C.cacheSet(TS, payload);
+        return v;
+      }, function (e) { cats = prev; throw e; });
     }
     function drawSettings(box) {
       if (!canManage) return;   /* 달란트 항목 설정은 관리자(오너·부관리자)만 */
@@ -1338,7 +1355,7 @@
       ok.onclick = function () {
         var clean = rows.filter(function (r) { return String(r.n).trim(); }).map(function (r) { var st = (r.v != null && r.v > 0 && r.s != null && r.s >= 1) ? Math.min(r.s, r.v) : null; return { k: r.k, n: String(r.n).trim(), v: r.v == null ? null : r.v, s: st }; });
         if (!clean.length) { C.alert('항목이 최소 하나는 있어야 합니다.'); return; }
-        saveCats(clean).then(function () { showSet = false, selId = ''; draw(); }).catch(function (e) { C.alert('저장 실패: ' + e.message); });
+        saveCats(clean).then(function () { showSet = false, selId = ''; draw(); }).catch(function (e) { draw(); C.alert('저장 실패: ' + e.message); });
       };
       var cl = el('button', '', '닫기', 'ch-btn sm'); cl.type = 'button'; cl.onclick = function () { showSet = false, selId = ''; draw(); };
       act.appendChild(C.adminMark(add)); act.appendChild(C.adminMark(ok)); act.appendChild(cl); wrap.appendChild(act);
@@ -1398,7 +1415,7 @@
             cats.forEach(function (c) {
               var td = el('td', '', undefined, 'c'), v = tv(wk, id, c.k);
               sum += v; colSum[c.k] = (colSum[c.k] || 0) + v;
-              if (c.k === 'etc' || c.v == null) {
+              if (c.v == null) {   /* 최대를 정한 항목(기타 포함)은 설정대로 단계 지급, 빈칸만 직접 입력 */
                 var ei = el('input', '', undefined, 'ch-input num'); ei.type = 'number'; ei.step = '1'; ei.inputMode = 'numeric';
                 ei.value = v ? String(v) : ''; ei.disabled = !canEdit || !ok; ei.placeholder = abs ? '💤' : '±';
                 ei.title = ok ? '직접 입력 (마이너스 가능)' : (abs ? '💤 장기결석 학생은 달란트를 지급하지 않습니다' : '담당 반 교사만 수정할 수 있습니다');
