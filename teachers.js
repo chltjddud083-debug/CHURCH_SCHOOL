@@ -1002,6 +1002,13 @@
       var mt = fellowMeetType(e);
       return mt === 'wed' ? '수요 교사모임' : mt === 'sun' ? '주일 교사모임' : '';
     }
+    /* 제목은 선택 입력 — 비어 있으면 모임 종류로 대신 표시한다 */
+    function fellowTitle(e) {
+      var t = String((e && e.title) || '').trim();
+      if (t) return t;
+      var ml = fellowMeetLabel(e);
+      return ml ? ml + ' 교제록' : '교제록';
+    }
     function fellowPool(dept) {
       return Object.keys(teachers).filter(function (id) {
         var t = teachers[id]; return t && t.name && t.dept === dept && !C.deletedOn(t, fmt(new Date()));
@@ -1041,7 +1048,7 @@
       sum.setAttribute('aria-expanded', open ? 'true' : 'false');
       var sm = el('span', '', undefined, 'ch-tf-sum-main');
       var top = el('span', '', undefined, 'ch-tf-sum-top');
-      top.appendChild(el('span', '', e.title || '(제목 없음)', 'ch-tf-title'));
+      top.appendChild(el('span', '', fellowTitle(e), 'ch-tf-title'));
       var dk = e.dept === 'elem' ? 'elem' : 'kinder';
       top.appendChild(el('span', '', NAMES[dk], 'ch-dep-badge ' + dk));
       var mt = fellowMeetType(e);
@@ -1104,7 +1111,7 @@
     async function deleteFellow(id) {
       var e = fellow[id];
       if (!fellowCanEditEntry(e)) { C.alert('본인이 작성한 교제록만 삭제할 수 있습니다.'); return; }
-      if (!(await C.confirm('교제록 「' + ((e && e.title) || '') + '」을(를) 삭제할까요?\n삭제하면 되돌릴 수 없습니다.'))) return;
+      if (!(await C.confirm('교제록 「' + fellowTitle(e) + '」을(를) 삭제할까요?\n삭제하면 되돌릴 수 없습니다.'))) return;
       req(FP + '/' + id, 'DELETE').then(function () {
         delete fellow[id]; delete fellowOpen[id];
         C.cacheSet(FP, fellow);
@@ -1160,9 +1167,9 @@
       };
       meetWrap.appendChild(meetSel); bx.appendChild(meetWrap);
 
-      bx.appendChild(el('label', '', '제목', 'ch-flabel'));
+      bx.appendChild(el('label', '', '제목 (선택)', 'ch-flabel'));
       var titleInp = el('input', '', undefined, 'ch-input'); titleInp.type = 'text'; titleInp.id = 'chTfTitle';
-      titleInp.placeholder = '예: 12월 유치부 교사 교제의 밤'; titleInp.value = orig ? (orig.title || '') : '';
+      titleInp.placeholder = '비워 두면 모임 이름으로 표시됩니다'; titleInp.value = orig ? (orig.title || '') : '';
       bx.appendChild(titleInp);
 
       var attHead = el('div', '', undefined, 'ch-tf-atthead');
@@ -1217,7 +1224,7 @@
         var dv = String(dateInp.value || '').trim(), tv = String(titleInp.value || '').trim(), cv = String(bodyInp.value || '').trim();
         var dm = dv.match(/^(\d{4})-(\d{2})-(\d{2})$/);
         if (!dm || fmt(new Date(+dm[1], +dm[2] - 1, +dm[3])) !== dv) { C.alert('날짜를 선택하세요.'); return; }
-        if (!tv) { C.alert('제목을 입력하세요.'); return; }
+        /* 제목은 선택 — 비워도 저장된다 */
         var rid = orig ? id : ('tf' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
         var rec = {
           dept: fd, meetingType: fm, date: dv, title: tv, attendees: sel.filter(function (tid, i) { return sel.indexOf(tid) === i; }), content: cv,
