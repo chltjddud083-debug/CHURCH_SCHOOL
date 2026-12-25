@@ -11,13 +11,12 @@
   /* 달란트 표 머리글: 좁은 화면(≤480px)에서는 짧은 이름으로 줄여 390px 폭에도 들어가게 */
   var SHORTN = { att: '출석', stone: '머릿돌', verse: '암송', offer: '헌금', morning: '아침', song: '노래' };
   function catHead(c) {
-    var full = c.old ? c.n : (c.v == null ? c.n + (c.k === 'etc' ? '' : ' (±)') : c.n + ' (최대 ' + c.v + (c.s && c.v > 0 && c.s < c.v ? ' · ' + c.s + '씩' : '') + ')');
+    /* 머리글에는 이름만 보여 준다. 최대 개수는 칸을 누를 때 안내(title)로 확인한다 (2026-12-25 사용자 지시) */
+    var full = c.old ? c.n : (c.v == null && c.k !== 'etc' ? c.n + ' (±)' : c.n);
     /* 짧은 머리글은 기본 이름일 때만 줄여 쓰고, 설정에서 바꾼 이름은 정한 그대로 보여 준다 */
     var defN = null;
     ['kinder', 'elem'].forEach(function (d) { CATS[d].forEach(function (x) { if (x[0] === c.k) defN = x[1]; }); });
     var sh = (SHORTN[c.k] && c.n === defN) ? SHORTN[c.k] : String(c.n);
-    /* 폰 표 머리글에도 설정한 최대값을 함께 보여 줘 설정과 표가 같은지 바로 보이게 한다 */
-    if (!c.old && c.v != null) sh += '(' + c.v + ')';
     if (!c.old && c.k !== 'etc' && c.v == null) sh += '±';
     var th = el('th', '', undefined, 'cath');
     th.title = full;

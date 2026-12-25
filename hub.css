@@ -2261,3 +2261,9 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   .ch-pbar .ch-btn.sm { padding:3px 6px; font-size:12.5px; }
   .ch-pbar strong { font-size:14px; }
 }
+
+/* 1225-222 달란트 최대까지 지급된 칸: 한눈에 보이게 진하게, 유치부 노랑·초등부 파랑.
+   부분 지급(.part, 연한 하늘색)과는 진하기로 구분된다. */
+.ch-tal .aw.on.full { background:#facc15; border-color:#ca8a04; color:#451a03; font-weight:800; }
+.ch-deptscope.dept-kinder .ch-tal .aw.on.full { background:#facc15; border-color:#ca8a04; color:#451a03; font-weight:800; }
+.ch-deptscope.dept-elem .ch-tal .aw.on.full { background:#2563eb; border-color:#1d4ed8; color:#ffffff; font-weight:800; }
