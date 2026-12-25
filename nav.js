@@ -47,10 +47,39 @@
     }, EXIT_TIP_MS);
   }
 
+  /* 탭을 떠날 때 그 탭의 스크롤 자리를 지금 히스토리 칸에 적어 둔다.
+     뒤로가기로 돌아오면 맨 위가 아니라 보던 자리에서 이어 본다. */
+  function scrollNow() {
+    var l = document.getElementById('deptLauncher');
+    return { y: window.pageYOffset || 0, ly: l ? (l.scrollTop || 0) : 0 };
+  }
+  function saveScroll() {
+    try {
+      var s = history.state;
+      if (s && s.ch === 1) history.replaceState({ ch: 1, tab: s.tab || tabNow(), scroll: scrollNow() }, '');
+    } catch (e) {}
+  }
   window.NAV = {
-    push: function (tab) { cancelExitArm(); clearExitTip(); history.pushState({ ch: 1, tab: tab }, ''); },
-    replace: function (tab) { cancelExitArm(); clearExitTip(); history.replaceState({ ch: 1, tab: tab }, ''); }
+    push: function (tab) { cancelExitArm(); clearExitTip(); saveScroll(); history.pushState({ ch: 1, tab: tab, scroll: { y: 0, ly: 0 } }, ''); },
+    replace: function (tab) { cancelExitArm(); clearExitTip(); history.replaceState({ ch: 1, tab: tab, scroll: scrollNow() }, ''); },
+    /* 우측 아래 동그라미 홈 버튼: 허브에서는 유초등부 메뉴(portal)로, 부서 선택에서는 그대로,
+       회계에서는 메뉴 버튼과 같은 길(미저장 확인 후 한 번에)로 나간다 */
+    goHome: function () {
+      if (!hubMode) {
+        var leave = function () { window.__acctLeaveNow = true; history.back(); };
+        if (window.__acctConfirmLeave) { window.__acctConfirmLeave().then(function (ok) { if (ok) leave(); }); }
+        else leave();
+        return;
+      }
+      var cur = tabNow();
+      var target = cur === 'home' ? 'home' : 'portal';
+      if (cur === target) return;
+      sessionStorage.setItem(TAB_KEY, target);
+      window.NAV.push(target);
+      if (window.CH) window.CH.hubView();
+    }
   };
+  if (hubMode) { try { history.scrollRestoration = 'manual'; } catch (e) {} }
 
   if (hubMode) {
     if (st && st.ch === 1) {
@@ -75,6 +104,8 @@
         var g = document.getElementById('authGate');
         if (g) g.style.display = 'none';
         sessionStorage.setItem(TAB_KEY, s.tab || 'home');
+        /* 뒤로가기로 돌아온 탭은 보던 스크롤 자리에서 이어 본다 (hub.js 가 소비) */
+        window.__chBackScroll = s.scroll || { y: 0, ly: 0 };
         if (window.CH) window.CH.hubView();
       }
     });

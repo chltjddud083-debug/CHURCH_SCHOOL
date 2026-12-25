@@ -162,7 +162,17 @@
     if (!soft) clearTimeout(meRetry);
     /* 화면을 갈아 끼우기 전에: 남아 있는 팝업·자동완성 목록을 걷어내고 맨 위에서 시작한다 (이전 탭 잔상 방지) */
     if (C.clearFloats) C.clearFloats();
-    if (!soft) { try { window.scrollTo(0, 0); } catch (e) {} }
+    var backScroll = (!soft && window.__chBackScroll) ? window.__chBackScroll : null;
+    if (backScroll) window.__chBackScroll = null;
+    if (!soft && !backScroll) { try { window.scrollTo(0, 0); } catch (e) {} try { root.scrollTop = 0; } catch (e) {} }
+    if (backScroll) {
+      var restoreScroll = function () {
+        try { if (root) root.scrollTop = backScroll.ly || 0; } catch (e) {}
+        try { window.scrollTo(0, backScroll.y || 0); } catch (e) {}
+      };
+      setTimeout(restoreScroll, 0);
+      setTimeout(restoreScroll, 60);
+    }
     root.style.display = 'block';
     root.className = '';
     var u = getUser();
@@ -207,7 +217,9 @@
       hubView();
     }
     function goBack() {
-      if (history.state && history.state.ch === 1 && history.state.tab !== 'home') history.back(); else go('home');
+      /* 메뉴로 돌아가는 것도 방문 기록에 쌓는다 — 그래야 뒤로가기가
+         홈으로 바로 나가지 않고 기존에 봤던 탭들로 차례로 되돌아간다 */
+      go(tab === 'portal' ? 'home' : 'portal');
     }
 
     /* 상단 한 줄 통합: [← 메뉴][화면 제목][계정/메뉴 ▾] — 관리자·내 정보·앱 설치·로그아웃은 계정 팝오버 하나로 묶어

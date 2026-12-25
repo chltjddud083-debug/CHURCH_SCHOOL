@@ -1,50 +1,55 @@
-/* 화면 맨 위로 버튼
-   - 어느 화면이든 스크롤을 내리면 오른쪽 아래에 나타난다.
-     · 교회학교 허브·로그인 화면은 고정 컨테이너(#deptLauncher·#authGate)가 스크롤되고,
-     · 회계 화면은 창(문서)이 스크롤된다. 둘 다 잡는다.
-   - 누르면 그 화면을 부드럽게 맨 위로 올린다.
-   - 팝업·토스트보다 낮은 z-index(100000)라 열린 팝업을 가리지 않고, 팝업이 뜨면 자동으로 가려진다. */
+/* 우측 아래 동그라미 빠른 이동 버튼 (맨 위 · 맨 아래 · 홈)
+   - 허브 화면은 고정 컨테이너(#deptLauncher)가 스크롤되고,
+     회계 화면은 창(문서)이 스크롤된다. 지금 보이는 쪽을 움직인다.
+   - 홈 버튼은 nav.js 의 NAV.goHome 으로 홈 탭(유초등부 메뉴)으로 바로 간다.
+   - 로그인 화면(authGate)이 떠 있거나 팝업이 열려 있으면 숨겨서 겹치지 않는다. */
 (function () {
-  var btn = document.getElementById('toTopBtn');
-  if (!btn) return;
-  var SHOW_AT = 240;   /* 이만큼(px) 내리면 보인다 */
-  var last = null;     /* 마지막으로 스크롤된 영역 — null 이면 창(문서) */
+  var stack = document.getElementById('chFabStack');
+  var topBtn = document.getElementById('toTopBtn');
+  var bottomBtn = document.getElementById('toBottomBtn');
+  var homeBtn = document.getElementById('homeBtn');
+  if (!stack || !topBtn) return;
 
-  function scroller() { return document.scrollingElement || document.documentElement; }
-  function pageTop() { return window.pageYOffset || scroller().scrollTop || 0; }
-  function isWin(t) {
-    return !t || t === window || t === document || t === document.body ||
-      t === document.documentElement || t === document.scrollingElement;
+  function launcher() {
+    var l = document.getElementById('deptLauncher');
+    return (l && l.style.display !== 'none') ? l : null;
   }
-  function sync(y, t) {
-    if (y > 0) last = isWin(t) ? null : t;
-    var want = y > SHOW_AT;
-    if (want !== btn.classList.contains('on')) btn.classList.toggle('on', want);
+  function modalOpen() {
+    try {
+      var ovs = document.querySelectorAll('.ch-modal-ov, .ch-ev-sheet');
+      for (var i = 0; i < ovs.length; i++) {
+        if (ovs[i].style.display !== 'none') return true;
+      }
+      var mo = document.querySelectorAll('.modal-overlay.open, .modal-overlay[style*="flex"], .modal-overlay[style*="block"]');
+      if (mo.length) return true;
+    } catch (e) {}
+    return false;
   }
-  /* 스크롤은 버블되지 않아서 캡처 단계로 모든 스크롤 영역을 받는다 */
-  document.addEventListener('scroll', function (e) {
-    var t = e.target;
-    sync(isWin(t) ? pageTop() : (t.scrollTop || 0), t);
-  }, true);
-  window.addEventListener('scroll', function () { sync(pageTop(), null); }, { passive: true });
-  window.addEventListener('resize', function () {
-    if (!btn.classList.contains('on')) return;
-    var t = last;
-    sync(t ? (t.scrollTop || 0) : pageTop(), t);
-  });
+  function syncVisibility() {
+    var gate = document.getElementById('authGate');
+    var onLogin = !!(gate && gate.style.display !== 'none' && gate.innerHTML);
+    stack.classList.toggle('ch-fab-hide', onLogin || modalOpen());
+  }
+  syncVisibility();
+  setInterval(syncVisibility, 600);
+  try {
+    new MutationObserver(syncVisibility).observe(document.body, { childList: true, subtree: false, attributes: true, attributeFilter: ['style', 'class'] });
+  } catch (e) {}
 
-  function goTop() {
-    var targets = [last, document.getElementById('deptLauncher'), document.getElementById('authGate')];
-    targets.forEach(function (el) {
-      if (!el || !el.scrollTop || typeof el.scrollTo !== 'function') return;
-      el.scrollTo({ top: 0, behavior: 'smooth' });
-    });
-    if (pageTop() > 0) {
-      if (typeof window.scrollTo === 'function') window.scrollTo({ top: 0, behavior: 'smooth' });
-      else scroller().scrollTop = 0;
+  function goEdge(toBottom) {
+    var l = launcher();
+    if (l && typeof l.scrollTo === 'function') {
+      l.scrollTo({ top: toBottom ? l.scrollHeight : 0, behavior: 'smooth' });
+      return;
     }
-    /* 부드러운 이동이 막힌 환경에서도 상태가 어긋나지 않게 한 번 더 맞춘다 */
-    setTimeout(function () { sync(last ? (last.scrollTop || 0) : pageTop(), last); }, 700);
+    var doc = document.scrollingElement || document.documentElement;
+    var y = toBottom ? Math.max(doc.scrollHeight, document.body ? document.body.scrollHeight : 0) : 0;
+    if (typeof window.scrollTo === 'function') window.scrollTo({ top: y, behavior: 'smooth' });
+    else doc.scrollTop = y;
   }
-  btn.addEventListener('click', goTop);
+  topBtn.addEventListener('click', function () { goEdge(false); });
+  if (bottomBtn) bottomBtn.addEventListener('click', function () { goEdge(true); });
+  if (homeBtn) homeBtn.addEventListener('click', function () {
+    if (window.NAV && window.NAV.goHome) window.NAV.goHome();
+  });
 })();

@@ -2214,3 +2214,20 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-ev-tagset-color { width:44px; height:40px; padding:2px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; flex:0 0 auto; cursor:pointer; }
 .ch-ev-tagset-scope { width:auto; flex:0 0 auto; }
 .ch-ev-sheet-acts { flex-wrap:wrap; }
+
+/* ===== 우측 아래 동그라미 빠른 이동 버튼 (맨위·맨아래·홈) =====
+   팝업(100001+)보다 낮아 팝업이 열리면 가려지고, 로그인 화면에서는 scrolltop.js 가 숨긴다. */
+.ch-fab-stack { position: fixed; right: 14px; bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; gap: 8px; z-index: 100000; }
+.ch-fab-stack.ch-fab-hide { display: none !important; }
+.ch-fab { width: 46px; height: 46px; padding: 0; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid #cbd5e1; border-radius: 50%;
+  background: rgba(255,255,255,.96); color: #1d4ed8;
+  font-size: 20px; font-weight: 800; line-height: 1;
+  box-shadow: 0 6px 18px rgba(15,23,42,.20); cursor: pointer;
+  -webkit-tap-highlight-color: transparent; }
+.ch-fab:active { transform: scale(.94); }
+.ch-fab-home { background: #1d4ed8; border-color: #1d4ed8; color: #fff; font-size: 22px; }
+@media (min-width: 900px) { .ch-fab-stack { right: 22px; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); } }
+@media print { .ch-fab-stack { display: none !important; } }
