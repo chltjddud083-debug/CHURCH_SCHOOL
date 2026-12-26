@@ -163,6 +163,84 @@
     out.sort(function (a, b) { return (a.order || 0) - (b.order || 0) || (a.updatedAt || 0) - (b.updatedAt || 0) || a.title.localeCompare(b.title); });
     return out;
   }
+  /* ---------- 1226-10: 첨부파일 앱 안 미리보기 ----------
+     Google Drive/문서 주소에서 파일 ID를 추출해 drive.google.com/file/d/<ID>/preview 를 iframe 으로 띄운다.
+     파일 ID가 없는 일반 외부 링크는 기존처럼 새 탭(target=_blank)으로 연다. */
+  function driveFileId(u) {
+    var s = String(u == null ? '' : u).trim();
+    if (!s) return '';
+    var p;
+    try { p = new URL(s); } catch (e) { return ''; }
+    var host = p.hostname.toLowerCase();
+    if (!/(^|\.)google\.com$/.test(host) && !/(^|\.)googleusercontent\.com$/.test(host)) return '';
+    var m = p.pathname.match(/\/(?:file|document|spreadsheets|presentation|forms|drawings)\/d\/([A-Za-z0-9_-]+)/);
+    if (m && /^[A-Za-z0-9_-]{10,}$/.test(m[1])) return m[1];
+    if (/^drive\.google\.com$|^drive\.usercontent\.google\.com$|^docs\.google\.com$|^docs\.googleusercontent\.com$/.test(host)) {
+      var id = p.searchParams.get('id');
+      if (id && /^[A-Za-z0-9_-]{10,}$/.test(id)) return id;
+    }
+    return '';
+  }
+  function drivePreviewUrl(u) {
+    var id = driveFileId(u);
+    return id ? 'https://drive.google.com/file/d/' + id + '/preview' : '';
+  }
+  C.manualDriveFileId = driveFileId;
+  C.manualDrivePreviewUrl = drivePreviewUrl;
+  function openManualPreview(title, url) {
+    var pv = drivePreviewUrl(url);
+    if (!pv) return false;
+    var old = document.getElementById('chManualPreviewOv');
+    if (old && old.__chClose) { try { old.__chClose(); } catch (e) {} }
+    var ov = el('div', '', undefined, 'ch-manual-preview-ov'); ov.id = 'chManualPreviewOv';
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', String(title || '첨부파일 미리보기'));
+    var box = el('div', '', undefined, 'ch-manual-preview');
+    var hd = el('div', '', undefined, 'ch-manual-preview-hd');
+    hd.appendChild(el('div', '', String(title || '첨부파일'), 'ch-manual-preview-t'));
+    var nt = el('a', '', '새 탭', 'ch-btn sm ch-manual-preview-new'); nt.href = url; nt.target = '_blank'; nt.rel = 'noopener noreferrer';
+    nt.title = '새 탭에서 원본 열기';
+    var xb = el('button', '', '✕', 'ch-btn sm ch-manual-preview-x'); xb.type = 'button'; xb.setAttribute('aria-label', '미리보기 닫기'); xb.title = '닫기';
+    hd.appendChild(nt); hd.appendChild(xb);
+    box.appendChild(hd);
+    var fr = document.createElement('iframe');
+    fr.className = 'ch-manual-preview-frame'; fr.src = pv;
+    fr.setAttribute('title', title || '첨부파일 미리보기'); fr.setAttribute('allow', 'autoplay');
+    box.appendChild(fr);
+    ov.appendChild(box);
+    document.body.appendChild(ov);
+    var closed = false;
+    function onKey(e) { if (e && e.key === 'Escape') close(); }
+    function close() {
+      if (closed) return; closed = true;
+      if (window.MH) { try { window.MH.close(ov); } catch (e) {} }
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+      document.removeEventListener('keydown', onKey, true);
+    }
+    ov.__chClose = close;
+    xb.onclick = close;
+    ov.onclick = function (e) { if (e.target === ov) close(); };
+    document.addEventListener('keydown', onKey, true);
+    if (window.MH) { try { window.MH.open(ov, close); } catch (e) {} }
+    return true;
+  }
+  C.manualOpenPreview = openManualPreview;
+  function manualAttLink(a) {
+    var link = el('a', '', '🔗 ' + a.title, 'ch-manual-link');
+    link.href = a.url;
+    if (drivePreviewUrl(a.url)) {
+      link.className += ' ch-manual-preview-link';
+      link.setAttribute('role', 'button');
+      link.title = '앱에서 미리보기';
+      link.onclick = function (e) {
+        if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (e.button != null && e.button !== 0))) return;
+        if (e && e.preventDefault) e.preventDefault();
+        openManualPreview(a.title, a.url);
+      };
+    } else {
+      link.target = '_blank'; link.rel = 'noopener noreferrer';
+    }
+    return link;
+  }
   function fmtDate(ms) {
     if (!ms) return '';
     var d = new Date(ms), p = function (x) { return (x < 10 ? '0' : '') + x; };
@@ -301,9 +379,7 @@
       linksBox.appendChild(hd);
       mine.forEach(function (l) {
         var row = el('div', '', undefined, 'ch-manual-linkrow');
-        var a = el('a', '', '🔗 ' + l.title, 'ch-manual-link');
-        a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-        row.appendChild(a);
+        row.appendChild(manualAttLink(l));
         if (admin) {
           var db = el('button', '', '삭제', 'ch-btn sm danger ch-manual-link-del'); db.type = 'button';
           db.onclick = function () { removeLink(l); };
@@ -515,7 +591,7 @@
         upload = null;
         repaint();
         if (wasCancelled) { setMsg('업로드를 취소했습니다.'); return; }
-        var msg = '파일 업로드 실패: ' + e.message + '\n다시 시도하거나, 첨부 폴더에 직접 올린 뒤 링크를 붙여넣어 주세요.';
+        var msg = '파일 업로드 실패: ' + e.message + '\n다시 시도하거나, 📁 첨부 폴더에 직접 올려 주세요.';
         if (C.alert) C.alert(msg); else setMsg(msg, true);
       });
     }
@@ -630,9 +706,7 @@
           var abox = el('div', '', undefined, 'ch-manual-atts');
           abox.appendChild(el('div', '', '📎 첨부파일', 'ch-manual-atts-t'));
           atts.forEach(function (a) {
-            var link = el('a', '', '🔗 ' + a.title, 'ch-manual-link');
-            link.href = a.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
-            abox.appendChild(link);
+            abox.appendChild(manualAttLink(a));
           });
           pop.appendChild(abox);
         }
@@ -700,27 +774,13 @@
         draft.attachments = normAttachments(draft.attachments);
         draft.attachments.forEach(function (a, ai) {
           var row = el('div', '', undefined, 'ch-manual-linkrow');
-          var link = el('a', '', '🔗 ' + a.title, 'ch-manual-link');
-          link.href = a.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+          var link = manualAttLink(a);
           var db = el('button', '', '삭제', 'ch-btn sm danger ch-manual-att-del'); db.type = 'button';
           db.onclick = function () { draft.attachments.splice(ai, 1); paintAtts(); };
           row.appendChild(link); row.appendChild(db);
           attBox.appendChild(row);
         });
         paintUpload(attBox, draft, paintAtts);
-        var ti2 = el('input', '', undefined, 'ch-input ch-manual-att-title');
-        ti2.type = 'text'; ti2.maxLength = 80; ti2.placeholder = '링크 제목 (예: 입학식 PPT)';
-        var ui2 = el('input', '', undefined, 'ch-input ch-manual-att-url');
-        ui2.type = 'url'; ui2.placeholder = '또는 링크 주소 붙여넣기';
-        var ab2 = el('button', '', '+ 링크 붙이기', 'ch-btn sm ch-manual-att-add'); ab2.type = 'button';
-        ab2.onclick = function () {
-          var t = ti2.value.trim(), href = normUrl(ui2.value);
-          if (!t) { if (C.alert) C.alert('링크 제목을 입력하세요.'); return; }
-          if (!href) { if (C.alert) C.alert('링크 주소 형식이 올바르지 않습니다.'); return; }
-          draft.attachments.push({ title: t, url: href });
-          paintAtts();
-        };
-        attBox.appendChild(ti2); attBox.appendChild(ui2); attBox.appendChild(ab2);
         var folder = el('a', '', '📁 첨부 폴더 열기', 'ch-manual-folder-link');
         folder.href = FOLDER_URL; folder.target = '_blank'; folder.rel = 'noopener noreferrer';
         attBox.appendChild(folder);

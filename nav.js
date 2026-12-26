@@ -33,12 +33,15 @@
   function tabNow() { return sessionStorage.getItem(TAB_KEY) || 'home'; }
   var st = history.state;
 
-  var HUB_TABS = { home: 1, portal: 1, sunday: 1, event: 1, student: 1, teacher: 1, manual: 1, members: 1 };
+  var HUB_TABS = { home: 1, portal: 1, 'youth-portal': 1, 'youth-student': 1, sunday: 1, event: 1, student: 1, teacher: 1, manual: 1, members: 1 };
+  /* 1226-10: 메인 메뉴 역할의 탭(유초등부 portal · 중고등부 youth-portal) */
+  function isPortalTab(t) { return t === 'portal' || t === 'youth-portal'; }
   /* 탭마다 '화면 안 서브 상태'(부서·서브탭)로 되돌릴 sessionStorage 키 */
   var HUB_SUB_KEYS = {
     sunday: ['church_div'],
     event: ['church_div'],
     student: ['church_div', 'church_stu_tab'],
+    'youth-student': ['church_stu_tab_youth'],
     teacher: ['church_tchr_tab_v2', 'church_tchr_fell_div'],
     manual: ['church_manual_div', 'church_manual_cat'],
     members: ['church_admin_tab']
@@ -101,10 +104,10 @@
     }
   }
   function sameSub(a, b) { return JSON.stringify(a || null) === JSON.stringify(b || null); }
-  function subFor(tab, subIn) { return (tab === 'portal' || tab === 'home') ? null : (subIn || subNow(tab) || null); }
+  function subFor(tab, subIn) { return (isPortalTab(tab) || tab === 'home') ? null : (subIn || subNow(tab) || null); }
   function depthOf(s, tab) {
     if (s && s.ch === 1 && typeof s.depth === 'number') return s.depth;
-    return (tab === 'portal' || tab === 'home') ? 0 : 1;
+    return (isPortalTab(tab) || tab === 'home') ? 0 : 1;
   }
   /* 서브 상태를 되돌리며 hubView 를 그릴 때는 모듈 화면이 church_div 를 가입 부서로 덮어쓰지 않게 표시 */
   function hubViewRestoringSub() {
@@ -146,8 +149,13 @@
   function defaultVisits(cur) {
     var a = ['home'];
     if (cur && cur !== 'home' && cur !== 'acct') {
-      a.push('portal');
-      if (cur !== 'portal') a.push(cur);
+      if (cur === 'youth-portal' || cur === 'youth-student') {
+        a.push('youth-portal');
+        if (cur !== 'youth-portal') a.push(cur);
+      } else {
+        a.push('portal');
+        if (cur !== 'portal') a.push(cur);
+      }
     }
     return a;
   }
@@ -298,15 +306,16 @@
      popstate 가 portal 칸에 도착해 portal 화면을 그린다 — 아래의 base(home) 칸은 그대로 남는다. */
   function toPortal() {
     cancelExitArm(); clearExitTip();
+    var parent = (tabNow() === 'youth-student' || tabNow() === 'youth-portal') ? 'youth-portal' : 'portal';
     var cs = history.state || {};
     var d = (cs.ch === 1 && typeof cs.depth === 'number') ? cs.depth : 0;
     if (d > 0) { try { history.go(-d); return; } catch (e) {} }
     /* 이미 portal 칸이거나 되돌아갈 칸이 없으면 그 자리에서 portal 화면으로 */
     curDepth = 0;
-    sessionStorage.setItem(TAB_KEY, 'portal');
-    if (cs.ch === 'base') safeReplace({ ch: 'base' }, hashUrl('portal'));
-    else safeReplace({ ch: 1, tab: 'portal', depth: 0, scroll: { y: 0, ly: 0 } }, hashUrl('portal'));
-    if (hubMode) visitPush('portal');
+    sessionStorage.setItem(TAB_KEY, parent);
+    if (cs.ch === 'base') safeReplace({ ch: 'base' }, hashUrl(parent));
+    else safeReplace({ ch: 1, tab: parent, depth: 0, scroll: { y: 0, ly: 0 } }, hashUrl(parent));
+    if (hubMode) visitPush(parent);
     if (window.CH) window.CH.hubView();
   }
   /* 메인 탭(portal)에서 부서 선택(home)으로: 아래 칸으로 실제로 되돌아간다(popstate → home).
@@ -340,7 +349,7 @@
       var cs = history.state || {};
       var sub = subFor(tab, subIn);
       if (cs.ch === 1 && cs.tab === tab && sameSub(cs.sub, sub)) { if (hubMode) visitPush(tab); return; }
-      var depth = tab === 'portal' ? 0 : Math.max(1, ((cs.ch === 1 && typeof cs.depth === 'number') ? cs.depth : 0) + 1);
+      var depth = isPortalTab(tab) ? 0 : Math.max(1, ((cs.ch === 1 && typeof cs.depth === 'number') ? cs.depth : 0) + 1);
       var ns = { ch: 1, tab: tab, depth: depth, scroll: { y: 0, ly: 0 } };
       if (sub) ns.sub = sub;
       curDepth = depth;
@@ -351,7 +360,7 @@
     /* 세부 화면 안 서브탭·부서 전환(실제 클릭 제스처 안) — 지금 sessionStorage 의 서브 상태를 한 칸 쌓는다.
        같은 탭 + 같은 서브 상태면 중복으로 쌓지 않는다. */
     pushSub: function (tab) {
-      if (!HUB_TABS[tab] || tab === 'portal' || tab === 'home') return;
+      if (!HUB_TABS[tab] || isPortalTab(tab) || tab === 'home') return;
       cancelExitArm(); clearExitTip();
       var cs = history.state || {};
       if (!(cs.ch === 1 && cs.tab === tab)) return;   /* 지금 화면이 이 탭의 히스토리 칸일 때만 */
@@ -370,7 +379,7 @@
     syncSub: function (tab) {
       try {
         var s = history.state;
-        if (!s || s.ch !== 1 || s.tab !== tab || tab === 'portal' || tab === 'home') return;
+        if (!s || s.ch !== 1 || s.tab !== tab || isPortalTab(tab) || tab === 'home') return;
         var sub = subNow(tab);
         if (sameSub(s.sub, sub)) return;
         var ns = { ch: 1, tab: tab, depth: (typeof s.depth === 'number') ? s.depth : 0, scroll: s.scroll || { y: 0, ly: 0 } };
@@ -384,7 +393,7 @@
       var cs = history.state || {};
       var sub = subFor(tab, subIn);
       var baseD = (cs.ch === 1 && typeof cs.depth === 'number') ? cs.depth : curDepth;
-      var depth = tab === 'portal' ? 0 : Math.max(1, baseD + 1);
+      var depth = isPortalTab(tab) ? 0 : Math.max(1, baseD + 1);
       var ns = { ch: 1, tab: tab, depth: depth, scroll: scrollNow() };
       if (sub) ns.sub = sub;
       curDepth = depth;
@@ -410,7 +419,7 @@
       }
       var cur = tabNow();
       if (cur === 'home') return;
-      if (cur === 'portal') { homeFromPortal(); return; }
+      if (isPortalTab(cur)) { homeFromPortal(); return; }
       toPortal();
     }
   };
@@ -430,7 +439,7 @@
       var keep = { ch: 1, tab: startTab, depth: curDepth, scroll: st.scroll || { y: 0, ly: 0 } };
       if (st.initialGuard) keep.initialGuard = 1;
       if (st.gestureGuard) keep.gestureGuard = 1;
-      if (startTab !== 'portal' && startTab !== 'home') {
+      if (!isPortalTab(startTab) && startTab !== 'home') {
         var ksub = subNow(startTab);
         if (ksub) keep.sub = ksub;
       }
@@ -511,7 +520,7 @@
       var exitArmed = Date.now() <= exitArmUntil;
       /* 1225-224: 메인 탭(portal)에서 뒤로가기하면 종료 안내 없이 첫 화면(home 부서 선택)으로 간다.
          세부 탭 칸으로의 이동(앞으로 가기 등)은 아래 역순 복원이 그대로 맡는다. */
-      if (cur === 'portal' && !(s && s.ch === 1 && s.tab && s.tab !== 'home' && s.tab !== 'portal')) {
+      if (isPortalTab(cur) && !(s && s.ch === 1 && s.tab && s.tab !== 'home' && !isPortalTab(s.tab))) {
         if (s && s.ch === 'base') { forwardToHomeGuard(); return; }
         showHomeGuard();
         return;
@@ -577,7 +586,7 @@
        방금 지나온 회계 칸으로 되돌아가(forward) 머물고, 3초 안에 2회차면 나간다.
        세부→항목전체 역순 복원과 「← 메뉴」·홈 버튼 한 번 이동은 그대로다. */
     var acctLeaveArmUntil = 0, acctArmForward = false;
-    function acctTarget() { return sessionStorage.getItem('church_program_dept') === '유초등부' ? 'portal' : 'home'; }
+    function acctTarget() { return sessionStorage.getItem('church_program_dept') === '유초등부' ? 'portal' : 'youth-portal'; }
     function acctHashFromState(s) {
       if (!s || !s.view) return '#acct';
       var q = 'view=' + encodeURIComponent(s.view) + '&ym=' + encodeURIComponent(s.ym || '');
@@ -599,7 +608,8 @@
       var t = acctTarget();
       try { sessionStorage.setItem(TAB_KEY, t); sessionStorage.removeItem('church_program_dept'); } catch (e) {}
       if (t === 'home') safeReplace({ ch: 'base', tab: 'home', fromAcct: 1 }, hashUrl('home'));
-      else safeReplace({ ch: 1, tab: 'portal', depth: 0, fromAcct: 1 }, hashUrl('portal'));
+      else if (t === 'portal') safeReplace({ ch: 1, tab: 'portal', depth: 0, fromAcct: 1 }, hashUrl('portal'));
+      else safeReplace({ ch: 1, tab: 'youth-portal', depth: 0, fromAcct: 1 }, hashUrl('youth-portal'));
       location.reload();
     }
     function leaveAcct() {
@@ -660,7 +670,7 @@
       if (Date.now() > acctLeaveArmUntil) {
         acctLeaveArmUntil = Date.now() + 3000;
         clearExitTip();
-        showExitTip('뒤로가기를 한 번 더 누르면 ' + (acctTarget() === 'portal' ? '메인으로' : '부서 선택으로') + ' 이동합니다');
+        showExitTip('뒤로가기를 한 번 더 누르면 ' + (acctTarget() === 'portal' ? '메인으로' : acctTarget() === 'youth-portal' ? '중고등부 메뉴로' : '부서 선택으로') + ' 이동합니다');
         exitTipTimer = setTimeout(function () { exitTipTimer = null; clearExitTip(); }, 3000);
         acctArmForward = true;
         setTimeout(function () { acctArmForward = false; }, 600);
