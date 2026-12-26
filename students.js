@@ -1,6 +1,7 @@
 /* 학생관리 - 출석현황/출석체크, 달란트 지급, 달란트 현황, 학생 명단 (유치부·초등부 각각 따로 저장)
    1226-10: 중고등부(youth)도 같은 양식으로 추가 — 달란트 탭 없이 출석체크·출석현황·학생 명단 3개만,
-   데이터는 church_*_youth 경로로 분리(부서 탭은 중고등부 하나만) */
+   데이터는 church_*_youth 경로로 분리(부서 탭은 중고등부 하나만)
+   1226-11: 생활기록부 권한을 기본값 false(수정 권한 있는 담당 분반교사·관리자만)로 되돌림 */
 (function () {
   if (!window.__gateMode) return;
   var C = window.CH, el = C.el;
@@ -31,11 +32,10 @@
   /* ===== 학생별 생활기록부 (1224-171) =====
      권한 스위치 RECORD_OPEN_ALL_TEACHERS
        true  = 로그인한 누구나(보기 전용·학생관리 수정 권한 없는 계정·다른 부서 교사 포함) 열람·수정
-       false = 담당 교사 + 관리자만 열람·수정 (다른 교사는 🔒 잠금)
+       false = 수정 권한 있는 담당 분반교사 + 관리자만 열람·수정 (다른 교사·보기 전용은 🔒 잠금)
      비로그인 계정은 어느 쪽이든 막는다. 학생관리 탭 자체의 접근 권한은 바꾸지 않는다.
-     사용자 지시(2026-12-25): "지금은 생활기록부 누구나 열어서 수정가능하게해줘"
-     → 다시 제한하려면 false 로 바꾸면 된다. */
-  var RECORD_OPEN_ALL_TEACHERS = true;
+     기본값 false (2026-12-27 사용자 지시: "생활기록부 권한 다 열어논 거 기존대로 수정 권한 있는 분반교사만 수정 가능하게") */
+  var RECORD_OPEN_ALL_TEACHERS = false;
   C.setRecordOpenAllTeachers = function (v) { RECORD_OPEN_ALL_TEACHERS = !!v; };
   C.recordOpenAllTeachers = function () { return RECORD_OPEN_ALL_TEACHERS; };
   var REC_GRADES = ['3세', '4세', '5세', '1학년', '2학년', '3학년', '4학년', '5학년', '6학년'];
@@ -252,7 +252,7 @@
     }
     /* 생활기록부 열람·수정 권한 (RECORD_OPEN_ALL_TEACHERS 스위치로 결정)
        · true : 로그인한 누구나 모든 학생 기록 열람·수정 가능 (보기 전용·담당 반 아님·다른 부서·학생관리 수정 권한 없음 포함)
-       · false: 관리자 + 담당 교사(editPerm)만, 다른 교사는 🔒 */
+       · false: 관리자 + 수정 권한 있는 담당 분반교사(editPerm)만, 다른 교사·보기 전용은 🔒 */
     function recordPerm(id) {
       if (!user) return false;
       if (RECORD_OPEN_ALL_TEACHERS) return true;
