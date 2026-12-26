@@ -95,8 +95,16 @@
     foregroundBound = true;
     messaging.onMessage(function (payload) {
       var data = (payload && (payload.data || payload.notification)) || {};
+      /* 공지 알림은 상태바에 앱 이름과 공지 제목이 먼저 보이게 한다(담당자 알림은 그대로) */
+      var ntitle = data.title || '교회학교 알림';
+      if ((data.kind || '') === 'notice') {
+        var nt = String(ntitle).replace(/^📢\s*/, '').trim();
+        if (!nt || nt === '교회학교 알림') nt = '공지사항';
+        ntitle = (nt === '광양교회 교회학교' || nt.indexOf('광양교회 교회학교 ·') === 0)
+          ? nt : '광양교회 교회학교 · ' + nt;
+      }
       swRegistration().then(function (reg) {
-        return reg.showNotification(data.title || '교회학교 알림', {
+        return reg.showNotification(ntitle, {
           body: data.body || '', icon: 'icon-192.png', badge: 'badge.svg',
           vibrate: [120, 60, 120], data: { url: data.url || './index.html', kind: data.kind || '' }
         });

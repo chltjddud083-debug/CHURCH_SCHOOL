@@ -1,7 +1,7 @@
 /* 첫 화면만 네트워크 우선(새 버전 즉시 반영), ?v= 붙은 JS/CSS·아이콘·폰트는 저장본 즉시 사용. Firebase 요청은 건드리지 않음
    설치할 때 아래 파일 목록을 미리 받아 두어, 한 번도 안 연 화면(교사 매뉴얼 등)도 오프라인에서 열리게 한다. */
 var CACHE = "church-app-v4";
-var VERSION = "1226-5";
+var VERSION = "1226-6";
 var ASSETS = [
   "index.html", "manifest.webmanifest", "app.css", "hub.css",
   "inapp.js", "fbauth.js", "session.js", "modal-history.js", "dialog.js", "nav.js",
@@ -76,10 +76,18 @@ self.addEventListener("push", function (e) {
   var d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) {}
   var data = d.data || d.notification || d || {};
+  var kind = data.kind || "";
   var title = data.title || "교회학교 알림";
+  /* 공지 알림은 상태바에 앱 이름과 공지 제목이 먼저 보이게 한다(옛 발송분도 포함).
+     본문은 공지 내용 그대로, 담당자 알림 제목은 건드리지 않는다. */
+  if (kind === "notice") {
+    var nt = String(title).replace(/^📢\s*/, "").trim();
+    if (!nt || nt === "교회학교 알림") nt = "공지사항";
+    title = (nt === "광양교회 교회학교" || nt.indexOf("광양교회 교회학교 ·") === 0)
+      ? nt : "광양교회 교회학교 · " + nt;
+  }
   var body = data.body || "";
   var url = data.url || "./index.html";
-  var kind = data.kind || "";
   e.waitUntil(self.registration.showNotification(title, {
     body: body, icon: "icon-192.png", badge: "badge.svg",
     vibrate: [120, 60, 120], data: { url: url, kind: kind }

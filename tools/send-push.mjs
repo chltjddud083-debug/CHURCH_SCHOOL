@@ -228,6 +228,15 @@ async function dbGet(path, tok) {
   if (!res.ok) throw new Error('DB 읽기 실패 ' + path + ' ' + res.status);
   return res.json();
 }
+/* 공지 알림 제목: 상태바에 앱 이름과 공지 제목이 먼저 보이게 한다.
+   제목이 없으면 '공지사항'으로, 이미 앱 이름이 붙어 있으면 그대로 둔다. */
+export const APP_NAME = '광양교회 교회학교';
+export function noticePushTitle(title) {
+  const t = String(title || '').replace(/^📢\s*/, '').trim();
+  if (!t) return APP_NAME + ' · 공지사항';
+  if (t === APP_NAME || t.startsWith(APP_NAME + ' ·')) return t;
+  return APP_NAME + ' · ' + t;
+}
 /* 알림 클릭 딥링크: 공지는 공지 팝업, 담당자는 주일 교회학교 화면으로 */
 export function pushLink(kind, div, date) {
   if (kind === 'notice') return './index.html?push=notice';
@@ -349,7 +358,7 @@ async function sendQueue(tok) {
     const { targets, excluded } = pickNoticeTargetsDetailed(users, q.target);
     const jobs = [];
     for (const t of targets) for (const item of t.tokenItems || [])
-      jobs.push(sendAll(tok, t.key, item, '📢 ' + (q.title || '공지사항'), q.body || '', 'notice'));
+      jobs.push(sendAll(tok, t.key, item, noticePushTitle(q.title), q.body || '', 'notice'));
     const results = await Promise.all(jobs);
     const sent = results.filter(Boolean).length, failed = results.length - sent;
     const exTotal = excluded.deleted + excluded.off + excluded.dept + excluded.noToken;

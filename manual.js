@@ -466,7 +466,7 @@
     }
     function gatewayUpload(file, onPct, state) {
       return appToken().then(function (token) {
-        if (!token) throw new Error('앱 로그인이 필요합니다. 다시 로그인한 뒤 시도해 주세요.');
+        if (!token) throw new Error('앱 로그인 정보를 찾지 못했습니다. 로그아웃 후 다시 로그인한 뒤 시도해 주세요.');
         return gatewayPost({ action: 'init', token: token, name: file.name, mime: file.type || 'application/octet-stream', size: file.size })
           .then(function (init) {
             state.uploadId = init.uploadId;

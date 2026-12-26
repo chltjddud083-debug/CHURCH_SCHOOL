@@ -417,7 +417,7 @@
        church_push_queue를 주기적으로 확인해 공지 알림 켠 회원에게 보낸다. */
     function queuePush(rec) {
       return req('church_push_queue', 'POST', {
-        type: 'notice', title: rec.title, body: String(rec.body || '').slice(0, 120),
+        type: 'notice', title: rec.title, body: String(rec.body || '').slice(0, 500),
         target: rec.target, at: Date.now(), by: rec.updatedBy || '', tries: 0
       });
     }
