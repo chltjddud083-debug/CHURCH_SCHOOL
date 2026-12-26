@@ -159,3 +159,123 @@ test('pickTargets: 담당자가 숫자 키 객체여도 읽는다', () => {
 test('staffNames: 공백으로 쓴 두 명', () => {
   assert.deepEqual(staffNames('홍길동 김철수'), ['홍길동', '김철수']);
 });
+
+/* --- 1226-7: 공지 게시 즉시 푸시 — 장시간 대기열 감시 워커 --- */
+import { workerClaimState, runWorkerLoop, dispatchSuccessor, successorDispatchRequest, WORKER_STALE_MS, WORKER_TICK_MS, WORKER_HEARTBEAT_MS, WORKER_MAX_MINUTES, WORKER_HB_PATH } from '../tools/send-push.mjs';
+
+test('workerClaimState: 하트비트 없음/내 것/살아 있는 남/죽은 남', () => {
+  const now = 1000000;
+  assert.equal(workerClaimState(null, 'w1', now), 'take');
+  assert.equal(workerClaimState({ id: '', at: 0 }, 'w1', now), 'take');
+  assert.equal(workerClaimState({ id: 'w1', at: now - 999999 }, 'w1', now), 'own');
+  assert.equal(workerClaimState({ id: 'w2', at: now - 1000 }, 'w1', now), 'wait');
+  assert.equal(workerClaimState({ id: 'w2', at: now - WORKER_STALE_MS - 1 }, 'w1', now), 'take');
+  assert.equal(workerClaimState({ id: 'w2', at: now - WORKER_STALE_MS + 1000 }, 'w1', now, 60000), 'wait');
+  assert.equal(workerClaimState({ id: 'w2', at: 0 }, 'w1', now), 'take');
+});
+test('워커 상수: 5초 확인 · 15초 하트비트 · 45초 만료 · 348분(작업 360분 안)', () => {
+  assert.equal(WORKER_TICK_MS, 5000);
+  assert.equal(WORKER_HEARTBEAT_MS, 15000);
+  assert.equal(WORKER_STALE_MS, 45000);
+  assert.ok(WORKER_MAX_MINUTES >= 340 && WORKER_MAX_MINUTES <= 355);
+  assert.equal(WORKER_HB_PATH, 'church_push_worker');
+});
+test('다음 워커 예약: GITHUB_TOKEN이 없으면 요청 없음 · 있으면 workflow_dispatch mode=queue', () => {
+  assert.equal(successorDispatchRequest(null), null);
+  assert.equal(successorDispatchRequest({ GITHUB_REPOSITORY: 'o/r' }), null);
+  const r = successorDispatchRequest({ GITHUB_TOKEN: 'T', GITHUB_REPOSITORY: 'chltjddud083-debug/CHURCH_SCHOOL' });
+  assert.equal(r.url, 'https://api.github.com/repos/chltjddud083-debug/CHURCH_SCHOOL/actions/workflows/push-notify.yml/dispatches');
+  assert.deepEqual(r.body, { ref: 'main', inputs: { mode: 'queue' } });
+});
+test('다음 워커 예약: 성공(204)은 ok · 403은 이유를 남기고 실패', async () => {
+  const env = { GITHUB_TOKEN: 'T', GITHUB_REPOSITORY: 'o/r' };
+  const calls = [];
+  const okFetch = async (url, init) => { calls.push({ url, init }); return new Response(null, { status: 204 }); };
+  assert.equal((await dispatchSuccessor(env, okFetch)).ok, true);
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer T');
+  assert.equal(calls[0].init.method, 'POST');
+  const bad = await dispatchSuccessor(env, async () => new Response('{"message":"Resource not accessible"}', { status: 403 }));
+  assert.equal(bad.ok, false);
+  assert.ok(/403/.test(bad.reason));
+});
+
+/* 가짜 하트비트 DB: ETag는 값의 JSON 문자열, 조건부 쓰기는 etag가 맞을 때만 성공 */
+function beatStore(initial) {
+  let rev = 0;
+  let val = initial === undefined ? null : initial;
+  let etag = 'e' + rev;
+  return {
+    get value() { return val; },
+    get etag() { return etag; },
+    set raw(v) { val = v; rev++; etag = 'e' + rev; },
+    get: async () => ({ value: val === null ? null : JSON.parse(JSON.stringify(val)), etag }),
+    put: async (body, ifMatch) => {
+      if (ifMatch && ifMatch !== etag) return { ok: false, conflict: true };
+      val = JSON.parse(JSON.stringify(body)); rev++; etag = 'e' + rev;
+      return { ok: true, value: val };
+    },
+  };
+}
+function makeDeps(store, over) {
+  const st = { T: 0, sends: 0, dispatches: 0, logs: [] };
+  const deps = {
+    id: 'w1', deadline: 3000, tickMs: 1000, beatMs: 5000, staleMs: 45000,
+    token: async () => 'tok',
+    beatGet: async () => store.get(),
+    beatPut: async (p, t, body, etag) => store.put(body, etag),
+    sendQueue: async () => { st.sends++; },
+    sendDuty: async () => { st.duties = (st.duties || 0) + 1; },
+    dispatchSuccessor: async () => { st.dispatches++; return { ok: true }; },
+    dutyWindow: () => false,
+    sleep: async (ms) => { st.T += ms; },
+    now: () => st.T,
+    log: (...a) => st.logs.push(a.join(' ')),
+  };
+  return { st, deps: Object.assign(deps, over || {}) };
+}
+
+test('워커 루프: 빈 하트비트면 감시를 맡아 매 틱 대기열 확인 · 다음 워커 1회 예약 · 종료 시 하트비트 비움', async () => {
+  const store = beatStore(null);
+  const { st, deps } = makeDeps(store);
+  const res = await runWorkerLoop(deps);
+  assert.equal(res.owner, true);
+  assert.equal(res.everOwned, true);
+  assert.equal(res.successor, true);
+  assert.equal(res.ticks, 3);
+  assert.equal(st.sends, 3);              /* 맡은 첫 틱부터 바로 확인 */
+  assert.equal(st.dispatches, 1);         /* 다음 워커는 한 번만 예약 */
+  assert.equal(store.value.id, '');       /* 종료 시 다음 워커를 위해 비움 */
+  assert.equal(store.value.at, 0);
+  assert.ok(st.logs.some((l) => /대기열 감시를 맡았습니다/.test(l)));
+});
+test('워커 루프: 다른 워커가 살아 있으면 보내지 않고 기다리다, 하트비트가 끊기면 이어받는다', async () => {
+  const store = beatStore({ id: 'w0', at: 0, until: 999999 });
+  const { st, deps } = makeDeps(store, { deadline: 50000, tickMs: 1000, beatMs: 1000 });
+  const res = await runWorkerLoop(deps);
+  assert.equal(res.owner, true);
+  assert.equal(st.sends, 4);              /* 이어받은 46초 틱부터 50초까지 4틱만 */
+  assert.equal(st.dispatches, 1);
+  assert.ok(st.logs.some((l) => /이전 워커 w0/.test(l)));
+});
+test('워커 루프: 조건부 쓰기가 충돌하면(다른 워커가 먼저 맡음) 감시하지 않는다', async () => {
+  const store = beatStore(null);
+  const { st, deps } = makeDeps(store, { beatPut: async () => ({ ok: false, conflict: true }) });
+  const res = await runWorkerLoop(deps);
+  assert.equal(res.owner, false);
+  assert.equal(res.everOwned, false);
+  assert.equal(st.sends, 0);
+  assert.equal(st.dispatches, 0);         /* 맡지 못한 워커는 다음 워커를 예약하지 않는다 */
+  assert.equal(res.ticks, 3);
+});
+test('워커 루프: 주인인데 하트비트가 다른 워커로 바뀌면 대기로 전환해 중복 발송을 막는다', async () => {
+  const store = beatStore(null);
+  const { st, deps } = makeDeps(store, { deadline: 2000, tickMs: 500, beatMs: 500, staleMs: 60000 });
+  const origGet = deps.beatGet;
+  /* T=0에 맡은 뒤, 틱2(500ms) 하트비트 확인 차례엔 w2가 가져간 상태 */
+  deps.beatGet = async () => (st.T >= 500 ? { value: { id: 'w2', at: st.T }, etag: 'x' } : origGet());
+  const res = await runWorkerLoop(deps);
+  assert.equal(st.sends, 1);              /* 맡은 첫 틱 한 번만 보내고, 빼앗긴 뒤엔 보내지 않는다 */
+  assert.equal(res.owner, false);
+  assert.equal(res.everOwned, true);
+  assert.equal(res.ticks, 4);
+});

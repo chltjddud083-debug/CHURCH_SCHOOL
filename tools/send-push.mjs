@@ -344,10 +344,11 @@ async function sendAll(tok, userKey, item, title, body, kind, div, date) {
   return false;
 }
 
-async function sendQueue(tok) {
+async function sendQueue(tok, opts) {
+  opts = opts || {};
   const queue = await dbGet('church_push_queue', tok);
   const items = Object.entries(queue || {}).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
-  if (!items.length) console.log('발송 대기 공지 없음');
+  if (!items.length && !opts.quiet) console.log('발송 대기 공지 없음');
   const users = items.length ? await dbGet('church_users', tok) : null;
   for (const [qid, q] of items) {
     if (!q || q.type !== 'notice') {
@@ -375,7 +376,185 @@ async function sendQueue(tok) {
     }
   }
   /* 월·수 오전에는 담당자 알림이 아직 안 갔으면 여기서 바로 다시 보낸다 */
-  if (dutyRetryWindow()) await sendDuty(tok, false);
+  if (opts.duty !== false && dutyRetryWindow()) await sendDuty(tok, false);
+}
+
+/* ---------- 장시간 대기열 감시 워커 ----------
+   GitHub Actions의 5분 cron은 실제로 하루 4번(5~7시간 간격)만 돈다.
+   그래서 예약 실행 하나가 작업 제한(360분) 가까이 살아 있으면서 church_push_queue를
+   5초 간격으로 확인해, 새 공지가 생기면 그 자리에서 바로 보낸다.
+   워커는 church_push_worker 하트비트(ETag 조건부 쓰기)로 한 번에 하나만 감시하고,
+   감시를 맡은 워커는 자기 수명이 끝나기 전에 다음 실행을 workflow_dispatch로
+   미리 예약해 하루 종일 끊김 없이 이어 간다. 예약을 못 하면 기존 cron이 이어받는다. */
+export const WORKER_HB_PATH = 'church_push_worker';
+export const WORKER_STALE_MS = 45000;       /* 하트비트가 이보다 오래되면 죽은 워커 */
+export const WORKER_TICK_MS = 5000;         /* 대기열 확인 간격 */
+export const WORKER_HEARTBEAT_MS = 15000;   /* 하트비트 쓰기 간격 */
+export const WORKER_MAX_MINUTES = 348;      /* 작업 시간 제한 360분 안에서 넉넉히 */
+/* 내가 감시를 맡아야 하는지: 'take'=맡는다, 'own'=이미 내 것, 'wait'=다른 워커가 살아 있음 */
+export function workerClaimState(beat, myId, now, staleMs = WORKER_STALE_MS) {
+  if (!beat || !beat.id) return 'take';
+  if (beat.id === myId) return 'own';
+  if (!(Number(now) - (Number(beat.at) || 0) <= staleMs)) return 'take';
+  return 'wait';
+}
+
+/* 다음 워커 실행을 요청할 GitHub API 호출 정보. GITHUB_TOKEN·저장소 정보는 Actions가 준다. */
+export function successorDispatchRequest(env) {
+  if (!env || !env.GITHUB_TOKEN || !env.GITHUB_REPOSITORY) return null;
+  return {
+    url: 'https://api.github.com/repos/' + env.GITHUB_REPOSITORY + '/actions/workflows/push-notify.yml/dispatches',
+    body: { ref: env.GITHUB_REF_NAME || 'main', inputs: { mode: 'queue' } },
+  };
+}
+/* 감시를 맡은 워커가 다음 워커 실행을 미리 띄워 둔다. 실패해도(권한 없음 등)
+   예약 cron이 원래 하던 대로 다시 띄우므로 발송은 계속된다. */
+export async function dispatchSuccessor(env, fetchFn = fetch) {
+  const req = successorDispatchRequest(env);
+  if (!req) return { ok: false, reason: 'GITHUB_TOKEN 또는 저장소 정보 없음' };
+  try {
+    const res = await fetchFn(req.url, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + env.GITHUB_TOKEN,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      body: JSON.stringify(req.body),
+    });
+    if (res.ok) return { ok: true };
+    let text = '';
+    try { text = await res.text(); } catch (e) {}
+    return { ok: false, reason: 'HTTP ' + res.status + ' ' + String(text || '').slice(0, 200) };
+  } catch (e) {
+    return { ok: false, reason: (e && e.message) || String(e) };
+  }
+}
+
+/* 하트비트는 ETag 조건부 쓰기로 바꿔, 두 워커가 동시에 맡으려 해도 하나만 성공한다 */
+async function dbGetEtag(path, tok) {
+  const res = await fetch(DB + '/' + path + '.json', {
+    headers: { Authorization: 'Bearer ' + tok, 'X-Firebase-ETag': 'true' },
+  });
+  if (!res.ok) throw new Error('DB 읽기 실패 ' + path + ' ' + res.status);
+  return { value: await res.json(), etag: res.headers.get('etag') || '' };
+}
+async function dbPutIfMatch(path, tok, body, etag) {
+  const headers = { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' };
+  if (etag) headers['if-match'] = etag;
+  const res = await fetch(DB + '/' + path + '.json', { method: 'PUT', headers, body: JSON.stringify(body) });
+  if (res.status === 412) return { ok: false, conflict: true };   /* 다른 워커가 먼저 바꿨다 */
+  if (!res.ok) throw new Error('DB PUT 실패 ' + path + ' ' + res.status);
+  return { ok: true, value: await res.json().catch(() => null) };
+}
+
+/* 워커 본체. 시각·DB·발송을 주입받아 테스트에서 그대로 돌려 볼 수 있게 둔다. */
+export async function runWorkerLoop(opts) {
+  const id = opts.id;
+  const deadline = opts.deadline;
+  const tickMs = opts.tickMs || WORKER_TICK_MS;
+  const beatMs = opts.beatMs || WORKER_HEARTBEAT_MS;
+  const staleMs = opts.staleMs || WORKER_STALE_MS;
+  const token = opts.token, beatGet = opts.beatGet, beatPut = opts.beatPut;
+  const sendQueueFn = opts.sendQueue, sendDutyFn = opts.sendDuty || (async () => {});
+  const dispatch = opts.dispatchSuccessor || (async () => ({ ok: false, reason: '없음' }));
+  const dutyWindow = opts.dutyWindow || (() => false);
+  const sleep = opts.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const now = opts.now || (() => Date.now());
+  const log = opts.log || ((...a) => console.log(...a));
+  const startedAt = opts.startedAt || now();
+  let owner = false, everOwned = false, lastBeat = 0, lastDuty = 0, ticks = 0, successor = false;
+  while (now() < deadline) {
+    ticks++;
+    try {
+      const t = await token();
+      const ts = now();
+      if (!owner) {
+        const b = await beatGet(WORKER_HB_PATH, t);
+        const act = workerClaimState(b.value, id, ts, staleMs);
+        if (act === 'take' || act === 'own') {
+          const r = await beatPut(WORKER_HB_PATH, t, { id, at: ts, startedAt, until: deadline }, b.etag);
+          if (r.ok) {
+            owner = true; everOwned = true; lastBeat = ts; lastDuty = 0;
+            log('대기열 감시를 맡았습니다:', id, '| 이전 워커', (b.value && b.value.id) || '없음');
+            if (!successor) {
+              const d = await dispatch();
+              successor = !!(d && d.ok);
+              log(successor ? '다음 워커 실행을 미리 예약했습니다' : '다음 워커 예약 실패(예약 cron에 맡김): ' + ((d && d.reason) || ''));
+            }
+          }
+        }
+      } else if (ts - lastBeat >= beatMs) {
+        const b = await beatGet(WORKER_HB_PATH, t);
+        if (workerClaimState(b.value, id, ts, staleMs) !== 'own') {
+          owner = false;
+          log('하트비트가 다른 워커로 바뀌어 대기 상태로 돌아갑니다:', id);
+        } else {
+          const r = await beatPut(WORKER_HB_PATH, t, { id, at: ts, startedAt, until: deadline }, b.etag);
+          if (r.ok) lastBeat = ts;
+          else { owner = false; log('하트비트 갱신이 다른 워커에 밀려 대기 상태로 돌아갑니다:', id); }
+        }
+      }
+      if (owner) {
+        await sendQueueFn(t, { quiet: true, duty: false });
+        if (dutyWindow() && ts - lastDuty >= 60000) { lastDuty = ts; await sendDutyFn(t, false); }
+      }
+    } catch (e) {
+      log('워커 오류(계속):', (e && e.message) || e);
+    }
+    const left = deadline - now();
+    if (left <= 0) break;
+    await sleep(Math.min(tickMs, left));
+  }
+  /* 감시를 맡았던 워커면 끝나기 전에 다음 워커를 한 번 더 예약해 본다(앞서 실패했을 때) */
+  if (everOwned && !successor) {
+    try { const d = await dispatch(); successor = !!(d && d.ok); } catch (e) {}
+    log(successor ? '종료 직전 다음 워커 실행을 예약했습니다' : '다음 워커 예약 실패 — 예약 cron이 이어받습니다');
+  }
+  /* 끝날 때 내가 주인이면 다음 워커가 바로 이어받도록 하트비트를 비운다 */
+  if (owner) {
+    try {
+      const t = await token();
+      const b = await beatGet(WORKER_HB_PATH, t);
+      if (b.value && b.value.id === id) await beatPut(WORKER_HB_PATH, t, { id: '', at: 0, endedAt: now() }, b.etag);
+    } catch (e) { log('워커 종료 정리 실패:', (e && e.message) || e); }
+  }
+  log('푸시 워커 종료:', id, '| 감시', everOwned ? '맡았음' : '맡지 못함', '| 확인', ticks, '회');
+  return { owner, everOwned, successor, ticks };
+}
+
+/* GitHub Actions에서 부르는 실제 워커: 서비스 계정으로 OAuth 토큰을 받아 45분마다 갱신 */
+async function runWorker(opts) {
+  opts = opts || {};
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
+  if (!raw) { console.log('FIREBASE_SERVICE_ACCOUNT 시크릿이 없어 워커를 시작하지 않습니다.'); return; }
+  const sa = parseServiceAccount(raw);
+  const id = String(process.env.GITHUB_RUN_ID || 'local') + '-' + String(process.env.GITHUB_JOB || 'worker') + '-' + process.pid;
+  let tok = null, tokAt = 0;
+  async function token() {
+    if (!tok || Date.now() - tokAt > 45 * 60000) { tok = await accessToken(sa); tokAt = Date.now(); }
+    return tok;
+  }
+  const startedAt = Date.now();
+  const maxMinutes = Number(opts.maxMinutes) > 0 ? Number(opts.maxMinutes) : WORKER_MAX_MINUTES;
+  const deadline = startedAt + maxMinutes * 60000;
+  console.log('푸시 워커 시작:', id, '| 최대', maxMinutes, '분 동안 대기열 감시 (5초 간격)');
+  await runWorkerLoop({
+    id, deadline, startedAt,
+    tickMs: opts.tickMs || WORKER_TICK_MS,
+    beatMs: opts.beatMs || WORKER_HEARTBEAT_MS,
+    token,
+    beatGet: (path, t) => dbGetEtag(path, t),
+    beatPut: (path, t, body, etag) => dbPutIfMatch(path, t, body, etag),
+    sendQueue: (t, o) => sendQueue(t, o),
+    sendDuty: (t, force) => sendDuty(t, force),
+    dutyWindow: () => dutyRetryWindow(),
+    dispatchSuccessor: () => dispatchSuccessor(process.env),
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    now: () => Date.now(),
+    log: (...a) => console.log(...a),
+  });
 }
 
 async function sendDuty(tok, force) {
@@ -425,7 +604,20 @@ async function main() {
   if (!raw) { console.log('FIREBASE_SERVICE_ACCOUNT 시크릿이 없어 발송을 건너뜁니다.'); return; }
   const sa = parseServiceAccount(raw);
   const tok = await accessToken(sa);
-  if (process.argv.includes('--queue')) { await sendQueue(tok); return; }
+  if (process.argv.includes('--worker')) {
+    const a = process.argv.find((x) => x.startsWith('--max-minutes='));
+    await runWorker({ maxMinutes: a ? Number(a.split('=')[1]) : undefined });
+    return;
+  }
+  if (process.argv.includes('--queue')) {
+    /* GitHub Actions에서 도는 --queue(5분 예약·수동 queue 실행)는 대기열을 5초 간격으로
+       감시하는 워커로 돈다. 로컬에서 단독 실행할 때만 예전처럼 한 번만 처리한다. */
+    if (process.env.GITHUB_ACTIONS === 'true') {
+      await runWorker({ maxMinutes: WORKER_MAX_MINUTES });
+      return;
+    }
+    await sendQueue(tok); return;
+  }
   /* --duty 또는 인자 없음: 담당자 알림. 수동 실행(workflow_dispatch)은 테스트라
      오늘 이미 보냈어도 다시 보내고, 예약 실행은 발송 기록이 있으면 건너뛴다. */
   const force = process.argv.includes('--force') || process.env.GITHUB_EVENT_NAME === 'workflow_dispatch';
