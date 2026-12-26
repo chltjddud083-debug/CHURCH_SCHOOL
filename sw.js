@@ -1,13 +1,13 @@
 /* 첫 화면만 네트워크 우선(새 버전 즉시 반영), ?v= 붙은 JS/CSS·아이콘·폰트는 저장본 즉시 사용. Firebase 요청은 건드리지 않음
    설치할 때 아래 파일 목록을 미리 받아 두어, 한 번도 안 연 화면(교사 매뉴얼 등)도 오프라인에서 열리게 한다. */
 var CACHE = "church-app-v4";
-var VERSION = "1226-7";
+var VERSION = "1226-8";
 var ASSETS = [
   "index.html", "manifest.webmanifest", "app.css", "hub.css",
   "inapp.js", "fbauth.js", "session.js", "modal-history.js", "dialog.js", "nav.js",
   "hub-core.js", "classes.js", "auth.js", "members.js", "modules.js", "grid.js",
   "scores-data.js", "masters-data.js", "masters-admin.js", "scores.js", "autocomplete.js", "weekly.js",
-  "events.js", "students.js", "teachers.js", "notice.js", "notify.js", "push.js", "feedback.js", "manual.js", "hub.js",
+  "events.js", "students.js", "fellowship-poster.js", "teachers.js", "notice.js", "notify.js", "push.js", "feedback.js", "manual.js", "hub.js",
   "accounting.js", "page-fit.js", "accounting-extras.js", "portal-bar.js", "scrolltop.js",
   "icon-192.png", "badge.svg",
   "assets/fonts/NanumSquareRound.woff", "assets/fonts/NanumSquareRoundB.woff", "assets/fonts/NanumSquareRoundEB.woff"
