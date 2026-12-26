@@ -1,7 +1,10 @@
 /* 교사 매뉴얼(운영 기준) 탭
    - Firebase Realtime Database 경로: church_manual/<id> = { id, title, body, cat, div, checklist, order, updatedAt, updatedBy }
    - 첨부 링크: church_manual_links/<id> = { id, title, url, div, order, updatedAt, updatedBy } (파일은 올리지 않고 외부 링크만 저장)
-   - 직접 업로드: 파일 선택 → 구글 드라이브 공유 폴더에 재개 가능 업로드 → 파일 링크를 첨부 목록에 자동 추가.
+   - 직접 업로드: 파일 선택 → 공유 폴더에 저장 → 파일 링크를 첨부 목록에 자동 추가.
+     1순위: 소유자 계정으로 실행되는 Apps Script 웹앱 통로(church_manual_drive/uploadUrl, 기본값 DEFAULT_UPLOAD_URL).
+       올리는 사람은 구글 로그인을 하지 않고, 앱 로그인 토큰(Firebase)으로만 검증한다. 파일은 2MB 조각으로 나눠 보낸다.
+     통로 주소가 없을 때만 예전 방식(올리는 사람 구글 계정 OAuth)으로 동작한다.
      OAuth 클라이언트 ID는 기본값(DEFAULT_DRIVE_CLIENT_ID)을 쓰고, 관리자가 church_manual_drive/clientId 에 다른 ID를 저장하면 그 값이 우선한다(공개 식별자라 비밀 아님)
    - 분류 목록: church_manual_cats/<id> = { id, name, order, updatedAt } (없으면 기본 분류 6개)
    - 열람: 탭 권한(featView 'manual')이 '없음'이 아니면 누구나 (권한 미설정 기존 회원은 열람 기본, 비로그인도 열람)
@@ -19,6 +22,12 @@
   var DRIVE_FOLDER_ID = '1cGBhy7lonQEqdBohVNpChJ8GUfpf25FF';
   var DRIVE_CFG_PATH = 'church_manual_drive';
   var DEFAULT_DRIVE_CLIENT_ID = '437775893145-o1eo77qfqjjmmga2mkvsd2a11mtjgm28.apps.googleusercontent.com'; /* 직접 업로드 기본 클라이언트 ID(공개 식별자) */
+  var DEFAULT_UPLOAD_URL = ''; /* 로그인 없는 업로드 통로(Apps Script 웹앱) 주소. 배포 후 여기에 넣거나 관리자 설정에서 저장한다 */
+  var UPLOAD_CHUNK = 2 * 1024 * 1024; /* 조각 크기(256KB 배수). 62MB급 파일도 나눠 보낸다 */
+  function normUploadUrl(v) {
+    var u = normUrl(v);
+    return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) ? u : '';
+  }
   var DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive'; /* 공유 폴더(앱이 만들지 않음)에 넣으려면 drive.file 로는 부족하다 */
   function normClientId(v) {
     var t = String(v == null ? '' : v).trim();
@@ -164,7 +173,7 @@
   C.manualCats = CATS;
   C.manualTemplates = TEMPLATES;
   C.manualDivs = DIVS; C.manualNormChecklist = normChecklist;
-  C.manualNormLinks = normLinks; C.manualNormUrl = normUrl; C.manualNormClientId = normClientId; C.manualNormAttachments = normAttachments;
+  C.manualNormLinks = normLinks; C.manualNormUrl = normUrl; C.manualNormClientId = normClientId; C.manualNormAttachments = normAttachments; C.manualNormUploadUrl = normUploadUrl;
 
   C.manualView = function (body, user) {
     var canEdit = canEditUser(user);
@@ -178,7 +187,7 @@
     var admin = canEdit;
     var adminOnly = isAdmin(user); /* 분류 관리는 오너·부관리자만 */
     var items = [], cats = normCats(null), links = [], linkFormOpen = false, loaded = false, loadErr = '', usingSamples = false;
-    var driveClientId = DEFAULT_DRIVE_CLIENT_ID, driveCfgOpen = false, upload = null, popupItem = null, popupEdit = false; /* upload={name,pct,xhr,cancelled} */
+    var driveClientId = DEFAULT_DRIVE_CLIENT_ID, uploadUrl = DEFAULT_UPLOAD_URL, driveCfgOpen = false, upload = null, popupItem = null, popupEdit = false; /* upload={name,pct,xhr,cancelled} */
     var cat = 'all', divTab = 'common', query = '', openIds = {}, editingId = null, editDraft = null, msg = '', catAdmin = false;
     /* 1225-210: 부서 탭·분류 칩을 기억하고 뒤로가기 역순(히스토리 state.sub)으로 되돌린다 */
     try { var sdv = sessionStorage.getItem('church_manual_div'); if (sdv === 'common' || sdv === 'kinder' || sdv === 'elem') divTab = sdv; } catch (e) {}
@@ -318,35 +327,43 @@
         box.appendChild(wrap);
         return;
       }
-      if (driveClientId) {
+      if (uploadUrl || driveClientId) {
         var ub = el('button', '', '⬆️ 파일 올려서 바로 첨부', 'ch-btn primary ch-manual-upload-btn'); ub.type = 'button';
         ub.onclick = function () { pickAndUpload(draft, repaint); };
         wrap.appendChild(ub);
-        wrap.appendChild(el('div', '', '파일을 고르면 첨부 폴더에 올라가고 링크가 이 탭에 자동으로 붙습니다. 처음 한 번은 구글 계정 허용이 필요합니다.', 'ch-manual-folder-hint'));
+        wrap.appendChild(el('div', '', uploadUrl
+          ? '파일을 고르면 바로 첨부 폴더에 올라가고 링크가 자동으로 붙습니다. 구글 로그인은 필요 없습니다.'
+          : '파일을 고르면 첨부 폴더에 올라가고 링크가 이 탭에 자동으로 붙습니다. 처음 한 번은 구글 계정 허용이 필요합니다.', 'ch-manual-folder-hint'));
       }
       if (adminOnly) {
         var gb = el('button', '', driveCfgOpen ? '설정 닫기' : '⚙ 직접 업로드 설정', 'ch-btn sm ch-manual-drive-cfg-btn'); gb.type = 'button';
         gb.onclick = function () { driveCfgOpen = !driveCfgOpen; repaint(); };
         wrap.appendChild(gb);
         if (driveCfgOpen) {
+          var uu = el('input', '', undefined, 'ch-input ch-manual-upload-url');
+          uu.type = 'url'; uu.placeholder = '로그인 없는 업로드 주소 (script.google.com/.../exec)';
+          uu.value = uploadUrl || '';
+          uu.setAttribute('aria-label', '업로드 통로 주소');
           var ci = el('input', '', undefined, 'ch-input ch-manual-drive-clientid');
           ci.type = 'text'; ci.placeholder = 'OAuth 클라이언트 ID (…apps.googleusercontent.com)';
           ci.value = driveClientId || '';
           ci.setAttribute('aria-label', '구글 OAuth 클라이언트 ID');
           var sv2 = el('button', '', '저장', 'ch-btn sm primary ch-manual-drive-cfg-save'); sv2.type = 'button';
-          sv2.onclick = function () { saveClientId(ci.value, sv2, repaint); };
-          wrap.appendChild(ci); wrap.appendChild(sv2);
+          sv2.onclick = function () { saveDriveCfg(uu.value, ci.value, sv2, repaint); };
+          wrap.appendChild(uu); wrap.appendChild(ci); wrap.appendChild(sv2);
         }
       }
       box.appendChild(wrap);
     }
-    function saveClientId(v, btn, repaint) {
+    function saveDriveCfg(urlV, idV, btn, repaint) {
       if (!adminOnly) return;
-      var id = normClientId(v);
+      var url = String(urlV || '').trim() ? normUploadUrl(urlV) : '';
+      if (String(urlV || '').trim() && !url) { if (C.alert) C.alert('업로드 주소 형식이 올바르지 않습니다.\nhttps://script.google.com/macros/s/…/exec 주소를 그대로 붙여넣어 주세요.'); return; }
+      var id = normClientId(idV);
       if (!id) { if (C.alert) C.alert('클라이언트 ID 형식이 올바르지 않습니다.\n…apps.googleusercontent.com 으로 끝나는 값을 그대로 붙여넣어 주세요.'); return; }
       if (btn) btn.disabled = true;
-      fb(DRIVE_CFG_PATH + '/clientId', 'PUT', id).then(function () {
-        driveClientId = id; driveCfgOpen = false;
+      fb(DRIVE_CFG_PATH, 'PATCH', { clientId: id, uploadUrl: url || null }).then(function () {
+        driveClientId = id; uploadUrl = url; driveCfgOpen = false;
         setMsg('직접 업로드 설정을 저장했습니다.');
         if (repaint) repaint();
       }).catch(function (e) {
@@ -424,15 +441,68 @@
         });
       });
     }
+    /* 로그인 없는 업로드: 앱 로그인 토큰과 함께 파일 조각을 통로(Apps Script 웹앱)로 보낸다 */
+    function appToken() {
+      if (window.FBA && window.FBA.fresh) return window.FBA.fresh();
+      return Promise.resolve(null);
+    }
+    function gatewayPost(body) {
+      /* text/plain 단순 요청이라야 브라우저 사전 확인 없이 통로에 닿는다 */
+      return fetch(uploadUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().catch(function () { throw new Error('업로드 통로 응답을 읽지 못했습니다.'); }); })
+        .then(function (j) {
+          if (!j || !j.ok) throw new Error((j && j.error) || '업로드 통로에서 거절했습니다.');
+          return j;
+        });
+    }
+    function chunkToB64(file, start, end) {
+      return file.slice(start, end).arrayBuffer().then(function (buf) {
+        var bytes = new Uint8Array(buf), bin = '', STEP = 32768;
+        for (var i = 0; i < bytes.length; i += STEP) {
+          bin += String.fromCharCode.apply(null, bytes.subarray(i, i + STEP));
+        }
+        return btoa(bin);
+      });
+    }
+    function gatewayUpload(file, onPct, state) {
+      return appToken().then(function (token) {
+        if (!token) throw new Error('앱 로그인이 필요합니다. 다시 로그인한 뒤 시도해 주세요.');
+        return gatewayPost({ action: 'init', token: token, name: file.name, mime: file.type || 'application/octet-stream', size: file.size })
+          .then(function (init) {
+            state.uploadId = init.uploadId;
+            var start = 0;
+            function next() {
+              if (state.cancelled) {
+                return gatewayPost({ action: 'abort', token: token, uploadId: init.uploadId }).catch(function () {})
+                  .then(function () { throw new Error('cancelled'); });
+              }
+              var end = Math.min(file.size, start + UPLOAD_CHUNK);
+              return chunkToB64(file, start, end).then(function (data) {
+                return gatewayPost({ action: 'chunk', token: token, uploadId: init.uploadId, start: start, data: data });
+              }).then(function (r) {
+                start = r.offset;
+                onPct(Math.min(99, Math.floor(start * 100 / file.size)));
+                if (r.done) return r;
+                return next();
+              });
+            }
+            return next();
+          });
+      });
+    }
     function startUpload(file, draft, repaint) {
       upload = { name: file.name, pct: 0, xhr: null, cancelled: false };
       repaint();
-      driveToken().then(function (token) {
-        if (upload && upload.cancelled) throw new Error('cancelled');
-        return resumableUpload(token, file, function (pct) {
-          if (upload) { upload.pct = pct; repaint(); }
-        }, upload);
-      }).then(function (res) {
+      var job = uploadUrl
+        ? gatewayUpload(file, function (pct) { if (upload) { upload.pct = pct; repaint(); } }, upload)
+            .then(function (r) { return { id: r.id, webViewLink: r.url }; })
+        : driveToken().then(function (token) {
+          if (upload && upload.cancelled) throw new Error('cancelled');
+          return resumableUpload(token, file, function (pct) {
+            if (upload) { upload.pct = pct; repaint(); }
+          }, upload);
+        });
+      job.then(function (res) {
         upload = null;
         var url = normUrl(res && res.webViewLink) || (res && res.id ? 'https://drive.google.com/file/d/' + res.id + '/view' : '');
         if (!url) throw new Error('파일 링크를 받지 못했습니다. 첨부 폴더에서 확인해 주세요.');
@@ -831,6 +901,7 @@
         items = normalize(vals[0], cats);
         links = normLinks(vals[2]);
         driveClientId = normClientId(vals[3] && vals[3].clientId) || DEFAULT_DRIVE_CLIENT_ID; /* 관리자 설정값이 있으면 우선, 없으면 기본값 */
+        uploadUrl = normUploadUrl(vals[3] && vals[3].uploadUrl) || DEFAULT_UPLOAD_URL;
         loaded = true; loadErr = '';
         paintCats(); paintCatAdmin(); paintLinks(); paintList();
       }, function (e) {
