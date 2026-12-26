@@ -1,5 +1,6 @@
 /* 교사 매뉴얼(운영 기준) 탭
    - Firebase Realtime Database 경로: church_manual/<id> = { id, title, body, cat, div, checklist, order, updatedAt, updatedBy }
+   - 첨부 링크: church_manual_links/<id> = { id, title, url, div, order, updatedAt, updatedBy } (파일은 올리지 않고 외부 링크만 저장)
    - 분류 목록: church_manual_cats/<id> = { id, name, order, updatedAt } (없으면 기본 분류 6개)
    - 열람: 탭 권한(featView 'manual')이 '없음'이 아니면 누구나 (권한 미설정 기존 회원은 열람 기본, 비로그인도 열람)
    - 글 추가·수정·삭제: C.canEditManual(관리자·부관리자 또는 '수정' 권한을 받은 회원)
@@ -11,6 +12,8 @@
   var C = window.CH, el = C.el;
   var PATH = C.MANUAL_PATH || 'church_manual';
   var CATS_PATH = 'church_manual_cats';
+  var LINKS_PATH = 'church_manual_links';
+  var FOLDER_URL = 'https://drive.google.com/drive/folders/1cGBhy7lonQEqdBohVNpChJ8GUfpf25FF'; /* 첨부 파일 공유 폴더(링크 있는 사람 누구나 올리기 가능) */
 
   /* 기본 분류 (저장된 분류가 없을 때 쓰는 기본값) */
   var CATS = [
@@ -105,6 +108,32 @@
     var arr = Array.isArray(v) ? v : (typeof v==='string' ? v.split(/\r?\n/) : (v&&typeof v==='object'?Object.keys(v).sort().map(function(k){return v[k];}):[]));
     return arr.map(function(x){return String(x==null?'':x).trim().replace(/^[-•☐☑]\s*/,'');}).filter(Boolean).slice(0,100);
   }
+  /* 첨부 링크 주소 검사: http/https 만 허용하고, 스킴 없이 붙여넣으면 https:// 를 붙인다 */
+  function normUrl(v) {
+    var u = String(v == null ? '' : v).trim();
+    if (!u || /\s/.test(u)) return '';
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u;
+    try {
+      var parsed = new URL(u);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+      if (!parsed.hostname || parsed.hostname.indexOf('.') < 0) return '';
+      return parsed.href;
+    } catch (e) { return ''; }
+  }
+  function normLinks(data) {
+    var out = [];
+    if (!data || typeof data !== 'object') return out;
+    Object.keys(data).forEach(function (k) {
+      var r = data[k];
+      if (!r || typeof r !== 'object') return;
+      var url = normUrl(r.url), title = String(r.title || '').trim();
+      if (!url || !title) return;
+      out.push({ id: r.id || k, title: title, url: url, div: normDiv(r.div),
+        order: Number(r.order) || 0, updatedAt: Number(r.updatedAt) || 0, updatedBy: r.updatedBy || '' });
+    });
+    out.sort(function (a, b) { return (a.order || 0) - (b.order || 0) || (a.updatedAt || 0) - (b.updatedAt || 0) || a.title.localeCompare(b.title); });
+    return out;
+  }
   function fmtDate(ms) {
     if (!ms) return '';
     var d = new Date(ms), p = function (x) { return (x < 10 ? '0' : '') + x; };
@@ -115,6 +144,7 @@
   C.manualCats = CATS;
   C.manualTemplates = TEMPLATES;
   C.manualDivs = DIVS; C.manualNormChecklist = normChecklist;
+  C.manualNormLinks = normLinks; C.manualNormUrl = normUrl;
 
   C.manualView = function (body, user) {
     var canEdit = canEditUser(user);
@@ -127,7 +157,7 @@
     }
     var admin = canEdit;
     var adminOnly = isAdmin(user); /* 분류 관리는 오너·부관리자만 */
-    var items = [], cats = normCats(null), loaded = false, loadErr = '', usingSamples = false;
+    var items = [], cats = normCats(null), links = [], linkFormOpen = false, loaded = false, loadErr = '', usingSamples = false;
     var cat = 'all', divTab = 'common', query = '', openIds = {}, editingId = null, editDraft = null, msg = '', catAdmin = false;
     /* 1225-210: 부서 탭·분류 칩을 기억하고 뒤로가기 역순(히스토리 state.sub)으로 되돌린다 */
     try { var sdv = sessionStorage.getItem('church_manual_div'); if (sdv === 'common' || sdv === 'kinder' || sdv === 'elem') divTab = sdv; } catch (e) {}
@@ -150,7 +180,7 @@
     DIVS.forEach(function(d){
       var b=el('button','',d[1],'ch-btn ch-manual-divtab'+(divTab===d[0]?' primary':''));
       b.type='button'; b.setAttribute('data-div',d[0]);
-      b.onclick=function(){divTab=d[0]; pushManualHist(); paintDivTabs(); paintList();};
+      b.onclick=function(){divTab=d[0]; pushManualHist(); paintDivTabs(); paintLinks(); paintList();};
       divTabs.appendChild(b);
     });
     root.appendChild(divTabs);
@@ -219,11 +249,96 @@
     root.appendChild(formBox);
     var msgBox = el('div', '', '', 'ch-manual-msg');
     root.appendChild(msgBox);
+    var linksBox = el('div', '', undefined, 'ch-manual-links');
+    root.appendChild(linksBox);
     var listBox = el('div', '', undefined, 'ch-manual-list');
     listBox.appendChild(el('div', '', '불러오는 중...', 'ch-manual-loading'));
     root.appendChild(listBox);
 
     function setMsg(t, err) { msg = t || ''; msgBox.textContent = msg; msgBox.style.color = err ? '#b91c1c' : '#0f766e'; }
+    /* 첨부 링크: 지금 탭(공통·유치부·초등부)에 붙은 외부 링크만 보여 준다.
+       파일은 올리지 않으므로 용량 부담이 없고, 누르면 새 창으로 열린다 */
+    function paintLinks() {
+      linksBox.textContent = '';
+      var mine = links.filter(function (l) { return normDiv(l.div) === divTab; });
+      /* 링크가 없어도 첨부 폴더 버튼은 보여 준다(파일 올리러 갈 수 있게) */
+      linksBox.style.display = '';
+      var hd = el('div', '', undefined, 'ch-manual-links-hd');
+      hd.appendChild(el('span', '', '📎 첨부 링크 (계획안·PPT)', 'ch-manual-links-t'));
+      if (admin) {
+        var ab = el('button', '', linkFormOpen ? '닫기' : '+ 링크 첨부', 'ch-btn sm primary ch-manual-link-add');
+        ab.type = 'button';
+        ab.onclick = function () { linkFormOpen = !linkFormOpen; paintLinks(); };
+        hd.appendChild(ab);
+      }
+      linksBox.appendChild(hd);
+      var folder = el('a', '', '📁 첨부 폴더 열기 / 파일 올리기', 'ch-manual-folder');
+      folder.href = FOLDER_URL; folder.target = '_blank'; folder.rel = 'noopener noreferrer';
+      linksBox.appendChild(folder);
+      linksBox.appendChild(el('div', '', '폴더를 열어 계획안·PPT 파일을 올리고, 그 파일 링크를 복사해 아래 「+ 링크 첨부」로 붙여넣으세요.', 'ch-manual-folder-hint'));
+      if (admin && linkFormOpen) {
+        var form = el('div', '', undefined, 'ch-manual-linkform');
+        var ti = el('input', '', undefined, 'ch-input ch-manual-link-title');
+        ti.type = 'text'; ti.maxLength = 80; ti.placeholder = '제목 (예: 입학식 PPT)';
+        ti.setAttribute('aria-label', '첨부 링크 제목');
+        var ui = el('input', '', undefined, 'ch-input ch-manual-link-url');
+        ui.type = 'url'; ui.placeholder = '링크 주소 붙여넣기 (구글 드라이브 등)';
+        ui.setAttribute('aria-label', '첨부 링크 주소');
+        var hint = el('div', '', '파일을 구글 드라이브 등에 올린 뒤 공유 링크를 붙여넣으세요. 지금 보고 있는 탭에 붙습니다.', 'ch-manual-link-hint');
+        var acts = el('div', '', undefined, 'ch-actions');
+        var sv = el('button', '', '링크 추가', 'ch-btn primary ch-manual-link-save'); sv.type = 'button';
+        var cn = el('button', '', '취소', 'ch-btn ch-manual-link-cancel'); cn.type = 'button';
+        cn.onclick = function () { linkFormOpen = false; paintLinks(); };
+        sv.onclick = function () { addLink(ti.value, ui.value, sv); };
+        acts.appendChild(sv); acts.appendChild(cn);
+        form.appendChild(ti); form.appendChild(ui); form.appendChild(hint); form.appendChild(acts);
+        linksBox.appendChild(form);
+      }
+      if (!mine.length) {
+        linksBox.appendChild(el('div', '', '아직 첨부된 링크가 없습니다.', 'ch-manual-links-empty'));
+        return;
+      }
+      mine.forEach(function (l) {
+        var row = el('div', '', undefined, 'ch-manual-linkrow');
+        var a = el('a', '', '🔗 ' + l.title, 'ch-manual-link');
+        a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        row.appendChild(a);
+        if (admin) {
+          var db = el('button', '', '삭제', 'ch-btn sm danger ch-manual-link-del'); db.type = 'button';
+          db.setAttribute('aria-label', l.title + ' 링크 삭제');
+          db.onclick = function () { removeLink(l); };
+          row.appendChild(db);
+        }
+        linksBox.appendChild(row);
+      });
+    }
+    function addLink(title, url, btn) {
+      if (!admin) return;
+      title = String(title || '').trim();
+      var href = normUrl(url);
+      if (!title) { if (C.alert) C.alert('링크 제목을 입력하세요.'); else setMsg('링크 제목을 입력하세요.', true); return; }
+      if (!href) { if (C.alert) C.alert('링크 주소 형식이 올바르지 않습니다.\n구글 드라이브 등에서 복사한 주소를 그대로 붙여넣어 주세요.'); else setMsg('링크 주소 형식이 올바르지 않습니다.', true); return; }
+      var id = 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      var rec = { id: id, title: title, url: href, div: divTab, order: Date.now(),
+        updatedAt: Date.now(), updatedBy: user && user.name ? user.name : '' };
+      if (btn) btn.disabled = true;
+      fb(LINKS_PATH + '/' + id, 'PUT', rec).then(function () {
+        linkFormOpen = false;
+        setMsg('링크를 첨부했습니다.');
+        load();
+      }).catch(function (e) {
+        if (btn) btn.disabled = false;
+        setMsg('링크 첨부 실패: ' + e.message, true);
+      });
+    }
+    async function removeLink(l) {
+      if (!admin) return;
+      if (!(await C.confirm('「' + l.title + '」 링크를 삭제할까요?\n(원본 파일은 지워지지 않습니다)'))) return;
+      fb(LINKS_PATH + '/' + l.id, 'DELETE').then(function () {
+        setMsg('링크를 삭제했습니다.');
+        load();
+      }).catch(function (e) { setMsg('링크 삭제 실패: ' + e.message, true); });
+    }
     function visibleItems() {
       var src = items.length ? items : TEMPLATES.map(function (t) { return Object.assign({ sample: true, cat: hasCat(t.cat) ? t.cat : (hasCat('etc') ? 'etc' : (cats[0] ? cats[0].id : 'worship')) }, t); });
       var filtered = src.filter(function (it) { return normDiv(it.div) === divTab && (cat === 'all' || it.cat === cat); });
@@ -540,21 +655,23 @@
 
     function load() {
       /* 받아 둔 값이 있으면 먼저 그리고(다시 열 때 「불러오는 중」 없이), 서버 응답이 오면 달라졌을 때만 다시 그린다 */
-      C.loadPaths([PATH, CATS_PATH], function (vals, fromCache) {
+      C.loadPaths([PATH, CATS_PATH, LINKS_PATH], function (vals, fromCache) {
         if (!C.alive(listBox)) return;
         cats = normCats(vals[1]);
         if (cat !== 'all' && !hasCat(cat)) cat = 'all';
         items = normalize(vals[0], cats);
+        links = normLinks(vals[2]);
         loaded = true; loadErr = '';
-        paintCats(); paintCatAdmin(); paintList();
+        paintCats(); paintCatAdmin(); paintLinks(); paintList();
       }, function (e) {
         if (!C.alive(listBox)) return;
         loaded = true; loadErr = e.message;
         if (C.cacheGet(PATH) === undefined) items = [];   /* 캐시도 없을 때만 기본 예시로 */
-        paintCats(); paintCatAdmin(); paintList();
-      }, [CATS_PATH]);
+        paintCats(); paintCatAdmin(); paintLinks(); paintList();
+      }, [CATS_PATH, LINKS_PATH]);
     }
     paintCats();
+    paintLinks();
     paintList();
     load();
     return root;
