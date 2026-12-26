@@ -2289,3 +2289,24 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-manual-link-del { flex:0 0 auto; width:auto; min-height:34px; padding:4px 9px; font-size:12.5px; }
 .ch-manual-folder { display:block; margin-top:8px; padding:9px 10px; border:1.5px solid #2563eb; border-radius:8px; background:#2563eb; color:#fff; font-weight:800; font-size:13.5px; text-align:center; text-decoration:none; }
 .ch-manual-folder-hint { font-size:12px; color:#64748b; line-height:1.45; margin-top:5px; }
+.ch-manual-upload { margin-top:8px; }
+.ch-manual-upload-btn { width:100%; min-height:40px; font-weight:800; }
+.ch-manual-upload-t { font-size:13px; font-weight:700; color:#1e3a8a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ch-manual-upload-bar { height:8px; border-radius:99px; background:#e2e8f0; margin:6px 0; overflow:hidden; }
+.ch-manual-upload-fill { height:100%; background:#2563eb; border-radius:99px; transition:width .2s; }
+.ch-manual-upload-cancel { width:auto; min-height:34px; padding:4px 10px; font-size:12.5px; }
+.ch-manual-drive-cfg-btn { width:auto; min-height:34px; padding:4px 10px; font-size:12.5px; margin-top:4px; }
+.ch-manual-drive-clientid { margin:6px 0; }
+.ch-manual-drive-cfg-save { width:auto; min-height:34px; padding:4px 12px; font-size:12.5px; }
+.ch-manual-popup-back { position:fixed; inset:0; background:rgba(15,23,42,.55); z-index:1200; display:flex; align-items:flex-end; justify-content:center; }
+.ch-manual-popup { position:relative; background:#fff; width:100%; max-width:640px; max-height:92vh; overflow-y:auto; border-radius:16px 16px 0 0; padding:16px 14px 20px; box-sizing:border-box; }
+@media (min-width:700px){ .ch-manual-popup-back{align-items:center;} .ch-manual-popup{border-radius:16px;} }
+.ch-manual-popup-x { position:absolute; top:8px; right:8px; width:34px; height:34px; border:0; border-radius:99px; background:#f1f5f9; font-size:15px; font-weight:800; color:#334155; }
+.ch-manual-popup-t { font-size:17px; font-weight:800; color:#0f172a; margin:6px 36px 10px 0; }
+.ch-manual-atts { margin-top:12px; }
+.ch-manual-atts-t { font-weight:800; font-size:13.5px; color:#1e3a8a; margin-bottom:6px; }
+.ch-manual-atts .ch-manual-link { margin-top:6px; }
+.ch-manual-atts-edit .ch-input { margin-bottom:6px; }
+.ch-manual-att-add { width:auto; min-height:34px; padding:4px 12px; font-size:12.5px; }
+.ch-manual-folder-link { display:block; margin-top:8px; font-size:12.5px; font-weight:700; color:#2563eb; }
+.ch-mitem-attmark { flex:0 0 auto; font-size:13px; }

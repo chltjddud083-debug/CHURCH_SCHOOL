@@ -1,6 +1,8 @@
 /* 교사 매뉴얼(운영 기준) 탭
    - Firebase Realtime Database 경로: church_manual/<id> = { id, title, body, cat, div, checklist, order, updatedAt, updatedBy }
    - 첨부 링크: church_manual_links/<id> = { id, title, url, div, order, updatedAt, updatedBy } (파일은 올리지 않고 외부 링크만 저장)
+   - 직접 업로드: 파일 선택 → 구글 드라이브 공유 폴더에 재개 가능 업로드 → 파일 링크를 첨부 목록에 자동 추가.
+     OAuth 클라이언트 ID는 church_manual_drive/clientId 에 관리자만 저장한다(공개 식별자라 비밀 아님). 없으면 기존 폴더·링크 방식만 동작
    - 분류 목록: church_manual_cats/<id> = { id, name, order, updatedAt } (없으면 기본 분류 6개)
    - 열람: 탭 권한(featView 'manual')이 '없음'이 아니면 누구나 (권한 미설정 기존 회원은 열람 기본, 비로그인도 열람)
    - 글 추가·수정·삭제: C.canEditManual(관리자·부관리자 또는 '수정' 권한을 받은 회원)
@@ -14,6 +16,13 @@
   var CATS_PATH = 'church_manual_cats';
   var LINKS_PATH = 'church_manual_links';
   var FOLDER_URL = 'https://drive.google.com/drive/folders/1cGBhy7lonQEqdBohVNpChJ8GUfpf25FF'; /* 첨부 파일 공유 폴더(링크 있는 사람 누구나 올리기 가능) */
+  var DRIVE_FOLDER_ID = '1cGBhy7lonQEqdBohVNpChJ8GUfpf25FF';
+  var DRIVE_CFG_PATH = 'church_manual_drive';
+  var DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive'; /* 공유 폴더(앱이 만들지 않음)에 넣으려면 drive.file 로는 부족하다 */
+  function normClientId(v) {
+    var t = String(v == null ? '' : v).trim();
+    return /^[\w-]+\.apps\.googleusercontent\.com$/.test(t) ? t : '';
+  }
 
   /* 기본 분류 (저장된 분류가 없을 때 쓰는 기본값) */
   var CATS = [
@@ -95,7 +104,7 @@
       if (!r || typeof r !== 'object' || !r.title) return;
       out.push({
         id: r.id || k, title: String(r.title || ''), body: String(r.body || ''),
-        cat: ids[r.cat] ? r.cat : fallback, rawCat: r.cat || '', div: normDiv(r.div), checklist: normChecklist(r.checklist),
+        cat: ids[r.cat] ? r.cat : fallback, rawCat: r.cat || '', div: normDiv(r.div), checklist: normChecklist(r.checklist), attachments: normAttachments(r.attachments),
         order: Number(r.order) || 0, updatedAt: Number(r.updatedAt) || 0, updatedBy: r.updatedBy || ''
       });
     });
@@ -119,6 +128,16 @@
       if (!parsed.hostname || parsed.hostname.indexOf('.') < 0) return '';
       return parsed.href;
     } catch (e) { return ''; }
+  }
+  function normAttachments(v) {
+    var arr = Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.keys(v).sort().map(function (k) { return v[k]; }) : []);
+    var out = [];
+    arr.forEach(function (r) {
+      if (!r || typeof r !== 'object') return;
+      var url = normUrl(r.url), title = String(r.title || '').trim();
+      if (url && title) out.push({ title: title, url: url });
+    });
+    return out.slice(0, 50);
   }
   function normLinks(data) {
     var out = [];
@@ -144,7 +163,7 @@
   C.manualCats = CATS;
   C.manualTemplates = TEMPLATES;
   C.manualDivs = DIVS; C.manualNormChecklist = normChecklist;
-  C.manualNormLinks = normLinks; C.manualNormUrl = normUrl;
+  C.manualNormLinks = normLinks; C.manualNormUrl = normUrl; C.manualNormClientId = normClientId; C.manualNormAttachments = normAttachments;
 
   C.manualView = function (body, user) {
     var canEdit = canEditUser(user);
@@ -158,6 +177,7 @@
     var admin = canEdit;
     var adminOnly = isAdmin(user); /* 분류 관리는 오너·부관리자만 */
     var items = [], cats = normCats(null), links = [], linkFormOpen = false, loaded = false, loadErr = '', usingSamples = false;
+    var driveClientId = '', driveCfgOpen = false, upload = null, popupItem = null, popupEdit = false; /* upload={name,pct,xhr,cancelled} */
     var cat = 'all', divTab = 'common', query = '', openIds = {}, editingId = null, editDraft = null, msg = '', catAdmin = false;
     /* 1225-210: 부서 탭·분류 칩을 기억하고 뒤로가기 역순(히스토리 state.sub)으로 되돌린다 */
     try { var sdv = sessionStorage.getItem('church_manual_div'); if (sdv === 'common' || sdv === 'kinder' || sdv === 'elem') divTab = sdv; } catch (e) {}
@@ -254,50 +274,21 @@
     var listBox = el('div', '', undefined, 'ch-manual-list');
     listBox.appendChild(el('div', '', '불러오는 중...', 'ch-manual-loading'));
     root.appendChild(listBox);
+    var popupBox = el('div', '', undefined, 'ch-manual-popupbox');
+    root.appendChild(popupBox);
 
     function setMsg(t, err) { msg = t || ''; msgBox.textContent = msg; msgBox.style.color = err ? '#b91c1c' : '#0f766e'; }
     /* 첨부 링크: 지금 탭(공통·유치부·초등부)에 붙은 외부 링크만 보여 준다.
        파일은 올리지 않으므로 용량 부담이 없고, 누르면 새 창으로 열린다 */
     function paintLinks() {
+      /* 예전 탭 단위 링크가 남아 있을 때만 맨 아래에 보여 준다(데이터 보존). 없으면 아무것도 표시하지 않는다 */
       linksBox.textContent = '';
       var mine = links.filter(function (l) { return normDiv(l.div) === divTab; });
-      /* 링크가 없어도 첨부 폴더 버튼은 보여 준다(파일 올리러 갈 수 있게) */
+      if (!mine.length) { linksBox.style.display = 'none'; return; }
       linksBox.style.display = '';
       var hd = el('div', '', undefined, 'ch-manual-links-hd');
-      hd.appendChild(el('span', '', '📎 첨부 링크 (계획안·PPT)', 'ch-manual-links-t'));
-      if (admin) {
-        var ab = el('button', '', linkFormOpen ? '닫기' : '+ 링크 첨부', 'ch-btn sm primary ch-manual-link-add');
-        ab.type = 'button';
-        ab.onclick = function () { linkFormOpen = !linkFormOpen; paintLinks(); };
-        hd.appendChild(ab);
-      }
+      hd.appendChild(el('span', '', '📎 기존 첨부 링크', 'ch-manual-links-t'));
       linksBox.appendChild(hd);
-      var folder = el('a', '', '📁 첨부 폴더 열기 / 파일 올리기', 'ch-manual-folder');
-      folder.href = FOLDER_URL; folder.target = '_blank'; folder.rel = 'noopener noreferrer';
-      linksBox.appendChild(folder);
-      linksBox.appendChild(el('div', '', '폴더를 열어 계획안·PPT 파일을 올리고, 그 파일 링크를 복사해 아래 「+ 링크 첨부」로 붙여넣으세요.', 'ch-manual-folder-hint'));
-      if (admin && linkFormOpen) {
-        var form = el('div', '', undefined, 'ch-manual-linkform');
-        var ti = el('input', '', undefined, 'ch-input ch-manual-link-title');
-        ti.type = 'text'; ti.maxLength = 80; ti.placeholder = '제목 (예: 입학식 PPT)';
-        ti.setAttribute('aria-label', '첨부 링크 제목');
-        var ui = el('input', '', undefined, 'ch-input ch-manual-link-url');
-        ui.type = 'url'; ui.placeholder = '링크 주소 붙여넣기 (구글 드라이브 등)';
-        ui.setAttribute('aria-label', '첨부 링크 주소');
-        var hint = el('div', '', '파일을 구글 드라이브 등에 올린 뒤 공유 링크를 붙여넣으세요. 지금 보고 있는 탭에 붙습니다.', 'ch-manual-link-hint');
-        var acts = el('div', '', undefined, 'ch-actions');
-        var sv = el('button', '', '링크 추가', 'ch-btn primary ch-manual-link-save'); sv.type = 'button';
-        var cn = el('button', '', '취소', 'ch-btn ch-manual-link-cancel'); cn.type = 'button';
-        cn.onclick = function () { linkFormOpen = false; paintLinks(); };
-        sv.onclick = function () { addLink(ti.value, ui.value, sv); };
-        acts.appendChild(sv); acts.appendChild(cn);
-        form.appendChild(ti); form.appendChild(ui); form.appendChild(hint); form.appendChild(acts);
-        linksBox.appendChild(form);
-      }
-      if (!mine.length) {
-        linksBox.appendChild(el('div', '', '아직 첨부된 링크가 없습니다.', 'ch-manual-links-empty'));
-        return;
-      }
       mine.forEach(function (l) {
         var row = el('div', '', undefined, 'ch-manual-linkrow');
         var a = el('a', '', '🔗 ' + l.title, 'ch-manual-link');
@@ -305,30 +296,155 @@
         row.appendChild(a);
         if (admin) {
           var db = el('button', '', '삭제', 'ch-btn sm danger ch-manual-link-del'); db.type = 'button';
-          db.setAttribute('aria-label', l.title + ' 링크 삭제');
           db.onclick = function () { removeLink(l); };
           row.appendChild(db);
         }
         linksBox.appendChild(row);
       });
     }
-    function addLink(title, url, btn) {
-      if (!admin) return;
-      title = String(title || '').trim();
-      var href = normUrl(url);
-      if (!title) { if (C.alert) C.alert('링크 제목을 입력하세요.'); else setMsg('링크 제목을 입력하세요.', true); return; }
-      if (!href) { if (C.alert) C.alert('링크 주소 형식이 올바르지 않습니다.\n구글 드라이브 등에서 복사한 주소를 그대로 붙여넣어 주세요.'); else setMsg('링크 주소 형식이 올바르지 않습니다.', true); return; }
-      var id = 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-      var rec = { id: id, title: title, url: href, div: divTab, order: Date.now(),
-        updatedAt: Date.now(), updatedBy: user && user.name ? user.name : '' };
+    /* ---------- 직접 업로드: 파일 선택 → 공유 폴더 → 링크 자동 추가 ---------- */
+    function paintUpload(box, draft, repaint) {
+      var wrap = el('div', '', undefined, 'ch-manual-upload');
+      if (upload) {
+        wrap.appendChild(el('div', '', '⬆️ 올리는 중: ' + upload.name + ' (' + upload.pct + '%)', 'ch-manual-upload-t'));
+        var barOut = el('div', '', undefined, 'ch-manual-upload-bar');
+        var barIn = el('div', '', undefined, 'ch-manual-upload-fill');
+        barIn.style.width = upload.pct + '%';
+        barOut.appendChild(barIn); wrap.appendChild(barOut);
+        var cb = el('button', '', '업로드 취소', 'ch-btn sm danger ch-manual-upload-cancel'); cb.type = 'button';
+        cb.onclick = function () { if (upload) { upload.cancelled = true; if (upload.xhr) try { upload.xhr.abort(); } catch (e) {} } };
+        wrap.appendChild(cb);
+        box.appendChild(wrap);
+        return;
+      }
+      if (driveClientId) {
+        var ub = el('button', '', '⬆️ 파일 올려서 바로 첨부', 'ch-btn primary ch-manual-upload-btn'); ub.type = 'button';
+        ub.onclick = function () { pickAndUpload(draft, repaint); };
+        wrap.appendChild(ub);
+        wrap.appendChild(el('div', '', '파일을 고르면 첨부 폴더에 올라가고 링크가 이 탭에 자동으로 붙습니다. 처음 한 번은 구글 계정 허용이 필요합니다.', 'ch-manual-folder-hint'));
+      } else if (adminOnly) {
+        wrap.appendChild(el('div', '', '직접 업로드는 아직 설정 전입니다. 구글 클라우드에서 만든 OAuth 클라이언트 ID를 넣으면 파일 선택만으로 바로 올라갑니다.', 'ch-manual-folder-hint'));
+        var gb = el('button', '', driveCfgOpen ? '설정 닫기' : '⚙ 직접 업로드 설정', 'ch-btn sm ch-manual-drive-cfg-btn'); gb.type = 'button';
+        gb.onclick = function () { driveCfgOpen = !driveCfgOpen; repaint(); };
+        wrap.appendChild(gb);
+        if (driveCfgOpen) {
+          var ci = el('input', '', undefined, 'ch-input ch-manual-drive-clientid');
+          ci.type = 'text'; ci.placeholder = 'OAuth 클라이언트 ID (…apps.googleusercontent.com)';
+          ci.setAttribute('aria-label', '구글 OAuth 클라이언트 ID');
+          var sv2 = el('button', '', '저장', 'ch-btn sm primary ch-manual-drive-cfg-save'); sv2.type = 'button';
+          sv2.onclick = function () { saveClientId(ci.value, sv2, repaint); };
+          wrap.appendChild(ci); wrap.appendChild(sv2);
+        }
+      }
+      box.appendChild(wrap);
+    }
+    function saveClientId(v, btn, repaint) {
+      if (!adminOnly) return;
+      var id = normClientId(v);
+      if (!id) { if (C.alert) C.alert('클라이언트 ID 형식이 올바르지 않습니다.\n…apps.googleusercontent.com 으로 끝나는 값을 그대로 붙여넣어 주세요.'); return; }
       if (btn) btn.disabled = true;
-      fb(LINKS_PATH + '/' + id, 'PUT', rec).then(function () {
-        linkFormOpen = false;
-        setMsg('링크를 첨부했습니다.');
-        load();
+      fb(DRIVE_CFG_PATH + '/clientId', 'PUT', id).then(function () {
+        driveClientId = id; driveCfgOpen = false;
+        setMsg('직접 업로드 설정을 저장했습니다.');
+        if (repaint) repaint();
       }).catch(function (e) {
         if (btn) btn.disabled = false;
-        setMsg('링크 첨부 실패: ' + e.message, true);
+        setMsg('설정 저장 실패: ' + e.message, true);
+      });
+    }
+    function pickAndUpload(draft, repaint) {
+      if (!admin || upload) return;
+      var inp = document.createElement('input');
+      inp.type = 'file'; inp.className = 'ch-manual-upload-input'; inp.style.display = 'none';
+      inp.onchange = function () {
+        var f = inp.files && inp.files[0];
+        if (inp.parentNode) inp.parentNode.removeChild(inp);
+        if (f) startUpload(f, draft, repaint);
+      };
+      document.body.appendChild(inp);
+      inp.click();
+    }
+    function loadGis() {
+      return new Promise(function (resolve, reject) {
+        if (window.google && window.google.accounts && window.google.accounts.oauth2) return resolve();
+        var sc = document.createElement('script');
+        sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+        sc.onload = function () { resolve(); };
+        sc.onerror = function () { reject(new Error('구글 로그인 스크립트를 불러오지 못했습니다.')); };
+        document.head.appendChild(sc);
+      });
+    }
+    function driveToken() {
+      return loadGis().then(function () {
+        return new Promise(function (resolve, reject) {
+          var tc = window.google.accounts.oauth2.initTokenClient({
+            client_id: driveClientId, scope: DRIVE_SCOPE,
+            callback: function (r) {
+              if (r && r.access_token) resolve(r.access_token);
+              else reject(new Error('구글 계정 허용이 완료되지 않았습니다.'));
+            },
+            error_callback: function (e) { reject(new Error('구글 계정 허용 창이 닫혔거나 차단됐습니다.')); }
+          });
+          tc.requestAccessToken();
+        });
+      });
+    }
+    /* 재개 가능 업로드 세션을 만들고, 본문을 한 번에 보내되 진행률을 표시한다(62MB급도 가능) */
+    function resumableUpload(token, file, onPct, state) {
+      return fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,webViewLink', {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json; charset=UTF-8',
+          'X-Upload-Content-Type': file.type || 'application/octet-stream',
+          'X-Upload-Content-Length': String(file.size)
+        },
+        body: JSON.stringify({ name: file.name, parents: [DRIVE_FOLDER_ID], mimeType: file.type || 'application/octet-stream' })
+      }).then(function (r) {
+        if (!r.ok) return r.text().then(function (t) { throw new Error('업로드 시작 실패 (' + r.status + ')'); });
+        var loc = r.headers.get('Location');
+        if (!loc) throw new Error('업로드 주소를 받지 못했습니다.');
+        return new Promise(function (resolve, reject) {
+          var xhr = new XMLHttpRequest();
+          state.xhr = xhr;
+          xhr.open('PUT', loc, true);
+          xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+          xhr.upload.onprogress = function (e) {
+            if (e.lengthComputable) onPct(Math.min(99, Math.floor(e.loaded * 100 / e.total)));
+          };
+          xhr.onload = function () {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try { resolve(JSON.parse(xhr.responseText)); } catch (e) { reject(new Error('업로드 결과를 읽지 못했습니다.')); }
+            } else reject(new Error('업로드 실패 (' + xhr.status + ')'));
+          };
+          xhr.onerror = function () { reject(new Error('네트워크 오류로 업로드가 끊겼습니다.')); };
+          xhr.onabort = function () { reject(new Error('cancelled')); };
+          xhr.send(file);
+        });
+      });
+    }
+    function startUpload(file, draft, repaint) {
+      upload = { name: file.name, pct: 0, xhr: null, cancelled: false };
+      repaint();
+      driveToken().then(function (token) {
+        if (upload && upload.cancelled) throw new Error('cancelled');
+        return resumableUpload(token, file, function (pct) {
+          if (upload) { upload.pct = pct; repaint(); }
+        }, upload);
+      }).then(function (res) {
+        upload = null;
+        var url = normUrl(res && res.webViewLink) || (res && res.id ? 'https://drive.google.com/file/d/' + res.id + '/view' : '');
+        if (!url) throw new Error('파일 링크를 받지 못했습니다. 첨부 폴더에서 확인해 주세요.');
+        draft.attachments = normAttachments(draft.attachments);
+        draft.attachments.push({ title: file.name.replace(/\.[^.]+$/, '') || file.name, url: url });
+        setMsg('파일을 올렸습니다. 매뉴얼을 저장하면 첨부가 붙습니다.');
+        repaint();
+      }).catch(function (e) {
+        var wasCancelled = (upload && upload.cancelled) || e.message === 'cancelled';
+        upload = null;
+        repaint();
+        if (wasCancelled) { setMsg('업로드를 취소했습니다.'); return; }
+        var msg = '파일 업로드 실패: ' + e.message + '\n다시 시도하거나, 첨부 폴더에 직접 올린 뒤 링크를 붙여넣어 주세요.';
+        if (C.alert) C.alert(msg); else setMsg(msg, true);
       });
     }
     async function removeLink(l) {
@@ -385,48 +501,72 @@
       }
       shown.forEach(function (it, idx) {
         if (!it.id) it.id = 't' + idx;
-        var card = el('div', '', undefined, 'ch-mitem' + (openIds[it.id] ? ' open' : ''));
+        var card = el('div', '', undefined, 'ch-mitem');
         card.setAttribute('data-id', it.id);
         if (it.sample) card.className += ' sample';
-
-        if (editingId === it.id) {
-          card.appendChild(editForm(it));
-          listBox.appendChild(card);
-          return;
-        }
-
         var hd = el('button', '', undefined, 'ch-mitem-hd');
         hd.type = 'button';
-        hd.setAttribute('aria-expanded', openIds[it.id] ? 'true' : 'false');
         hd.appendChild(el('span', '', catName(it.cat), 'ch-mitem-cat'));
         hd.appendChild(el('span', '', it.title, 'ch-mitem-t'));
         if (it.sample) hd.appendChild(el('span', '', '예시', 'ch-mitem-sample'));
-        hd.appendChild(el('span', '', openIds[it.id] ? '▴' : '▾', 'ch-mitem-xi'));
-        hd.onclick = function () { openIds[it.id] = !openIds[it.id]; paintList(); };
+        if (normAttachments(it.attachments).length) hd.appendChild(el('span', '', '📎', 'ch-mitem-attmark'));
+        hd.appendChild(el('span', '', '›', 'ch-mitem-xi'));
+        hd.onclick = function () { openPopup(it); };
         card.appendChild(hd);
+        listBox.appendChild(card);
+      });
+    }
 
-        var bd = el('div', '', undefined, 'ch-mitem-body');
-        bd.style.display = openIds[it.id] ? 'block' : 'none';
-        bd.appendChild(el('div', '', it.body || '', 'ch-mitem-text'));
-        var checks=normChecklist(it.checklist);
-        if(checks.length){
-          var cbox=el('div','','','ch-manual-checklist');
-          cbox.appendChild(el('div','','✅ 체크리스트 (준비물·챙길 것)','ch-manual-checklist-t'));
-          checks.forEach(function(txt,ci){
-            var lab=el('label','','','ch-manual-checkitem');
-            var cb=document.createElement('input'); cb.type='checkbox'; cb.className='ch-manual-checkbox';
-            var key='ch_manual_check_'+it.id+'_'+ci+'_'+txt;
-            try{cb.checked=localStorage.getItem(key)==='1';}catch(e){}
-            cb.onchange=function(){try{cb.checked?localStorage.setItem(key,'1'):localStorage.removeItem(key);}catch(e){} lab.classList.toggle('done',cb.checked);};
-            lab.classList.toggle('done',cb.checked);
-            lab.appendChild(cb); lab.appendChild(el('span','',txt,'ch-manual-checktext'));
+    /* 매뉴얼 팝업: 내용·체크리스트·첨부파일은 팝업을 열어야 보인다 */
+    function closePopup() { popupItem = null; popupEdit = false; editingId = null; editDraft = null; popupBox.textContent = ''; }
+    function openPopup(it) { popupItem = it; popupEdit = false; paintPopup(); }
+    function paintPopup() {
+      popupBox.textContent = '';
+      if (!popupItem && !popupEdit) return;
+      var back = el('div', '', undefined, 'ch-manual-popup-back');
+      back.onclick = function (e) { if (e.target === back) closePopup(); };
+      var pop = el('div', '', undefined, 'ch-manual-popup');
+      var x = el('button', '', '✕', 'ch-manual-popup-x'); x.type = 'button';
+      x.setAttribute('aria-label', '닫기');
+      x.onclick = closePopup;
+      pop.appendChild(x);
+      if (popupEdit && editDraft) {
+        pop.appendChild(editForm(editDraft));
+      } else {
+        var it = popupItem;
+        pop.appendChild(el('span', '', catName(it.cat), 'ch-mitem-cat'));
+        pop.appendChild(el('div', '', it.title, 'ch-manual-popup-t'));
+        pop.appendChild(el('div', '', it.body || '', 'ch-mitem-text'));
+        var checks = normChecklist(it.checklist);
+        if (checks.length) {
+          var cbox = el('div', '', '', 'ch-manual-checklist');
+          cbox.appendChild(el('div', '', '✅ 체크리스트 (준비물·챙길 것)', 'ch-manual-checklist-t'));
+          checks.forEach(function (txt, ci) {
+            var lab = el('label', '', '', 'ch-manual-checkitem');
+            var cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'ch-manual-checkbox';
+            var key = 'ch_manual_check_' + it.id + '_' + ci + '_' + txt;
+            try { cb.checked = localStorage.getItem(key) === '1'; } catch (e) {}
+            cb.onchange = function () { try { cb.checked ? localStorage.setItem(key, '1') : localStorage.removeItem(key); } catch (e) {} lab.classList.toggle('done', cb.checked); };
+            lab.classList.toggle('done', cb.checked);
+            lab.appendChild(cb); lab.appendChild(el('span', '', txt, 'ch-manual-checktext'));
             cbox.appendChild(lab);
           });
-          bd.appendChild(cbox);
+          pop.appendChild(cbox);
+        }
+        var atts = normAttachments(it.attachments);
+        if (atts.length) {
+          var abox = el('div', '', undefined, 'ch-manual-atts');
+          abox.appendChild(el('div', '', '📎 첨부파일', 'ch-manual-atts-t'));
+          atts.forEach(function (a) {
+            var link = el('a', '', '🔗 ' + a.title, 'ch-manual-link');
+            link.href = a.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+            abox.appendChild(link);
+          });
+          pop.appendChild(abox);
         }
         var meta = el('div', '', undefined, 'ch-mitem-meta');
         meta.textContent = (it.updatedBy ? '✏️ ' + it.updatedBy + ' · ' : '') + (fmtDate(it.updatedAt) || (it.sample ? '기본 예시' : ''));
-        bd.appendChild(meta);
+        pop.appendChild(meta);
         if (admin && !it.sample) {
           var acts = el('div', '', undefined, 'ch-mitem-acts');
           var eb = el('button', '', '수정', 'ch-btn sm ch-mitem-edit'); eb.type = 'button';
@@ -434,35 +574,27 @@
           var db = el('button', '', '삭제', 'ch-btn sm danger ch-mitem-del'); db.type = 'button';
           db.onclick = function () { removeItem(it); };
           acts.appendChild(eb); acts.appendChild(db);
-          bd.appendChild(acts);
+          pop.appendChild(acts);
         }
-        card.appendChild(bd);
-        listBox.appendChild(card);
-      });
+      }
+      back.appendChild(pop);
+      popupBox.appendChild(back);
     }
 
     function startEdit(id, rec) {
       if (!admin) return;
       editingId = id;
-      var src = rec || (id === 'new' ? { title: '', body: '', cat: cat === 'all' ? (cats[0] ? cats[0].id : 'worship') : cat, div: divTab, checklist: [] } : null);
+      var src = rec || (id === 'new' ? { title: '', body: '', cat: cat === 'all' ? (cats[0] ? cats[0].id : 'worship') : cat, div: divTab, checklist: [], attachments: [] } : null);
       if (!src && id !== 'new') src = items.filter(function (it) { return it.id === id; })[0];
       var initCat = src ? src.cat : 'worship';
       if (!hasCat(initCat)) initCat = cats[0] ? cats[0].id : '';
-      editDraft = { id: id, title: src ? src.title : '', body: src ? src.body : '', cat: initCat, div: normDiv(src && src.div), checklist: normChecklist(src && src.checklist) };
-      if (id !== 'new') openIds[id] = true;
-      formBox.textContent = '';
-      if (id === 'new') {
-        var box = el('div', '', undefined, 'ch-mitem editing new');
-        box.appendChild(editForm(editDraft));
-        formBox.appendChild(box);
-        var first = box.querySelector('input');
-        if (first) try { first.focus(); } catch (e) {}
-      }
-      paintList();
-      if (id !== 'new') {
-        var active = listBox.querySelector('.ch-mitem.editing');
-        if (active && active.scrollIntoView) try { active.scrollIntoView({ block: 'nearest' }); } catch (e) {}
-      }
+      editDraft = { id: id, title: src ? src.title : '', body: src ? src.body : '', cat: initCat, div: normDiv(src && src.div),
+        checklist: normChecklist(src && src.checklist), attachments: normAttachments(src && src.attachments) };
+      popupItem = src && id !== 'new' ? src : null;
+      popupEdit = true;
+      paintPopup();
+      var first = popupBox.querySelector('.ch-manual-title');
+      if (first && id === 'new') try { first.focus(); } catch (e) {}
     }
     function editForm(draft) {
       var isNew = draft.id === 'new' || !draft.id;
@@ -488,11 +620,45 @@
       box.appendChild(el('label', '', '체크리스트 (준비물·챙길 것, 한 줄에 하나씩)', 'ch-flabel'));
       var co = el('textarea', '', undefined, 'ch-input ch-manual-checklist-input'); co.rows=5; co.value=normChecklist(draft.checklist).join('\n');
       co.placeholder='예: 공과책\n색연필\n출석부'; box.appendChild(co);
+      box.appendChild(el('label', '', '첨부파일 (계획안·PPT)', 'ch-flabel'));
+      var attBox = el('div', '', undefined, 'ch-manual-atts-edit');
+      box.appendChild(attBox);
+      function paintAtts() {
+        attBox.textContent = '';
+        draft.attachments = normAttachments(draft.attachments);
+        draft.attachments.forEach(function (a, ai) {
+          var row = el('div', '', undefined, 'ch-manual-linkrow');
+          var link = el('a', '', '🔗 ' + a.title, 'ch-manual-link');
+          link.href = a.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+          var db = el('button', '', '삭제', 'ch-btn sm danger ch-manual-att-del'); db.type = 'button';
+          db.onclick = function () { draft.attachments.splice(ai, 1); paintAtts(); };
+          row.appendChild(link); row.appendChild(db);
+          attBox.appendChild(row);
+        });
+        paintUpload(attBox, draft, paintAtts);
+        var ti2 = el('input', '', undefined, 'ch-input ch-manual-att-title');
+        ti2.type = 'text'; ti2.maxLength = 80; ti2.placeholder = '링크 제목 (예: 입학식 PPT)';
+        var ui2 = el('input', '', undefined, 'ch-input ch-manual-att-url');
+        ui2.type = 'url'; ui2.placeholder = '또는 링크 주소 붙여넣기';
+        var ab2 = el('button', '', '+ 링크 붙이기', 'ch-btn sm ch-manual-att-add'); ab2.type = 'button';
+        ab2.onclick = function () {
+          var t = ti2.value.trim(), href = normUrl(ui2.value);
+          if (!t) { if (C.alert) C.alert('링크 제목을 입력하세요.'); return; }
+          if (!href) { if (C.alert) C.alert('링크 주소 형식이 올바르지 않습니다.'); return; }
+          draft.attachments.push({ title: t, url: href });
+          paintAtts();
+        };
+        attBox.appendChild(ti2); attBox.appendChild(ui2); attBox.appendChild(ab2);
+        var folder = el('a', '', '📁 첨부 폴더 열기', 'ch-manual-folder-link');
+        folder.href = FOLDER_URL; folder.target = '_blank'; folder.rel = 'noopener noreferrer';
+        attBox.appendChild(folder);
+      }
+      paintAtts();
       var err = el('div', '', '', 'ch-manual-msg'); box.appendChild(err);
       var acts = el('div', '', undefined, 'ch-actions');
       var sv = el('button', '', '저장', 'ch-btn primary ch-manual-save'); sv.type = 'button';
       var cn = el('button', '', '취소', 'ch-btn ch-manual-cancel'); cn.type = 'button';
-      cn.onclick = function () { editingId = null; editDraft = null; formBox.textContent = ''; paintList(); };
+      cn.onclick = function () { if (popupItem) { popupEdit = false; editingId = null; editDraft = null; paintPopup(); } else closePopup(); };
       sv.onclick = function () {
         if (!admin) return;
         var title = ti.value.trim(), bd = bo.value.trim(), c = sel.value, dv = normDiv(dsel.value), checklist = normChecklist(co.value);
@@ -501,14 +667,14 @@
         var id = isNew ? ('m' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)) : draft.id;
         var old = items.filter(function (it) { return it.id === id; })[0];
         var rec = {
-          id: id, title: title, body: bd, cat: c, div: dv, checklist: checklist,
+          id: id, title: title, body: bd, cat: c, div: dv, checklist: checklist, attachments: normAttachments(draft.attachments),
           order: old && old.order ? old.order : Date.now(),
           updatedAt: Date.now(), updatedBy: user && user.name ? user.name : ''
         };
         sv.disabled = true; cn.disabled = true;
         err.style.color = '#64748b'; err.textContent = '저장 중...';
         fb(PATH + '/' + id, 'PUT', rec).then(function () {
-          editingId = null; editDraft = null; formBox.textContent = '';
+          closePopup();
           setMsg(isNew ? '기준을 추가했습니다.' : '기준을 수정했습니다.');
           load();
         }).catch(function (e) {
@@ -525,6 +691,7 @@
       if (!admin) return;
       if (!(await C.confirm('「' + it.title + '」 기준을 삭제할까요?'))) return;
       fb(PATH + '/' + it.id, 'DELETE').then(function () {
+        closePopup();
         setMsg('기준을 삭제했습니다.');
         load();
       }).catch(function (e) { setMsg('삭제 실패: ' + e.message, true); });
@@ -535,7 +702,7 @@
       var now = Date.now();
       TEMPLATES.forEach(function (t, i) {
         var c = hasCat(t.cat) ? t.cat : (hasCat('etc') ? 'etc' : (cats[0] ? cats[0].id : t.cat));
-        payload[t.id] = { id: t.id, title: t.title, body: t.body, cat: c, div: 'common', checklist: [], order: t.order || (i + 1), updatedAt: now, updatedBy: user && user.name ? user.name : '' };
+        payload[t.id] = { id: t.id, title: t.title, body: t.body, cat: c, div: 'common', checklist: [], attachments: [], order: t.order || (i + 1), updatedAt: now, updatedBy: user && user.name ? user.name : '' };
       });
       setMsg('기본 예시를 저장하는 중...');
       fb(PATH, 'PATCH', payload).then(function () {
@@ -655,12 +822,13 @@
 
     function load() {
       /* 받아 둔 값이 있으면 먼저 그리고(다시 열 때 「불러오는 중」 없이), 서버 응답이 오면 달라졌을 때만 다시 그린다 */
-      C.loadPaths([PATH, CATS_PATH, LINKS_PATH], function (vals, fromCache) {
+      C.loadPaths([PATH, CATS_PATH, LINKS_PATH, DRIVE_CFG_PATH], function (vals, fromCache) {
         if (!C.alive(listBox)) return;
         cats = normCats(vals[1]);
         if (cat !== 'all' && !hasCat(cat)) cat = 'all';
         items = normalize(vals[0], cats);
         links = normLinks(vals[2]);
+        driveClientId = normClientId(vals[3] && vals[3].clientId);
         loaded = true; loadErr = '';
         paintCats(); paintCatAdmin(); paintLinks(); paintList();
       }, function (e) {
@@ -668,7 +836,7 @@
         loaded = true; loadErr = e.message;
         if (C.cacheGet(PATH) === undefined) items = [];   /* 캐시도 없을 때만 기본 예시로 */
         paintCats(); paintCatAdmin(); paintLinks(); paintList();
-      }, [CATS_PATH, LINKS_PATH]);
+      }, [CATS_PATH, LINKS_PATH, DRIVE_CFG_PATH]);
     }
     paintCats();
     paintLinks();
