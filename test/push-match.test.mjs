@@ -161,7 +161,7 @@ test('staffNames: 공백으로 쓴 두 명', () => {
 });
 
 /* --- 1226-7: 공지 게시 즉시 푸시 — 장시간 대기열 감시 워커 --- */
-import { workerClaimState, runWorkerLoop, dispatchSuccessor, successorDispatchRequest, WORKER_STALE_MS, WORKER_TICK_MS, WORKER_HEARTBEAT_MS, WORKER_MAX_MINUTES, WORKER_HB_PATH } from '../tools/send-push.mjs';
+import { workerClaimState, runWorkerLoop, dispatchSuccessor, successorDispatchRequest, githubTokenFromGitConfig, WORKER_STALE_MS, WORKER_TICK_MS, WORKER_HEARTBEAT_MS, WORKER_MAX_MINUTES, WORKER_HB_PATH } from '../tools/send-push.mjs';
 
 test('workerClaimState: 하트비트 없음/내 것/살아 있는 남/죽은 남', () => {
   const now = 1000000;
@@ -186,6 +186,14 @@ test('다음 워커 예약: GITHUB_TOKEN이 없으면 요청 없음 · 있으면
   const r = successorDispatchRequest({ GITHUB_TOKEN: 'T', GITHUB_REPOSITORY: 'chltjddud083-debug/CHURCH_SCHOOL' });
   assert.equal(r.url, 'https://api.github.com/repos/chltjddud083-debug/CHURCH_SCHOOL/actions/workflows/push-notify.yml/dispatches');
   assert.deepEqual(r.body, { ref: 'main', inputs: { mode: 'queue' } });
+});
+test('checkout 자격증명 헤더에서 GITHUB_TOKEN을 꺼낸다 (없거나 이상하면 빈 값)', () => {
+  const basic = Buffer.from('x-access-token:ghs_ABC123').toString('base64');
+  const line = 'AUTHORIZATION: basic ' + basic;
+  assert.equal(githubTokenFromGitConfig(() => line), 'ghs_ABC123');
+  assert.equal(githubTokenFromGitConfig(() => ''), '');
+  assert.equal(githubTokenFromGitConfig(() => 'AUTHORIZATION: basic 어쩌구'), '');
+  assert.equal(githubTokenFromGitConfig(() => { throw new Error('no config'); }), '');
 });
 test('다음 워커 예약: 성공(204)은 ok · 403은 이유를 남기고 실패', async () => {
   const env = { GITHUB_TOKEN: 'T', GITHUB_REPOSITORY: 'o/r' };
