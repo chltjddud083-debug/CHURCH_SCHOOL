@@ -2,7 +2,7 @@
    - Firebase Realtime Database 경로: church_manual/<id> = { id, title, body, cat, div, checklist, order, updatedAt, updatedBy }
    - 첨부 링크: church_manual_links/<id> = { id, title, url, div, order, updatedAt, updatedBy } (파일은 올리지 않고 외부 링크만 저장)
    - 직접 업로드: 파일 선택 → 구글 드라이브 공유 폴더에 재개 가능 업로드 → 파일 링크를 첨부 목록에 자동 추가.
-     OAuth 클라이언트 ID는 church_manual_drive/clientId 에 관리자만 저장한다(공개 식별자라 비밀 아님). 없으면 기존 폴더·링크 방식만 동작
+     OAuth 클라이언트 ID는 기본값(DEFAULT_DRIVE_CLIENT_ID)을 쓰고, 관리자가 church_manual_drive/clientId 에 다른 ID를 저장하면 그 값이 우선한다(공개 식별자라 비밀 아님)
    - 분류 목록: church_manual_cats/<id> = { id, name, order, updatedAt } (없으면 기본 분류 6개)
    - 열람: 탭 권한(featView 'manual')이 '없음'이 아니면 누구나 (권한 미설정 기존 회원은 열람 기본, 비로그인도 열람)
    - 글 추가·수정·삭제: C.canEditManual(관리자·부관리자 또는 '수정' 권한을 받은 회원)
@@ -18,6 +18,7 @@
   var FOLDER_URL = 'https://drive.google.com/drive/folders/1cGBhy7lonQEqdBohVNpChJ8GUfpf25FF'; /* 첨부 파일 공유 폴더(링크 있는 사람 누구나 올리기 가능) */
   var DRIVE_FOLDER_ID = '1cGBhy7lonQEqdBohVNpChJ8GUfpf25FF';
   var DRIVE_CFG_PATH = 'church_manual_drive';
+  var DEFAULT_DRIVE_CLIENT_ID = '437775893145-o1eo77qfqjjmmga2mkvsd2a11mtjgm28.apps.googleusercontent.com'; /* 직접 업로드 기본 클라이언트 ID(공개 식별자) */
   var DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive'; /* 공유 폴더(앱이 만들지 않음)에 넣으려면 drive.file 로는 부족하다 */
   function normClientId(v) {
     var t = String(v == null ? '' : v).trim();
@@ -177,7 +178,7 @@
     var admin = canEdit;
     var adminOnly = isAdmin(user); /* 분류 관리는 오너·부관리자만 */
     var items = [], cats = normCats(null), links = [], linkFormOpen = false, loaded = false, loadErr = '', usingSamples = false;
-    var driveClientId = '', driveCfgOpen = false, upload = null, popupItem = null, popupEdit = false; /* upload={name,pct,xhr,cancelled} */
+    var driveClientId = DEFAULT_DRIVE_CLIENT_ID, driveCfgOpen = false, upload = null, popupItem = null, popupEdit = false; /* upload={name,pct,xhr,cancelled} */
     var cat = 'all', divTab = 'common', query = '', openIds = {}, editingId = null, editDraft = null, msg = '', catAdmin = false;
     /* 1225-210: 부서 탭·분류 칩을 기억하고 뒤로가기 역순(히스토리 state.sub)으로 되돌린다 */
     try { var sdv = sessionStorage.getItem('church_manual_div'); if (sdv === 'common' || sdv === 'kinder' || sdv === 'elem') divTab = sdv; } catch (e) {}
@@ -322,14 +323,15 @@
         ub.onclick = function () { pickAndUpload(draft, repaint); };
         wrap.appendChild(ub);
         wrap.appendChild(el('div', '', '파일을 고르면 첨부 폴더에 올라가고 링크가 이 탭에 자동으로 붙습니다. 처음 한 번은 구글 계정 허용이 필요합니다.', 'ch-manual-folder-hint'));
-      } else if (adminOnly) {
-        wrap.appendChild(el('div', '', '직접 업로드는 아직 설정 전입니다. 구글 클라우드에서 만든 OAuth 클라이언트 ID를 넣으면 파일 선택만으로 바로 올라갑니다.', 'ch-manual-folder-hint'));
+      }
+      if (adminOnly) {
         var gb = el('button', '', driveCfgOpen ? '설정 닫기' : '⚙ 직접 업로드 설정', 'ch-btn sm ch-manual-drive-cfg-btn'); gb.type = 'button';
         gb.onclick = function () { driveCfgOpen = !driveCfgOpen; repaint(); };
         wrap.appendChild(gb);
         if (driveCfgOpen) {
           var ci = el('input', '', undefined, 'ch-input ch-manual-drive-clientid');
           ci.type = 'text'; ci.placeholder = 'OAuth 클라이언트 ID (…apps.googleusercontent.com)';
+          ci.value = driveClientId || '';
           ci.setAttribute('aria-label', '구글 OAuth 클라이언트 ID');
           var sv2 = el('button', '', '저장', 'ch-btn sm primary ch-manual-drive-cfg-save'); sv2.type = 'button';
           sv2.onclick = function () { saveClientId(ci.value, sv2, repaint); };
@@ -828,7 +830,7 @@
         if (cat !== 'all' && !hasCat(cat)) cat = 'all';
         items = normalize(vals[0], cats);
         links = normLinks(vals[2]);
-        driveClientId = normClientId(vals[3] && vals[3].clientId);
+        driveClientId = normClientId(vals[3] && vals[3].clientId) || DEFAULT_DRIVE_CLIENT_ID; /* 관리자 설정값이 있으면 우선, 없으면 기본값 */
         loaded = true; loadErr = '';
         paintCats(); paintCatAdmin(); paintLinks(); paintList();
       }, function (e) {
