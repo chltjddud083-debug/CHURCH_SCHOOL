@@ -1,11 +1,14 @@
-/* 학생관리 - 출석현황/출석체크, 달란트 지급, 달란트 현황, 학생 명단 (유치부·초등부 각각 따로 저장) */
+/* 학생관리 - 출석현황/출석체크, 달란트 지급, 달란트 현황, 학생 명단 (유치부·초등부 각각 따로 저장)
+   1226-10: 중고등부(youth)도 같은 양식으로 추가 — 달란트 탭 없이 출석체크·출석현황·학생 명단 3개만,
+   데이터는 church_*_youth 경로로 분리(부서 탭은 중고등부 하나만) */
 (function () {
   if (!window.__gateMode) return;
   var C = window.CH, el = C.el;
-  var NAMES = { kinder: '유치부', elem: '초등부' };
+  var NAMES = { kinder: '유치부', elem: '초등부', youth: '중고등부' };
   var CATS = {
     kinder: [['att', '출석'], ['stone', '머릿돌'], ['verse', '암송'], ['offer', '헌금'], ['morning', '아침미션'], ['song', '체조'], ['etc', '기타']],
-    elem: [['att', '출석'], ['stone', '머릿돌'], ['verse', '암송'], ['offer', '헌금'], ['morning', '아침미션'], ['song', '노래로외우는성경'], ['etc', '기타']]
+    elem: [['att', '출석'], ['stone', '머릿돌'], ['verse', '암송'], ['offer', '헌금'], ['morning', '아침미션'], ['song', '노래로외우는성경'], ['etc', '기타']],
+    youth: [['att', '출석'], ['stone', '머릿돌'], ['verse', '암송'], ['offer', '헌금'], ['morning', '아침미션'], ['song', '노래로외우는성경'], ['etc', '기타']]
   };
   var DOW = ['일', '월', '화', '수', '목', '금', '토'];
   /* 달란트 표 머리글: 좁은 화면(≤480px)에서는 짧은 이름으로 줄여 390px 폭에도 들어가게 */
@@ -15,7 +18,7 @@
     var full = c.old ? c.n : (c.v == null && c.k !== 'etc' ? c.n + ' (±)' : c.n);
     /* 짧은 머리글은 기본 이름일 때만 줄여 쓰고, 설정에서 바꾼 이름은 정한 그대로 보여 준다 */
     var defN = null;
-    ['kinder', 'elem'].forEach(function (d) { CATS[d].forEach(function (x) { if (x[0] === c.k) defN = x[1]; }); });
+    ['kinder', 'elem', 'youth'].forEach(function (d) { (CATS[d] || []).forEach(function (x) { if (x[0] === c.k) defN = x[1]; }); });
     var sh = (SHORTN[c.k] && c.n === defN) ? SHORTN[c.k] : String(c.n);
     if (!c.old && c.k !== 'etc' && c.v == null) sh += '±';
     var th = el('th', '', undefined, 'cath');
@@ -36,6 +39,9 @@
   C.setRecordOpenAllTeachers = function (v) { RECORD_OPEN_ALL_TEACHERS = !!v; };
   C.recordOpenAllTeachers = function () { return RECORD_OPEN_ALL_TEACHERS; };
   var REC_GRADES = ['3세', '4세', '5세', '1학년', '2학년', '3학년', '4학년', '5학년', '6학년'];
+  /* 중고등부 생활기록부 학년 탭 (1226-10) — 유초등부 학년은 건드리지 않는다 */
+  var YOUTH_REC_GRADES = ['중1', '중2', '중3', '고1', '고2', '고3'];
+  var ALL_REC_GRADES = REC_GRADES.concat(YOUTH_REC_GRADES);
   var REC_FIELDS = ['area', 'attDays', 'attP', 'attL', 'attA', 'absSick', 'absUnexcused', 'absOther', 'attNote', 'hobby', 'dream', 'teacher', 'opinion'];
   function recEmptyGrade() { var g = {}; REC_FIELDS.forEach(function (k) { g[k] = ''; }); return g; }
   function recNormGrade(g) {
@@ -52,7 +58,7 @@
   function recNorm(rec) {
     rec = rec && typeof rec === 'object' ? rec : {};
     var grades = {};
-    if (rec.grades && typeof rec.grades === 'object') REC_GRADES.forEach(function (g) { if (rec.grades[g]) grades[g] = recNormGrade(rec.grades[g]); });
+    if (rec.grades && typeof rec.grades === 'object') ALL_REC_GRADES.forEach(function (g) { if (rec.grades[g]) grades[g] = recNormGrade(rec.grades[g]); });
     return {
       gender: rec.gender == null ? '' : String(rec.gender), birth: rec.birth == null ? '' : String(rec.birth), school: rec.school == null ? '' : String(rec.school),
       saved: rec.saved == null ? '' : String(rec.saved), savedDate: rec.savedDate == null ? '' : String(rec.savedDate),
@@ -80,7 +86,11 @@
             function (e) { if (method !== 'GET' && C.saveToast) C.saveToast(false); throw e; });
   }
   C.studentsView = function (body, user, div) {
-    var canEdit = C.featEdit(user, 'student');
+    var isYouth = div === 'youth';
+    /* 권한: 유치부·초등부는 기존 featEdit('student'), 중고등부는 중고등부(mid) 권한의 수정만 허용 */
+    function calcCanEdit() { return isYouth ? (C.perm(user, '중고등부') === 'edit') : C.featEdit(user, 'student'); }
+    var canEdit = calcCanEdit();
+    var GRADES = isYouth ? YOUTH_REC_GRADES : REC_GRADES;   /* 생활기록부 학년 탭: 유초등부 3세~6학년 · 중고등부 중1~고3 */
     /* 명단(학생 정보) 추가·수정·삭제는 관리자(owner·subadmin) 전용. 출석·달란트는 담당 반 교사도 가능 */
     var canManage = !!(C.cls && C.cls.canAdmin(user));
     /* 달란트 지급·수정·사용 권한 — 담당 반(및 관리자) 기준으로만 정한다:
@@ -90,6 +100,7 @@
     function talPerm(id) {
       if (!canEdit) return false;
       if (C.cls && C.cls.canAdmin(user)) return true;
+      if (isYouth) return canEdit;
       var cid = C.cls ? C.cls.ofStudent(classes, stu[id], div) : '';
       return !!cid && ownCids.indexOf(cid) >= 0;   /* 내가 맡은 반 학생 */
     }
@@ -112,7 +123,7 @@
         user.permAdmin = nu.permAdmin === true;
         myFirst = nu.myFirst === true;
         user.tid = nu.tid || user.tid || '';
-        canEdit = C.featEdit(user, 'student');
+        canEdit = calcCanEdit();
         canManage = !!(C.cls && C.cls.canAdmin(user));
         refreshScope();
         if (JSON.stringify([user.role, user.perms || {}, user.permAdmin === true]) === before) return '';
@@ -129,15 +140,18 @@
     /* 반 중심 구조: 교사(tid)·반(cid) 명단. 못 읽어도 화면은 기존처럼 동작한다 */
     var teachers = {}, classes = {}, myCids = [], ownCids = [], scopeAll = false, viewDept = false;
     var wk = sundayOf(fmt(new Date())), tab = 'att', fGrade = '', fPick = '', fTeacher = '', cMode = 'y', cYear = new Date().getFullYear(), cQ = Math.floor(new Date().getMonth() / 3) + 1, cM = new Date().getMonth() + 1, cH = Math.floor(new Date().getMonth() / 6) + 1, showSet = false, selId = '', bulkOpen = false, statRsnAll = false, missOpen = false;
-    /* 부서(유치부↔초등부)를 전환해도 보던 세부탭을 그대로 연다 — 부서 공통 키(교사관리와 같은 방식) */
-    var TAB_KEY = 'church_stu_tab';
-    try { var st0 = sessionStorage.getItem(TAB_KEY); if (st0 && ['att', 'stat', 'roster', 'tal', 'rank'].indexOf(st0) >= 0) tab = st0; } catch (e) {}
+    /* 부서(유치부↔초등부)를 전환해도 보던 세부탭을 그대로 연다 — 부서 공통 키(교사관리와 같은 방식).
+       중고등부는 달란트 탭이 없으니 별도 키(church_stu_tab_youth)에 출석체크·출석현황·학생 명단만 둔다 */
+    var YOUTH_TABS = ['att', 'stat', 'roster'];
+    var TAB_KEY = isYouth ? 'church_stu_tab_youth' : 'church_stu_tab';
+    try { var st0 = sessionStorage.getItem(TAB_KEY); if (st0 && (isYouth ? YOUTH_TABS.indexOf(st0) >= 0 : ['att', 'stat', 'roster', 'tal', 'rank'].indexOf(st0) >= 0)) tab = st0; } catch (e) {}
     /* 1225-210: 첫 진입에도 기본 서브탭을 기록해 히스토리 state.sub 가 되돌릴 값을 갖게 한다 */
     try { if (!sessionStorage.getItem(TAB_KEY)) sessionStorage.setItem(TAB_KEY, tab); } catch (e) {}
     /* 1224-175: 상위 세그먼트 3개(출석 | 달란트 | 학생 명단)로 묶고, 출석·달란트를 고르면 바로 아래 하위 세그먼트가 나뉜다.
        마지막으로 보던 하위 탭을 기억해 상위 탭을 다시 누르면 그 하위 탭으로 돌아간다 */
     var lastAtt = tab === 'stat' ? 'stat' : 'att', lastTal = tab === 'rank' ? 'rank' : 'tal';
     function setTab(t) {
+      if (isYouth && YOUTH_TABS.indexOf(t) < 0) t = 'att';
       tab = t;
       if (t === 'att' || t === 'stat') lastAtt = t;
       if (t === 'tal' || t === 'rank') lastTal = t;
@@ -145,7 +159,7 @@
       jumpTo = null; hitId = '';
       try { sessionStorage.setItem(TAB_KEY, t); } catch (e) {}
       /* 1225-210: 상위·하위 서브탭 전환도 뒤로가기 역순에 쌓는다(클릭 제스처 안에서 불린다) */
-      try { if (window.NAV && window.NAV.pushSub) window.NAV.pushSub('student'); } catch (e) {}
+      try { if (window.NAV && window.NAV.pushSub) { if (isYouth) window.NAV.pushSub('youth-student'); else window.NAV.pushSub('student'); } } catch (e) {}
     }
     /* 개인 설정 「내 반 먼저 보기」: 담당 반이 기본 필터로 골라진다 (「전체 반」으로 언제든 바꿈) */
     var myFirst = !!(user && user.myFirst), fPickInit = false, fPickTouched = false;
@@ -218,6 +232,8 @@
       ownCids = C.cls.myCids(classes, teachers, user) || [];
       myCids = ownCids.slice();
       scopeAll = true;   /* 보기는 유치부·초등부 전체 반 */
+      /* 중고등부는 반(클래스) 구조 없이 중고등부(mid) 권한만으로 본다/고친다 */
+      if (isYouth) { viewDept = false; canEdit = C.perm(user, '중고등부') === 'edit'; return; }
       viewDept = !(C.cls.canAdmin(user) || ownInDiv());
       canEdit = C.featEdit(user, 'student') && !viewDept;
     }
@@ -230,6 +246,7 @@
     function editPerm(id) {
       if (!canEdit) return false;
       if (canManage) return true;
+      if (isYouth) return true;   /* 중고등부(mid) 수정 권한이 있으면 중고등부 학생 전체 */
       var cid = C.cls ? C.cls.ofStudent(classes, stu[id], div) : '';
       return !!cid && ownCids.indexOf(cid) >= 0;
     }
@@ -338,6 +355,19 @@
 
     function drawTabs() {
       tabs.textContent = '';
+      /* 1226-10: 중고등부는 출석체크 | 출석현황 | 학생 명단 3개만 (달란트 없음) */
+      if (isYouth) {
+        subTabs.textContent = ''; subTabs.style.display = 'none';
+        [['att', '✅', '출석체크'], ['stat', '📊', '출석현황'], ['roster', '👥', '학생 명단']].forEach(function (t) {
+          var b = el('button', '', undefined, 'ch-btn' + (tab === t[0] ? ' primary' : '')); b.type = 'button'; b.title = t[2];
+          b.setAttribute('data-youth-stu-tab', t[0]);
+          b.appendChild(el('span', '', t[1], 'ic'));
+          b.appendChild(el('span', '', t[2], 'tx'));
+          b.onclick = function () { if (tab === t[0]) return; setTab(t[0]); draw(); };
+          tabs.appendChild(b);
+        });
+        return;
+      }
       var grp = (tab === 'att' || tab === 'stat') ? 'att' : (tab === 'tal' || tab === 'rank') ? 'tal' : 'roster';
       /* 상위 세그먼트 3개: 출석 | 달란트 | 학생 명단 */
       [['att', '✅', '출석', lastAtt], ['tal', '🪙', '달란트', lastTal], ['roster', '👥', '학생 명단', 'roster']].forEach(function (t) {
@@ -1079,7 +1109,7 @@
 
       /* 학생별 표 — 이름(줄)을 누르면 개인 출석 달력 */
       var tsec = section('👤 학생별 출석 (' + statLabel() + ')', el('span', 'font-size:11.5px;color:#64748b;font-weight:600;', '이름을 누르면 개인 달력'));
-      if (!ids.length) tsec.appendChild(el('div', 'color:#94a3b8;padding:8px;font-size:13px;', '조건에 맞는 학생이 없습니다.'));
+      if (!ids.length) tsec.appendChild(el('div', 'color:#94a3b8;padding:8px;font-size:13px;', allIds().length ? '조건에 맞는 학생이 없습니다.' : '등록된 학생이 없습니다. "학생 명단" 탭에서 학생을 추가하세요.'));
       else if (!wks.length) tsec.appendChild(el('div', 'color:#94a3b8;padding:8px;font-size:13px;', '이 기간에 출석체크 기록이 없습니다.'));
       else {
         var tw = el('div', 'overflow-x:auto;');
@@ -1985,7 +2015,7 @@
       /* 옛 「보호자 번호」 하나로만 저장된 학생: 값을 지우지 않고 부/모 칸으로 옮길 수 있게 안내 */
       var legacy = String(rec.gphone || '').trim();
       var legacyHint = !rec.fphone && !rec.mphone && legacy ? legacy : '';
-      [['name', '이름'], ['grade', '학년/반 (예: 1학년, 햇살반)'], ['teacher', '담당 교사'], ['birth', '생년월일 (모르면 비워 두세요 · 선택)', 'date'], ['phone', '본인 연락처 (있으면)', 'tel'], ['fphone', '부 연락처 (아버지)', 'tel'], ['mphone', '모 연락처 (어머니)', 'tel'], ['lta', '장기 결석 시작일 (비우면 정상 출석 대상)', 'date'], ['note', '특이사항', 'ta']].forEach(function (c) {
+      [['name', '이름'], ['grade', isYouth ? '학년/반 (예: 중1, 고1)' : '학년/반 (예: 1학년, 햇살반)'], ['teacher', '담당 교사'], ['birth', '생년월일 (모르면 비워 두세요 · 선택)', 'date'], ['phone', '본인 연락처 (있으면)', 'tel'], ['fphone', '부 연락처 (아버지)', 'tel'], ['mphone', '모 연락처 (어머니)', 'tel'], ['lta', '장기 결석 시작일 (비우면 정상 출석 대상)', 'date'], ['note', '특이사항', 'ta']].forEach(function (c) {
         box.appendChild(el('label', '', c[1], 'ch-flabel'));
         var i = c[2] === 'ta' ? el('textarea', '', undefined, 'ch-input') : el('input', '', undefined, 'ch-input');
         if (c[2] === 'ta') i.rows = 2; else i.type = c[2] || 'text';
@@ -1998,6 +2028,14 @@
           bdClr.onclick = function () { i.value = ''; };
           bdRow.appendChild(i); bdRow.appendChild(bdClr); box.appendChild(bdRow);
         } else box.appendChild(i);
+        if (c[0] === 'grade' && isYouth) {
+          /* 중고등부 학년 선택 옵션: 중1·중2·중3·고1·고2·고3 (직접 입력도 가능) */
+          i.setAttribute('list', 'chYouthGradeList');
+          i.placeholder = '예: 중1, 고1';
+          var yd = document.createElement('datalist'); yd.id = 'chYouthGradeList';
+          YOUTH_REC_GRADES.forEach(function (g) { var op = document.createElement('option'); op.value = g; yd.appendChild(op); });
+          box.appendChild(yd);
+        }
         if (c[0] === 'mphone' && legacyHint) {
           var lg = el('div', 'display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 0;font-size:12.5px;color:#64748b;');
           lg.appendChild(el('span', '', '기존 보호자 번호 ' + legacyHint + ' — 지금은 카드에 「보호자」로 보입니다.'));
@@ -2065,9 +2103,9 @@
       cands.push(String((s && s.grade) || ''));
       for (var c = 0; c < cands.length; c++) {
         var g = cands[c];
-        for (var i = 0; i < REC_GRADES.length; i++) if (g.indexOf(REC_GRADES[i]) >= 0) return REC_GRADES[i];
+        for (var i = 0; i < GRADES.length; i++) if (g.indexOf(GRADES[i]) >= 0) return GRADES[i];
       }
-      return '3세';
+      return GRADES[0];
     }
     function showRecord(id) {
       /* 직접 열기 차단: 권한 없는 계정은 팝업을 만들지 않는다 */
@@ -2167,7 +2205,7 @@
       renderFam();
 
       /* ▣ 출결사항 및 특기사항 · 교회학교 생활 및 종합의견 (3세~6학년) */
-      bx.appendChild(recSec('▣ 출결사항 및 특기사항 · 교회학교 생활 및 종합의견'));
+      bx.appendChild(recSec('▣ 출결사항 및 특기사항 · 교회학교 생활 및 종합의견' + (isYouth ? ' (중1~고3)' : ' (3세~6학년)')));
       var gTabs = el('div', '', undefined, 'ch-rec-gtabs'); bx.appendChild(gTabs);
       var gBox = el('div', '', undefined, 'ch-rec-box'); bx.appendChild(gBox);
       var gEls = null;
@@ -2178,7 +2216,7 @@
       }
       function buildGTabs() {
         gTabs.textContent = '';
-        REC_GRADES.forEach(function (gName) {
+        GRADES.forEach(function (gName) {
           var b = el('button', '', undefined, 'ch-rec-gtab' + (gName === curG ? ' on' : '')); b.type = 'button'; b.setAttribute('data-g', gName);
           b.appendChild(document.createTextNode(gName));
           if (recHasGrade(doc.grades[gName])) b.appendChild(el('span', '', '●', 'dot'));
@@ -2191,7 +2229,7 @@
          · 출석: att true/'p'  · 지각: att 'l' 또는 사유에 '지각'  · 결석: 기록 있는 주일의 나머지
          · 제외일·장기결석·아직 안 온 주일은 빼고, 출석일수 = 출석+지각 */
       function recAutoAtt(gName) {
-        var curIdx = REC_GRADES.indexOf(recGuessGrade(st, id)), gIdx = REC_GRADES.indexOf(gName);
+        var curIdx = GRADES.indexOf(recGuessGrade(st, id)), gIdx = GRADES.indexOf(gName);
         var yr = new Date().getFullYear() - (curIdx - gIdx);
         var cap = lastSunday(), p = 0, l = 0, a = 0, tot = 0;
         Object.keys(att).forEach(function (d) {
@@ -2259,7 +2297,7 @@
           if (o2.rel || o2.name || o2.birth || o2.saved || o2.phone || o2.note) fam.push(o2);
         });
         var grades = {};
-        REC_GRADES.forEach(function (gName) {
+        GRADES.forEach(function (gName) {
           var g = doc.grades[gName];
           if (!g) return;
           var o3 = recEmptyGrade(); REC_FIELDS.forEach(function (k) { o3[k] = tr(g[k]); });
@@ -2308,7 +2346,7 @@
         sect(t3, '▣ 출 결 사 항 및 특 기 사 항', 9);
         prow(t3, [pc('th', '구역', 0, 2), pc('th', '학년', 0, 2), pc('th', '출석일수', 0, 2), pc('th', '출석 · 지각 · 결석', 3), pc('th', '출결특기사항', 0, 2), pc('th', '특기/취미', 0, 2), pc('th', '장래희망', 0, 2)]);
         prow(t3, [pc('th', '출석'), pc('th', '지각'), pc('th', '결석')]);
-        REC_GRADES.forEach(function (gName) {
+        GRADES.forEach(function (gName) {
           var g = out.grades[gName] || recEmptyGrade();
           var manA = (parseInt(g.absSick, 10) || 0) + (parseInt(g.absUnexcused, 10) || 0) + (parseInt(g.absOther, 10) || 0);
           prow(t3, [pc('td', g.area, 0, 0, 'ct'), pc('td', gName, 0, 0, 'ct'), pc('td', g.attDays, 0, 0, 'ct'), pc('td', g.attP, 0, 0, 'ct'), pc('td', g.attL, 0, 0, 'ct'), pc('td', g.attA || (manA ? manA : ''), 0, 0, 'ct'), pc('td', g.attNote), pc('td', g.hobby), pc('td', g.dream)]);
@@ -2317,7 +2355,7 @@
         var t4 = ptable([8, 14, 78]);
         sect(t4, '▣ 교 회 학 교 생 활 및 종 합 의 견', 3);
         prow(t4, [pc('th', '학 년'), pc('th', '분반교사'), pc('th', '교 회 학 교 생 활 및 종 합 의 견 (1. 머릿돌 및 암송  2. 헌금 생활  3. 종합 의견)')]);
-        REC_GRADES.forEach(function (gName) {
+        GRADES.forEach(function (gName) {
           var g = out.grades[gName] || recEmptyGrade();
           prow(t4, [pc('td', gName, 0, 0, 'ct'), pc('td', g.teacher, 0, 0, 'ct'), pc('td', g.opinion, 0, 0, 'op')]);
         });
@@ -2384,7 +2422,7 @@
         g.el.firstChild.classList.add('stu', 'stu-bulk');
         var blanks = g.trs().filter(function (tr) { return !tr.getAttribute('data-sid'); });
         if (blanks.length) {
-          var ph = ['예: 1학년', '예: 홍길동', '예: 담당 교사', '2018-05-03', '010-0000-0000', '010-0000-0000 (부)', '010-0000-0000 (모)', 'YYYY-MM-DD', '특이사항'];
+          var ph = [isYouth ? '예: 중1' : '예: 1학년', '예: 홍길동', '예: 담당 교사', '2018-05-03', '010-0000-0000', '010-0000-0000 (부)', '010-0000-0000 (모)', 'YYYY-MM-DD', '특이사항'];
           [].forEach.call(blanks[0].cells, function (td, i) { if (ph[i]) td.firstChild.placeholder = ph[i]; });
         }
         box.appendChild(g.el);
@@ -2531,7 +2569,7 @@
         }).then(function (ok2) { if (ok2) go(); });
       }
       main.appendChild(el('div', 'font-size:12.5px;color:#64748b;margin-bottom:6px;', '총 ' + ids.length + '명'));
-      if (!ids.length) main.appendChild(el('div', 'color:#94a3b8;padding:10px;', '등록된 학생이 없습니다.'));
+      if (!ids.length) main.appendChild(el('div', 'color:#94a3b8;padding:10px;', isYouth ? '등록된 학생이 없습니다. 위의 「+ 학생 추가」 또는 「📋 일괄」로 학생을 등록하세요.' : '등록된 학생이 없습니다.'));
       groups(ids).forEach(function (grp) { main.appendChild(gHead(grp.g, grp.ids.length, null, grp.ids)); var rg = el('div', '', undefined, 'ch-stu-grid'); main.appendChild(rg); grp.ids.forEach(function (id) {
         var s = stu[id], item = el('div', '', undefined, 'ch-item ch-stu-card');
         /* 이름과 액션을 같은 줄에 (액션은 오른쪽 끝). 카드가 좁으면 액션이 아랫줄로 내려가고

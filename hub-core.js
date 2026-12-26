@@ -880,7 +880,7 @@
     C.logLabel = function (p) {
       var seg = p.split('/'), root = seg[0], lab = '기타';
       LAB.some(function (l) { if (l[0].test(root)) { lab = l[1]; return true; } });
-      var div = /_kinder$/.test(root) ? '유치부' : /_elem$/.test(root) ? '초등부' : /_mid$/.test(root) ? '중고등부' : '';
+      var div = /_kinder$/.test(root) ? '유치부' : /_elem$/.test(root) ? '초등부' : (/_mid$/.test(root) || /_youth$/.test(root)) ? '중고등부' : '';
       if (/^church_budget_system/.test(root)) div = /_mid$/.test(root) ? '중고등부' : '유초등부';
       return { cat: lab, div: div, target: seg.slice(1).join('/') };
     };

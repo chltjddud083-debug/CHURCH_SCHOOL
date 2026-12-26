@@ -30,11 +30,11 @@
   function currentTab() {
     try { return sessionStorage.getItem('church_hub_tab') || 'home'; } catch (e) { return 'home'; }
   }
-  /* 허브의 메인 화면(부서 선택·유초등부 메뉴)에서만 숨긴다. 회계 화면(__gateMode 없음)은 항상 표시 */
+  /* 허브의 메인 화면(부서 선택·유초등부 메뉴·중고등부 메뉴)에서만 숨긴다. 회계 화면(__gateMode 없음)은 항상 표시 */
   function onMainScreen() {
     if (!window.__gateMode) return false;
     var t = currentTab();
-    return t === 'home' || t === 'portal';
+    return t === 'home' || t === 'portal' || t === 'youth-portal';
   }
   function syncVisibility() {
     var gate = document.getElementById('authGate');

@@ -192,7 +192,7 @@
   }
 
   /* ================= 관리자: 회원 · 권한 ================= */
-  var TABS = [['sunday', '주일'], ['event', '행사'], ['student', '학생'], ['teacher', '교사모임'], ['manual', '교사 매뉴얼'], ['elem', '회계(유초)'], ['mid', '회계(중고)']];
+  var TABS = [['sunday', '주일'], ['event', '행사'], ['student', '학생'], ['teacher', '교사모임'], ['manual', '교사 매뉴얼'], ['elem', '회계(유초)'], ['mid', '중고등부']];
   /* 탭마다 3단: 접근불가 · 보기 · 수정 (저장 값은 예전 그대로 — 회계는 none/view/edit, 나머지는 hide/view/edit) */
   var TAB_LEVELS = [['none', '접근불가'], ['view', '보기'], ['edit', '수정']];
   function isAcctTab(k) { return k === 'elem' || k === 'mid'; }
@@ -1070,6 +1070,8 @@
   C.collectBackup = function () {
     var P = [], out = {}, base = C.FB;
     ['kinder', 'elem'].forEach(function (d) { ['church_stu_', 'church_att_', 'church_absn_', 'church_off_', 'church_tal_', 'church_taluse_', 'church_talset_', 'church_week_'].forEach(function (p) { P.push(p + d); }); });
+    /* 1226-10: 중고등부 학생관리 데이터(church_*_youth)도 백업에 포함 */
+    ['church_stu_', 'church_att_', 'church_absn_', 'church_off_', 'church_tal_', 'church_taluse_', 'church_talset_', 'church_record_'].forEach(function (p) { P.push(p + 'youth'); });
     P.push('church_users', 'church_events', 'church_evatt', 'church_teachers', 'church_classes', 'church_teacher_att', 'church_teacher_absn', 'church_teacher_off', 'church_curriculum', 'church_elem_week', 'church_notice', 'church_budget_system/state', 'church_budget_system/snapshots', 'church_budget_system_mid/state', 'church_budget_system_mid/snapshots');
     return Promise.all(P.map(function (p) {
       return fetch(base + '/' + p + '.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); }).then(function (v) { out[p] = v; });

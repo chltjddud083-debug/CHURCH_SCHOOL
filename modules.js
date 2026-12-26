@@ -191,4 +191,25 @@
     body.appendChild(wrap);
     draw();
   };
+
+  /* 1226-10: 중고등부 학생관리 — 유초등부 학생관리(students.js)와 같은 양식·값을 쓰되
+     부서 탭은 「🎓 중고등부」 하나만 두고, 데이터는 church_*_youth 경로로 완전히 분리한다.
+     달란트 탭은 students.js 가 div==='youth' 일 때 숨긴다. 권한은 중고등부(mid) 권한을 따른다. */
+  C.youthStudentsView = function (body, user) {
+    if (C.perm(user, '중고등부') === 'none') {
+      body.appendChild(el('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 중고등부 메뉴 접근 권한이 없습니다. 관리자에게 요청하세요.'));
+      return;
+    }
+    var wrap = el('div', 'border-radius:12px;padding:6px;background:#f8fbff;', undefined, 'ch-deptscope dept-youth');
+    var sw = el('div', '', undefined, 'ch-div ch-youth-div');
+    var b = el('button', '', '🎓 중고등부', 'ch-btn db-youth primary'); b.type = 'button';
+    b.title = '중고등부 학생 관리';
+    b.onclick = function () {};
+    sw.appendChild(b);
+    var box = el('div');
+    wrap.appendChild(sw);
+    wrap.appendChild(box);
+    body.appendChild(wrap);
+    if (C.studentsView) C.studentsView(box, user, 'youth');
+  };
 })();

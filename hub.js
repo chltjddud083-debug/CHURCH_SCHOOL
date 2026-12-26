@@ -186,6 +186,12 @@
     if (tab === 'members' && !isAdminUser) tab = 'home';
     /* 교사 매뉴얼 탭 권한이 '없음'으로 바뀐 회원은 매뉴얼 화면 대신 부서 선택으로 돌려보낸다 */
     if (tab === 'manual' && C.featView && !C.featView(u, 'manual')) tab = 'home';
+    /* 1226-10: 중고등부 메뉴·학생관리는 중고등부(mid) 권한이 있어야 들어간다 — 없으면 부서 선택으로 */
+    if ((tab === 'youth-portal' || tab === 'youth-student') && u && C.perm(u, '중고등부') === 'none') {
+      tab = 'home';
+      try { sessionStorage.setItem(C.HUB_TAB_KEY, 'home'); } catch (e) {}
+    }
+    var youthTab = (tab === 'youth-portal' || tab === 'youth-student');
     /* 딥링크로 들어온 화면을 벗어나면(다른 탭·메뉴로 이동) 부서 고정을 풀어 준다 */
     var dap = C.deeplinkApplied ? C.deeplinkApplied() : null;
     if (dap && dap.tab !== tab && C.clearDeeplinkApplied) C.clearDeeplinkApplied();
@@ -221,7 +227,7 @@
     function goBack() {
       /* 1225-210: 세부 화면 맨 위 「← 메뉴」 → 그 화면에 쌓인 서브탭 칸을 되돌아가 유초등부 메뉴(portal)로.
          유초등부 메뉴의 「← 부서」 → 부서 선택(home)으로(뒤로가기 1회와 같은 길). */
-      if (tab === 'portal') {
+      if (tab === 'portal' || tab === 'youth-portal') {
         if (window.NAV && window.NAV.homeFromPortal) { window.NAV.homeFromPortal(); return; }
         go('home'); return;
       }
@@ -233,16 +239,20 @@
        360px·390px 에서도 제목과 이름이 온전히 보이게 한다 */
     var curTab = null;
     TABS.forEach(function (t) { if (t[0] === tab) curTab = t; });
+    var isYouthPortal = tab === 'youth-portal', isYouthStu = tab === 'youth-student';
+    var topBackLbl = tab === 'members' ? '← 돌아가기' : ((curTab || isYouthStu) ? '← 메뉴' : '← 부서');
+    var topBackTitle = tab === 'members' ? '돌아가기' : (isYouthStu ? '중고등부 메뉴로' : (curTab ? '유초등부 메뉴로' : '부서 선택으로'));
+    var topTitle = tab === 'members' ? '회원 관리' : isYouthPortal ? '중고등부' : isYouthStu ? '학생 관리' : (curTab ? curTab[1] + ' ' + curTab[2] : '유초등부');
     var mergedTop = tab !== 'home';
     var top = el('div', '', undefined, 'ch-top' + (mergedTop ? ' ch-merged' : ''));
     if (!mergedTop) {
       top.appendChild(el('h1', '', '광양교회 교회학교'));
     } else {
-      var bk = el('button', '', tab === 'members' ? '← 돌아가기' : (curTab ? '← 메뉴' : '← 부서'), 'ch-btn sm ch-back'); bk.type = 'button';
-      bk.title = tab === 'members' ? '돌아가기' : (curTab ? '유초등부 메뉴로' : '부서 선택으로');
+      var bk = el('button', '', topBackLbl, 'ch-btn sm ch-back'); bk.type = 'button';
+      bk.title = topBackTitle;
       bk.onclick = goBack;
       top.appendChild(bk);
-      top.appendChild(el('strong', '', tab === 'members' ? '회원 관리' : (curTab ? curTab[1] + ' ' + curTab[2] : '유초등부'), 'ch-screen'));
+      top.appendChild(el('strong', '', topTitle, 'ch-screen'));
       if (tab === 'sunday') {
         var sh = el('button', '', '🔗', 'ch-btn sm ch-share-btn');
         sh.type = 'button'; sh.title = '이번 주 주일 교회학교 안내 공유'; sh.setAttribute('aria-label', '주일 교회학교 공유');
@@ -323,11 +333,12 @@
         var pm = C.perm(u, d);
         var b = el('button', '', undefined, 'ch-dept ' + (i === 0 ? 'blue' : 'green')); b.type = 'button'; b.setAttribute('data-dept', d);
         b.appendChild(el('span', '', d));
-        b.appendChild(el('small', '', d === '유초등부' ? '주일 교회학교 · 행사 · 학생 · 교사 · 교회학교 회계' : '교회학교 회계'));
+        b.appendChild(el('small', '', d === '유초등부' ? '주일 교회학교 · 행사 · 학생 · 교사 · 교회학교 회계' : '학생 관리 · 교회학교 회계'));
         b.onclick = function () {
           if (d === '유초등부') { go('portal'); return; }
-          if (pm === 'none') { if (!u) C.authView('login'); else C.alert('교회학교 회계 접근 권한이 없습니다. 관리자에게 요청하세요.'); return; }
-          window.chooseProgramDept(d);
+          if (pm === 'none') { if (!u) C.authView('login'); else C.alert(d + ' 메뉴 접근 권한이 없습니다. 관리자에게 요청하세요.'); return; }
+          /* 1226-10: 중고등부도 유초등부처럼 메뉴 화면(중고등부 메뉴)을 먼저 연다 — 회계는 그 안의 카드로 */
+          go('youth-portal');
         };
         row.appendChild(b);
       });
@@ -364,6 +375,9 @@
     } else if (tab === 'portal') {
       /* 포털 공지·건의 버튼은 상단바 아래 전용 줄에 좌우 균형(2열)으로 둔다 (noticeAdminBar/feedbackBar가 .ch-nav에 붙인다). */
       wrap.appendChild(el('div', '', undefined, 'ch-nav ch-nav-tools'));
+    } else if (tab === 'youth-portal') {
+      /* 1226-10: 중고등부는 카드 2개(학생 관리 · 회계)만 */
+      wrap.className += ' ch-portal';
     }
     if (tab === 'portal') {
       /* 5개 메뉴를 1열 세로(1×5)로 크게 나열 — 부서 선택 후 첫 화면 */
@@ -393,6 +407,37 @@
       if (C.feedbackBar) C.feedbackBar(wrap, u);
       /* 1223-158: 사용자 요청으로 메인 홈(portal)에는 '📅 다가오는 일정 (2주)' 카드를 띄우지 않는다 */
       wrap.appendChild(bar);
+    } else if (tab === 'youth-portal') {
+      /* 1226-10: 유초등부 메뉴(portal)와 같은 양식의 1열 카드 2개 — 학생 관리(중고등부 전용) · 회계(기존 중고등부 회계) */
+      var ybar = el('div', '', undefined, 'ch-menu ch-youth-menu');
+      var YSUB = { 'youth-student': '출석체크 · 출석현황 · 학생 명단', acct: '지출 · 수입 · 영수증' };
+      [['youth-student', 'student', '👥', '학생 관리'], ['acct', 'acct', '💰', '회계']].forEach(function (m) {
+        var locked = m[0] === 'acct' && C.perm(u, '중고등부') === 'none';
+        var yb = el('button', '', undefined, 'ch-menu-item ' + m[1] + (locked ? ' locked' : '')); yb.type = 'button';
+        yb.setAttribute('data-ytab', m[0]);
+        yb.appendChild(el('span', '', m[2], 'ic'));
+        var ytx = el('span', '', undefined, 'tx');
+        ytx.appendChild(el('span', '', (locked ? '🔒 ' : '') + m[3], 'nm'));
+        ytx.appendChild(el('span', '', YSUB[m[0]] || '', 'sub'));
+        yb.appendChild(ytx);
+        yb.appendChild(el('span', '', '›', 'go'));
+        yb.onclick = function () {
+          if (m[0] === 'acct') {
+            if (!u) { C.authView('login'); return; }
+            if (C.perm(u, '중고등부') === 'none') { C.alert('교회학교 회계 접근 권한이 없습니다. 관리자에게 요청하세요.'); return; }
+            window.chooseProgramDept('중고등부');
+            return;
+          }
+          go('youth-student');
+        };
+        ybar.appendChild(yb);
+      });
+      wrap.appendChild(ybar);
+    } else if (tab === 'youth-student') {
+      var ybody = el('div', '', undefined, 'ch-card tab-student');
+      wrap.appendChild(ybody);
+      if (C.youthStudentsView) C.youthStudentsView(ybody, u);
+      else ybody.appendChild(el('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 학생 관리 화면을 불러오지 못했습니다.'));
     } else if (tab !== 'home' && tab !== 'members') {
       var body = el('div', '', undefined, 'ch-card tab-' + tab); /* 메인 메뉴 라인색을 세부 화면까지 이어받는다 (hub.css .tab-*) */
       wrap.appendChild(body);
@@ -415,9 +460,9 @@
     }
     /* 유초등부 화면에 들어오면 아직 확인하지 않은 전체공지를 팝업으로 보여준다 */
     var pushNotice = !!(dap && dap.push === 'notice');
-    if (u && tab !== 'home' && tab !== 'members' && C.noticeCheck) C.noticeCheck(u, pushNotice);
+    if (u && tab !== 'home' && tab !== 'members' && !youthTab && C.noticeCheck) C.noticeCheck(u, pushNotice);
     if (pushNotice && C.clearDeeplinkApplied) C.clearDeeplinkApplied();
-    if (u && tab !== 'home' && tab !== 'members' && C.notifyCheck) C.notifyCheck(u);
+    if (u && tab !== 'home' && tab !== 'members' && !youthTab && C.notifyCheck) C.notifyCheck(u);
     if (u && C.pushSync) C.pushSync(u);
     if (u && C.pushIntro) setTimeout(function () { C.pushIntro(u); }, 600);
     if (isAdminUser) paintPendingBadge();

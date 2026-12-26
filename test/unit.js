@@ -5141,6 +5141,289 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   }
 
 
+  /* --- 26) 1226-10: 중고등부 메뉴(학생 관리·회계 2카드) + 중고등부 학생관리(출석체크·출석현황·학생 명단 3탭, 달란트 없음) + church_*_youth 분리 --- */
+  {
+    const src = read('students.js'), modsrc = read('modules.js'), hubsrc = read('hub.js'), navsrc = read('nav.js'), hcss = read('hub.css'), html = read('index.html'), sw = read('sw.js');
+
+    /* 26-0) 소스·버전 확인 */
+    ok('1226-10 (0-1) 캐시 버전 1226-10 (index.html ?v= 전부 · sw.js VERSION)', /var VERSION = "1226-10"/.test(sw) && /\?v=1226-10/.test(html) && !/\?v=1226-9/.test(html), null);
+    ok('1226-10 (0-2) hub.js: 중고등부 메뉴는 카드 2개(학생 관리·회계) · 회계는 기존 chooseProgramDept(중고등부)', /\['youth-student', 'student', '👥', '학생 관리'\], \['acct', 'acct', '💰', '회계'\]/.test(hubsrc) && /window\.chooseProgramDept\('중고등부'\)/.test(hubsrc) && /go\('youth-portal'\)/.test(hubsrc), null);
+    ok('1226-10 (0-3) students.js: 중고등부 데이터 경로는 church_*_youth (div 로 조합) · 달란트 탭은 isYouth 에서 숨김', /var isYouth = div === 'youth'/.test(src) && /SP = 'church_stu_' \+ div/.test(src) && /isYouth.*축|\['att', '✅', '출석체크'\], \['stat', '📊', '출석현황'\], \['roster', '👥', '학생 명단'\]/.test(src) && /var TAB_KEY = isYouth \? 'church_stu_tab_youth' : 'church_stu_tab'/.test(src), null);
+    ok('1226-10 (0-4) modules.js: youthStudentsView 는 ch-deptscope dept-youth · 부서 탭 1개(중고등부) · studentsView(div=youth)', /C\.youthStudentsView = function/.test(modsrc) && /dept-youth/.test(modsrc) && /🎓 중고등부/.test(modsrc) && /C\.studentsView\(box, user, 'youth'\)/.test(modsrc), null);
+    ok('1226-10 (0-5) nav.js: HUB_TABS 에 youth-portal·youth-student, sub key church_stu_tab_youth, 회계 이탈은 youth-portal', /'youth-portal': 1, 'youth-student': 1/.test(navsrc) && /'youth-student': \['church_stu_tab_youth'\]/.test(navsrc) && /function isPortalTab\(t\)/.test(navsrc) && /tab: 'youth-portal', depth: 0, fromAcct: 1/.test(navsrc) && /=== '유초등부' \? 'portal' : 'youth-portal'/.test(navsrc), null);
+    ok('1226-10 (0-6) hub.css: 중고등부 메뉴는 카드 높이만 쓰게 늘이지 않는다(.ch-youth-menu)', /\.ch-menu\.ch-youth-menu \{[^}]*min-height: 0;[^}]*align-content: start/.test(hcss), null);
+
+    /* 26-1) 홈 → 중고등부 메뉴: 유초등부와 같은 양식의 카드 2개만 (회계로 바로 튀지 않음) */
+    {
+      const w = makeDom({ db: baseDb() });
+      w.eval(read('modules.js')); w.eval(read('hub.js'));
+      w.chooseProgramDept = (d) => { w.__chosen = d; };
+      const uy = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit', mid: 'edit', student: 'edit' } };
+      w.sessionStorage.setItem('church_user', JSON.stringify(uy));
+      w.sessionStorage.setItem('church_hub_tab', 'home');
+      w.CH.hubView(); await tick(120);
+      const root = w.document.getElementById('deptLauncher');
+      const midBtn = root.querySelector('.ch-dept[data-dept="중고등부"]');
+      ok('1226-10 (1-1) 홈에 중고등부 버튼 + 설명이 학생 관리·회계로 바뀜', !!midBtn && txt(midBtn).indexOf('학생 관리 · 교회학교 회계') >= 0, txt(midBtn));
+      midBtn.click(); await tick(120);
+      const items = Array.from(root.querySelectorAll('.ch-menu-item'));
+      ok('1226-10 (1-2) 중고등부 클릭 → youth-portal 메뉴 화면 (chooseProgramDept 호출 없음)', w.sessionStorage.getItem('church_hub_tab') === 'youth-portal' && !w.__chosen && items.length === 2, { tab: w.sessionStorage.getItem('church_hub_tab'), chosen: w.__chosen, n: items.length });
+      ok('1226-10 (1-3) 카드 2개는 👥 학생 관리 · 💰 회계 뿐 (유초등부 6개 메뉴·공지 줄 없음)', items.length === 2 && txt(items[0]).indexOf('학생 관리') >= 0 && txt(items[1]).indexOf('회계') >= 0 && !root.querySelector('.ch-menu-item[data-tab]') && !root.querySelector('.ch-nav-tools') && root.querySelector('.ch-screen').textContent === '중고등부', items.map(txt));
+      ok('1226-10 (1-4) 상단은 「← 부서」 + 「중고등부」', txt(root.querySelector('.ch-back')) === '← 부서' && root.querySelector('.ch-screen').textContent === '중고등부', txt(root.querySelector('.ch-top')));
+      items[1].click(); await tick(40);
+      ok('1226-10 (1-5) 회계 카드 → 기존 중고등부 회계 chooseProgramDept(중고등부)', w.__chosen === '중고등부' && w.sessionStorage.getItem('church_hub_tab') === 'youth-portal', w.__chosen);
+      items[0].click(); await tick(200);
+      ok('1226-10 (1-6) 학생 관리 카드 → youth-student 화면', w.sessionStorage.getItem('church_hub_tab') === 'youth-student' && !!root.querySelector('.ch-deptscope.dept-youth'), w.sessionStorage.getItem('church_hub_tab'));
+    }
+
+    /* 26-2) 중고등부 학생관리: 부서 탭은 중고등부 하나 · 탭은 출석체크·출석현황·학생 명단 3개만 · 달란트 없음 · 빈 상태 */
+    {
+      const w = makeDom({ db: baseDb() });
+      w.eval(read('modules.js'));
+      const uy = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit', mid: 'edit', student: 'edit' } };
+      w.sessionStorage.setItem('church_user', JSON.stringify(uy));
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.youthStudentsView(body, uy); await tick(200);
+      const divs = Array.from(body.querySelectorAll('.ch-div .ch-btn'));
+      ok('1226-10 (2-1) 부서 탭은 「중고등부」 단일 탭만 (유치부·초등부 없음)', divs.length === 1 && txt(divs[0]).indexOf('중고등부') >= 0 && !/유치부|초등부/.test(txt(body.querySelector('.ch-div'))), divs.map(txt));
+      const tabs = Array.from(body.querySelectorAll('.ch-stu-tabs .ch-btn'));
+      ok('1226-10 (2-2) 탭은 출석체크 | 출석현황 | 학생 명단 3개만 (달란트·달란트 지급/현황 없음)', tabs.length === 3 && txt(tabs[0]).indexOf('출석체크') >= 0 && txt(tabs[1]).indexOf('출석현황') >= 0 && txt(tabs[2]).indexOf('학생 명단') >= 0 && txt(body).indexOf('달란트') < 0, tabs.map(txt));
+      ok('1226-10 (2-3) 하위 세그먼트(출석체크/출석현황 2단)는 숨김 — 3탭 한 줄', body.querySelector('.ch-stu-subtabs').style.display === 'none', body.querySelector('.ch-stu-subtabs').style.display);
+      ok('1226-10 (2-4) 빈 상태 안내 문구 그대로', txt(body).indexOf('등록된 학생이 없습니다. "학생 명단" 탭에서 학생을 추가하세요.') >= 0, txt(body).slice(-120));
+      ok('1226-10 (2-5) 유초등부 학생(이예승·김은후·최그린)이 중고등부 화면에 섞여 보이지 않는다', txt(body).indexOf('이예승') < 0 && txt(body).indexOf('김은후') < 0 && txt(body).indexOf('최그린') < 0, txt(body).slice(0, 120));
+      const yRead = w.__calls.filter((c) => c.m === 'GET' && /_youth$/.test(c.p)).map((c) => c.p);
+      ok('1226-10 (2-6) 중고등부 화면은 church_*_youth 경로를 읽는다', yRead.indexOf('church_stu_youth') >= 0 && yRead.indexOf('church_att_youth') >= 0, yRead);
+    }
+
+    /* 26-3) 중고등부 학생 추가(중1) → church_stu_youth 에만 저장 · 출석체크 → 출석현황 반영 · kinder/elem 미오염 */
+    {
+      const db0 = baseDb();
+      const beforeElem = JSON.stringify(db0.church_stu_elem), beforeKinder = JSON.stringify(db0.church_stu_kinder);
+      const w = makeDom({ db: db0 });
+      w.eval(read('modules.js'));
+      const uy = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit', mid: 'edit', student: 'edit' } };
+      w.sessionStorage.setItem('church_user', JSON.stringify(uy));
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.youthStudentsView(body, uy); await tick(200);
+      /* 학생 명단 탭 → + 학생 추가 */
+      body.querySelector('.ch-stu-tabs .ch-btn[data-youth-stu-tab="roster"]').click(); await tick(80);
+      ok('1226-10 (3-1) 학생 명단 빈 화면에도 + 학생 추가·📋 일괄 버튼(관리자)', !!body.querySelector('#chStuAdd') && !!body.querySelector('#chStuBulk') && txt(body).indexOf('등록된 학생이 없습니다.') >= 0, txt(body).slice(0, 120));
+      body.querySelector('#chStuAdd').click(); await tick(60);
+      const ov = w.document.querySelector('div[style*="100001"]');
+      const fLab = (root, labelTx) => { const lab = Array.from(root.querySelectorAll('label.ch-flabel')).find((l) => l.textContent.indexOf(labelTx) >= 0); return lab ? lab.nextElementSibling : null; };
+      ok('1226-10 (3-2) 추가 팝업의 학년/반 안내가 중고등부용(예: 중1, 고1) + datalist 중1~고3', !!ov && txt(ov).indexOf('학년/반 (예: 중1, 고1)') >= 0 && Array.from(ov.querySelectorAll('#chYouthGradeList option')).map((o) => o.value).join(',') === '중1,중2,중3,고1,고2,고3', ov ? Array.from(ov.querySelectorAll('#chYouthGradeList option')).map((o) => o.value) : null);
+      const inNm = fLab(ov, '이름'), inGr = fLab(ov, '학년/반');
+      ok('1226-10 (3-3) 이름·학년/반 입력칸이 같은 양식으로 있다', !!inNm && !!inGr, null);
+      inNm.value = '중고생'; inGr.value = '중1';
+      Array.from(ov.querySelectorAll('button')).find((b) => txt(b) === '저장').click(); await tick(200);
+      const yStu = w.__db.church_stu_youth || {};
+      const yId = Object.keys(yStu).find((id) => yStu[id].name === '중고생');
+      ok('1226-10 (3-4) 학생이 church_stu_youth 에만 추가(중1)', !!yId && yStu[yId].grade === '중1' && w.__db.church_stu_elem.s1.name === '이예승' && Object.keys(w.__db.church_stu_elem).length === 3 && Object.keys(w.__db.church_stu_kinder).length === 1, { yId, yStu });
+      ok('1226-10 (3-5) 저장 요청 경로도 church_stu_youth/<id> 뿐 (elem·kinder 쓰기 0)', w.__calls.some((c) => c.m === 'PUT' && c.p.indexOf('church_stu_youth/') === 0) && !w.__calls.some((c) => c.m !== 'GET' && /^church_(stu|att|absn|off|tal|taluse|talset|record)_(elem|kinder)/.test(c.p)), w.__calls.filter((c) => c.m !== 'GET').map((c) => c.p));
+      /* 출석체크 탭에서 출석 클릭 */
+      body.querySelector('.ch-stu-tabs .ch-btn[data-youth-stu-tab="att"]').click(); await tick(100);
+      const row = body.querySelector('.ch-stu-att [data-sid="' + yId + '"], [data-sid="' + yId + '"]');
+      ok('1226-10 (3-6) 출석체크 탭에 추가한 학생이 표시', !!row && txt(row).indexOf('중고생') >= 0, row ? txt(row) : null);
+      row.click(); await tick(150);
+      const yAtt = w.__db.church_att_youth || {};
+      const wkKey = Object.keys(yAtt)[0];
+      ok('1226-10 (3-7) 출석 저장은 church_att_youth/<주일>/<id> 에만 (elem·kinder 쓰기 0)', !!wkKey && yAtt[wkKey][yId] === true && !w.__calls.some((c) => c.m !== 'GET' && /^church_att_(elem|kinder)/.test(c.p)), { wkKey, yAtt });
+      /* 출석현황 탭 집계 */
+      body.querySelector('.ch-stu-tabs .ch-btn[data-youth-stu-tab="stat"]').click(); await tick(120);
+      const statTxt = txt(body);
+      ok('1226-10 (3-8) 출석현황 탭에 중고등부 학생 집계(출석률 100% · 이름 표시)', statTxt.indexOf('중고등부 출석 현황') >= 0 && statTxt.indexOf('출석률 100%') >= 0 && !!body.querySelector('.ch-stu-stat') && txt(body.querySelector('.ch-stu-stat')).indexOf('중고생') >= 0, statTxt.slice(0, 200));
+      ok('1226-10 (3-9) 유초등부 데이터(church_stu_elem·church_stu_kinder)는 그대로', JSON.stringify(w.__db.church_stu_elem) === beforeElem && JSON.stringify(w.__db.church_stu_kinder) === beforeKinder, null);
+    }
+
+    /* 26-4) 권한: mid view 는 보기만(출석 클릭해도 저장 안 됨·학생 추가 버튼 없음), mid none 은 홈에서 막고 탭 상태로도 못 들어옴 */
+    {
+      const dbv = baseDb();
+      dbv.church_stu_youth = { y1: { name: '청년학생', grade: '고1' } };
+      dbv.church_att_youth = { '2026-12-20': { y1: true } };
+      const w = makeDom({ db: dbv });
+      w.eval(read('modules.js'));
+      const uv = { key: 'u_tv', name: '중고교사', role: 'teacher', dept: '초등부', perms: { elem: 'view', mid: 'view' } };
+      w.sessionStorage.setItem('church_user', JSON.stringify(uv));
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.youthStudentsView(body, uv); await tick(200);
+      ok('1226-10 (4-1) mid=보기 권한은 중고등부 학생 명단·출석을 볼 수 있다', txt(body).indexOf('청년학생') >= 0 && txt(body).indexOf('출석현황') >= 0, txt(body).slice(0, 150));
+      const row = body.querySelector('.ch-stu-att [data-sid="y1"], [data-sid="y1"]');
+      if (row) row.click(); await tick(120);
+      ok('1226-10 (4-2) mid=보기 권한은 출석을 눌러도 저장하지 않는다', !w.__calls.some((c) => c.m !== 'GET') && (w.__db.church_att_youth['2026-12-20'] || {}).y1 === true, w.__calls.filter((c) => c.m !== 'GET').map((c) => c.p));
+      body.querySelector('.ch-stu-tabs .ch-btn[data-youth-stu-tab="roster"]').click(); await tick(80);
+      ok('1226-10 (4-3) mid=보기 권한은 학생 추가·수정 버튼이 없다', !body.querySelector('#chStuAdd') && !body.querySelector('.ch-stu-acts'), txt(body).slice(0, 120));
+
+      const wn = makeDom({ db: baseDb() });
+      wn.eval(read('modules.js')); wn.eval(read('hub.js'));
+      const nAlerts = [];
+      wn.CH.alert = (m) => { nAlerts.push(String(m)); return Promise.resolve(); };
+      const un = { key: 'u_tn', name: '중고없음', role: 'teacher', dept: '초등부', perms: { elem: 'edit', mid: 'none' } };
+      wn.sessionStorage.setItem('church_user', JSON.stringify(un));
+      wn.sessionStorage.setItem('church_hub_tab', 'home');
+      wn.CH.hubView(); await tick(100);
+      const rootN = wn.document.getElementById('deptLauncher');
+      rootN.querySelector('.ch-dept[data-dept="중고등부"]').click(); await tick(80);
+      ok('1226-10 (4-4) mid=none 은 홈에서 중고등부 클릭 시 안내만 (메뉴로 안 넘어감)', nAlerts.some((x) => x.indexOf('중고등부 메뉴 접근 권한이 없습니다') >= 0) && wn.sessionStorage.getItem('church_hub_tab') === 'home' && !rootN.querySelector('.ch-menu'), nAlerts);
+      wn.sessionStorage.setItem('church_hub_tab', 'youth-portal');
+      wn.CH.hubView(); await tick(100);
+      ok('1226-10 (4-5) mid=none 은 youth-portal 탭 상태로 열어도 부서 선택으로 돌아간다', wn.sessionStorage.getItem('church_hub_tab') === 'home' && !!rootN.querySelector('.ch-depts') && !rootN.querySelector('.ch-menu'), wn.sessionStorage.getItem('church_hub_tab'));
+    }
+
+    /* 26-5) 유초등부 회귀: 기존 학생관리는 부서 탭 2개 · 상위 3탭(출석·달란트·학생 명단) · 하위 2탭 그대로 */
+    {
+      const w = makeDom({ db: baseDb() });
+      w.eval(read('modules.js'));
+      const own = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit', student: 'edit' } };
+      w.sessionStorage.setItem('church_user', JSON.stringify(own));
+      w.sessionStorage.setItem('church_div', 'elem');
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.moduleView(body, 'student', own); await tick(200);
+      const divs = Array.from(body.querySelectorAll('.ch-div .ch-btn'));
+      const top = Array.from(body.querySelectorAll('.ch-stu-tabs .ch-btn'));
+      const sub = Array.from(body.querySelectorAll('.ch-stu-subtabs .ch-btn'));
+      ok('1226-10 (5-1) 유초등부 학생관리: 부서 탭 2개(유치부·초등부) 그대로', divs.length === 2 && txt(divs[0]).indexOf('유치부') >= 0 && txt(divs[1]).indexOf('초등부') >= 0, divs.map(txt));
+      ok('1226-10 (5-2) 유초등부 학생관리: 상위 3탭(출석·달란트·학생 명단) + 하위 2탭(출석체크·출석현황) 그대로', top.length === 3 && top[0].textContent.indexOf('출석') >= 0 && top[1].textContent.indexOf('달란트') >= 0 && top[2].textContent.indexOf('학생 명단') >= 0 && sub.length === 2 && sub[0].textContent.indexOf('출석체크') >= 0 && sub[1].textContent.indexOf('출석현황') >= 0 && body.querySelector('.ch-stu-subtabs').style.display !== 'none', top.map((b) => txt(b)).concat(sub.map((b) => txt(b))));
+      ok('1226-10 (5-3) 유초등부 학생 데이터(이예승)는 그대로 보인다', txt(body).indexOf('이예승') >= 0, txt(body).slice(0, 160));
+    }
+
+    /* 26-6) 뒤로가기: home → youth-portal → youth-student(서브탭 역순) → youth-portal → home */
+    {
+      const makeNavWin = (setup) => {
+        const dom = new JSDOM('<!doctype html><html><body><div id="authGate"></div><div id="deptLauncher"></div></body></html>', { url: 'https://church.example/', runScripts: 'outside-only', pretendToBeVisual: true });
+        const w = dom.window;
+        w.HTMLElement.prototype.scrollIntoView = function () {};
+        w.scrollTo = function () {};
+        w.__views = 0;
+        w.CH = { hubView: function () { w.__views++; } };
+        w.MH = { holding: function () { return !!w.__mhHold; } };
+        if (setup) setup(w);
+        w.eval(navsrc);
+        return w;
+      };
+      {
+        const w = makeNavWin((x) => { x.__gateMode = 'hub'; });
+        w.NAV.push('youth-portal');
+        ok('1226-10 (6-1) youth-portal: depth 0 · 해시 #youth-portal (portal 과 같은 메인 메뉴 칸)', w.history.state && w.history.state.tab === 'youth-portal' && w.history.state.depth === 0 && w.location.hash === '#youth-portal' && w.history.length === 2, { st: w.history.state, hash: w.location.hash, len: w.history.length });
+        w.sessionStorage.setItem('church_stu_tab_youth', 'att');
+        w.NAV.push('youth-student');
+        ok('1226-10 (6-2) youth-student: depth 1 · state.sub(church_stu_tab_youth) · 해시 #youth-student?…', w.history.state.tab === 'youth-student' && w.history.state.depth === 1 && w.history.state.sub && w.history.state.sub.church_stu_tab_youth === 'att' && w.location.hash === '#youth-student?church_stu_tab_youth=att', { st: w.history.state, hash: w.location.hash });
+        w.sessionStorage.setItem('church_stu_tab_youth', 'stat'); w.NAV.pushSub('youth-student');
+        w.sessionStorage.setItem('church_stu_tab_youth', 'roster'); w.NAV.pushSub('youth-student');
+        ok('1226-10 (6-3) 서브탭 전환(출석현황→학생 명단)이 depth 2~3 으로 쌓이고 해시도 따라간다', w.history.state.depth === 3 && w.history.state.sub.church_stu_tab_youth === 'roster' && w.location.hash.indexOf('church_stu_tab_youth=roster') >= 0, { st: w.history.state, hash: w.location.hash });
+        const seq = [];
+        for (let i = 0; i < 3; i++) { w.history.back(); await tick(60); seq.push((w.history.state && w.history.state.tab === 'youth-student' ? w.sessionStorage.getItem('church_stu_tab_youth') : (w.history.state && w.history.state.tab) || '')); }
+        ok('1226-10 (6-4) 뒤로가기 ×3 = 출석현황 → 출석체크 → youth-portal 역순 복귀', seq.join('>') === 'stat>att>youth-portal' && w.location.hash === '#youth-portal' && w.sessionStorage.getItem('church_hub_tab') === 'youth-portal', { seq: seq.join('>'), hash: w.location.hash, tab: w.sessionStorage.getItem('church_hub_tab') });
+        w.history.back(); await tick(120);
+        ok('1226-10 (6-5) youth-portal 에서 뒤로가기 → home(부서 선택) · 해시 #home', w.sessionStorage.getItem('church_hub_tab') === 'home' && w.location.hash === '#home' && w.history.state && w.history.state.tab === 'home', { tab: w.sessionStorage.getItem('church_hub_tab'), st: w.history.state, hash: w.location.hash });
+      }
+      {
+        /* NAV.toPortal: youth-student 깊이 3에서 한 번에 youth-portal (유초등부 portal 아님) */
+        const w = makeNavWin((x) => { x.__gateMode = 'hub'; });
+        w.NAV.push('youth-portal');
+        w.sessionStorage.setItem('church_stu_tab_youth', 'att'); w.NAV.push('youth-student');
+        w.sessionStorage.setItem('church_stu_tab_youth', 'stat'); w.NAV.pushSub('youth-student');
+        w.NAV.toPortal(); await tick(120);
+        ok('1226-10 (6-6) youth-student 에서 ← 메뉴(toPortal) → 유초등부가 아닌 중고등부 메뉴(youth-portal)로', w.sessionStorage.getItem('church_hub_tab') === 'youth-portal' && w.location.hash === '#youth-portal' && w.history.state.tab === 'youth-portal' && w.history.state.depth === 0, { tab: w.sessionStorage.getItem('church_hub_tab'), st: w.history.state, hash: w.location.hash });
+      }
+      {
+        /* 중고등부 회계: 아래 youth-portal 칸 → 뒤로가기 2회 규칙(1회차 안내·forward, 2회차 이탈) → youth-portal */
+        const w = makeNavWin((x) => {
+          x.sessionStorage.setItem('church_program_dept', '중고등부');
+          x.sessionStorage.setItem('church_hub_tab', 'youth-portal');
+          try { x.location.reload = function () { x.__reloaded = (x.__reloaded || 0) + 1; }; } catch (e) {}
+          x.history.replaceState({ ch: 'base' }, '', '/#home');
+          x.history.pushState({ ch: 1, tab: 'youth-portal', depth: 0, scroll: { y: 0, ly: 0 } }, '', '/#youth-portal');
+          x.history.pushState({ ch: 'acct', fromHub: 1, depth: 1 }, '', '/#acct');
+        });
+        w.history.back(); await tick(80);
+        const tip1 = w.document.getElementById('chExitTip');
+        ok('1226-10 (6-7) 중고등부 회계 뒤로가기 1회 → 안내 토스트만(중고등부 메뉴로 이동합니다) · 회계 유지', !!tip1 && tip1.textContent.indexOf('중고등부 메뉴로 이동합니다') >= 0 && w.sessionStorage.getItem('church_program_dept') === '중고등부', { tip: tip1 && tip1.textContent, dept: w.sessionStorage.getItem('church_program_dept'), st: w.history.state });
+        w.history.back(); await tick(120);
+        const stY = w.history.state;
+        ok('1226-10 (6-8) 3초 안 2회차 뒤로가기 → youth-portal 복귀 · dept 해제 · 해시 #youth-portal · youth-portal depth 0', w.sessionStorage.getItem('church_hub_tab') === 'youth-portal' && w.sessionStorage.getItem('church_program_dept') === null && w.location.hash === '#youth-portal' && stY && stY.ch === 1 && stY.tab === 'youth-portal' && stY.depth === 0 && stY.fromAcct === 1, { tab: w.sessionStorage.getItem('church_hub_tab'), dept: w.sessionStorage.getItem('church_program_dept'), st: stY, hash: w.location.hash });
+      }
+      {
+        /* 홈 버튼(__acctLeave) 한 번에 youth-portal */
+        const w = makeNavWin((x) => {
+          x.sessionStorage.setItem('church_program_dept', '중고등부');
+          x.history.replaceState({ ch: 'base' }, '', '/#home');
+          x.history.pushState({ ch: 1, tab: 'youth-portal', depth: 0, scroll: { y: 0, ly: 0 } }, '', '/#youth-portal');
+          x.history.pushState({ ch: 'acct', fromHub: 1, depth: 1 }, '', '/#acct');
+        });
+        w.__acctLeave(); await tick(120);
+        ok('1226-10 (6-9) 중고등부 회계에서 홈/← 메뉴(__acctLeave) → 한 번에 youth-portal', w.sessionStorage.getItem('church_hub_tab') === 'youth-portal' && w.sessionStorage.getItem('church_program_dept') === null && w.location.hash === '#youth-portal' && w.history.state && w.history.state.tab === 'youth-portal', { tab: w.sessionStorage.getItem('church_hub_tab'), st: w.history.state, hash: w.location.hash });
+      }
+    }
+  }
+
+
+  /* --- 27) 1226-10 추가 요청: 교사 매뉴얼 수동 링크 입력칸 제거 + 첨부파일 앱 안 미리보기 모달 --- */
+  {
+    const man = read('manual.js'), hcss = read('hub.css');
+    const DID = '1AbCdEfGhIjKlMnOpQrStUvWxYz01234';
+    const DURL = 'https://drive.google.com/file/d/' + DID + '/view?usp=drivesdk';
+
+    /* 27-1) 수동 링크 입력 UI 제거 (직접 업로드·첨부 목록·폴더 링크·레거시 링크 보존은 그대로) */
+    ok('1226-10 (7-1) manual.js: 수동 링크 입력칸·+ 링크 붙이기 제거', !/ch-manual-att-title/.test(man) && !/ch-manual-att-url/.test(man) && !/ch-manual-att-add/.test(man) && man.indexOf('링크 제목 (예: 입학식 PPT)') < 0 && man.indexOf('링크 주소 붙여넣기') < 0 && man.indexOf('+ 링크 붙이기') < 0, null);
+    ok('1226-10 (7-2) manual.js: 직접 업로드·첨부 삭제·첨부 폴더 링크·레거시 church_manual_links 보존', /paintUpload\(attBox, draft, paintAtts\)/.test(man) && /ch-manual-att-del/.test(man) && /ch-manual-folder-link/.test(man) && /LINKS_PATH = 'church_manual_links'/.test(man) && /function paintLinks\(\)/.test(man), null);
+
+    /* 27-2) 드라이브 파일 ID 추출·미리보기 URL 변환·fallback */
+    const w = makeDom({ db: baseDb() });
+    w.eval(read('manual.js'));
+    const C = w.CH;
+    ok('1226-10 (7-3) 드라이브 URL 종류(file/d · open?id · docs)에서 파일 ID 추출', C.manualDriveFileId(DURL) === DID && C.manualDriveFileId('https://drive.google.com/open?id=' + DID) === DID && C.manualDriveFileId('https://drive.google.com/uc?export=download&id=' + DID) === DID && C.manualDriveFileId('https://docs.google.com/presentation/d/' + DID + '/edit#slide=id.p') === DID, [C.manualDriveFileId(DURL), C.manualDriveFileId('https://drive.google.com/open?id=' + DID)]);
+    ok('1226-10 (7-4) 미리보기 URL = https://drive.google.com/file/d/<ID>/preview', C.manualDrivePreviewUrl(DURL) === 'https://drive.google.com/file/d/' + DID + '/preview' && C.manualDrivePreviewUrl('https://drive.google.com/open?id=' + DID) === 'https://drive.google.com/file/d/' + DID + '/preview', C.manualDrivePreviewUrl(DURL));
+    ok('1226-10 (7-5) 드라이브 파일이 아닌 링크(폴더·외부·짧은 ID)는 미리보기 URL 없음(fallback)', C.manualDrivePreviewUrl('https://drive.google.com/drive/folders/' + DID) === '' && C.manualDrivePreviewUrl('https://example.com/plan.pdf') === '' && C.manualDrivePreviewUrl('https://drive.google.com/file/d/abc/view') === '' && C.manualDrivePreviewUrl('javascript:alert(1)') === '', [C.manualDrivePreviewUrl('https://drive.google.com/drive/folders/' + DID), C.manualDrivePreviewUrl('https://example.com/plan.pdf')]);
+    ok('1226-10 (7-6) hub.css: 미리보기 모달·390px 꽉 차는 iframe 스타일 추가(deptLauncher 99999 위 z-index 100010)', /\.ch-manual-preview-ov \{[^}]*position:fixed;[^}]*z-index:100010/.test(hcss) && /\.ch-manual-preview-frame \{[^}]*flex:1 1 auto;[^}]*width:100%;[^}]*border:0/.test(hcss) && /\.ch-manual-preview \{[^}]*height:100dvh;[^}]*border-radius:0/.test(hcss), null);
+
+    /* 27-3) 게시글 팝업·수정 화면에서 첨부 링크 클릭 → 앱 안 미리보기 모달 / 외부 링크는 새 탭 */
+    const db2 = baseDb();
+    db2.church_manual = {
+      m1: { id: 'm1', title: '입학식 안내', body: '내용', cat: 'worship', div: 'common', checklist: [], order: 1, updatedAt: 1000, updatedBy: '최성영',
+        attachments: [{ title: '입학식 PPT', url: DURL }, { title: '외부 계획서', url: 'https://example.com/plan.pdf' }] }
+    };
+    db2.church_manual_links = { l1: { id: 'l1', title: '옛 공과 링크', url: DURL, div: 'common', order: 1, updatedAt: 900 } };
+    const w2 = makeDom({ db: db2 });
+    w2.eval(read('manual.js'));
+    const mhCalls = { open: 0, close: 0, el: null, closeFn: null };
+    w2.MH = {
+      open: function (e, fn) { mhCalls.open++; mhCalls.el = e; mhCalls.closeFn = fn; },
+      close: function (e) { mhCalls.close++; if (mhCalls.el === e) mhCalls.el = null; }
+    };
+    const admin = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' };
+    const body = w2.document.createElement('div'); w2.document.body.appendChild(body);
+    w2.CH.manualView(body, admin); await tick(160);
+    ok('1226-10 (7-7) 레거시 church_manual_links 는 하단 「기존 첨부 링크」로 그대로 보인다', !!body.querySelector('.ch-manual-links .ch-manual-link') && txt(body.querySelector('.ch-manual-links')).indexOf('옛 공과 링크') >= 0, txt(body.querySelector('.ch-manual-links')));
+    body.querySelector('.ch-mitem-hd').click(); await tick(60);
+    const pop = body.querySelector('.ch-manual-popup');
+    ok('1226-10 (7-8) 게시글 팝업 📎 첨부파일: 드라이브 링크는 미리보기 버튼 · 외부 링크는 새 탭(target=_blank)', !!pop && !!pop.querySelector('.ch-manual-preview-link') && pop.querySelector('.ch-manual-preview-link').getAttribute('href') === DURL && pop.querySelector('.ch-manual-preview-link').getAttribute('target') === null && (() => { const ls = Array.from(pop.querySelectorAll('.ch-manual-atts .ch-manual-link')); const ext = ls.find((a) => txt(a).indexOf('외부 계획서') >= 0); return !!ext && ext.getAttribute('target') === '_blank' && ext.getAttribute('rel').indexOf('noopener') >= 0; })(), pop ? Array.from(pop.querySelectorAll('.ch-manual-atts .ch-manual-link')).map((a) => txt(a) + ':' + a.getAttribute('target')) : null);
+    pop.querySelector('.ch-manual-preview-link').click(); await tick(40);
+    const ov1 = w2.document.getElementById('chManualPreviewOv');
+    ok('1226-10 (7-9) 링크 클릭 → 앱 안 미리보기 모달(iframe src=…/preview) · 제목 · 새 탭 · 닫기(✕) · MH 등록', !!ov1 && ov1.querySelector('.ch-manual-preview-frame').getAttribute('src') === 'https://drive.google.com/file/d/' + DID + '/preview' && txt(ov1.querySelector('.ch-manual-preview-t')) === '입학식 PPT' && (() => { const n = ov1.querySelector('.ch-manual-preview-new'); return n && n.getAttribute('href') === DURL && n.getAttribute('target') === '_blank'; })() && !!ov1.querySelector('.ch-manual-preview-x') && mhCalls.open === 1 && mhCalls.el === ov1, ov1 ? { src: ov1.querySelector('.ch-manual-preview-frame').getAttribute('src'), title: txt(ov1.querySelector('.ch-manual-preview-t')), mh: mhCalls.open } : null);
+    /* 뒤로가기(MH 닫기 함수) → 모달 닫힘 */
+    mhCalls.closeFn(); await tick(20);
+    ok('1226-10 (7-10) 뒤로가기(MH) → 미리보기 모달이 닫힌다', !w2.document.getElementById('chManualPreviewOv') && mhCalls.close >= 1, { close: mhCalls.close });
+    /* ✕ 버튼 → 닫힘 */
+    pop.querySelector('.ch-manual-preview-link').click(); await tick(30);
+    w2.document.querySelector('#chManualPreviewOv .ch-manual-preview-x').click(); await tick(20);
+    ok('1226-10 (7-11) ✕ 버튼 → 미리보기 모달이 닫힌다', !w2.document.getElementById('chManualPreviewOv'), null);
+    /* 배경 클릭 → 닫힘 */
+    pop.querySelector('.ch-manual-preview-link').click(); await tick(30);
+    const ov3 = w2.document.getElementById('chManualPreviewOv');
+    ov3.dispatchEvent(new w2.MouseEvent('click', { bubbles: true })); await tick(20);
+    ok('1226-10 (7-12) 배경 클릭 → 미리보기 모달이 닫힌다', !w2.document.getElementById('chManualPreviewOv'), null);
+
+    /* 수정 화면: 수동 링크 입력칸 없음 · 직접 업로드 버튼/폴더 링크/첨부 목록(미리보기)·삭제 유지 */
+    pop.querySelector('.ch-mitem-edit').click(); await tick(60);
+    const form = body.querySelector('.ch-manual-form');
+    const attEdit = form.querySelector('.ch-manual-atts-edit');
+    ok('1226-10 (7-13) 수정 화면에 수동 링크 제목·주소·+ 링크 붙이기 입력칸이 없다', !!attEdit && !attEdit.querySelector('.ch-manual-att-title') && !attEdit.querySelector('.ch-manual-att-url') && !attEdit.querySelector('.ch-manual-att-add') && txt(attEdit).indexOf('+ 링크 붙이기') < 0, txt(attEdit));
+    ok('1226-10 (7-14) 수정 화면에는 직접 업로드 버튼·첨부 폴더 링크·저장된 첨부 목록과 삭제 버튼이 그대로 있다', !!attEdit.querySelector('.ch-manual-upload-btn') && !!attEdit.querySelector('.ch-manual-folder-link') && attEdit.querySelectorAll('.ch-manual-linkrow .ch-manual-link').length === 2 && attEdit.querySelectorAll('.ch-manual-att-del').length === 2 && !!attEdit.querySelector('.ch-manual-preview-link'), attEdit.querySelectorAll('.ch-manual-att-del').length);
+    attEdit.querySelector('.ch-manual-att-del').click(); await tick(30);
+    ok('1226-10 (7-15) 수정 화면 첨부 삭제 버튼은 이전처럼 목록에서 바로 뺀다', form.querySelectorAll('.ch-manual-linkrow .ch-manual-link').length === 1, form.querySelectorAll('.ch-manual-linkrow .ch-manual-link').length);
+  }
+
+
   const pass = results.filter((r) => r.pass).length;
   results.forEach((r) => { if (!r.pass) console.log('FAIL ' + r.name, JSON.stringify(r.detail)); });
   console.log(`\n${pass}/${results.length} 통과`);
