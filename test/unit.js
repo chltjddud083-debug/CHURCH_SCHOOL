@@ -3930,7 +3930,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const viewer = { key: 'u_v', name: '보기교사', role: 'viewer', dept: '초등부' };
     const cardOf = (root, nm) => Array.from(root.querySelectorAll('.ch-stu-card')).find((c) => txt(c).indexOf(nm) >= 0);
 
-    /* [A] 스위치 true(현재 배포값): 담당 반이 아닌 학생도 다른 교사가 열람·수정 */
+    /* [A] 스위치 true(명시적으로 켰을 때): 담당 반이 아닌 학생도 다른 교사가 열람·수정 */
     {
       const w = makeDom({ db: recDb() });
       w.CH.setRecordOpenAllTeachers(true);
@@ -5146,7 +5146,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const src = read('students.js'), modsrc = read('modules.js'), hubsrc = read('hub.js'), navsrc = read('nav.js'), hcss = read('hub.css'), html = read('index.html'), sw = read('sw.js');
 
     /* 26-0) 소스·버전 확인 */
-    ok('1226-10 (0-1) 캐시 버전 1226-10 (index.html ?v= 전부 · sw.js VERSION)', /var VERSION = "1226-10"/.test(sw) && /\?v=1226-10/.test(html) && !/\?v=1226-9/.test(html), null);
+    ok('1226-10 (0-1) index.html ?v= 전부 · sw.js VERSION 과 같은 버전', (function () { var m = /var VERSION = "([^"]+)"/.exec(sw); var v = m ? m[1] : ''; var vs = html.match(/\?v=[^"']+/g) || []; return !!v && vs.length > 0 && vs.every(function (x) { return x === '?v=' + v; }); })(), null);
     ok('1226-10 (0-2) hub.js: 중고등부 메뉴는 카드 2개(학생 관리·회계) · 회계는 기존 chooseProgramDept(중고등부)', /\['youth-student', 'student', '👥', '학생 관리'\], \['acct', 'acct', '💰', '회계'\]/.test(hubsrc) && /window\.chooseProgramDept\('중고등부'\)/.test(hubsrc) && /go\('youth-portal'\)/.test(hubsrc), null);
     ok('1226-10 (0-3) students.js: 중고등부 데이터 경로는 church_*_youth (div 로 조합) · 달란트 탭은 isYouth 에서 숨김', /var isYouth = div === 'youth'/.test(src) && /SP = 'church_stu_' \+ div/.test(src) && /isYouth.*축|\['att', '✅', '출석체크'\], \['stat', '📊', '출석현황'\], \['roster', '👥', '학생 명단'\]/.test(src) && /var TAB_KEY = isYouth \? 'church_stu_tab_youth' : 'church_stu_tab'/.test(src), null);
     ok('1226-10 (0-4) modules.js: youthStudentsView 는 ch-deptscope dept-youth · 부서 탭 1개(중고등부) · studentsView(div=youth)', /C\.youthStudentsView = function/.test(modsrc) && /dept-youth/.test(modsrc) && /🎓 중고등부/.test(modsrc) && /C\.studentsView\(box, user, 'youth'\)/.test(modsrc), null);
@@ -5421,6 +5421,72 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('1226-10 (7-14) 수정 화면에는 직접 업로드 버튼·첨부 폴더 링크·저장된 첨부 목록과 삭제 버튼이 그대로 있다', !!attEdit.querySelector('.ch-manual-upload-btn') && !!attEdit.querySelector('.ch-manual-folder-link') && attEdit.querySelectorAll('.ch-manual-linkrow .ch-manual-link').length === 2 && attEdit.querySelectorAll('.ch-manual-att-del').length === 2 && !!attEdit.querySelector('.ch-manual-preview-link'), attEdit.querySelectorAll('.ch-manual-att-del').length);
     attEdit.querySelector('.ch-manual-att-del').click(); await tick(30);
     ok('1226-10 (7-15) 수정 화면 첨부 삭제 버튼은 이전처럼 목록에서 바로 뺀다', form.querySelectorAll('.ch-manual-linkrow .ch-manual-link').length === 1, form.querySelectorAll('.ch-manual-linkrow .ch-manual-link').length);
+  }
+
+  /* --- 27) 1226-11: 생활기록부 권한 원복 — 기본값 false(수정 권한 있는 담당 분반교사·관리자만) --- */
+  {
+    const src = read('students.js'), html = read('index.html'), sw = read('sw.js');
+    ok('1226-11 (0-1) 캐시 버전 1226-11 (index.html ?v= 전부 · sw.js VERSION)', /var VERSION = "1226-11"/.test(sw) && /\?v=1226-11/.test(html) && !/\?v=1226-10/.test(html), null);
+    ok('1226-11 (0-2) students.js: RECORD_OPEN_ALL_TEACHERS 기본값 false', /var RECORD_OPEN_ALL_TEACHERS = false;/.test(src), null);
+
+    const recDb = () => {
+      const d = baseDb();
+      d.church_stu_kinder = clone(d.church_stu_kinder);
+      d.church_stu_elem = clone(d.church_stu_elem);
+      d.church_stu_elem.s1.birth = '2017-04-01';
+      d.church_stu_kinder.kh = { name: '김하움', grade: '3세반', teacher: '김로운', birth: '2021-05-10', phone: '010-1111-2222' };
+      d.church_record_kinder = {};
+      d.church_record_elem = {};
+      return d;
+    };
+    const teacherOther = { key: 'u_t9', name: '선주향', role: 'teacher', tid: 'te7', dept: '초등부', perms: { elem: 'edit', student: 'edit' } };
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit', student: 'edit' } };
+    const viewer = { key: 'u_v', name: '보기교사', role: 'viewer', dept: '초등부' };
+    const cardOf = (root, nm) => Array.from(root.querySelectorAll('.ch-stu-card')).find((c) => txt(c).indexOf(nm) >= 0);
+    const recBtn = (root, nm) => { const c = cardOf(root, nm); return c ? Array.from(c.querySelectorAll('button')).find((b) => txt(b).indexOf('생활기록부') >= 0) : null; };
+
+    /* 기본값(false) 그대로 — 스위치를 따로 켜지 않는다 */
+    {
+      const w = makeDom({ db: recDb() });
+      ok('1226-11 (1-1) 초기 기본값은 false (스위치를 따로 켜지 않는다)', w.CH.recordOpenAllTeachers() === false, w.CH.recordOpenAllTeachers());
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.studentsView(body, clone(teacherOther), 'elem'); await tick(160);
+      btn(body, '학생 명단').click(); await tick(120);
+      const ownB = recBtn(body, '김은후');
+      ok('1226-11 (1-2) 기본값: 내 분반 학생은 📄 생활기록부', !!ownB && txt(ownB) === '📄 생활기록부', ownB ? txt(ownB) : null);
+      ownB.click(); await tick(80);
+      ok('1226-11 (1-3) 기본값: 내 분반 학생 기록은 열린다', !!w.document.getElementById('chRecOverlay'), null);
+      w.document.getElementById('chRecOverlay').remove();
+      const pick = body.querySelector('.ch-stu-pick'); pick.value = ''; pick.dispatchEvent(new w.Event('change')); await tick(120);
+      const othB = recBtn(body, '이예승');
+      ok('1226-11 (1-4) 기본값: 다른 분반 학생은 🔒 생활기록부', !!othB && txt(othB) === '🔒 생활기록부', othB ? txt(othB) : null);
+      othB.click(); await tick(80);
+      ok('1226-11 (1-5) 기본값: 다른 분반 교사는 클릭해도 팝업 없이 안내 토스트만', !w.document.getElementById('chRecOverlay') && !!w.document.getElementById('chRecToast') && txt(w.document.getElementById('chRecToast')) === '담당 교사와 관리자만 열람·수정할 수 있습니다.', w.document.getElementById('chRecToast') && txt(w.document.getElementById('chRecToast')));
+    }
+
+    /* 보기 전용은 기본값에서 모든 학생 🔒 */
+    {
+      const w = makeDom({ db: recDb() });
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.studentsView(body, clone(viewer), 'elem'); await tick(160);
+      btn(body, '학생 명단').click(); await tick(120);
+      const vb = recBtn(body, '이예승');
+      ok('1226-11 (1-6) 기본값: 보기 전용은 🔒 생활기록부', !!vb && txt(vb) === '🔒 생활기록부', vb ? txt(vb) : null);
+      if (vb) { vb.click(); await tick(60); }
+      ok('1226-11 (1-7) 기본값: 보기 전용 클릭은 차단 + 안내', !w.document.getElementById('chRecOverlay') && !!w.document.getElementById('chRecToast'), null);
+    }
+
+    /* 관리자(오너)는 기본값에서도 다른 분반 학생 📄 */
+    {
+      const w = makeDom({ db: recDb() });
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.studentsView(body, clone(owner), 'elem'); await tick(160);
+      btn(body, '학생 명단').click(); await tick(120);
+      const ob = recBtn(body, '이예승');
+      ok('1226-11 (1-8) 기본값: 관리자는 다른 분반 학생도 📄 로 연다', !!ob && txt(ob) === '📄 생활기록부', ob ? txt(ob) : null);
+      if (ob) { ob.click(); await tick(80); }
+      ok('1226-11 (1-9) 기본값: 관리자 생활기록부 팝업 열림', !!w.document.getElementById('chRecOverlay'), null);
+    }
   }
 
 
