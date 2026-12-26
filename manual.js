@@ -22,7 +22,7 @@
   var DRIVE_FOLDER_ID = '1cGBhy7lonQEqdBohVNpChJ8GUfpf25FF';
   var DRIVE_CFG_PATH = 'church_manual_drive';
   var DEFAULT_DRIVE_CLIENT_ID = '437775893145-o1eo77qfqjjmmga2mkvsd2a11mtjgm28.apps.googleusercontent.com'; /* 직접 업로드 기본 클라이언트 ID(공개 식별자) */
-  var DEFAULT_UPLOAD_URL = ''; /* 로그인 없는 업로드 통로(Apps Script 웹앱) 주소. 배포 후 여기에 넣거나 관리자 설정에서 저장한다 */
+  var DEFAULT_UPLOAD_URL = 'https://script.google.com/macros/s/AKfycbzVyhHYaTZTyQw-J4jSWbkUSc7EkRwNzQubtPKQIkW-FZUPgd2pT5tW_9RdqmECh_E0wQ/exec'; /* 로그인 없는 업로드 통로(Apps Script 웹앱) 기본 주소. 관리자가 다른 주소를 저장하면 그 값이 우선한다 */
   var UPLOAD_CHUNK = 2 * 1024 * 1024; /* 조각 크기(256KB 배수). 62MB급 파일도 나눠 보낸다 */
   function normUploadUrl(v) {
     var u = normUrl(v);
