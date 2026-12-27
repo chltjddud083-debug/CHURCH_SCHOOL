@@ -2589,24 +2589,24 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       stuTab(body, '출석현황').click(); await tick(160);
       const gsel = Array.from(body.querySelectorAll('.ch-tchr-gsel .ch-btn')).map(txt);
       const gmet = Array.from(body.querySelectorAll('.ch-tchr-gmet .ch-btn')).map(txt);
-      ok('1218-83 (4) 그래프 보기 3개: 전체(수요+주일)·수요 교사모임·주일', gsel.join('|') === '전체(수요+주일)|수요 교사모임|주일', gsel);
+      ok('1226-13 (4-1) 그래프 보기 4개: 전체·수요교제·주일교제·주일학교', gsel.join('|') === '전체|수요교제|주일교제|주일학교', gsel);
       ok('1218-83 (4) 지표 전환 2개: 출석 인원·출석률(%)', gmet.join('|') === '출석 인원|출석률(%)', gmet);
-      ok('1218-83 (4) 처음에는 전체(수요+주일)로 보여 준다', txt(body.querySelector('.ch-tchr-gsel .ch-btn.primary')) === '전체(수요+주일)', txt(body.querySelector('.ch-tchr-gsel .ch-btn.primary')));
+      ok('1226-13 (4-2) 처음에는 전체로 보여 준다', txt(body.querySelector('.ch-tchr-gsel .ch-btn.primary')) === '전체', txt(body.querySelector('.ch-tchr-gsel .ch-btn.primary')));
       const sec = () => body.querySelector('.ch-tchr-gmet').closest('div[style*="border-left"]');
       const qMonths = [(Q - 1) * 3 + 1, (Q - 1) * 3 + 2, Q * 3];
-      ok('1218-83 (4) 전체 보기·분기별이면 그 분기 3개월 막대로 묶는다', txt(sec()).indexOf('월별') >= 0 && qMonths.every((m) => txt(sec()).indexOf(m + '월') >= 0) && txt(sec()).indexOf('수요+주일 합계') >= 0, txt(sec()).slice(0, 240));
+      ok('1218-83 (4) 전체 보기·분기별이면 그 분기 3개월 막대로 묶는다', txt(sec()).indexOf('월별') >= 0 && qMonths.every((m) => txt(sec()).indexOf(m + '월') >= 0) && txt(sec()).indexOf('수요교제+주일교제+주일학교 합계') >= 0, txt(sec()).slice(0, 240));
       /* 연별: 1~12월 합계 */
       Array.from(body.querySelectorAll('.ch-tchr-ctl .ch-btn')).find((b) => txt(b) === '연별').click(); await tick(160);
-      ok('1218-83 (4) 전체·연별이면 1~12월 막대에 수요+주일을 합산', txt(sec()).indexOf('수요+주일 합계') >= 0 && txt(sec()).indexOf('12월') >= 0, txt(sec()).slice(0, 240));
-      /* 수요 교사모임만 */
-      Array.from(body.querySelectorAll('.ch-tchr-gsel .ch-btn')).find((b) => txt(b) === '수요 교사모임').click(); await tick(140);
-      ok('1218-83 (4) 수요 교사모임만 고르면 그 보기로 다시 그린다', txt(body.querySelector('.ch-tchr-gsel .ch-btn.primary')) === '수요 교사모임' && txt(sec()).indexOf('합계 (참석+지각)') >= 0 && txt(sec()).indexOf('수요+주일 합계') < 0, txt(sec()).slice(0, 160));
+      ok('1218-83 (4) 전체·연별이면 1~12월 막대에 세 모임을 합산', txt(sec()).indexOf('수요교제+주일교제+주일학교 합계') >= 0 && txt(sec()).indexOf('12월') >= 0, txt(sec()).slice(0, 240));
+      /* 수요교제만 */
+      Array.from(body.querySelectorAll('.ch-tchr-gsel .ch-btn')).find((b) => txt(b) === '수요교제').click(); await tick(140);
+      ok('1226-13 (4-3) 수요교제만 고르면 그 보기로 다시 그린다', txt(body.querySelector('.ch-tchr-gsel .ch-btn.primary')) === '수요교제' && txt(sec()).indexOf('합계 (참석+지각)') >= 0 && txt(sec()).indexOf('수요교제+주일교제+주일학교 합계') < 0, txt(sec()).slice(0, 160));
       /* 출석률(%) 전환 */
       Array.from(body.querySelectorAll('.ch-tchr-gmet .ch-btn')).find((b) => txt(b) === '출석률(%)').click(); await tick(140);
       ok('1218-83 (4) 출석률 그래프로 전환되면 % 막대로 바뀐다', txt(sec()).indexOf('출석률') >= 0 && txt(sec()).indexOf('%') >= 0 && txt(body.querySelector('.ch-tchr-gmet .ch-btn.primary')) === '출석률(%)', txt(sec()).slice(0, 200));
-      /* 분기별로 바꾸면 모임일별 막대 (전체 보기에서는 수/일 구분) */
+      /* 분기별로 바꾸면 모임일별 막대 (전체 보기에서는 달별 합산) */
       Array.from(body.querySelectorAll('.ch-tchr-ctl .ch-btn')).find((b) => txt(b) === '분기별').click(); await tick(160);
-      Array.from(body.querySelectorAll('.ch-tchr-gsel .ch-btn')).find((b) => txt(b) === '전체(수요+주일)').click(); await tick(160);
+      Array.from(body.querySelectorAll('.ch-tchr-gsel .ch-btn')).find((b) => txt(b) === '전체').click(); await tick(160);
       ok('1218-83 (4) 다시 분기별·전체로 돌아와도 3개월 막대', txt(sec()).indexOf('월별') >= 0 && qMonths.every((m) => txt(sec()).indexOf(m + '월') >= 0), txt(sec()).slice(0, 240));
     }
 
@@ -5609,6 +5609,212 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     }
   }
 
+
+  /* --- 29) 1226-13: 교사 출석 세션 3종(수요교제 · 주일교제[오후] · 주일학교[오전]) — 키(_pm) 분리·독립 체크·출석현황 4필터·날짜 점프 --- */
+  {
+    const tjs = read('teachers.js'), hcss = read('hub.css'), htmlSrc = read('index.html'), swSrc = read('sw.js');
+    const flatH = hcss.replace(/\s+/g, ' ');
+    ok('1226-13 (0-1) 캐시 버전 1226-13 (index.html ?v= 전부 · sw.js VERSION)', /var VERSION = "1226-13"/.test(swSrc) && /\?v=1226-13/.test(htmlSrc) && !/\?v=1226-12/.test(htmlSrc), null);
+    ok('1226-13 (0-2) teachers.js: 세션 헬퍼 slotDate·slotType·attKey 와 키 접미사 _pm 분리',
+      /function slotDate\(k\)/.test(tjs) && /function slotType\(k\)/.test(tjs) && /function attKey\(day2, wk2\)/.test(tjs) && /wk2 \+ '_pm'/.test(tjs), null);
+    ok('1226-13 (0-3) CSS: 세션 3버튼·출석현황 4버튼·그래프 4버튼·달력 보기 4버튼 그리드 + 좁은 화면은 세션/부서 두 줄',
+      flatH.indexOf('.ch-tchr-day { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));') >= 0 &&
+      flatH.indexOf('.ch-tchr-mf { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));') >= 0 &&
+      flatH.indexOf('.ch-tchr-gsel { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));') >= 0 &&
+      flatH.indexOf('.ch-tchr-pvseg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));') >= 0 &&
+      flatH.indexOf('.ch-tchr-filtrow { display: grid; grid-template-columns: 1fr; gap: 6px; margin-bottom: 8px; }') >= 0 &&
+      flatH.indexOf('@media (min-width: 641px) { .ch-tchr-filtrow { grid-template-columns: 3fr 2fr; gap: 8px; } }') >= 0, null);
+    ok('1226-13 (0-4) 주일교제 키는 같은 주일 날짜에 _pm — 기존 날짜 키(수요교제·주일학교)는 그대로 보존',
+      /return day2 === 'wed' \? addDays\(wk2, -4\) : day2 === 'sun_pm' \? wk2 \+ '_pm' : wk2;/.test(tjs) && /replace\(\/_pm\$\/, ''\)/.test(tjs), null);
+
+    const TE = {
+      _init: 1,
+      tk1: { dept: 'kinder', grade: '3세반', name: '김유치' },
+      tk2: { dept: 'kinder', grade: '보조교사', name: '김로운' },
+      te3: { dept: 'elem', grade: '3학년', name: '위하영' },
+      te7: { dept: 'elem', grade: '5,6학년(남)', name: '손탁안' }
+    };
+    const wOwner = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', scope: 'all', perms: { elem: 'edit', student: 'edit', teacher: 'edit' } };
+    const mkDb = (att, absn, off) => {
+      const d = baseDb();
+      d.church_teachers = clone(TE); d.church_classes = clone(CLASSES);
+      d.church_teacher_att = clone(att || {}); d.church_teacher_absn = clone(absn || {}); d.church_teacher_off = clone(off || {});
+      return d;
+    };
+    const cardOf = (body, tid) => body.querySelector('.ch-tchr-card[data-tid="' + tid + '"]');
+    const stBtn = (card, label) => Array.from(card.querySelectorAll('.ch-tchr-st .ch-btn')).find((b) => txt(b) === label);
+
+    /* (1) 출석체크: 세션 세그먼트 라벨·순서·title/aria-label·요약 제목·같은 주일 주간 이동 */
+    {
+      const w = makeDom({ db: mkDb() });
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.teachersView(body, clone(wOwner), ''); await tick(200);
+      btn(body, '출석체크').click(); await tick(120);
+      const dayBtns = Array.from(body.querySelectorAll('.ch-tchr-day .ch-btn'));
+      ok('1226-13 (1-1) 출석체크 세션 세그먼트: 수요교제|주일교제|주일학교 순서', dayBtns.map(txt).join('|') === '수요교제|주일교제|주일학교', dayBtns.map(txt));
+      const tips = dayBtns.map((b) => b.title), arias = dayBtns.map((b) => b.getAttribute('aria-label'));
+      ok('1226-13 (1-2) title·aria-label: 수요 교사모임 (교제) · 주일 교사모임 (오후) · 주일 교회학교 (오전)',
+        tips.join('|') === '수요 교사모임 (교제)|주일 교사모임 (오후)|주일 교회학교 (오전)' && arias.join('|') === tips.join('|'), { tips, arias });
+      ok('1226-13 (1-3) 기본 진입(금요일)은 주일학교(오전) — 12월 20일(일) · 요약 제목 "주일학교 (오전) 출석"',
+        txt(body.querySelector('.ch-tchr-day .ch-btn.primary')) === '주일학교' && txt(body.querySelector('.ch-drow-lab')).indexOf('12월 20일(일)') >= 0 && txt(body).indexOf('주일학교 (오전) 출석') >= 0,
+        { on: txt(body.querySelector('.ch-tchr-day .ch-btn.primary')), lab: txt(body.querySelector('.ch-drow-lab')) });
+      dayBtns[1].click(); await tick(100);
+      ok('1226-13 (1-4) 주일교제 선택: 같은 주일(12/20) · 요약 제목 "주일교제 (오후 교사모임) 출석" · 날짜 입력값에 접미사 없음',
+        txt(body.querySelector('.ch-tchr-day .ch-btn.primary')) === '주일교제' && txt(body).indexOf('주일교제 (오후 교사모임) 출석') >= 0 && txt(body.querySelector('.ch-drow-lab')).indexOf('12월 20일(일)') >= 0 && body.querySelector('.ch-drow-inp').value === '2026-12-20',
+        txt(body).slice(0, 120));
+      dayBtns[0].click(); await tick(100);
+      ok('1226-13 (1-5) 수요교제 선택: 그 주 수요일(12/16) · 요약 제목 "수요교제 출석"',
+        txt(body.querySelector('.ch-tchr-day .ch-btn.primary')) === '수요교제' && txt(body).indexOf('수요교제 출석') >= 0 && txt(body.querySelector('.ch-drow-lab')).indexOf('12월 16일(수)') >= 0,
+        txt(body).slice(0, 120));
+      Array.from(body.querySelectorAll('.ch-tchr-day .ch-btn')).find((b) => txt(b) === '주일학교').click(); await tick(80);
+      body.querySelector('.ch-drow-next').click(); await tick(100);
+      const sunNext = txt(body.querySelector('.ch-drow-lab'));
+      Array.from(body.querySelectorAll('.ch-tchr-day .ch-btn')).find((b) => txt(b) === '주일교제').click(); await tick(100);
+      const pmNext = txt(body.querySelector('.ch-drow-lab'));
+      ok('1226-13 (1-6) 다음 주 이동: 주일학교·주일교제 모두 같은 주일(12/27)을 가리킨다', sunNext.indexOf('12월 27일(일)') >= 0 && pmNext.indexOf('12월 27일(일)') >= 0, { sunNext, pmNext });
+      const dinp = body.querySelector('.ch-drow-inp');
+      dinp.value = '2026-12-13'; dinp.dispatchEvent(new w.Event('change')); await tick(100);
+      ok('1226-13 (1-7) 날짜 선택: 주일교제 상태에서 12/13(일)을 고르면 같은 주일로 이동',
+        txt(body.querySelector('.ch-drow-lab')).indexOf('12월 13일(일)') >= 0 && txt(body.querySelector('.ch-tchr-day .ch-btn.primary')) === '주일교제', txt(body.querySelector('.ch-drow-lab')));
+    }
+
+    /* (2) 같은 주일 독립 체크·사유·미진행·초기화: 2026-12-20_pm(주일교제) ↔ 2026-12-20(주일학교) */
+    {
+      const w = makeDom({ db: mkDb() });
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.teachersView(body, clone(wOwner), ''); await tick(200);
+      btn(body, '출석체크').click(); await tick(120);
+      const segBtn = (t) => Array.from(body.querySelectorAll('.ch-tchr-day .ch-btn')).find((b) => txt(b) === t);
+      segBtn('주일교제').click(); await tick(100);
+      stBtn(cardOf(body, 'te3'), '✅ 참석').click(); await tick(120);
+      ok('1226-13 (2-1) 주일교제 참석 → att["2026-12-20_pm"].te3="p" · 주일학교 키에는 쓰지 않음',
+        (w.__db.church_teacher_att['2026-12-20_pm'] || {}).te3 === 'p' && !w.__db.church_teacher_att['2026-12-20'], w.__db.church_teacher_att);
+      segBtn('주일학교').click(); await tick(100);
+      ok('1226-13 (2-2) 주일학교 탭의 te3 은 미체크(주일교제 기록과 분리)',
+        !!cardOf(body, 'te3') && cardOf(body, 'te3').className.indexOf(' p') < 0 && !Array.from(cardOf(body, 'te3').querySelectorAll('.ch-tchr-st .ch-btn')).some((b) => b.className.indexOf('on-p') >= 0), cardOf(body, 'te3') && cardOf(body, 'te3').className);
+      stBtn(cardOf(body, 'te3'), '⏰ 지각').click(); await tick(120);
+      const why3 = cardOf(body, 'te3').querySelector('.ch-tchr-why');
+      if (why3) { why3.value = '교통'; why3.dispatchEvent(new w.Event('change')); } await tick(100);
+      ok('1226-13 (2-3) 주일학교 지각+사유 → att["2026-12-20"].te3="l" · absn["2026-12-20"].te3="교통", 주일교제 기록은 그대로 p',
+        w.__db.church_teacher_att['2026-12-20'].te3 === 'l' && w.__db.church_teacher_absn['2026-12-20'].te3 === '교통' && w.__db.church_teacher_att['2026-12-20_pm'].te3 === 'p' && !w.__db.church_teacher_absn['2026-12-20_pm'],
+        { att: w.__db.church_teacher_att, absn: w.__db.church_teacher_absn });
+      segBtn('주일교제').click(); await tick(100);
+      ok('1226-13 (2-4) 주일교제로 돌아오면 te3 참석 그대로 · 지각 사유칸 없음',
+        Array.from(cardOf(body, 'te3').querySelectorAll('.ch-tchr-st .ch-btn')).some((b) => b.className.indexOf('on-p') >= 0) && !cardOf(body, 'te3').querySelector('.ch-tchr-why'), cardOf(body, 'te3').className);
+      stBtn(cardOf(body, 'te7'), '❌ 결석').click(); await tick(120);
+      const why7 = cardOf(body, 'te7').querySelector('.ch-tchr-why');
+      if (why7) { why7.value = '오후 사정'; why7.dispatchEvent(new w.Event('change')); } await tick(100);
+      ok('1226-13 (2-5) 주일교제 결석+사유 → absn["2026-12-20_pm"].te7="오후 사정" (주일학교 키와 별개)',
+        (w.__db.church_teacher_absn['2026-12-20_pm'] || {}).te7 === '오후 사정' && !(w.__db.church_teacher_absn['2026-12-20'] || {}).te7, w.__db.church_teacher_absn);
+      btn(body, '교사모임 미진행으로 표시').click(); await tick(120);
+      ok('1226-13 (2-6) 미진행 표시는 주일교제 키("2026-12-20_pm")에만 저장', w.__db.church_teacher_off['2026-12-20_pm'] === true && !w.__db.church_teacher_off['2026-12-20'], w.__db.church_teacher_off);
+      ok('1226-13 (2-7) 미진행 표시된 주일교제는 카드 잠금 + "교사모임 미진행" 안내',
+        txt(body).indexOf('🚫 교사모임 미진행') >= 0 && cardOf(body, 'te3').className.indexOf('off') >= 0, cardOf(body, 'te3').className);
+      segBtn('주일학교').click(); await tick(100);
+      ok('1226-13 (2-8) 주일학교 탭은 미진행 아님(잠금·안내 없음) · te3 지각 유지',
+        cardOf(body, 'te3').className.indexOf('off') < 0 && txt(body).indexOf('🚫 교사모임 미진행') < 0 && Array.from(cardOf(body, 'te3').querySelectorAll('.ch-tchr-st .ch-btn')).some((b) => b.className.indexOf('on-l') >= 0), cardOf(body, 'te3').className);
+      segBtn('주일교제').click(); await tick(100);
+      btn(body, '교사모임 미진행 (누르면 해제)').click(); await tick(120);
+      ok('1226-13 (2-9) 미진행 해제 → off["2026-12-20_pm"] 삭제(주일학교 키는 원래 없음)', !w.__db.church_teacher_off['2026-12-20_pm'] && !w.__db.church_teacher_off['2026-12-20'], w.__db.church_teacher_off);
+      btn(body, '출석 초기화').click(); await tick(140);
+      ok('1226-13 (2-10) 주일교제 출석 초기화 → _pm 기록만 지워지고 주일학교 기록(te3 지각·사유)은 유지',
+        Object.keys(w.__db.church_teacher_att['2026-12-20_pm'] || {}).length === 0 && Object.keys(w.__db.church_teacher_absn['2026-12-20_pm'] || {}).length === 0 &&
+        w.__db.church_teacher_att['2026-12-20'].te3 === 'l' && w.__db.church_teacher_absn['2026-12-20'].te3 === '교통',
+        { pmAtt: w.__db.church_teacher_att['2026-12-20_pm'], sunAtt: w.__db.church_teacher_att['2026-12-20'] });
+      stBtn(cardOf(body, 'te3'), '✅ 참석').click(); await tick(120);
+      stBtn(cardOf(body, 'te3'), '✅ 참석').click(); await tick(120);
+      ok('1226-13 (2-11) 같은 버튼을 다시 누르면 _pm 체크만 해제(주일학교 지각은 그대로)',
+        Object.keys(w.__db.church_teacher_att['2026-12-20_pm'] || {}).length === 0 && w.__db.church_teacher_att['2026-12-20'].te3 === 'l',
+        { pmAtt: w.__db.church_teacher_att['2026-12-20_pm'], sunAtt: w.__db.church_teacher_att['2026-12-20'] });
+    }
+
+    /* (3) 출석현황 4필터 집계: 전체 · 수요교제 · 주일교제 · 주일학교 */
+    {
+      const db = mkDb(
+        { '2026-12-16': { te3: 'p', tk1: 'p', tk2: 'p' }, '2026-12-20': { te3: 'l', te7: 'a', tk1: 'p', tk2: 'p' }, '2026-12-20_pm': { te3: 'p', te7: 'a', tk1: 'a', tk2: 'p' } },
+        { '2026-12-16': { te7: '' }, '2026-12-20': { te3: '', te7: '병원' }, '2026-12-20_pm': { te7: '오후 사정', tk1: '' } },
+        { '2026-12-23': true, '2026-12-27_pm': '오후 교사모임 없음' }
+      );
+      const w = makeDom({ db });
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.teachersView(body, clone(wOwner), ''); await tick(200);
+      btn(body, '출석현황').click(); await tick(160);
+      const mfBtns = Array.from(body.querySelectorAll('.ch-tchr-mf .ch-btn'));
+      ok('1226-13 (3-1) 출석현황 필터 4개: 전체|수요교제|주일교제|주일학교', mfBtns.map(txt).join('|') === '전체|수요교제|주일교제|주일학교', mfBtns.map(txt));
+      const st = () => txt(body);
+      ok('1226-13 (3-2) 전체: 기록된 모임 3회(수요교제 1 · 주일교제 1 · 주일학교 1) · 참석 7 · 지각 1 · 결석 4 · 출석률 67%',
+        st().indexOf('기록된 모임 3회 (수요교제 1 · 주일교제 1 · 주일학교 1) · 참석 7 · 지각 1 · 결석 4') >= 0 && st().indexOf('출석률 67%') >= 0, st().slice(0, 240));
+      ok('1226-13 (3-3) 전체 미진행 2회 제외: 12/23(수) · 12/27(일) 주일교제',
+        st().indexOf('🚫 교사모임 미진행 2회 제외: 12/23(수), 12/27(일) 주일교제') >= 0, st().slice(0, 320));
+      const gselBtns = () => Array.from(body.querySelectorAll('.ch-tchr-gsel .ch-btn')).map(txt);
+      ok('1226-13 (3-4) 그래프 보기 4개: 전체|수요교제|주일교제|주일학교', gselBtns().join('|') === '전체|수요교제|주일교제|주일학교', gselBtns());
+      mfBtns.find((b) => txt(b) === '수요교제').click(); await tick(140);
+      ok('1226-13 (3-5) 수요교제 필터: 1회 · 참석 3 · 지각 0 · 결석 1 · 출석률 75% · 미진행 1회(12/23)',
+        st().indexOf('교사 출석 현황 · 수요교제') >= 0 && st().indexOf('기록된 모임 1회 (수요교제 1 · 주일교제 0 · 주일학교 0) · 참석 3 · 지각 0 · 결석 1') >= 0 && st().indexOf('출석률 75%') >= 0 && st().indexOf('미진행 1회 제외: 12/23(수)') >= 0, st().slice(0, 240));
+      mfBtns.find((b) => txt(b) === '주일교제').click(); await tick(140);
+      ok('1226-13 (3-6) 주일교제 필터: 1회 · 참석 2 · 지각 0 · 결석 2 · 출석률 50% · 미진행 12/27(일) 주일교제',
+        st().indexOf('교사 출석 현황 · 주일교제') >= 0 && st().indexOf('기록된 모임 1회 (수요교제 0 · 주일교제 1 · 주일학교 0) · 참석 2 · 지각 0 · 결석 2') >= 0 && st().indexOf('출석률 50%') >= 0 && st().indexOf('미진행 1회 제외: 12/27(일) 주일교제') >= 0, st().slice(0, 240));
+      mfBtns.find((b) => txt(b) === '주일학교').click(); await tick(140);
+      ok('1226-13 (3-7) 주일학교 필터: 1회 · 참석 2 · 지각 1 · 결석 1 · 출석률 75% · 미진행 없음',
+        st().indexOf('교사 출석 현황 · 주일학교') >= 0 && st().indexOf('기록된 모임 1회 (수요교제 0 · 주일교제 0 · 주일학교 1) · 참석 2 · 지각 1 · 결석 1') >= 0 && st().indexOf('출석률 75%') >= 0 && st().indexOf('🚫 교사모임 미진행') < 0, st().slice(0, 240));
+      mfBtns.find((b) => txt(b) === '전체').click(); await tick(140);
+      ok('1226-13 (3-8) 전체 필터로 돌아오면 다시 3회·참석 7·지각 1·결석 4',
+        st().indexOf('기록된 모임 3회 (수요교제 1 · 주일교제 1 · 주일학교 1) · 참석 7 · 지각 1 · 결석 4') >= 0, st().slice(0, 200));
+      /* 그래프 보기 버튼: 주일교제만 고르면 그 보기 제목으로 */
+      Array.from(body.querySelectorAll('.ch-tchr-gsel .ch-btn')).find((b) => txt(b) === '주일교제').click(); await tick(140);
+      const gsec = () => body.querySelector('.ch-tchr-gsel').closest('div[style*="border-left"]');
+      ok('1226-13 (3-9) 그래프 주일교제만: 제목 "출석 인원 · 주일교제" · 주일교제별 막대', txt(gsec()).indexOf('출석 인원 · 주일교제') >= 0 && txt(gsec()).indexOf('주일교제별') >= 0, txt(gsec()).slice(0, 160));
+      Array.from(body.querySelectorAll('.ch-tchr-gsel .ch-btn')).find((b) => txt(b) === '주일학교').click(); await tick(140);
+      ok('1226-13 (3-10) 그래프 주일학교만: 제목 "출석 인원 · 주일학교" · 주일학교별 막대', txt(gsec()).indexOf('출석 인원 · 주일학교') >= 0 && txt(gsec()).indexOf('주일학교별') >= 0, txt(gsec()).slice(0, 160));
+    }
+
+    /* (4) 사유 목록·개인 달력에서 주일교제 날짜 클릭 → day='sun_pm' 이동 + 안내 바에 주일교제 */
+    {
+      const db = mkDb(
+        { '2026-12-16': { te3: 'p' }, '2026-12-20': { te3: 'p', te7: 'l' }, '2026-12-20_pm': { te3: 'p', te7: 'a', tk2: 'l' } },
+        { '2026-12-20': { te7: '지각 사유' }, '2026-12-20_pm': { te7: '오후 사정', tk2: '오후 늦음' } },
+        {}
+      );
+      const w = makeDom({ db });
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.teachersView(body, clone(wOwner), ''); await tick(200);
+      btn(body, '출석현황').click(); await tick(160);
+      const absRow = Array.from(body.querySelectorAll('.ch-tchr-dlink')).find((d) => txt(d.parentNode).indexOf('오후 사정') >= 0);
+      ok('1226-13 (4-1) 사유 목록: 같은 12/20(일)의 주일학교 지각과 주일교제 결석이 주일교제 배지로 구분된다',
+        !!absRow && txt(absRow.parentNode).indexOf('12/20(일)') >= 0 && txt(absRow.parentNode).indexOf('주일교제') >= 0 && txt(absRow.parentNode).indexOf('❌ 결석') >= 0,
+        absRow && txt(absRow.parentNode));
+      absRow.click(); await tick(140);
+      const jumpBar = body.querySelector('.ch-tchr-jump');
+      ok('1226-13 (4-2) 주일교제 사유 날짜 클릭 → 주일교제 세그먼트 활성 · 안내 바에 "주일교제 (오후 교사모임) 출석체크를 수정합니다"',
+        txt(body.querySelector('.ch-tchr-day .ch-btn.primary')) === '주일교제' && !!jumpBar && txt(jumpBar).indexOf('12월 20일(일)') >= 0 && txt(jumpBar).indexOf('주일교제 (오후 교사모임) 출석체크를 수정합니다') >= 0 && txt(body).indexOf('주일교제 (오후 교사모임) 출석') >= 0,
+        jumpBar && txt(jumpBar));
+      ok('1226-13 (4-3) 이동한 날의 주일교제 상태: 손탁안 결석·사유 "오후 사정" · 김로운 지각',
+        cardOf(body, 'te7') && cardOf(body, 'te7').className.indexOf(' a') >= 0 && cardOf(body, 'tk2').className.indexOf(' l') >= 0 && (cardOf(body, 'te7').querySelector('.ch-tchr-why') || {}).value === '오후 사정',
+        cardOf(body, 'te7') && cardOf(body, 'te7').className);
+      /* 개인 달력 */
+      btn(body, '출석현황').click(); await tick(140);
+      const tr = Array.from(body.querySelectorAll('.ch-tchr-tb tr.row-link')).find((r) => txt(r).indexOf('위하영') >= 0);
+      ok('1226-13 (4-4) 교사별 연간 출석 표에 위하영 행이 있다', !!tr, null);
+      tr.click(); await tick(140);
+      const pv = Array.from(w.document.querySelectorAll('.ch-tchr-pvseg .ch-btn'));
+      ok('1226-13 (4-5) 개인 달력 보기 4개: 전체|수요교제|주일교제|주일학교', pv.map(txt).join('|') === '전체|수요교제|주일교제|주일학교', pv.map(txt));
+      const cellSun = w.document.querySelector('.ch-tchr-dcell[data-key="2026-12-20"]');
+      const cellPm = w.document.querySelector('.ch-tchr-dcell[data-key="2026-12-20_pm"]');
+      ok('1226-13 (4-6) 12월 달력에 같은 주일의 오전(주일학교 · 2026-12-20)과 오후(주일교제 · 2026-12-20_pm) 칸이 각각 있다',
+        !!cellSun && !!cellPm && txt(cellSun).indexOf('오전') >= 0 && txt(cellPm).indexOf('오후') >= 0 && cellPm.title.indexOf('주일교제') >= 0, { sun: cellSun && cellSun.title, pm: cellPm && cellPm.title });
+      pv.find((b) => txt(b) === '주일교제').click(); await tick(100);
+      const pmCells = Array.from(w.document.querySelectorAll('.ch-tchr-dcell'));
+      ok('1226-13 (4-7) 개인 달력 주일교제 보기: 주일 오후(_pm) 칸만 보이고 주일학교·수요교제 칸은 없다',
+        pmCells.length > 0 && pmCells.every((c) => /_pm$/.test(c.getAttribute('data-key') || '')) && !!w.document.querySelector('.ch-tchr-dcell[data-key="2026-12-20_pm"]') && !w.document.querySelector('.ch-tchr-dcell[data-key="2026-12-20"]'),
+        pmCells.slice(0, 4).map((c) => c.getAttribute('data-key')));
+      const pm20 = w.document.querySelector('.ch-tchr-dcell[data-key="2026-12-20_pm"]') || w.document.querySelector('.ch-tchr-dcell[data-key="2026-12-13_pm"]');
+      pm20.click(); await tick(140);
+      const jb2 = body.querySelector('.ch-tchr-jump');
+      ok('1226-13 (4-8) 개인 달력 주일교제 칸 클릭 → 창 닫힘 · day=주일교제로 이동 · 안내 바에 주일교제',
+        !w.document.querySelector('.ch-tchr-ycal') && txt(body.querySelector('.ch-tchr-day .ch-btn.primary')) === '주일교제' && !!jb2 && txt(jb2).indexOf('주일교제 (오후 교사모임) 출석체크를 수정합니다') >= 0 && txt(jb2).indexOf('위하영') >= 0,
+        jb2 && txt(jb2));
+    }
+  }
 
   const pass = results.filter((r) => r.pass).length;
   results.forEach((r) => { if (!r.pass) console.log('FAIL ' + r.name, JSON.stringify(r.detail)); });
