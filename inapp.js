@@ -3,6 +3,9 @@
    - 일반 브라우저(크롬·사파리)와 홈 화면에 추가한 앱(standalone)에서는 아무 동작도 하지 않는다.
    - 주소의 쿼리(?tab=weekly&div=elem&date=2026-12-20)는 intent:// 로 옮길 때도 그대로 보존한다.
    - 자동 이동이 막히면 화면 맨 위에 '📲 앱에서 바로 열기' 배너를 띄운다(1탭 이동 / 닫기).
+   - 1226-16: 배너 버튼은 location.replace 를 부르는 <button> 이 아니라 진짜 <a href="intent://..."> 앵커다.
+     카톡·인스타 등 인앱 웹뷰는 스크립트가 부르는 intent:// 를 막지만, 사용자가 누른 앵커 이동은 통과시키는 경우가 많다.
+     2단계 폴백(카톡 밖으로 열기 → kakaotalk://web/openExternal?url=...)도 같은 앵커의 href 만 바꿔 실행한다.
    - ?nointent=1 로 들어오면 자동 이동과 배너를 모두 끈다(문제 생겼을 때의 탈출구). */
 (function () {
   'use strict';
@@ -126,7 +129,7 @@
   }
 
   function barText(info) {
-    if (info.android) return '설치된 앱·브라우저로 열려요';
+    if (info.android) return '안 열리면 ⋯ → 다른 브라우저로 열기';
     if (info.ios) return '오른쪽 위 ⋯ → 기본 브라우저로 열기';
     return '바깥 브라우저로 열어 주세요';
   }
@@ -155,31 +158,34 @@
 
     var btn = null;
     if (info.android || (info.ios && info.kind === 'kakao')) {
-      btn = document.createElement('button');
-      btn.type = 'button';
+      /* 진짜 앵커로 만든다. onclick 에서 preventDefault 하지 않아야 브라우저가 '사용자 제스처로 누른 링크'로
+         인식해 intent:// · kakaotalk:// 스킴을 인앱 웹뷰에서도 실행해 준다. */
+      btn = document.createElement('a');
+      btn.setAttribute('role', 'button');
+      btn.setAttribute('data-step', '1');
+      btn.href = info.android ? (info.intentUrl || buildIntent(info.href)) : (info.externalUrl || kakaoExternal(info.href));
       btn.textContent = info.android ? '앱에서 열기' : '카톡 밖에서 열기';
-      btn.style.cssText = 'flex:0 0 auto;border:0;border-radius:8px;background:#1d4ed8;color:#fff;font:inherit;' +
+      btn.style.cssText = 'flex:0 0 auto;display:inline-block;box-sizing:border-box;text-decoration:none;text-align:center;' +
+        'border:0;border-radius:8px;background:#1d4ed8;color:#fff;font:inherit;' +
         'font-size:13px;font-weight:700;padding:8px 11px;cursor:pointer;white-space:nowrap;line-height:1.2';
-      btn.onclick = function (ev) {
-        if (ev && ev.preventDefault) ev.preventDefault();
+      btn.addEventListener('click', function () {
         /* 앱이 주소를 정리(history.replaceState)해도 카톡에서 누른 원래 링크(딥링크)로 보낸다 */
         var href = info.href || absUrl();
-        if (info.kind === 'kakao' && btn.getAttribute('data-step') === '2') { navigate(info.externalUrl || kakaoExternal(href)); return; }
-        if (info.android) {
-          navigate(info.intentUrl || buildIntent(href));
-          if (info.kind === 'kakao') {
-            setTimeout(function () {
-              if (document.visibilityState === 'hidden') return;
-              btn.textContent = '카톡 밖으로 열기';
-              btn.setAttribute('data-step', '2');
-              t2.textContent = '안 열리면 한 번 더 눌러 주세요';
-            }, 1800);
-          }
-          return;
+        var cur = btn.getAttribute('href') || '';
+        var st = window.__INAPP || (window.__INAPP = {});
+        st.navigatedTo = cur;
+        st.autoTried = true;
+        /* 1단계(intent://)를 눌렀는데 카톡 화면이 그대로 보이면, 잠시 뒤 같은 앵커를 카톡 자체 스킴으로 바꿔 둔다 */
+        if (info.android && info.kind === 'kakao' && btn.getAttribute('data-step') === '1') {
+          setTimeout(function () {
+            if (document.visibilityState === 'hidden') return;
+            btn.textContent = '카톡 밖으로 열기';
+            btn.setAttribute('data-step', '2');
+            btn.setAttribute('href', info.externalUrl || kakaoExternal(href));
+            t2.textContent = '안 열리면 한 번 더 눌러 주세요';
+          }, 1800);
         }
-        /* iOS + 카톡: 카톡 자체 스킴으로 외부 브라우저 열기 */
-        navigate(info.externalUrl || kakaoExternal(href));
-      };
+      });
       bar.appendChild(btn);
     }
 
