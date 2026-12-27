@@ -5488,6 +5488,126 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1226-11 (1-9) 기본값: 관리자 생활기록부 팝업 열림', !!w.document.getElementById('chRecOverlay'), null);
     }
   }
+  /* --- 28) 1226-12: 영수증 증빙서 3열 연속 배치(사진 1장=1칸 · span-two/span-full 제거) + 인쇄 여백 최소화 --- */
+  {
+    const cssSrc = read('app.css'), htmlSrc = read('index.html'), swSrc = read('sw.js'), acctSrc = read('accounting.js');
+    const oneLine = (s) => String(s).replace(/\s+/g, ' ');
+    const flatCss = oneLine(cssSrc);
+    const printCss = oneLine(cssSrc.slice(cssSrc.indexOf('@media print {')));
+    ok('1226-12 (0-1) 캐시 버전 1226-12 (index.html ?v= 전부 · sw.js VERSION)', /var VERSION = "1226-12"/.test(swSrc) && /\?v=1226-12/.test(htmlSrc) && !/\?v=1226-11/.test(htmlSrc), null);
+    ok('1226-12 (0-2) accounting.js 에 span-two / span-full 이 남아 있지 않다', acctSrc.indexOf('span-two') < 0 && acctSrc.indexOf('span-full') < 0, null);
+    ok('1226-12 (0-3) app.css 에 span-two / span-full 규칙이 없다', cssSrc.indexOf('span-two') < 0 && cssSrc.indexOf('span-full') < 0, null);
+    ok('1226-12 (0-4) 화면 CSS: 그리드 3열 고정(gap 6px) · 항목 그룹 margin-bottom 12px · 제목 바 padding 5px 10px / margin-bottom 6px',
+      flatCss.indexOf('.receipt-cards-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;') >= 0 &&
+      flatCss.indexOf('.receipt-category-group { margin-bottom: 12px; page-break-inside: auto !important; break-inside: auto !important; }') >= 0 &&
+      flatCss.indexOf('.receipt-category-title-bar { background-color: #EEF2FF; border-left: 5px solid var(--accent-color); padding: 5px 10px;') >= 0 &&
+      flatCss.indexOf('margin-bottom: 6px; border-radius: 3px;') >= 0, null);
+    ok('1226-12 (0-5) 화면 CSS: 카드 헤더 padding 5px 6px · 사진 높이 175px · 미첨부 박스 175px',
+      flatCss.indexOf('.expense-group-header { background-color: #F8FAFC; border-bottom: 1.2px solid #000; padding: 5px 6px;') >= 0 &&
+      flatCss.indexOf('.receipt-photo-box img { width: 100%; height: 175px; max-height: 175px;') >= 0 &&
+      flatCss.indexOf('.receipt-no-photo-box { border: 1.5px dashed #CBD5E1; background-color: #F8FAFC; border-radius: 4px; height: 175px;') >= 0, null);
+    ok('1226-12 (0-6) 인쇄 CSS: @page 6mm · 항목 그룹 break-inside auto + 항목 간격 12px · 제목 바 break-after avoid',
+      printCss.indexOf('@page { size: A4 portrait; margin: 6mm 6mm 6mm 6mm; }') >= 0 &&
+      printCss.indexOf('.receipt-category-group { margin-bottom: 12px !important; page-break-inside: auto !important; break-inside: auto !important; }') >= 0 &&
+      printCss.indexOf('.receipt-category-title-bar { padding: 5px 10px !important; margin-bottom: 6px !important; page-break-after: avoid !important; break-after: avoid !important; }') >= 0, null);
+    ok('1226-12 (0-7) 인쇄 CSS: 그리드 gap 5px · 헤더 padding 3px 6px/gap 2px · 사진 배지 숨김 · 사진 높이 140px · 카드 break-inside avoid',
+      printCss.indexOf('.receipt-cards-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 5px !important; }') >= 0 &&
+      printCss.indexOf('.expense-group-header { padding: 3px 6px !important; gap: 2px !important; page-break-after: avoid !important; break-after: avoid !important; }') >= 0 &&
+      printCss.indexOf('.receipt-photo-box { padding: 2px !important; }') >= 0 &&
+      printCss.indexOf('.receipt-photo-badge { display: none !important; }') >= 0 &&
+      printCss.indexOf('.receipt-photo-box img { height: 140px !important; max-height: 140px !important; }') >= 0 &&
+      printCss.indexOf('.receipt-no-photo-box { height: 140px !important; max-height: 140px !important; }') >= 0 &&
+      printCss.indexOf('.expense-group-card { border: 1.5px solid #000 !important; page-break-inside: avoid !important; break-inside: avoid !important; }') >= 0, null);
+
+    /* accounting.js 를 로드 직전까지 실행한 회계 화면 (섹션 20 의 makeAcctDom 과 같은 구성) */
+    const makeAcctDom2 = () => {
+      const w = new JSDOM(read('index.html'), { url: 'https://church.example/', runScripts: 'outside-only', pretendToBeVisual: true }).window;
+      w.HTMLElement.prototype.scrollIntoView = function () {};
+      w.scrollTo = function () {};
+      w.EventSource = function () { return { addEventListener() {}, close() {} }; };
+      w.print = function () {};
+      w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+      w.DEPT = '유초등부';
+      w.DB_SUFFIX = '';
+      w.CUR_USER = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit', mid: 'edit' } };
+      w.permOf = (u, d) => { if (!u) return 'none'; const admin = u.role === 'owner' || u.role === 'admin' || u.role === 'subadmin'; if (admin && u.permAdmin !== true) return 'edit'; return (u.perms || {})[d === '중고등부' ? 'mid' : 'elem'] === 'edit' ? 'edit' : 'view'; };
+      w.PHOTO_PLACEHOLDER_SRC = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+      w.sha256 = (s) => { let h = 0; const t = String(s); for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(16); };
+      w.toasts = [];
+      w.CHDialog = { confirm: () => Promise.resolve(true), alert: () => Promise.resolve(), prompt: (m, d) => Promise.resolve(d), choice: (m, o) => Promise.resolve(o && o[0] ? o[0].value : null) };
+      try { w.localStorage.clear(); } catch (e) {}
+      const src = read('accounting.js');
+      const cut = src.indexOf('\nloadFromLocalStorage();\n');
+      const exporter = `
+;window.__acct = {
+  get state(){ return state; }, set state(v){ state = v; },
+  renderReceiptsView
+};`;
+      w.eval(src.slice(0, cut) + exporter);
+      w.showToast = function (m) { w.toasts.push(String(m)); };
+      w.saveToFirebase = function () {};
+      const st = w.__acct.state;
+      st.selectedYearMonth = '2026-12';
+      st.selectedDept = '유초등부';
+      st.activeView = 'receipts';
+      st.categories = [
+        { id: 11, yearMonth: '2026-12', name: '간식비', budget: 100000, support: 0, reserve: 0 },
+        { id: 12, yearMonth: '2026-12', name: '교재비', budget: 50000, support: 10000, reserve: 0 },
+        { id: 13, yearMonth: '2026-11', name: '지난달 항목', budget: 20000, support: 0, reserve: 0 }
+      ];
+      st.expenses = [
+        { id: 101, categoryId: 11, desc: '음료', amount: 23000, date: '2026-12-21', buyer: '본인', status: 'self', receiptImgs: [], receiptImg: '' },
+        { id: 102, categoryId: 11, desc: '초콜릿', amount: 5000, date: '2026-12-22', buyer: '최성영', receiptImgs: ['@img:a'], receiptImg: '@img:a' },
+        { id: 103, categoryId: 11, desc: '과자', amount: 12000, date: '2026-12-20', buyer: '김로운', receiptImgs: ['@img:b', '@img:c'] },
+        { id: 104, categoryId: 11, desc: '문구', amount: 34000, date: '2026-12-19', buyer: '최성영', receiptImgs: ['@img:d', '@img:e', '@img:f', '@img:g'] },
+        { id: 201, categoryId: 12, desc: '워크북', amount: 18000, date: '2026-12-18', buyer: '최성영', receiptImgs: ['@img:h'] },
+        { id: 301, categoryId: 13, desc: '지난달 지출', amount: 8000, date: '2026-11-10', buyer: '최성영', receiptImgs: [] }
+      ];
+      return w;
+    };
+    const itxt = (e) => (e ? String(e.innerText == null ? '' : e.innerText) : '');
+    {
+      const w = makeAcctDom2();
+      const D = w.document;
+      w.__acct.renderReceiptsView(); await tick(20);
+      const root = D.getElementById('receiptGridContainer');
+      const groups = Array.from(root.querySelectorAll('.receipt-category-group'));
+      const titles = groups.map((g) => { const b = g.querySelector('.receipt-category-title-bar'); return itxt(b) || txt(b); });
+      ok('1226-12 (1-1) 항목 2개가 각각 제목 바로 구분된다(지난달 항목 제외)', groups.length === 2 && titles[0].indexOf('항목: 간식비 (4개 지출건 / 영수증 첨부 7장 · 미첨부 1건 / 소계: ₩ 74,000)') >= 0 && titles[1].indexOf('항목: 교재비 (1개 지출건 / 영수증 첨부 1장 / 소계: ₩ 18,000)') >= 0, titles);
+      const grids = groups.map((g) => g.querySelector('.receipt-cards-grid'));
+      const g11 = Array.from(grids[0].children), g12 = Array.from(grids[1].children);
+      ok('1226-12 (1-2) 간식비: 미첨부(0장)1 + 1장1 + 2장2 + 4장4 = 8칸이 한 그리드에 연달아 나열', g11.length === 8 && g12.length === 1, { g11: g11.length, g12: g12.length });
+      const allCards = Array.from(root.querySelectorAll('.expense-group-card'));
+      ok('1226-12 (1-3) 모든 카드는 span-two·span-full 없이 expense-group-card 1칸', allCards.length === 9 && allCards.every((c) => c.className.indexOf('span-') < 0) && allCards.every((c) => c.classList.contains('expense-group-card')), allCards.map((c) => c.className));
+      const ids = g11.map((c) => c.getAttribute('data-expense-id'));
+      const idx = g11.map((c) => Number(c.getAttribute('data-slot-index')));
+      const cnt = g11.map((c) => Number(c.getAttribute('data-slot-count')));
+      ok('1226-12 (1-4) 슬롯 순서: 101(미첨부) → 102 → 103(1/2,2/2) → 104(1/4..4/4) 로 끊김 없이 이어진다', ids.join('|') === '101|102|103|103|104|104|104|104' && idx.join('|') === '0|0|0|1|0|1|2|3' && cnt.join('|') === '0|1|2|2|4|4|4|4', { ids, idx, cnt });
+      ok('1226-12 (1-5) 카드마다 사진 1칸 또는 미첨부 1칸만 들어 있다(한 카드에 사진 2장 이상 없음)', g11.every((c) => { const p = c.querySelectorAll('.receipt-photo-box').length, n = c.querySelectorAll('.receipt-no-photo-box').length; return (p === 1 && n === 0) || (p === 0 && n === 1); }), g11.map((c) => c.querySelectorAll('.receipt-photo-box').length));
+      ok('1226-12 (1-6) 사진 카드는 모두 1열 그리드(cols-1)이고 cols-2/cols-3/span 을 쓰지 않는다', Array.from(root.querySelectorAll('.expense-photos-grid')).every((g) => g.classList.contains('cols-1') && !g.classList.contains('cols-2') && !g.classList.contains('cols-3')), null);
+      const noPhoto = g11[0];
+      ok('1226-12 (1-7) 영수증 0장 지출건도 누락 없이 1칸 "영수증 미첨부" 카드로 나열', !!noPhoto.querySelector('.receipt-no-photo-box') && txt(noPhoto).indexOf('영수증 미첨부') >= 0 && txt(noPhoto.querySelector('.expense-title-text')) === '[간식비] 음료' && txt(noPhoto.querySelector('.expense-meta-info')).indexOf('첨부: 미첨부') >= 0, txt(noPhoto));
+      const c103 = g11.slice(2, 4), c104 = g11.slice(4, 8);
+      ok('1226-12 (1-8) 2장 지출건: 각 슬롯 헤더에 영수증 1/2 · 2/2 배지', txt(c103[0].querySelector('.expense-slot-badge')) === '영수증 1/2' && txt(c103[1].querySelector('.expense-slot-badge')) === '영수증 2/2', c103.map((c) => txt(c.querySelector('.expense-slot-badge'))));
+      ok('1226-12 (1-9) 4장 지출건: 각 슬롯 헤더에 영수증 1/4~4/4 배지', c104.map((c) => txt(c.querySelector('.expense-slot-badge'))).join('|') === '영수증 1/4|영수증 2/4|영수증 3/4|영수증 4/4', c104.map((c) => txt(c.querySelector('.expense-slot-badge'))));
+      ok('1226-12 (1-10) 1장 지출건에는 슬롯 배지 없음 · 사진 배지는 "영수증 증빙 (1장)"', !g11[1].querySelector('.expense-slot-badge') && txt(g11[1].querySelector('.receipt-photo-badge')) === '영수증 증빙 (1장)' && !g12[0].querySelector('.expense-slot-badge'), txt(g11[1].querySelector('.receipt-photo-badge')));
+      ok('1226-12 (1-11) 2번째 장부터 "동일건 i/N" 태그 + 금액은 "동일건 총액" · 첫 장은 "지출액" · 사진 카드에는 첨부 표시 없음(배지로 장수 표시)' ,
+        txt(c103[0].querySelector('.expense-same-tag')) === '' && txt(c103[1].querySelector('.expense-same-tag')) === '동일건 2/2' &&
+        txt(c104[3].querySelector('.expense-same-tag')) === '동일건 4/4' &&
+        txt(c103[0].querySelector('.expense-amount-badge')) === '지출액: ₩ 12,000' && txt(c103[1].querySelector('.expense-amount-badge')) === '동일건 총액: ₩ 12,000' &&
+        txt(c104[0].querySelector('.expense-amount-badge')) === '지출액: ₩ 34,000' && txt(c104[2].querySelector('.expense-amount-badge')) === '동일건 총액: ₩ 34,000' &&
+        txt(c103[0].querySelector('.expense-meta-info')).indexOf('첨부:') < 0 && txt(c103[1].querySelector('.expense-meta-info')).indexOf('첨부:') < 0, c103.map((c) => txt(c.querySelector('.expense-amount-badge'))));
+      ok('1226-12 (1-12) 모든 슬롯 헤더에 적요·일자·결제자·금액이 있다(페이지가 넘어가도 슬롯만으로 식별)',
+        allCards.every((c) => { const t = txt(c.querySelector('.expense-title-text')), m = txt(c.querySelector('.expense-meta-info')), a = txt(c.querySelector('.expense-amount-badge')); return t.indexOf('[') === 0 && m.indexOf('일자:') >= 0 && m.indexOf('결제자:') >= 0 && a.indexOf('₩') >= 0; }), null);
+      const photoBoxes = Array.from(root.querySelectorAll('.receipt-photo-box'));
+      ok('1226-12 (1-13) 사진 클릭 확대(openPhotoBox) 그대로 · 슬롯마다 자기 사진 1장(data-img) · 다중은 제목에 (i/N)',
+        typeof w.openPhotoBox === 'function' && photoBoxes.length === 8 && photoBoxes.every((b) => b.getAttribute('onclick') === 'openPhotoBox(this)' && !!b.getAttribute('data-img')) &&
+        photoBoxes[1].getAttribute('data-img') === '@img:b' && photoBoxes[2].getAttribute('data-img') === '@img:c' &&
+        photoBoxes[1].getAttribute('data-title') === '[간식비] 과자 (1/2)' && photoBoxes[2].getAttribute('data-title') === '[간식비] 과자 (2/2)' &&
+        photoBoxes[0].getAttribute('data-title') === '[간식비] 초콜릿', photoBoxes.map((b) => b.getAttribute('data-title')));
+      ok('1226-12 (1-14) hydratePhotoSlots(container, ...) 연동 유지 — 사진 슬롯 data-photo-ref 8개', root.querySelectorAll('img[data-photo-ref]').length === 8 && acctSrc.indexOf("hydratePhotoSlots(container, { eager: state.activeView === 'receipts' });") >= 0, root.querySelectorAll('img[data-photo-ref]').length);
+    }
+  }
 
 
   const pass = results.filter((r) => r.pass).length;
