@@ -3348,12 +3348,12 @@ function renderVoucherPreview() {
   document.getElementById('vDateStr').innerText = formattedDateStr;
 }
 
-// [3열 그리드 레이아웃 적용 + 영수증 미첨부 건도 포함]
-// 1. 영수증이 첨부되지 않은 세부지출건도 누락 없이 '영수증 미첨부' 카드로 렌더링
-// 2. 영수증이 0~1장인 지출건은 1열(한 행에 최대 3건까지 나열)
-// 3. 영수증이 2장인 지출건은 2열(사진 2장이 나란히)
-// 4. 영수증이 3장 이상인 지출건은 한 행 전체(3열) 차지 — 카드 안 사진도 한 줄에 3장씩
-// 5. 지출건마다 독립된 카드와 헤더 유지
+// [3열 연속 배치 + 영수증 미첨부 건도 포함 · 1226-12]
+// 1. 항목(.receipt-category-group)은 제목 행으로만 구분하고, 그 안의 영수증은 사진 1장 = 1칸(1슬롯)으로
+//    같은 3열 그리드 안에서 다음 사진·다음 지출건과 빈칸 없이 계속 이어 붙는다(행 전체·2열 차지 없음).
+// 2. 영수증이 2장 이상인 지출건은 각 슬롯 헤더에 `영수증 i/N` 배지를 달고, 2번째 장부터는 `동일건 i/N` 과
+//    `동일건 총액` 으로 같은 지출임을 표시한다. 사진 클릭 시 원본 확대(openPhotoBox)는 그대로다.
+// 3. 영수증이 첨부되지 않은 세부지출건도 누락 없이 1칸 '영수증 미첨부' 카드로 나열한다.
 function renderReceiptsView() {
   const currentYM = state.selectedYearMonth;
   const ymText = formatYearMonthText(currentYM);
@@ -3409,64 +3409,79 @@ function renderReceiptsView() {
 
     catExpenses.forEach((item, expIdx) => {
       const imgs = getExpenseImages(item);
-      const isMulti = imgs.length > 1;
+      const total = imgs.length;
+      const isMulti = total > 1;
+      // 사진이 없어도 1칸(미첨부)으로 세고, 사진이 N장이면 N칸을 같은 3열 그리드에 차례로 이어 붙인다
+      const slotCount = total > 0 ? total : 1;
 
-      // 한 행이 3열이므로: 3장 이상은 전체(3열), 2장은 2열, 0~1장은 1열
-      let spanClass = '';
-      if (imgs.length >= 3) spanClass = 'span-full';
-      else if (imgs.length === 2) spanClass = 'span-two';
+      for (let imgIdx = 0; imgIdx < slotCount; imgIdx++) {
+        const hasPhoto = total > 0;
+        const imgUrl = hasPhoto ? imgs[imgIdx] : '';
+        const slotNo = imgIdx + 1;
+        const isContinuation = imgIdx > 0;
 
-      const card = document.createElement('div');
-      card.className = `expense-group-card${spanClass ? ' ' + spanClass : ''}`;
+        const card = document.createElement('div');
+        card.className = 'expense-group-card' + (isContinuation ? ' same-expense' : '');
+        card.setAttribute('data-expense-id', String(item.id));
+        card.setAttribute('data-slot-index', String(imgIdx));
+        card.setAttribute('data-slot-count', String(total));
 
-      let gridColsClass = 'cols-1';
-      if (imgs.length === 2) gridColsClass = 'cols-2';
-      else if (imgs.length >= 3) gridColsClass = 'cols-3';
-
-      let photosHtml = '';
-      if (imgs.length === 0) {
-        // 영수증 미첨부 지출건 처리
-        photosHtml = `
-          <div class="receipt-no-photo-box">
-            <span class="no-photo-icon"></span>
-            <span class="no-photo-text">영수증 미첨부</span>
-            <span class="no-photo-sub">세부 지출 등록 시 영수증이 첨부되지 않았습니다</span>
-          </div>
-        `;
-      } else {
-        imgs.forEach((imgUrl, imgIdx) => {
-          const badgeLabel = isMulti ? `영수증 (${imgIdx + 1}/${imgs.length})` : `영수증 증빙 (1장)`;
-          const title_ = '[' + cat.name + '] ' + item.desc + (isMulti ? ' (' + (imgIdx + 1) + '/' + imgs.length + ')' : '');
+        let photosHtml = '';
+        if (!hasPhoto) {
+          // 영수증 미첨부 지출건 처리
+          photosHtml = `
+            <div class="receipt-no-photo-box">
+              <span class="no-photo-icon"></span>
+              <span class="no-photo-text">영수증 미첨부</span>
+              <span class="no-photo-sub">세부 지출 등록 시 영수증이 첨부되지 않았습니다</span>
+            </div>
+          `;
+        } else {
+          const badgeLabel = isMulti ? `영수증 (${slotNo}/${total})` : `영수증 증빙 (1장)`;
+          const title_ = '[' + cat.name + '] ' + item.desc + (isMulti ? ' (' + slotNo + '/' + total + ')' : '');
           const loaded = cachedPhoto(imgUrl);
-          photosHtml += `
+          photosHtml = `
             <div class="receipt-photo-box" data-img="${escapeHtml(imgUrl)}" data-title="${escapeHtml(title_)}" onclick="openPhotoBox(this)" title="클릭하여 원본 확대">
-              <img data-photo-ref="${escapeHtml(imgUrl)}" src="${escapeHtml(loaded || PHOTO_PLACEHOLDER_SRC)}" class="${loaded ? '' : 'photo-pending'}" alt="영수증_${expIdx+1}_${imgIdx+1}">
+              <img data-photo-ref="${escapeHtml(imgUrl)}" src="${escapeHtml(loaded || PHOTO_PLACEHOLDER_SRC)}" class="${loaded ? '' : 'photo-pending'}" alt="영수증_${expIdx+1}_${slotNo}">
               <span class="receipt-photo-badge">${badgeLabel}</span>
             </div>
           `;
-        });
+        }
+
+        // 다중 영수증(2장 이상): 각 슬롯 헤더에 몇 번째 장인지 배지로 표시하고,
+        // 2번째 장부터는 '동일건 i/N'·'동일건 총액'으로 같은 지출임을 분명히 한다.
+        // 사진이 있는 슬롯은 장수를 사진 배지/슬롯 배지로 보여 주고, 미첨부 슬롯만 '첨부: 미첨부'를 붙인다.
+        const slotBadge = isMulti
+          ? `<span class="expense-slot-badge">영수증 ${slotNo}/${total}</span>`
+          : '';
+        const sameTag = isContinuation
+          ? `<span class="expense-same-tag">동일건 ${slotNo}/${total}</span>`
+          : '';
+        const attachText = hasPhoto
+          ? ''
+          : ` | 첨부: <strong style="color: #EF4444;">미첨부</strong>`;
+        const amountLabel = isContinuation ? '동일건 총액' : '지출액';
+
+        card.innerHTML = `
+          <div class="expense-group-header">
+            <div class="expense-header-left">
+              <div class="expense-title-row">
+                <span class="expense-title-text">[${escapeHtml(cat.name)}] ${escapeHtml(item.desc)}</span>
+                ${slotBadge}
+              </div>
+              <span class="expense-meta-info">${sameTag}일자: <strong>${escapeHtml(item.date)}</strong>${expenseDateTag(item, currentYM)} | 결제자: <strong>${escapeHtml(item.buyer || '-')}</strong>${attachText}</span>
+            </div>
+            <div class="expense-header-right">
+              <span class="expense-amount-badge">${amountLabel}: ₩ ${formatNum(item.amount)}</span>
+            </div>
+          </div>
+          <div class="expense-photos-grid cols-1">
+            ${photosHtml}
+          </div>
+        `;
+
+        cardsGrid.appendChild(card);
       }
-
-      const attachBadge = imgs.length === 0
-        ? `<strong style="color: #EF4444;">미첨부</strong>`
-        : `<strong>${imgs.length}장</strong>`;
-
-      card.innerHTML = `
-        <div class="expense-group-header">
-          <div class="expense-header-left">
-            <span class="expense-title-text">[${escapeHtml(cat.name)}] ${escapeHtml(item.desc)}</span>
-            <span class="expense-meta-info">일자: <strong>${escapeHtml(item.date)}</strong>${expenseDateTag(item, currentYM)} | 결제자: <strong>${escapeHtml(item.buyer || '-')}</strong> | 첨부: ${attachBadge}</span>
-          </div>
-          <div class="expense-header-right">
-            <span class="expense-amount-badge">지출액: ₩ ${formatNum(item.amount)}</span>
-          </div>
-        </div>
-        <div class="expense-photos-grid ${gridColsClass}">
-          ${photosHtml}
-        </div>
-      `;
-
-      cardsGrid.appendChild(card);
     });
 
     groupSection.appendChild(cardsGrid);
