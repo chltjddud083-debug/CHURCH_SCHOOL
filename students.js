@@ -69,6 +69,37 @@
   }
   function recSavedLabel(v) { v = String(v || '').trim(); return v === 'o' || v === 'O' ? 'O' : v === 'x' || v === 'X' ? 'X' : v; }
 
+  /* ===== 1226-15: 학생현황 ↔ 생활기록부(생기부) 번호 연동 도우미 =====
+     원본 DB 는 건드리지 않고 화면에 보여 줄 때만 반대쪽 번호를 빌려온다.
+     · 생활기록부 가족사항(family)의 관계(rel)에서 부·모·보호자 번호만 뽑는다 — 형제·자매 번호는 부모 번호로 쓰지 않는다.
+     · '010-' 처럼 번호라 보기 어려운 값은 빌려오지 않는다. */
+  function phStr(p) { return String(p == null ? '' : p).trim(); }
+  function phOk(p) { return String(p == null ? '' : p).replace(/[^0-9]/g, '').length >= 8; }
+  function recRelRole(rel) {
+    var r = String(rel == null ? '' : rel).replace(/\s+/g, '').toLowerCase();
+    if (!r) return '';
+    if (r.indexOf('부모') >= 0) return 'p';   /* 부모 = 한 번호 → 보호자 칸/줄에 빌려온다 */
+    if (r === '부' || r.indexOf('아버지') >= 0 || r.indexOf('아빠') >= 0 || r.indexOf('부친') >= 0 || r.indexOf('father') >= 0 || r === 'dad') return 'f';
+    if (r === '모' || r.indexOf('어머니') >= 0 || r.indexOf('엄마') >= 0 || r.indexOf('모친') >= 0 || r.indexOf('mother') >= 0 || r === 'mom') return 'm';
+    if (r.indexOf('보호자') >= 0 || r.indexOf('후견') >= 0 || r.indexOf('guardian') >= 0 || r.indexOf('조모') >= 0 || r.indexOf('조부') >= 0 || r.indexOf('할머니') >= 0 || r.indexOf('할아버지') >= 0 || r.indexOf('이모') >= 0 || r.indexOf('고모') >= 0 || r.indexOf('삼촌') >= 0 || r.indexOf('숙모') >= 0 || r.indexOf('친척') >= 0 || r.indexOf('지인') >= 0) return 'g';
+    return '';
+  }
+  function recParentPhones(rec) {
+    var out = { fphone: '', mphone: '', gphone: '', pphone: '' };
+    var fam = rec && Array.isArray(rec.family) ? rec.family : [];
+    fam.forEach(function (row) {
+      var ph = phStr(row && row.phone);
+      if (!phOk(ph)) return;
+      var role = recRelRole(row && row.rel);
+      if (role === 'f' && !out.fphone) out.fphone = ph;
+      else if (role === 'm' && !out.mphone) out.mphone = ph;
+      else if (role === 'g' && !out.gphone) out.gphone = ph;
+      else if (role === 'p' && !out.pphone) out.pphone = ph;
+    });
+    if (out.pphone) out.gphone = out.pphone;   /* 「부모」 번호가 있으면 보호자 번호로 우선 */
+    return out;
+  }
+
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function fmt(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function parse(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
@@ -268,6 +299,35 @@
       t.textContent = msg; t.className = 'ch-toast';
       clearTimeout(recToast._t);
       recToast._t = setTimeout(function () { t.className = 'ch-toast hide'; }, 2400);
+    }
+    /* 1226-15: 생활기록부 가족사항에서 빌려올 부·모·보호자 번호.
+       생활기록부 열람 권한(recordPerm)이 없는 사용자에게는 생기부 번호를 절대 돌려주지 않는다. */
+    function recPhoneFallback(id) {
+      if (!recordPerm(id)) return { fphone: '', mphone: '', gphone: '' };
+      var rp = recParentPhones(recNorm(recs[id]));
+      return { fphone: rp.fphone, mphone: rp.mphone, gphone: rp.gphone };
+    }
+    /* 학생현황에 보여 줄 번호 한 벌: 자기 번호가 있으면 자기 번호(src ''), 비어 있으면 생기부 번호(src 'rec') */
+    function stuPhoneView(id) {
+      var s = stu[id] || {};
+      var own = { phone: phStr(s.phone), fphone: phStr(s.fphone), mphone: phStr(s.mphone), gphone: phStr(s.gphone) };
+      var rc = recPhoneFallback(id);
+      function pick(k) {
+        if (phOk(own[k])) return { v: own[k], src: '' };
+        if (phOk(rc[k])) return { v: rc[k], src: 'rec' };
+        if (own[k]) return { v: own[k], src: '' };   /* 직접 적은 값은 형식이 조금 달라도 그대로 보여 준다 */
+        return { v: '', src: '' };
+      }
+      var v = { phone: pick('phone'), fphone: pick('fphone'), mphone: pick('mphone'), gphone: pick('gphone') };
+      /* 보호자 번호는 부·모 번호가 모두 비었을 때만 카드에 보인다 (기존 규칙과 같음) */
+      v.guardian = (!v.fphone.v && !v.mphone.v) ? v.gphone : { v: '', src: '' };
+      return v;
+    }
+    function phSrcBadge(src, label) {
+      if (src !== 'rec') return null;
+      var b = el('span', '', label || '생기부', 'ch-ph-src');
+      b.title = '생활기록부 가족사항에 있는 번호를 불러와 보여 줍니다';
+      return b;
     }
     function ctxDate() { return (tab === 'att' || tab === 'tal') ? wk : fmt(new Date()); }
     function isDel(id) { var d = stu[id] && stu[id].deletedAt; return !!d && ctxDate() < d; }
@@ -592,7 +652,7 @@
       for (var i = 0; i < ws.length; i++) { if (att[ws[i]][id]) break; n++; }
       return n;
     }
-    function telLinks(p) {
+    function telLinks(p, src) {
       var wrap = el('span'), num = String(p || '').replace(/[^0-9+]/g, '');
       wrap.appendChild(document.createTextNode(p + ' '));
       if (num) {
@@ -600,14 +660,16 @@
         var m = el('a', 'white-space:nowrap;', '💬 문자'); m.href = 'sms:' + num;
         wrap.appendChild(a); wrap.appendChild(m);
       }
+      var b = phSrcBadge(src); if (b) wrap.appendChild(b);
       return wrap;
     }
-    /* 보호자 부/모 한 줄: 👪 부 010-0000-0000 (번호를 누르면 바로 전화) */
-    function parLine(label, num) {
+    /* 보호자 부/모 한 줄: 👪 부 010-0000-0000 (번호를 누르면 바로 전화). 생기부에서 빌린 번호면 「생기부」 배지 */
+    function parLine(label, num, src) {
       var d = el('div', '', undefined, 'ch-stu-meta ch-stu-par');
       d.appendChild(el('span', '', '👪 ' + label, 'lb'));
       var a = el('a', '', String(num)); a.href = 'tel:' + String(num).replace(/[^0-9+]/g, '');
       d.appendChild(document.createTextNode(' ')); d.appendChild(a);
+      var b = phSrcBadge(src); if (b) d.appendChild(b);
       return d;
     }
 
@@ -821,10 +883,11 @@
         tns.forEach(function (n, i) { if (i) sub.appendChild(document.createTextNode(', ')); sub.appendChild(C.nameEl(n)); });
         bx.appendChild(sub);
         var pg = el('div', 'margin-bottom:6px;');
-        if (s.fphone) { var pf = el('div'); pf.appendChild(document.createTextNode('👪 부 ')); pf.appendChild(telLinks(s.fphone)); pg.appendChild(pf); }
-        if (s.mphone) { var pm = el('div'); pm.appendChild(document.createTextNode('👪 모 ')); pm.appendChild(telLinks(s.mphone)); pg.appendChild(pm); }
-        if (!s.fphone && !s.mphone && s.gphone) { var pg0 = el('div'); pg0.appendChild(document.createTextNode('👪 보호자 ')); pg0.appendChild(telLinks(s.gphone)); pg.appendChild(pg0); }
-        if (s.phone) { var ps = el('div'); ps.appendChild(document.createTextNode('📞 본인 ')); ps.appendChild(telLinks(s.phone)); pg.appendChild(ps); }
+        var pv = stuPhoneView(id);   /* 1226-15: 비어 있으면 생활기록부 부·모·보호자 번호를 빌려 표시 */
+        if (pv.fphone.v) { var pf = el('div'); pf.appendChild(document.createTextNode('👪 부 ')); pf.appendChild(telLinks(pv.fphone.v, pv.fphone.src)); pg.appendChild(pf); }
+        if (pv.mphone.v) { var pm = el('div'); pm.appendChild(document.createTextNode('👪 모 ')); pm.appendChild(telLinks(pv.mphone.v, pv.mphone.src)); pg.appendChild(pm); }
+        if (pv.guardian.v) { var pg0 = el('div'); pg0.appendChild(document.createTextNode('👪 보호자 ')); pg0.appendChild(telLinks(pv.guardian.v, pv.guardian.src)); pg.appendChild(pg0); }
+        if (pv.phone.v) { var ps = el('div'); ps.appendChild(document.createTextNode('📞 본인 ')); ps.appendChild(telLinks(pv.phone.v, pv.phone.src)); pg.appendChild(ps); }
         if (pg.childNodes.length) bx.appendChild(pg);
         var rw = recWeeks().filter(function (k) { return !away(id, k); }), yr = cm.getFullYear();
         var py = rw.filter(function (k) { return k.slice(0, 4) === String(yr); }), pp = py.filter(function (k) { return att[k][id]; }).length;
@@ -1186,8 +1249,9 @@
           if (cl4 && tn4.length) sub.appendChild(document.createTextNode(' · '));
           tn4.forEach(function (n, i) { if (i) sub.appendChild(document.createTextNode(', ')); sub.appendChild(C.nameEl(n)); });
           c.appendChild(sub);
-          var ph = s.fphone || s.mphone || s.gphone || s.phone;
-          if (ph) { var pr = el('div'); pr.appendChild(telLinks(ph)); c.appendChild(pr); }
+          var pvL = stuPhoneView(x.id);   /* 1226-15: 비어 있으면 생기부 번호로 폴백 */
+          var phPick = pvL.fphone.v ? pvL.fphone : (pvL.mphone.v ? pvL.mphone : (pvL.gphone.v ? pvL.gphone : pvL.phone));
+          if (phPick.v) { var pr = el('div'); pr.appendChild(telLinks(phPick.v, phPick.src)); c.appendChild(pr); }
           c.onclick = function () { showStu(x.id); };
           og.appendChild(c);
         });
@@ -2047,6 +2111,12 @@
           box.appendChild(lg);
         }
       });
+      /* 1226-15: 내 쪽 부·모 번호가 비어 있고 생기부에 번호가 있으면 빈 칸에 안내(placeholder)만 보여 준다 — 저장 값은 건드리지 않는다 */
+      if (id && recordPerm(id)) {
+        var rFb = recPhoneFallback(id);
+        if (!f.fphone.value && rFb.fphone) { f.fphone.placeholder = '생기부 ' + rFb.fphone; f.fphone.title = '생활기록부 가족사항에 있는 번호입니다. 여기에 적어 저장하면 학생현황에도 저장됩니다.'; }
+        if (!f.mphone.value && rFb.mphone) { f.mphone.placeholder = '생기부 ' + rFb.mphone; f.mphone.title = '생활기록부 가족사항에 있는 번호입니다. 여기에 적어 저장하면 학생현황에도 저장됩니다.'; }
+      }
       /* 반(클래스) — 고르면 학년/반 글자도 맞춰 넣는다. 관리자가 아니면 자기 담당 반만 고를 수 있다 */
       var cList = C.cls.list(classes, div).filter(function (c) { return canManage || ownCids.indexOf(c.cid) >= 0; }), csel = null;
       if (cList.length) {
@@ -2115,6 +2185,16 @@
       var autoName = String(st.name || '');
       var autoBirth = doc.birth || String(st.birth || '');
       var autoMobile = doc.mobile || String(st.phone || st.mphone || st.fphone || st.gphone || '');
+      /* 1226-15: 생기부 쪽 부모 번호가 비어 있으면 학생현황의 부·모·보호자 번호를 빌려 표시(저장하면 생기부에는 빈 값 유지) */
+      var stuPh = { fphone: phStr(st.fphone), mphone: phStr(st.mphone), gphone: phStr(st.gphone), phone: phStr(st.phone) };
+      function stuBorrowPhone(role) {
+        if (role === 'f') return phOk(stuPh.fphone) ? stuPh.fphone : '';
+        if (role === 'm') return phOk(stuPh.mphone) ? stuPh.mphone : '';
+        if (role === 'g') return phOk(stuPh.gphone) ? stuPh.gphone : '';
+        if (role === 'p') { var arr = [stuPh.fphone, stuPh.mphone, stuPh.gphone].filter(phOk); return arr[0] || ''; }
+        return '';
+      }
+      function stuBorrowBadge() { var b = el('span', '', '학생현황', 'ch-ph-src'); b.title = '학생현황에 있는 번호를 불러와 보여 줍니다'; return b; }
       /* 첫 화면은 기록 유무와 상관없이 현재 학년 탭으로 연다 */
       var curG = recGuessGrade(st, id);
       var o = overlay(640), bx = o.bx;
@@ -2189,13 +2269,52 @@
         var iName = inputEl(row.name, 'text', '성명'); iName.oninput = function () { row.name = iName.value; };
         var iB = inputEl(row.birth, 'date'); iB.oninput = function () { row.birth = iB.value; };
         var iS = selectEl([['', '미정'], ['o', 'O'], ['x', 'X']], row.saved); iS.onchange = function () { row.saved = iS.value; };
-        var iPhone = inputEl(row.phone, 'tel', '연락처'); iPhone.oninput = function () { row.phone = iPhone.value; };
+        /* 1226-15: 생기부 연락처가 비어 있으면 학생현황의 부·모·보호자 번호를 빌려 보여 준다.
+           화면에만 보여 줄 뿐, 그대로 저장하면 생기부 연락처는 빈 값 그대로 남는다(원본 덮어쓰기 없음). */
+        var fbPh = '';
+        if (!tr(row.phone)) fbPh = stuBorrowPhone(recRelRole(row.rel));
+        var iPhone = inputEl(tr(row.phone) || fbPh, 'tel', fbPh ? '' : '연락처');
+        if (fbPh) {
+          iPhone.classList.add('ch-ph-borrowed');
+          iPhone.setAttribute('data-ph-src', 'stu');
+          iPhone.title = '학생현황에 있는 번호를 불러와 보여 줍니다. 그대로 두고 저장하면 생기부 연락처에는 새로 쓰지 않습니다.';
+        }
+        iPhone.oninput = function () { row.phone = iPhone.value; iPhone.removeAttribute('data-ph-src'); iPhone.classList.remove('ch-ph-borrowed'); iPhone.title = ''; };
         var iNote = inputEl(row.note, 'text', '비고'); iNote.oninput = function () { row.note = iNote.value; };
-        gr.appendChild(fld('관계', iRel)); gr.appendChild(fld('성명', iName)); gr.appendChild(fld('생년월일', iB)); gr.appendChild(fld('구원여부', iS)); gr.appendChild(fld('연락처', iPhone)); gr.appendChild(fld('비고', iNote));
+        var phFld = fld('연락처', iPhone);
+        if (fbPh) { var phLb = phFld.querySelector('span'); if (phLb) phLb.appendChild(stuBorrowBadge()); }
+        gr.appendChild(fld('관계', iRel)); gr.appendChild(fld('성명', iName)); gr.appendChild(fld('생년월일', iB)); gr.appendChild(fld('구원여부', iS)); gr.appendChild(phFld); gr.appendChild(fld('비고', iNote));
         return card;
+      }
+      /* 학생현황에 번호가 있는데 생기부 가족사항에 그 관계(부·모·보호자) 줄이 없을 때: 가족사항 맨 위에 빌려온 번호를 안내한다 */
+      function famBorrowList() {
+        var roles = {};
+        doc.family.forEach(function (row) {
+          var r = recRelRole(row.rel);
+          if (!r) return;
+          if (r === 'p') { roles.f = 1; roles.m = 1; } else roles[r] = 1;
+        });
+        var out = [];
+        if (!roles.f && phOk(stuPh.fphone)) out.push({ label: '부', v: stuPh.fphone });
+        if (!roles.m && phOk(stuPh.mphone)) out.push({ label: '모', v: stuPh.mphone });
+        if (!roles.g && phOk(stuPh.gphone)) out.push({ label: '보호자', v: stuPh.gphone });
+        return out;
       }
       function renderFam() {
         famBox.textContent = '';
+        var bl = famBorrowList();
+        if (bl.length) {
+          var bb = el('div', '', undefined, 'ch-rec-borrow');
+          bb.appendChild(el('span', 'font-weight:700;color:#475569;', '학생현황 연락처'));
+          bl.forEach(function (x) {
+            var sp = el('span', 'white-space:nowrap;margin-left:6px;');
+            sp.appendChild(document.createTextNode('👪 ' + x.label + ' '));
+            var a = el('a', '', x.v); a.href = 'tel:' + x.v.replace(/[^0-9+]/g, ''); sp.appendChild(a);
+            sp.appendChild(stuBorrowBadge());
+            bb.appendChild(sp);
+          });
+          famBox.appendChild(bb);
+        }
         if (!doc.family.length) famBox.appendChild(el('div', 'font-size:12px;color:#94a3b8;margin-bottom:4px;', '등록된 가족·친척이 없습니다. 「+ 추가」로 넣으세요.'));
         doc.family.forEach(function (row) { famBox.appendChild(famRow(row)); });
         var add = el('button', '', '+ 추가', 'ch-btn sm'); add.type = 'button'; add.id = 'chRecFamAdd';
@@ -2288,12 +2407,16 @@
       }
       renderGrade();
 
-      /* 지금 화면 값을 저장 모양으로 모은다 */
-      function collect() {
+      /* 지금 화면 값을 저장 모양으로 모은다.
+         withBorrowed=true(인쇄)일 때만 학생현황에서 빌려온 연락처를 함께 담고, 저장(collect())에는 빌려온 값을 넣지 않는다. */
+      function collect(withBorrowed) {
         readGrade();
         var fam = [];
-        doc.family.forEach(function (row) {
-          var o2 = { rel: tr(row.rel), name: tr(row.name), birth: tr(row.birth), saved: tr(row.saved), phone: tr(row.phone), note: tr(row.note) };
+        var famCards = famBox.querySelectorAll('.ch-rec-fam');
+        doc.family.forEach(function (row, ri) {
+          var phInp = famCards[ri] ? famCards[ri].querySelector('.ch-rec-f input[type="tel"]') : null;
+          var borrowed = withBorrowed && phInp && phInp.getAttribute('data-ph-src') === 'stu';
+          var o2 = { rel: tr(row.rel), name: tr(row.name), birth: tr(row.birth), saved: tr(row.saved), phone: borrowed ? tr(phInp.value) : tr(row.phone), note: tr(row.note) };
           if (o2.rel || o2.name || o2.birth || o2.saved || o2.phone || o2.note) fam.push(o2);
         });
         var grades = {};
@@ -2314,7 +2437,7 @@
       /* 인쇄 / PDF : A4 세로 표 양식 (사진 칸 제외) */
       function buildPrint() {
         cleanPrint();
-        var out = collect();
+        var out = collect(true);   /* 인쇄에는 학생현황에서 빌려온 번호도 함께 보여 준다 */
         var sheet = el('div'); sheet.id = 'chRecPrint'; sheet.className = 'ch-rec-print';
         function pc(tag, text, span, spanR, cls) {
           var c = el(tag); if (span && span > 1) c.colSpan = span; if (spanR && spanR > 1) c.rowSpan = spanR; if (cls) c.className = cls;
@@ -2414,9 +2537,11 @@
           '예전 「보호자 연락처」 하나로만 적어 둔 학생은 그 번호를 그대로 두고 카드에 「보호자」로 보입니다(부/모 칸에 넣으면 그때부터 부/모로 표시).'));
         var cols = ['학년/반', '이름', '담당 교사', '생년월일', '본인 연락처', '부 연락처', '모 연락처', '장기결석 시작일', '특이사항'];
         var ids0 = visible();
+        /* 1226-15: 내 쪽 번호가 비어 있으면 생기부 번호를 빌려 칸에 보여 준다(저장은 빌려온 값을 새로 쓰지 않는다) */
         var init = ids0.map(function (id) {
           var s = stu[id];
-          return { id: id, values: [s.grade || '', s.name || '', s.teacher || '', s.birth || '', s.phone || '', s.fphone || '', s.mphone || '', s.lta || '', String(s.note || '').replace(/\r?\n/g, ' ')] };
+          var pv = stuPhoneView(id);
+          return { id: id, pvSrc: { phone: pv.phone.src, fphone: pv.fphone.src, mphone: pv.mphone.src }, values: [s.grade || '', s.name || '', s.teacher || '', s.birth || '', pv.phone.v, pv.fphone.v, pv.mphone.v, s.lta || '', String(s.note || '').replace(/\r?\n/g, ' ')] };
         });
         var g = C.makeGrid(cols, init.length + 5, init, { freeze: 2 });
         g.el.firstChild.classList.add('stu', 'stu-bulk');
@@ -2425,6 +2550,19 @@
           var ph = [isYouth ? '예: 중1' : '예: 1학년', '예: 홍길동', '예: 담당 교사', '2018-05-03', '010-0000-0000', '010-0000-0000 (부)', '010-0000-0000 (모)', 'YYYY-MM-DD', '특이사항'];
           [].forEach.call(blanks[0].cells, function (td, i) { if (ph[i]) td.firstChild.placeholder = ph[i]; });
         }
+        var anyBorrowed = false;
+        g.trs().forEach(function (tr, ri) {
+          var sid0 = tr.getAttribute('data-sid'); if (!sid0 || !init[ri] || !init[ri].pvSrc) return;
+          [['phone', 4], ['fphone', 5], ['mphone', 6]].forEach(function (x) {
+            if (init[ri].pvSrc[x[0]] !== 'rec') return;
+            anyBorrowed = true;
+            var ci = tr.cells[x[1]] && tr.cells[x[1]].firstChild; if (!ci) return;
+            ci.setAttribute('data-ph-src', 'rec'); ci.classList.add('ch-ph-borrowed');
+            ci.title = '생활기록부에서 불러온 번호입니다. 그대로 두고 저장하면 학생현황에는 새로 쓰지 않습니다.';
+            ci.addEventListener('input', function () { ci.removeAttribute('data-ph-src'); ci.classList.remove('ch-ph-borrowed'); ci.title = ''; });
+          });
+        });
+        if (anyBorrowed) box.appendChild(el('div', 'font-size:12px;color:#1d4ed8;margin:0 0 5px;', '연한 파란 칸은 생활기록부에서 불러온 번호입니다. 그대로 두고 저장하면 학생현황에는 새로 쓰지 않습니다.'));
         box.appendChild(g.el);
         box.appendChild(el('div', 'font-size:12px;color:#64748b;margin-top:6px;',
           '기존 학생 ' + init.length + '명 · 노란 줄은 새 학생 칸입니다. 엑셀에서 복사한 표는 칸을 고르고 붙여넣기(Ctrl+V)하면 여러 줄이 한 번에 들어갑니다.'));
@@ -2457,13 +2595,16 @@
               var nb = normDate(v[3]), nl = normDate(v[7]);
               if (nb !== String(s.birth || '') && nb && !dateOk(nb)) bad.push((ri + 1) + '행 ' + v[1] + ' 생년월일');
               if (nl !== String(s.lta || '') && nl && !dateOk(nl)) bad.push((ri + 1) + '행 ' + v[1] + ' 장기결석 시작일');
-              var nv = { grade: v[0], name: v[1], teacher: v[2], birth: nb, phone: v[4], fphone: v[5], mphone: v[6], lta: nl, note: v[8] };
+              /* 생기부에서 빌려온 칸(data-ph-src="rec")을 그대로 둔 경우는 학생현황에 새로 쓰지 않는다 */
+              var effPh = function (ci, key) { var inp2 = tr.cells[ci] && tr.cells[ci].firstChild; if (!inp2 || inp2.getAttribute('data-ph-src') !== 'rec') return v[ci]; return String(s[key] == null ? '' : s[key]).replace(/\r?\n/g, ' ').trim(); };
+              var vPhone = effPh(4, 'phone'), vF = effPh(5, 'fphone'), vM = effPh(6, 'mphone');
+              var nv = { grade: v[0], name: v[1], teacher: v[2], birth: nb, phone: vPhone, fphone: vF, mphone: vM, lta: nl, note: v[8] };
               var upd = {};
               ['grade', 'name', 'teacher', 'birth', 'phone', 'fphone', 'mphone', 'lta', 'note'].forEach(function (k) {
                 var old = String(s[k] == null ? '' : s[k]).replace(/\r?\n/g, ' ');
                 if (nv[k] !== old) upd[k] = nv[k];
               });
-              if (v[4] !== String(s.phone || '')) upd.hasPhone = !!v[4];
+              if (vPhone !== String(s.phone || '')) upd.hasPhone = !!vPhone;
               if (Object.keys(upd).length) {
                 Object.keys(upd).forEach(function (k) { patch[id + '/' + k] = upd[k] === '' ? null : upd[k]; });
                 patch[id + '/updatedBy'] = user.name; patch[id + '/updatedAt'] = now;
@@ -2581,14 +2722,15 @@
         head.appendChild(nmEl);
         item.appendChild(head);
         if (s.birth) item.appendChild(el('div', '', '생일 ' + s.birth, 'ch-stu-meta'));
-        if (s.phone || s.hasPhone) {
+        var pvC = stuPhoneView(id);   /* 1226-15: 비어 있으면 생기부 부·모·보호자 번호를 빌려 표시(생기부 열람 권한 있을 때만) */
+        if (pvC.phone.v || s.hasPhone) {
           var pl = el('div', '', '📞 ', 'ch-stu-meta');
-          if (s.phone) pl.appendChild(telLinks(s.phone)); else pl.appendChild(document.createTextNode('본인 연락처 있음'));
+          if (pvC.phone.v) pl.appendChild(telLinks(pvC.phone.v, pvC.phone.src)); else pl.appendChild(document.createTextNode('본인 연락처 있음'));
           item.appendChild(pl);
         }
-        if (s.fphone) item.appendChild(parLine('부', s.fphone));
-        if (s.mphone) item.appendChild(parLine('모', s.mphone));
-        if (!s.fphone && !s.mphone && s.gphone) { var gl = el('div', '', '👪 보호자 ', 'ch-stu-meta'); gl.appendChild(telLinks(s.gphone)); item.appendChild(gl); }
+        if (pvC.fphone.v) item.appendChild(parLine('부', pvC.fphone.v, pvC.fphone.src));
+        if (pvC.mphone.v) item.appendChild(parLine('모', pvC.mphone.v, pvC.mphone.src));
+        if (pvC.guardian.v) { var gl = el('div', '', '👪 보호자 ', 'ch-stu-meta'); gl.appendChild(telLinks(pvC.guardian.v, pvC.guardian.src)); item.appendChild(gl); }
         if (s.note) item.appendChild(el('div', '', s.note, 'ch-stu-note'));
         if (s.lta) item.appendChild(el('div', '', '💤 장기 결석 (' + s.lta + '부터 출석·인원 제외)', 'ch-stu-lta'));
         var actsBox = null;
