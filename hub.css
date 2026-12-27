@@ -2005,6 +2005,13 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 /* 생활기록부 자동 출석 칸 */
 .ch-rec-f input.ch-rec-auto { background:#f0fdf4; border-color:#bbf7d0; color:#166534; font-weight:800; text-align:center; }
 
+/* 1226-15: 학생현황 ↔ 생활기록부 번호 연동 */
+.ch-ph-src { display: inline-block; margin-left: 4px; padding: 0 4px; border-radius: 4px; font-size: 10.5px; font-weight: 700; line-height: 15px; color: #475569; background: #f1f5f9; border: 1px solid #cbd5e1; vertical-align: middle; white-space: nowrap; }
+.ch-rec-f input.ch-ph-borrowed, .ch-grid input.ch-ph-borrowed { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+.ch-rec-borrow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; padding: 6px 8px; margin-bottom: 6px; border: 1px dashed #bfdbfe; border-radius: 8px; background: #f8fbff; font-size: 12.5px; color: #334155; }
+.ch-rec-borrow a { color: #1d4ed8; font-weight: 700; text-decoration: none; }
+.ch-rec-borrow a:hover { text-decoration: underline; }
+
 
 /* 주일 기능·말씀 박스: 배경은 유치·초등 동일(흰색), 박스마다 색 테두리로 구분 */
 .ch-deptscope .ch-wk.wk-topic, .ch-deptscope .ch-wk.wk-hymn, .ch-deptscope .ch-wk.wk-song,

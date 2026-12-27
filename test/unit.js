@@ -5816,6 +5816,184 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     }
   }
 
+  /* --- 29) 1226-15: 학생현황 ↔ 생활기록부(생기부) 부모·보호자 번호 양방향 연동 --- */
+  {
+    const src = read('students.js'), hcss = read('hub.css'), html = read('index.html'), sw = read('sw.js');
+    ok('1226-15 (0-1) 캐시 버전 1226-15 (index.html ?v= 전부 · sw.js VERSION)', /var VERSION = "1226-15"/.test(sw) && /\?v=1226-15/.test(html) && !/\?v=1226-14/.test(html), null);
+    ok('1226-15 (0-2) students.js: RECORD_OPEN_ALL_TEACHERS 기본값 false 유지(권한 정책 그대로)', /var RECORD_OPEN_ALL_TEACHERS = false;/.test(src), null);
+    ok('1226-15 (0-3) CSS: 출처 배지(.ch-ph-src) · 빌려온 칸(.ch-ph-borrowed) · 안내(.ch-rec-borrow)', /\.ch-ph-src\s*\{/.test(hcss) && /\.ch-ph-borrowed/.test(hcss) && /\.ch-rec-borrow\s*\{/.test(hcss), null);
+
+    const owner = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit', student: 'edit' } };
+    const teacher7 = { key: 'u_t7', name: '손탁안', role: 'teacher', tid: 'te7', dept: '초등부', perms: { elem: 'edit', student: 'edit' } };
+    const viewer = { key: 'u_v', name: '보기교사', role: 'viewer', dept: '초등부' };
+    const db1226_15 = () => {
+      const d = baseDb();
+      d.church_stu_elem = clone(d.church_stu_elem);
+      d.church_stu_elem.s1 = { name: '이예승', grade: '3학년', cid: 'c1', teacher: '위하영', mphone: '010-6666-6666' };
+      d.church_stu_elem.s2 = { name: '김은후', grade: '5,6학년(남)', cid: 'c2', teacher: '손탁안', fphone: '010-3333-3333', mphone: '010-5555-5555' };
+      d.church_stu_elem.s3 = { name: '이상한', grade: '졸업', teacher: '없는사람' };
+      d.church_record_elem = {
+        s1: { gender: '남', family: [
+          { rel: '부', name: '이아빠', birth: '', saved: 'o', phone: '010-1111-1111', note: '' },
+          { rel: '모', name: '이엄마', birth: '', saved: 'o', phone: '', note: '' }
+        ], grades: {} },
+        s2: { gender: '남', family: [
+          { rel: '부', name: '김아빠', birth: '', saved: 'o', phone: '010-9999-9999', note: '' },
+          { rel: '형', name: '김형', birth: '', saved: '', phone: '010-7777-7777', note: '' }
+        ], grades: {} },
+        s3: { gender: '여', family: [{ rel: '조모', name: '할머니', birth: '', saved: 'o', phone: '010-8888-8888', note: '' }], grades: {} }
+      };
+      d.church_record_kinder = {};
+      return d;
+    };
+    const cardOf = (root, nm) => Array.from(root.querySelectorAll('.ch-stu-card')).find((c) => txt(c).indexOf(nm) >= 0);
+    const recBtnOf = (card) => card ? Array.from(card.querySelectorAll('button')).find((b) => txt(b).indexOf('생활기록부') >= 0) : null;
+    const telHref = (card, num) => Array.from(card.querySelectorAll('a')).some((a) => a.getAttribute('href') === 'tel:' + num.replace(/[^0-9]/g, ''));
+
+    /* [1] 학생현황 번호 없음 + 생기부 부모 번호 있음 → 카드에 생기부 번호 표시 + 생기부 배지 + 전화/문자 링크 */
+    {
+      const w = makeDom({ db: db1226_15() });
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.studentsView(body, clone(owner), 'elem'); await tick(180);
+      btn(body, '학생 명단').click(); await tick(140);
+      const c1 = cardOf(body, '이예승');
+      ok('1226-15 (1-1) 이예승 카드: 생기부 부 번호 010-1111-1111 표시 + 「생기부」 배지',
+        !!c1 && txt(c1).indexOf('010-1111-1111') >= 0 && Array.from(c1.querySelectorAll('.ch-ph-src')).some((b) => txt(b) === '생기부') && !!c1.querySelector('.ch-stu-par .ch-ph-src'), c1 && txt(c1));
+      ok('1226-15 (1-2) 이예승 카드: 생기부 부 번호로 tel: 링크 동작', !!c1 && telHref(c1, '010-1111-1111'), null);
+      ok('1226-15 (1-3) 이예승 카드: 자기 모 번호 010-6666-6666 은 자기 번호 그대로(배지 없음)',
+        !!c1 && txt(c1).indexOf('010-6666-6666') >= 0 && !Array.from(c1.querySelectorAll('.ch-stu-par')).find((d) => txt(d).indexOf('010-6666-6666') >= 0 && d.querySelector('.ch-ph-src')), c1 && txt(c1));
+      const c3 = cardOf(body, '이상한');
+      ok('1226-15 (1-4) 조모(보호자) 번호 010-8888-8888 → 카드에 「보호자」로 생기부 배지와 함께 표시',
+        !!c3 && txt(c3).indexOf('010-8888-8888') >= 0 && txt(c3).indexOf('보호자') >= 0 && !!c3.querySelector('.ch-ph-src'), c3 && txt(c3));
+      ok('1226-15 (1-5) 카드 표시만으로 DB 쓰기(PUT/PATCH/DELETE) 0건', w.__calls.filter((c) => c.m !== 'GET').length === 0, w.__calls.filter((c) => c.m !== 'GET'));
+    }
+
+    /* [2] 양쪽 다 있으면 자기 쪽 번호 우선 (학생현황 카드) */
+    {
+      const w = makeDom({ db: db1226_15() });
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.studentsView(body, clone(owner), 'elem'); await tick(180);
+      btn(body, '학생 명단').click(); await tick(140);
+      const c2 = cardOf(body, '김은후');
+      ok('1226-15 (2-1) 양쪽 다 있을 때 학생현황 카드는 자기 부 번호 010-3333-3333 우선 · 생기부 010-9999-9999 는 숨김',
+        !!c2 && txt(c2).indexOf('010-3333-3333') >= 0 && txt(c2).indexOf('010-9999-9999') < 0 && !Array.from(c2.querySelectorAll('.ch-stu-par')).find((d) => txt(d).indexOf('010-3333-3333') >= 0 && d.querySelector('.ch-ph-src')), c2 && txt(c2));
+      ok('1226-15 (2-2) 형제(형) 번호 010-7777-7777 은 부모 번호로 빌려오지 않는다', !!c2 && txt(c2).indexOf('010-7777-7777') < 0, c2 && txt(c2));
+    }
+
+    /* [3] 권한 없는 사용자(다른 분반 교사·보기 전용)에게는 생기부 번호 미노출 */
+    {
+      const w = makeDom({ db: db1226_15() });
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.studentsView(body, clone(teacher7), 'elem'); await tick(180);
+      btn(body, '학생 명단').click(); await tick(140);
+      const pick = body.querySelector('.ch-stu-pick'); pick.value = ''; pick.dispatchEvent(new w.Event('change')); await tick(140);
+      const c1 = cardOf(body, '이예승');
+      ok('1226-15 (3-1) 다른 분반 교사(스위치 false): 이예승 카드에 생기부 010-1111-1111 미노출 · 🔒 생활기록부',
+        !!c1 && txt(c1).indexOf('010-1111-1111') < 0 && !c1.querySelector('.ch-ph-src') && txt(recBtnOf(c1)) === '🔒 생활기록부', c1 && txt(c1));
+      ok('1226-15 (3-2) 다른 분반 교사: 이예승의 자기 번호 010-6666-6666 은 그대로 보이고 생기부 번호는 없다',
+        !!c1 && txt(c1).indexOf('010-6666-6666') >= 0 && txt(c1).indexOf('010-1111-1111') < 0, c1 && txt(c1));
+      const c2 = cardOf(body, '김은후');
+      ok('1226-15 (3-3) 자기 담당 반 학생(김은후)은 📄 생활기록부 · 자기 번호 우선 그대로', !!c2 && txt(recBtnOf(c2)) === '📄 생활기록부' && txt(c2).indexOf('010-3333-3333') >= 0 && txt(c2).indexOf('010-9999-9999') < 0, c2 && txt(c2));
+
+      const bodyV = w.document.createElement('div'); w.document.body.appendChild(bodyV);
+      w.CH.studentsView(bodyV, clone(viewer), 'elem'); await tick(180);
+      btn(bodyV, '학생 명단').click(); await tick(140);
+      const v1 = cardOf(bodyV, '이예승');
+      ok('1226-15 (3-4) 보기 전용(viewer): 생기부 번호 미노출 · 🔒 생활기록부', !!v1 && txt(v1).indexOf('010-1111-1111') < 0 && txt(v1).indexOf('010-8888-8888') < 0 && txt(recBtnOf(v1)) === '🔒 생활기록부', v1 && txt(v1));
+    }
+
+    /* [4] 생활기록부 쪽: 부모 번호가 비어 있으면 학생현황 번호를 빌려 표시(입력 칸 + 학생현황 배지) · 저장해도 생기부 DB 에 새로 쓰지 않음 */
+    {
+      const w = makeDom({ db: db1226_15() });
+      w.print = () => { w.__printed = (w.__printed || 0) + 1; };
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.studentsView(body, clone(owner), 'elem'); await tick(180);
+      btn(body, '학생 명단').click(); await tick(140);
+      const c1 = cardOf(body, '이예승');
+      recBtnOf(c1).click(); await tick(140);
+      const ov = w.document.getElementById('chRecOverlay');
+      ok('1226-15 (4-1) 생활기록부 팝업 열림', !!ov, null);
+      const rows = ov ? Array.from(ov.querySelectorAll('.ch-rec-fam')) : [];
+      const rF = rows[0], rM = rows[1];
+      const inpF = rF ? rF.querySelector('input[type=tel]') : null;
+      const inpM = rM ? rM.querySelector('input[type=tel]') : null;
+      ok('1226-15 (4-2) 생기부 부 줄: 생기부 자기 번호 010-1111-1111 그대로(학생현황 배지 없음)', !!inpF && inpF.value === '010-1111-1111' && !inpF.getAttribute('data-ph-src') && !rF.querySelector('.ch-ph-src'), inpF && inpF.value);
+      ok('1226-15 (4-3) 생기부 모 줄(빈 칸): 학생현황 mphone 010-6666-6666 를 빌려 표시 + 「학생현황」 배지 + 빌려온 칸 표시',
+        !!inpM && inpM.value === '010-6666-6666' && inpM.getAttribute('data-ph-src') === 'stu' && inpM.classList.contains('ch-ph-borrowed') && !!rM.querySelector('.ch-ph-src') && txt(rM.querySelector('.ch-ph-src')) === '학생현황', inpM && inpM.value);
+      const op = ov.querySelector('textarea.ch-rec-op'); if (op) { op.value = '연동 검증 저장'; op.dispatchEvent(new w.Event('input')); }
+      btn(ov, '💾 저장').click(); await tick(240);
+      const saved = w.__db.church_record_elem && w.__db.church_record_elem.s1;
+      ok('1226-15 (4-4) 저장해도 생기부 모 줄 phone 은 빈 값 그대로(빌려온 010-6666-6666 미기록) · 부 줄은 원래 값 유지',
+        !!saved && Array.isArray(saved.family) && saved.family[0].phone === '010-1111-1111' && saved.family[1].phone === '' && saved.family[1].rel === '모' && saved.grades['3학년'].opinion === '연동 검증 저장', saved && saved.family);
+      ok('1226-15 (4-5) 생활기록부 저장은 학생현황(church_stu_elem) DB 에 쓰지 않는다', w.__calls.filter((c) => c.m !== 'GET' && c.p.indexOf('church_stu_elem') === 0).length === 0, w.__calls.filter((c) => c.m !== 'GET').map((c) => c.m + ' ' + c.p));
+      btn(ov, '🖨️ 인쇄 / PDF').click(); await tick(40);
+      const ps = w.document.getElementById('chRecPrint');
+      ok('1226-15 (4-6) 인쇄 양식에는 학생현황에서 빌려온 모 번호 010-6666-6666 도 함께 찍힌다', !!ps && txt(ps).indexOf('010-6666-6666') >= 0 && txt(ps).indexOf('010-1111-1111') >= 0, ps && txt(ps).slice(0, 120));
+      w.document.body.classList.remove('ch-printing-record');
+      const closeBtn = Array.from(ov.querySelectorAll('button')).filter((b) => txt(b) === '닫기')[0]; if (closeBtn) { closeBtn.click(); await tick(60); }
+    }
+
+    /* [5] 생활기록부 쪽: 가족사항에 부·모 줄 자체가 없어도 학생현황 번호를 빌려 표시(안내 줄) + 양쪽 다 있으면 생기부 자기 번호 우선 */
+    {
+      const db5 = db1226_15();
+      db5.church_record_elem.s2.family = [];   /* 김은후 생기부에 가족 줄 없음 → 학생현황 fphone·mphone 빌려옴 */
+      const w = makeDom({ db: db5 });
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.studentsView(body, clone(owner), 'elem'); await tick(180);
+      btn(body, '학생 명단').click(); await tick(140);
+      recBtnOf(cardOf(body, '김은후')).click(); await tick(140);
+      const ov = w.document.getElementById('chRecOverlay');
+      const strip = ov ? ov.querySelector('.ch-rec-borrow') : null;
+      ok('1226-15 (5-1) 생기부 가족 줄이 없으면 가족사항 위에 「학생현황 연락처」 안내 줄로 부 010-3333-3333 · 모 010-5555-5555 표시 + 학생현황 배지 2개',
+        !!strip && txt(strip).indexOf('010-3333-3333') >= 0 && txt(strip).indexOf('010-5555-5555') >= 0 && Array.from(strip.querySelectorAll('.ch-ph-src')).length === 2, strip && txt(strip));
+      ok('1226-15 (5-2) 안내 줄 번호는 tel: 링크', !!strip && Array.from(strip.querySelectorAll('a')).some((a) => a.getAttribute('href') === 'tel:01033333333'), null);
+      w.document.getElementById('chRecOverlay').remove();
+      const w2 = makeDom({ db: db1226_15() });
+      const body2 = w2.document.createElement('div'); w2.document.body.appendChild(body2);
+      w2.CH.studentsView(body2, clone(owner), 'elem'); await tick(180);
+      btn(body2, '학생 명단').click(); await tick(140);
+      recBtnOf(cardOf(body2, '김은후')).click(); await tick(140);
+      const ov2 = w2.document.getElementById('chRecOverlay');
+      const rows2 = ov2 ? Array.from(ov2.querySelectorAll('.ch-rec-fam')) : [];
+      const inpF2 = rows2[0] ? rows2[0].querySelector('input[type=tel]') : null;
+      ok('1226-15 (5-3) 양쪽 다 있을 때 생기부 부 줄은 생기부 자기 번호 010-9999-9999 우선(학생현황 010-3333-3333 으로 덮지 않음)',
+        !!inpF2 && inpF2.value === '010-9999-9999' && !inpF2.getAttribute('data-ph-src'), inpF2 && inpF2.value);
+      const strip2 = ov2 ? ov2.querySelector('.ch-rec-borrow') : null;
+      ok('1226-15 (5-4) 생기부에 모 줄이 없고 학생현황 mphone 이 있으면 안내 줄로 010-5555-5555 표시', !!strip2 && txt(strip2).indexOf('010-5555-5555') >= 0 && txt(strip2).indexOf('010-3333-3333') < 0, strip2 && txt(strip2));
+    }
+
+    /* [6] 상세(📅 달력) 팝업 · 일괄 표에서도 생기부 번호가 자연스럽게 동작 */
+    {
+      const w = makeDom({ db: db1226_15() });
+      w.eval(read('grid.js'));
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.studentsView(body, clone(owner), 'elem'); await tick(180);
+      btn(body, '학생 명단').click(); await tick(140);
+      const c1 = cardOf(body, '이예승');
+      const calBtn = Array.from(c1.querySelectorAll('button')).find((b) => txt(b) === '📅 달력');
+      calBtn.click(); await tick(120);
+      const ovs = Array.from(w.document.querySelectorAll('div[style*="100001"]'));
+      const ov = ovs[ovs.length - 1];
+      ok('1226-15 (6-1) 학생 상세(달력) 팝업에도 생기부 부 번호 010-1111-1111 + 생기부 배지 · 모 번호 010-6666-6666 · tel:/sms: 링크',
+        !!ov && txt(ov).indexOf('010-1111-1111') >= 0 && txt(ov).indexOf('010-6666-6666') >= 0 && !!ov.querySelector('.ch-ph-src') && Array.from(ov.querySelectorAll('a')).some((a) => a.getAttribute('href') === 'tel:01011111111') && Array.from(ov.querySelectorAll('a')).some((a) => a.getAttribute('href') === 'sms:01011111111'), ov && txt(ov).slice(0, 160));
+      Array.from(ov.querySelectorAll('button')).find((b) => txt(b) === '닫기').click(); await tick(60);
+
+      btn(body, '📋 일괄').click(); await tick(140);
+      const grid = body.querySelector('.ch-gridwrap');
+      const trs = grid ? Array.from(grid.querySelectorAll('tbody tr')).filter((tr) => tr.getAttribute('data-sid')) : [];
+      const tr1 = trs.find((tr) => tr.cells[1].firstChild.value === '이예승');
+      const tr2 = trs.find((tr) => tr.cells[1].firstChild.value === '김은후');
+      ok('1226-15 (6-2) 일괄 표: 이예승 부 연락처 칸에 생기부 010-1111-1111 + data-ph-src="rec" · 김은후 부 칸은 자기 010-3333-3333(빌림 없음)',
+        !!tr1 && !!tr2 && tr1.cells[5].firstChild.value === '010-1111-1111' && tr1.cells[5].firstChild.getAttribute('data-ph-src') === 'rec' && tr1.cells[5].firstChild.classList.contains('ch-ph-borrowed') && tr2.cells[5].firstChild.value === '010-3333-3333' && !tr2.cells[5].firstChild.getAttribute('data-ph-src'), tr1 && Array.from(tr1.cells).map((td) => td.firstChild.value));
+      w.__alerts.length = 0;
+      const prevAlert = w.CHDialog.alert; w.CHDialog.alert = (m) => { w.__alerts.push(String(m)); return Promise.resolve(); };
+      btn(body, '저장').click(); await tick(200);
+      w.CHDialog.alert = prevAlert;
+      ok('1226-15 (6-3) 일괄 표를 그대로 저장하면 바꾼 내용 없음 · 학생현황 DB 쓰기 0건(빌려온 번호 미기록)',
+        w.__calls.filter((c) => c.m !== 'GET' && c.p.indexOf('church_stu_elem') === 0).length === 0 && w.__alerts.some((a) => a.indexOf('바꾼 내용이 없습니다') >= 0), { alerts: w.__alerts, writes: w.__calls.filter((c) => c.m !== 'GET').map((c) => c.m + ' ' + c.p) });
+    }
+  }
+
   const pass = results.filter((r) => r.pass).length;
   results.forEach((r) => { if (!r.pass) console.log('FAIL ' + r.name, JSON.stringify(r.detail)); });
   console.log(`\n${pass}/${results.length} 통과`);
