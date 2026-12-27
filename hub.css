@@ -2249,8 +2249,12 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   -webkit-tap-highlight-color: transparent; }
 .ch-fab:active { transform: scale(.94); }
 .ch-fab-home { background: #1d4ed8; border-color: #1d4ed8; color: #fff; font-size: 21px; }
+/* 1226-16: TOGETHER 1225-57 과 같은 36px 원형 ↻ 새로고침 버튼 — ↑·↓ 아래, ⌂ 바로 위 */
+.ch-fab-refresh { width: 36px; height: 36px; align-self: center; font-size: 17px; }
+.ch-fab-refresh.spinning { animation: chFabSpin .6s linear infinite; }
+@keyframes chFabSpin { to { transform: rotate(360deg); } }
 @media (min-width: 900px) { .ch-fab-stack { right: 18px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); } }
-@media print { .ch-fab-stack { display: none !important; } }
+@media print { .ch-fab-stack, .ch-fab-refresh { display: none !important; } }
 
 /* ===== 1225-217: 맨 위 라인 배열·너비·높이 통일 =====
    메인(portal)만 좌우 6px 여백이 더 있어 상단 줄이 세부 탭보다 좁아졌고,

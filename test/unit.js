@@ -5994,6 +5994,174 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     }
   }
 
+  /* --- 30) 1226-16: 주일 공유 링크 인앱→앱 이동 개선(intent 앵커) + 우하단 ↻ 새로고침 버튼 --- */
+  {
+    const { VirtualConsole } = require('/workspace/jstest/node_modules/jsdom');
+    const inapp = read('inapp.js'), html = read('index.html'), sw = read('sw.js'), hcss = read('hub.css');
+    const stSrc = read('scrolltop.js'), hubcore = read('hub-core.js'), weekly = read('weekly.js'), sess = read('session.js');
+    const manifest = JSON.parse(read('manifest.webmanifest'));
+
+    ok('1226-16 (0-1) 캐시 버전 1226-16 (index.html ?v= 전부 · sw.js VERSION)', /var VERSION = "1226-16"/.test(sw) && /\?v=1226-16/.test(html) && !/\?v=1226-15/.test(html), null);
+    ok('1226-16 (0-2) inapp.js: 배너 버튼을 <button> 대신 진짜 <a href="intent://..."> 앵커로 생성',
+      /btn = document\.createElement\('a'\)/.test(inapp) && !/btn = document\.createElement\('button'\)/.test(inapp) && /btn\.href = info\.android \? \(info\.intentUrl \|\| buildIntent\(info\.href\)\)/.test(inapp), null);
+    {
+      const clickBlock = (inapp.match(/btn\.addEventListener\('click'[\s\S]*?bar\.appendChild\(btn\);/) || [''])[0];
+      ok('1226-16 (0-3) inapp.js: 앵커 클릭 핸들러가 preventDefault 로 기본 이동을 막지 않는다(사용자 제스처 유지)',
+        !!clickBlock && clickBlock.indexOf('preventDefault') < 0 && /btn\.setAttribute\('href', info\.externalUrl \|\| kakaoExternal\(href\)\)/.test(clickBlock), clickBlock.slice(0, 120));
+    }
+    ok('1226-16 (0-4) manifest: scope·start_url·id 모두 /CHURCH_SCHOOL/ 하위 유지 · handle_links preferred (설치 WebAPK 식별자 유지, 딥링크는 scope 안)',
+      manifest.scope === './' && manifest.start_url === './index.html' && manifest.id === './index.html' && manifest.handle_links === 'preferred', { scope: manifest.scope, start_url: manifest.start_url, id: manifest.id });
+    ok('1226-16 (0-5) index.html: #chFabStack 안에 36px 원형 ↻ #refreshBtn (aria-label·title="새로고침" · class ch-fab-refresh)',
+      /<button type="button" id="refreshBtn" class="ch-fab ch-fab-refresh" aria-label="새로고침" title="새로고침"><span aria-hidden="true">↻<\/span><\/button>/.test(html) && /id="chFabStack"[\s\S]*id="refreshBtn"[\s\S]*id="homeBtn"[\s\S]*?<\/div>/.test(html), null);
+    ok('1226-16 (0-6) hub.css: .ch-fab-refresh 36×36px · .spinning 회전(@keyframes chFabSpin) · @media print 에서 숨김',
+      /\.ch-fab-refresh \{[^}]*width: 36px; height: 36px/.test(hcss) && /\.ch-fab-refresh\.spinning \{ animation: chFabSpin/.test(hcss) && /@keyframes chFabSpin/.test(hcss) && /@media print \{ \.ch-fab-stack, \.ch-fab-refresh \{ display: none !important; \} \}/.test(hcss), null);
+    ok('1226-16 (0-7) scrolltop.js: ↻ 클릭 → 회전 클래스 · getRegistration() · reg.update() · location.reload() · SW 미지원이면 바로 reload',
+      /var refreshBtn = document\.getElementById\('refreshBtn'\)/.test(stSrc) && /\.classList\.add\('spinning'\)/.test(stSrc) && /sw\.getRegistration\(\)/.test(stSrc) && /reg\.update\(\)/.test(stSrc) && /location\.reload\(\)/.test(stSrc) && /refreshing === 'reloaded'/.test(stSrc), null);
+    ok('1226-16 (0-8) scrolltop.js: 모달·시트(공유·행사신청·수동미리보기·인라인 z-index:100001 팝업) 열림 감지 시 빠른 이동·새로고침 숨김',
+      /\.ch-share-ov/.test(stSrc) && /\.ch-ev-formov/.test(stSrc) && /\.ch-manual-preview-ov/.test(stSrc) && /div\[style\*="100001"\]/.test(stSrc) && /stack\.classList\.toggle\('ch-fab-hide', onLogin \|\| modalOpen\(\) \|\| onMainScreen\(\)\)/.test(stSrc), null);
+    ok('1226-16 (0-9) 공유 링크 형식: C.weeklyUrl = https://chltjddud083-debug.github.io/CHURCH_SCHOOL/?tab=weekly&div=<div>&date=<sk> · weekly.js 사용 · session.js 가 weekly→sunday 로 파싱',
+      /C\.APP_URL = 'https:\/\/chltjddud083-debug\.github\.io\/CHURCH_SCHOOL\/'/.test(hubcore) && /return C\.APP_URL \+ '\?tab=weekly&div=' \+ \(div === 'kinder' \? 'kinder' : 'elem'\) \+ \(date \? '&date=' \+ date : ''\)/.test(hubcore) && /C\.weeklyUrl \? C\.weeklyUrl\(div, sk\)/.test(weekly) && /if \(v === 'weekly' \|\| v === 'sunday'/.test(sess) && /return 'sunday'/.test(sess), null);
+
+    /* inapp.js 를 jsdom 에서 실제 실행 (최근 자동 시도 기록을 넣어 자동 이동은 건너뛰고 배너만 띄운다) */
+    const UA_AND_KAKAO = 'Mozilla/5.0 (Linux; Android 13; SM-S911N) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 KAKAOTALK 10.4.0';
+    const UA_AND_NAVER = 'Mozilla/5.0 (Linux; Android 13; SM-S911N) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 NAVER(inapp;like Gecko) 14.0';
+    const UA_IOS_KAKAO = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KAKAOTALK 10.4.0';
+    const runInapp = (ua, href, kind) => {
+      const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', { url: href, runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: new VirtualConsole() });
+      const w = dom.window;
+      Object.defineProperty(w.navigator, 'userAgent', { value: ua, configurable: true });
+      w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+      if (kind) w.sessionStorage.setItem('church_inapp_try', JSON.stringify({ kind: kind, ts: Date.now() }));
+      w.eval(inapp);
+      return w;
+    };
+    const DEEP = 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/?tab=weekly&div=elem&date=2026-12-27';
+
+    /* [1] 안드로이드 카톡: intent:// 앵커 + 2단계 kakaotalk:// 앵커 */
+    {
+      const w = runInapp(UA_AND_KAKAO, DEEP, 'kakao');
+      await tick(40);
+      const bar = w.document.getElementById('churchInappBar');
+      const a = bar ? bar.querySelector('a') : null;
+      ok('1226-16 (1-1) 카톡 안드로이드: 배너에 <a role="button" data-step="1">앱에서 열기</a> 앵커가 뜨고 같은 문구의 <button> 은 없다',
+        !!a && a.tagName === 'A' && a.getAttribute('role') === 'button' && a.getAttribute('data-step') === '1' && txt(a) === '앱에서 열기' && !Array.from(bar.querySelectorAll('button')).some((b) => txt(b) === '앱에서 열기'), a && txt(a));
+      const href = a ? a.getAttribute('href') : '';
+      ok('1226-16 (1-2) 앵커 href = intent://chltjddud083-debug.github.io/CHURCH_SCHOOL/?tab=weekly&div=elem&date=2026-12-27#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;… (쿼리 보존)',
+        href.indexOf('intent://chltjddud083-debug.github.io/CHURCH_SCHOOL/?tab=weekly&div=elem&date=2026-12-27#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;') === 0 && /;end$/.test(href), href);
+      const fb = (href.match(/S\.browser_fallback_url=([^;]+);end/) || [])[1] || '';
+      ok('1226-16 (1-3) S.browser_fallback_url 을 풀면 원래 주소(딥링크 쿼리 포함) 그대로', decodeURIComponent(fb) === DEEP, decodeURIComponent(fb));
+      ok('1226-16 (1-4) 배너 아래 한 줄 팁: 안 열리면 ⋯ → 다른 브라우저로 열기', !!bar && txt(bar.__sub) === '안 열리면 ⋯ → 다른 브라우저로 열기', bar && txt(bar.__sub));
+      a.click();
+      await tick(1900);
+      const ext = a.getAttribute('href') || '';
+      ok('1226-16 (1-5) 1단계 클릭 뒤 카톡 화면이 그대로면 같은 앵커가 2단계(카톡 밖으로 열기)로 바뀜 — 여전히 <a href="kakaotalk://web/openExternal?url=…"> (원래 주소 인코딩 보존)',
+        a.tagName === 'A' && a.getAttribute('data-step') === '2' && txt(a) === '카톡 밖으로 열기' && ext.indexOf('kakaotalk://web/openExternal?url=') === 0 && decodeURIComponent(ext.replace('kakaotalk://web/openExternal?url=', '')) === DEEP, ext);
+      const closed = !!bar && txt(bar.__sub) === '안 열리면 한 번 더 눌러 주세요';
+      ok('1226-16 (1-6) 2단계로 바뀔 때 안내 줄도 「안 열리면 한 번 더 눌러 주세요」로 바뀐다', closed, bar && txt(bar.__sub));
+    }
+
+    /* [2] 안드로이드 네이버 인앱: intent 앵커 + 쿼리 보존(카톡 2단계로 바뀌지 않음) */
+    {
+      const w = runInapp(UA_AND_NAVER, DEEP, 'naver');
+      await tick(40);
+      const bar = w.document.getElementById('churchInappBar');
+      const a = bar ? bar.querySelector('a') : null;
+      ok('1226-16 (2-1) 네이버 인앱: intent:// 앵커 href 에 ?tab=weekly&div=elem&date=2026-12-27 쿼리 보존 + fallback_url 원 주소',
+        !!a && a.tagName === 'A' && (a.getAttribute('href') || '').indexOf('intent://chltjddud083-debug.github.io/CHURCH_SCHOOL/?tab=weekly&div=elem&date=2026-12-27#Intent;') === 0 && decodeURIComponent(((a.getAttribute('href') || '').match(/S\.browser_fallback_url=([^;]+);end/) || [])[1] || '') === DEEP, a && a.getAttribute('href'));
+      a.click();
+      await tick(1900);
+      ok('1226-16 (2-2) 네이버 인앱은 카톡 전용 2단계(kakaotalk://)로 바뀌지 않고 intent 앵커 그대로', a.getAttribute('data-step') === '1' && (a.getAttribute('href') || '').indexOf('intent://') === 0, a.getAttribute('href'));
+    }
+
+    /* [3] iOS 카톡: 처음부터 kakaotalk:// 앵커 */
+    {
+      const w = runInapp(UA_IOS_KAKAO, DEEP, 'kakao');
+      await tick(40);
+      const bar = w.document.getElementById('churchInappBar');
+      const a = bar ? bar.querySelector('a') : null;
+      const href = a ? a.getAttribute('href') : '';
+      ok('1226-16 (3-1) iOS 카톡: <a href="kakaotalk://web/openExternal?url=…">카톡 밖에서 열기</a> 앵커 · 주소 인코딩에 딥링크 쿼리 보존',
+        !!a && a.tagName === 'A' && txt(a) === '카톡 밖에서 열기' && href.indexOf('kakaotalk://web/openExternal?url=') === 0 && decodeURIComponent(href.replace('kakaotalk://web/openExternal?url=', '')) === DEEP, href);
+    }
+
+    /* [4] index.html 주소로 열렸을 때도 intent 경로·fallback 이 index.html 과 쿼리를 그대로 보존 */
+    {
+      const DEEP_IDX = 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/index.html?tab=weekly&div=kinder&date=2026-12-27';
+      const w = runInapp(UA_AND_KAKAO, DEEP_IDX, 'kakao');
+      await tick(40);
+      const a = w.document.querySelector('#churchInappBar a');
+      const href = a ? a.getAttribute('href') : '';
+      const fb = decodeURIComponent((href.match(/S\.browser_fallback_url=([^;]+);end/) || [])[1] || '');
+      ok('1226-16 (4-1) /index.html?tab=weekly&div=kinder&date=2026-12-27 로 열려도 intent 경로는 /CHURCH_SCHOOL/index.html?… · fallback_url 도 index.html·쿼리 그대로',
+        href.indexOf('intent://chltjddud083-debug.github.io/CHURCH_SCHOOL/index.html?tab=weekly&div=kinder&date=2026-12-27#Intent;scheme=https;') === 0 && fb === DEEP_IDX, { href, fb });
+    }
+
+    /* [5] ?nointent=1 탈출구는 그대로 */
+    {
+      const w = runInapp(UA_AND_KAKAO, DEEP + '&nointent=1', 'kakao');
+      await tick(40);
+      ok('1226-16 (5-1) ?nointent=1 이면 배너를 띄우지 않는다(탈출구 유지)', !w.document.getElementById('churchInappBar') && w.__INAPP.skip === true, null);
+    }
+
+    /* [6] ↻ 새로고침 버튼 동작 (scrolltop.js 실제 실행, location·navigator 만 가짜로 주입) */
+    const makeFab = (opts) => {
+      opts = opts || {};
+      const dom = new JSDOM('<!doctype html><html><body><div id="authGate" style="display:none"></div><div id="deptLauncher" style="display:none"></div><div id="chFabStack" class="ch-fab-stack" aria-label="빠른 이동"><button type="button" id="toTopBtn" class="ch-fab">↑</button><button type="button" id="toBottomBtn" class="ch-fab">↓</button><button type="button" id="refreshBtn" class="ch-fab ch-fab-refresh" aria-label="새로고침" title="새로고침">↻</button><button type="button" id="homeBtn" class="ch-fab ch-fab-home">⌂</button></div></body></html>', { url: 'https://church.example/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: new VirtualConsole() });
+      const w = dom.window;
+      w.setInterval = () => 0;
+      w.scrollTo = function () {};
+      w.__gateMode = 'hub';
+      w.sessionStorage.setItem('church_hub_tab', opts.tab || 'sunday');
+      w.__reloads = 0; w.__updateCalls = 0; w.__getRegCalls = 0;
+      w.__loc = { reload: function () { w.__reloads++; } };
+      w.__nav = opts.noSW ? {} : { serviceWorker: { getRegistration: function () { w.__getRegCalls++; return Promise.resolve({ update: function () { w.__updateCalls++; return opts.pendingUpdate ? new Promise(function () {}) : Promise.resolve(); } }); } } };
+      w.eval('(function (location, navigator) {' + stSrc + '})(__loc, __nav);');
+      return w;
+    };
+    {
+      const w = makeFab();
+      const rb = w.document.getElementById('refreshBtn');
+      ok('1226-16 (6-1) #refreshBtn: aria-label·title="새로고침" · class ch-fab-refresh · 세부 탭에서 빠른 이동 버튼과 함께 보임',
+        !!rb && rb.getAttribute('aria-label') === '새로고침' && rb.getAttribute('title') === '새로고침' && rb.classList.contains('ch-fab-refresh') && !w.document.getElementById('chFabStack').classList.contains('ch-fab-hide'), rb && rb.className);
+      rb.click();
+      ok('1226-16 (6-2) ↻ 클릭 즉시 .spinning 회전 피드백 + navigator.serviceWorker.getRegistration() 호출', !!rb && rb.classList.contains('spinning') && w.__getRegCalls === 1, { spinner: rb.classList.contains('spinning'), getReg: w.__getRegCalls });
+      await tick(20);
+      ok('1226-16 (6-3) getRegistration().update() 를 호출하고, 끝나면 잠시 뒤 location.reload() 1회', w.__updateCalls === 1 && w.__reloads === 0, { upd: w.__updateCalls, rel: w.__reloads });
+      await tick(280);
+      ok('1226-16 (6-4) update 완료 뒤 location.reload() 가 정확히 1회 호출된다', w.__reloads === 1, w.__reloads);
+    }
+    {
+      const w = makeFab({ noSW: true });
+      const rb = w.document.getElementById('refreshBtn');
+      let threw = null;
+      try { rb.click(); } catch (e) { threw = e && e.message; }
+      await tick(280);
+      ok('1226-16 (6-5) 서비스워커 미지원 환경에서도 예외 없이 .spinning 후 location.reload() 1회', !threw && rb.classList.contains('spinning') && w.__reloads === 1, { threw, rel: w.__reloads });
+    }
+    {
+      const w = makeFab({ pendingUpdate: true });
+      const rb = w.document.getElementById('refreshBtn');
+      rb.click();
+      await tick(1500);
+      ok('1226-16 (6-6) update() 가 응답하지 않아도 1.4초 안전장치로 location.reload() 1회(멈추지 않음)', w.__reloads === 1, w.__reloads);
+    }
+    {
+      const w = makeFab();
+      const stack = w.document.getElementById('chFabStack');
+      const share = w.document.createElement('div'); share.className = 'ch-share-ov'; w.document.body.appendChild(share);
+      w.document.body.click(); await tick(20);
+      const hiddenShare = stack.classList.contains('ch-fab-hide');
+      share.parentNode.removeChild(share);
+      const det = w.document.createElement('div'); det.setAttribute('style', 'position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:100001;display:flex;'); w.document.body.appendChild(det);
+      w.document.body.click(); await tick(20);
+      const hiddenDetail = stack.classList.contains('ch-fab-hide');
+      det.parentNode.removeChild(det);
+      w.document.body.click(); await tick(20);
+      const shownAgain = !stack.classList.contains('ch-fab-hide');
+      ok('1226-16 (6-7) 공유 시트(.ch-share-ov) · 인라인 팝업(z-index:100001)이 열려 있으면 ↻ 포함 스택 숨김 · 닫으면 다시 보임', hiddenShare && hiddenDetail && shownAgain, { hiddenShare, hiddenDetail, shownAgain });
+    }
+  }
+
   const pass = results.filter((r) => r.pass).length;
   results.forEach((r) => { if (!r.pass) console.log('FAIL ' + r.name, JSON.stringify(r.detail)); });
   console.log(`\n${pass}/${results.length} 통과`);
