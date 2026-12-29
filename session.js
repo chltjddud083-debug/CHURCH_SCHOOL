@@ -21,6 +21,10 @@ var CH_DL = (function () {
     if (v === 'acct' || v === 'accounting' || v === '회계' || v === '교회학교회계') return 'acct';
     if (v === 'home' || v === 'dept' || v === '부서' || v === '부서선택') return 'home';
     if (v === 'members' || v === '회원' || v === '회원관리') return 'members';
+    /* 1226-17: inapp.js 가 해시 주소(#student…·#manual…·#youth-portal…·#youth-student…)를 intent 쿼리(tab=…)로 옮긴다 */
+    if (v === 'manual' || v === '매뉴얼' || v === '교사매뉴얼') return 'manual';
+    if (v === 'youth-portal' || v === 'youthportal' || v === '중고등부' || v === '중고등부메뉴') return 'youth-portal';
+    if (v === 'youth-student' || v === 'youthstudent' || v === '중고등부학생' || v === '중고등부학생관리') return 'youth-student';
     return '';
   }
   function normDiv(v) {

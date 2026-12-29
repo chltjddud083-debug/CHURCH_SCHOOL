@@ -1,6 +1,8 @@
 {
   "name": "광양교회 교회학교",
   "short_name": "교회학교",
+  "description": "이번 주 주일 교회학교 공과·찬율·담당자 및 일정 확인",
+  "lang": "ko",
   "id": "./index.html",
   "start_url": "./index.html",
   "scope": "./",

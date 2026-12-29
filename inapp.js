@@ -6,6 +6,11 @@
    - 1226-16: 배너 버튼은 location.replace 를 부르는 <button> 이 아니라 진짜 <a href="intent://..."> 앵커다.
      카톡·인스타 등 인앱 웹뷰는 스크립트가 부르는 intent:// 를 막지만, 사용자가 누른 앵커 이동은 통과시키는 경우가 많다.
      2단계 폴백(카톡 밖으로 열기 → kakaotalk://web/openExternal?url=...)도 같은 앵커의 href 만 바꿔 실행한다.
+   - 1226-17: 인앱 브라우저 감지를 넓혔다(틱톡·스냅챗·왓츠앱·X·링크드인·핀터레스트·카카오스토리 등 + 안드로이드 웹뷰 '; wv').
+     해시 주소(#student?church_div=elem…)는 intent 쿼리(tab=student&div=elem)로 옮겨 설치 앱에서도 같은 화면이 열린다.
+     (intent:// 규격은 # 뒤가 #Intent; 자리라 해시를 그대로 실을 수 없다 — 원래 주소 전체는 fallback_url 에 그대로 남는다.)
+     자동 이동을 시도한 뒤 화면이 그대로면 안내 줄이 「안 열리면 「앱에서 열기」를 눌러 주세요」로 바뀐다.
+     iOS 는 intent:// 를 지원하지 않으므로 자동 이동 없이 안내만 띄운다(카톡은 kakaotalk://web/openExternal 앵커).
    - ?nointent=1 로 들어오면 자동 이동과 배너를 모두 끈다(문제 생겼을 때의 탈출구). */
 (function () {
   'use strict';
@@ -22,6 +27,17 @@
   var TRY_KEY = 'church_inapp_try';
   var TRY_GAP = 5 * 60 * 1000; /* 5분 안에 이미 자동 이동을 시도했으면 다시 하지 않는다(뒤로가기 무한 루프 방지) */
   var BAR_ID = 'churchInappBar';
+  /* 앱 안 해시 주소(#student?church_div=elem…)의 탭 이름 → session.js CH_DL 이 읽는 쿼리 딥링크(tab=) 값.
+     nav.js 해시 탭 이름과 session.js normTab 이 읽는 이름을 함께 둔다. */
+  var HASH_TABS = {
+    home: 'home', dept: 'home', portal: 'portal', menu: 'portal',
+    sunday: 'sunday', weekly: 'sunday',
+    event: 'event', events: 'event',
+    student: 'student', students: 'student',
+    teacher: 'teacher', teachers: 'teacher',
+    manual: 'manual', acct: 'acct', members: 'members',
+    'youth-portal': 'youth-portal', 'youth-student': 'youth-student'
+  };
 
   function ua() { return String((typeof navigator !== 'undefined' && navigator.userAgent) || ''); }
 
@@ -40,13 +56,20 @@
   /* 어떤 앱의 인앱 브라우저인지. 모르는 앱의 안드로이드 웹뷰('; wv')도 포함한다. */
   function appKind(s) {
     if (/KAKAOTALK/i.test(s)) return 'kakao';
+    if (/KAKAOSTORY/i.test(s)) return 'kakaostory';
     if (/NAVER\s*\(inapp/i.test(s)) return 'naver';
     if (/DaumApps|\bDaum\b/i.test(s)) return 'daum';
     if (/Instagram/i.test(s)) return 'instagram';
-    if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(s)) return 'facebook';
+    if (/FBAN|FBAV|FB_IAB|FBIOS|Messenger/i.test(s)) return 'facebook';
     if (/\bBAND\//i.test(s)) return 'band';
     if (/\bLine\//i.test(s)) return 'line';
     if (/Telegram/i.test(s)) return 'telegram';
+    if (/TikTok|musical_ly|BytedanceWebview|trill_/i.test(s)) return 'tiktok';
+    if (/Snapchat/i.test(s)) return 'snapchat';
+    if (/WhatsApp/i.test(s)) return 'whatsapp';
+    if (/\bTwitter\b|TwitterAndroid/i.test(s)) return 'twitter';
+    if (/LinkedInApp/i.test(s)) return 'linkedin';
+    if (/Pinterest/i.test(s)) return 'pinterest';
     if (/;\s*wv\)/i.test(s)) return 'webview';
     return '';
   }
@@ -55,17 +78,45 @@
     try { return new URL(location.href).href; } catch (e) { return String(location.href); }
   }
 
+  /* 해시 주소(#student?church_div=elem&church_stu_tab=att)를 쿼리 딥링크(tab=student&div=elem)로 옮긴다.
+     intent:// 규격에서 # 뒤는 #Intent; 자리라 해시를 그대로 실을 수 없기 때문이다.
+     쿼리에 이미 tab= 이 있으면 건드리지 않는다(공유 링크 ?tab=weekly&div=… 가 우선). */
+  function hashToQuery(u) {
+    var h = String(u.hash || '').replace(/^#/, '');
+    if (!h) return '';
+    var qi = h.indexOf('?');
+    var name = (qi >= 0 ? h.slice(0, qi) : h).toLowerCase();
+    var tab = HASH_TABS[name] || '';
+    if (!tab) return '';
+    var out = '';
+    if (!/[?&]tab=/.test(u.search)) out += 'tab=' + encodeURIComponent(tab);
+    if (qi >= 0) {
+      var hp = {};
+      h.slice(qi + 1).split('&').forEach(function (k) {
+        var p = k.split('='), kk = '', vv = '';
+        try { kk = decodeURIComponent(p[0] || ''); vv = decodeURIComponent(p[1] || ''); } catch (e) {}
+        if (kk) hp[kk] = vv;
+      });
+      if (hp.church_div && !/[?&]div=/.test(u.search)) out += (out ? '&' : '') + 'div=' + encodeURIComponent(hp.church_div === 'kinder' ? 'kinder' : 'elem');
+    }
+    return out;
+  }
+
   /* https://host/path?query -> intent://host/path?query#Intent;scheme=https;action=android.intent.action.VIEW;
        category=android.intent.category.BROWSABLE;S.browser_fallback_url=...;end
      package 를 지정하지 않는다. package=com.android.chrome 을 넣으면 안드로이드가 "크롬 브라우저"를 바로 열어 버려서,
      홈 화면에 추가해 둔 앱(WebAPK)이 주소를 가로채지 못한다. package 를 빼면 설치된 앱이 먼저 매칭되고,
      받아 줄 앱이 없으면 S.browser_fallback_url 로 열린다.
-     해시(#...)는 intent 규격에서 '#Intent' 자리에 쓰이므로 경로에서 뺀다(이 앱은 해시 라우팅을 쓰지 않는다). */
+     해시(#...)는 intent 규격에서 '#Intent' 자리에 쓰이므로 경로에서 빼고(앱은 해시 라우팅을 주소 공유에 쓰지 않는다),
+     해시로 열린 화면은 hashToQuery 로 쿼리(tab=…&div=…)에 옮긴다. S.browser_fallback_url 에는 해시까지 포함한 원 주소가 들어간다. */
   function buildIntent(href) {
     var u;
     try { u = new URL(href); } catch (e) { return ''; }
     var scheme = String(u.protocol || 'https:').replace(':', '') || 'https';
-    return 'intent://' + u.host + u.pathname + u.search +
+    var search = u.search || '';
+    var extra = hashToQuery(u);
+    if (extra) search += (search ? '&' : '?') + extra;
+    return 'intent://' + u.host + u.pathname + search +
       '#Intent;scheme=' + scheme +
       ';action=android.intent.action.VIEW' +
       ';category=android.intent.category.BROWSABLE' +
@@ -114,6 +165,7 @@
       embedded: embedded,
       skip: !kind || standalone || off || embedded,
       recent: recentTry(kind),
+      autoPending: false,
       href: href,
       intentUrl: android ? buildIntent(href) : '',
       externalUrl: kind === 'kakao' ? kakaoExternal(href) : ''
@@ -129,8 +181,9 @@
   }
 
   function barText(info) {
-    if (info.android) return '안 열리면 ⋯ → 다른 브라우저로 열기';
-    if (info.ios) return '오른쪽 위 ⋯ → 기본 브라우저로 열기';
+    if (info.android) return info.autoPending ? '안 열리면 「앱에서 열기」를 눌러 주세요' : '안 열리면 ⋯ → 다른 브라우저로 열기';
+    if (info.ios && info.kind === 'kakao') return '카톡 밖으로 열거나 오른쪽 위 ⋯ → Safari';
+    if (info.ios) return '오른쪽 위 ⋯ → Safari로 열기';
     return '바깥 브라우저로 열어 주세요';
   }
 
@@ -224,6 +277,7 @@
   function start() {
     var auto = info.android && !info.recent;
     if (!auto) { scheduleBar(info); return; }
+    info.autoPending = true;
     markTry(info.kind);
     scheduleBar(info);
     var raf = window.requestAnimationFrame;

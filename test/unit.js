@@ -6019,8 +6019,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       /var refreshBtn = document\.getElementById\('refreshBtn'\)/.test(stSrc) && /\.classList\.add\('spinning'\)/.test(stSrc) && /sw\.getRegistration\(\)/.test(stSrc) && /reg\.update\(\)/.test(stSrc) && /location\.reload\(\)/.test(stSrc) && /refreshing === 'reloaded'/.test(stSrc), null);
     ok('1226-16 (0-8) scrolltop.js: 모달·시트(공유·행사신청·수동미리보기·인라인 z-index:100001 팝업) 열림 감지 시 빠른 이동·새로고침 숨김',
       /\.ch-share-ov/.test(stSrc) && /\.ch-ev-formov/.test(stSrc) && /\.ch-manual-preview-ov/.test(stSrc) && /div\[style\*="100001"\]/.test(stSrc) && /stack\.classList\.toggle\('ch-fab-hide', onLogin \|\| modalOpen\(\) \|\| onMainScreen\(\)\)/.test(stSrc), null);
-    ok('1226-16 (0-9) 공유 링크 형식: C.weeklyUrl = https://chltjddud083-debug.github.io/CHURCH_SCHOOL/?tab=weekly&div=<div>&date=<sk> · weekly.js 사용 · session.js 가 weekly→sunday 로 파싱',
-      /C\.APP_URL = 'https:\/\/chltjddud083-debug\.github\.io\/CHURCH_SCHOOL\/'/.test(hubcore) && /return C\.APP_URL \+ '\?tab=weekly&div=' \+ \(div === 'kinder' \? 'kinder' : 'elem'\) \+ \(date \? '&date=' \+ date : ''\)/.test(hubcore) && /C\.weeklyUrl \? C\.weeklyUrl\(div, sk\)/.test(weekly) && /if \(v === 'weekly' \|\| v === 'sunday'/.test(sess) && /return 'sunday'/.test(sess), null);
+    ok('1226-16 (0-9) 공유 링크 형식: C.weeklyUrl = https://chltjddud083-debug.github.io/CHURCH_SCHOOL/?tab=weekly&div=<div>&date=<sk> · weekly.js 사용 · session.js 가 weekly→sunday 로 파싱 (1226-17: C.shareUrl 공용 빌더로 통일 — weeklyUrl 이 위임)',
+      /C\.APP_URL = 'https:\/\/chltjddud083-debug\.github\.io\/CHURCH_SCHOOL\/'/.test(hubcore) && /C\.weeklyUrl = function \(div, date\) \{[\s\S]*?C\.shareUrl\('weekly', \{ div: div === 'kinder' \? 'kinder' : 'elem', date: date \}\)/.test(hubcore) && /C\.weeklyUrl \? C\.weeklyUrl\(div, sk\)/.test(weekly) && /if \(v === 'weekly' \|\| v === 'sunday'/.test(sess) && /return 'sunday'/.test(sess), null);
 
     /* inapp.js 를 jsdom 에서 실제 실행 (최근 자동 시도 기록을 넣어 자동 이동은 건너뛰고 배너만 띄운다) */
     const UA_AND_KAKAO = 'Mozilla/5.0 (Linux; Android 13; SM-S911N) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 KAKAOTALK 10.4.0';
@@ -6159,6 +6159,161 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       w.document.body.click(); await tick(20);
       const shownAgain = !stack.classList.contains('ch-fab-hide');
       ok('1226-16 (6-7) 공유 시트(.ch-share-ov) · 인라인 팝업(z-index:100001)이 열려 있으면 ↻ 포함 스택 숨김 · 닫으면 다시 보임', hiddenShare && hiddenDetail && shownAgain, { hiddenShare, hiddenDetail, shownAgain });
+    }
+  }
+
+  /* --- 31) 1226-17: 공유 링크 전수 → 인앱 브라우저 → 설치 웹앱(PWA/WebAPK) 직행 정비 --- */
+  {
+    const { VirtualConsole } = require('/workspace/jstest/node_modules/jsdom');
+    const inapp17 = read('inapp.js'), html17 = read('index.html'), sw17 = read('sw.js'), hubcore17 = read('hub-core.js'), weekly17 = read('weekly.js'), sess17 = read('session.js'), pushSrc = read('tools/send-push.mjs');
+    const manifest17 = JSON.parse(read('manifest.webmanifest'));
+
+    ok('1226-17 (0-1) 캐시 버전 1226-17 (index.html ?v= 전부 · sw.js VERSION)', /var VERSION = "1226-17"/.test(sw17) && /\?v=1226-17/.test(html17) && !/\?v=1226-16/.test(html17), null);
+    ok('1226-17 (0-2) manifest: scope ./ · start_url/id ./index.html 유지 · display standalone · handle_links preferred · launch_handler client_mode [navigate-existing, auto] · lang ko',
+      manifest17.scope === './' && manifest17.start_url === './index.html' && manifest17.id === './index.html' && manifest17.display === 'standalone' && manifest17.handle_links === 'preferred' && Array.isArray(manifest17.launch_handler && manifest17.launch_handler.client_mode) && manifest17.launch_handler.client_mode.join(',') === 'navigate-existing,auto' && manifest17.lang === 'ko', manifest17);
+    ok('1226-17 (0-3) manifest: 192·512 any+maskable · theme_color #1d4ed8 · gcm_sender_id 유지(푸시 설정 불변)',
+      manifest17.icons.some((i) => i.sizes === '192x192' && i.purpose === 'any') && manifest17.icons.some((i) => i.sizes === '512x512' && i.purpose === 'any') && manifest17.icons.some((i) => i.sizes === '192x192' && i.purpose === 'maskable') && manifest17.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable') && manifest17.theme_color === '#1d4ed8' && manifest17.gcm_sender_id === '103953800507', manifest17.icons.map((i) => i.sizes + ':' + i.purpose));
+
+    /* C.shareUrl 공용 빌더 실제 실행(hub-core.js 의 세 조각만 떼어 낸다) */
+    const shareSrc = hubcore17.match(/C\.APP_URL = '[^']+';/)[0] + '\n' + hubcore17.match(/C\.shareUrl = function \(tab, opts\) \{[\s\S]*?\n  \};/)[0] + '\n' + hubcore17.match(/C\.weeklyUrl = function \(div, date\) \{[\s\S]*?\n  \};/)[0];
+    const CSh = {};
+    new Function('C', shareSrc)(CSh);
+    ok('1226-17 (1-1) C.shareUrl: 주일(유치부·날짜) = https://chltjddud083-debug.github.io/CHURCH_SCHOOL/?tab=weekly&div=kinder&date=2027-01-03 · C.weeklyUrl 이 같은 값을 만든다',
+      CSh.shareUrl('weekly', { div: 'kinder', date: '2027-01-03' }) === 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/?tab=weekly&div=kinder&date=2027-01-03' && CSh.weeklyUrl('kinder', '2027-01-03') === CSh.shareUrl('weekly', { div: 'kinder', date: '2027-01-03' }), CSh.shareUrl('weekly', { div: 'kinder', date: '2027-01-03' }));
+    ok('1226-17 (1-2) C.shareUrl: 탭+부서 · 탭만 · push 옵션 모두 같은 규칙(?tab=…&div=…&date=…&push=…) · weeklyUrl 은 elem 기본값 유지',
+      CSh.shareUrl('student', { div: 'elem' }) === 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/?tab=student&div=elem' && CSh.shareUrl('home') === 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/?tab=home' && CSh.shareUrl('portal', { push: 'notice' }) === 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/?tab=portal&push=notice' && CSh.weeklyUrl('elem') === 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/?tab=weekly&div=elem' && CSh.weeklyUrl('weird', '') === 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/?tab=weekly&div=elem', [CSh.shareUrl('student', { div: 'elem' }), CSh.shareUrl('portal', { push: 'notice' })]);
+    ok('1226-17 (1-3) 공유 링크 전수: 앱 안에서 공유 주소를 만드는 곳은 hub-core(C.APP_URL·C.shareUrl·C.weeklyUrl) · weekly.js(빌더 사용+폴백도 C.shareUrl) · 알림 딥링크 tools/send-push.mjs 뿐 — 다른 스크립트에 github.io/CHURCH_SCHOOL 하드코딩 없음',
+      /C\.weeklyUrl \? C\.weeklyUrl\(div, sk\) : \(C\.shareUrl \? C\.shareUrl\('weekly', \{ div: div, date: sk \}\)/.test(weekly17) && /export function pushLink\(kind, div, date\) \{[\s\S]*?'\.\/index\.html\?push=notice'[\s\S]*?'\.\/index\.html\?tab=weekly&div='/.test(pushSrc) && (read('hub.js') + read('inapp.js') + read('notice.js') + read('students.js') + read('events.js') + read('teachers.js') + read('accounting.js') + read('portal-bar.js')).indexOf('github.io/CHURCH_SCHOOL') < 0, null);
+
+    /* session.js CH_DL — 해시→쿼리로 옮겨진 탭 이름(manual · youth-portal · youth-student)까지 읽는다 */
+    const mkSess = (search) => {
+      const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/' + search, runScripts: 'outside-only', virtualConsole: new VirtualConsole() });
+      const w = dom.window;
+      try { w.eval(sess17); } catch (e) {}
+      return w;
+    };
+    const pq = (s) => { try { return mkSess(s).CH_DL.parseQuery(); } catch (e) { return null; } };
+    ok('1226-17 (2-1) session.js CH_DL: ?tab=manual → manual · ?tab=youth-portal → youth-portal · ?tab=youth-student → youth-student (해시 주소를 옮겨 온 탭)',
+      (pq('?tab=manual') || {}).tab === 'manual' && (pq('?tab=youth-portal') || {}).tab === 'youth-portal' && (pq('?tab=youth-student') || {}).tab === 'youth-student', null);
+    ok('1226-17 (2-2) session.js CH_DL: 기존 딥링크(주일·부서·날짜 / push=notice)는 그대로',
+      (() => { const a = pq('?tab=weekly&div=elem&date=2026-12-27'), b = pq('?push=notice'); return !!a && a.tab === 'sunday' && a.div === 'elem' && a.date === '2026-12-27' && !!b && b.tab === 'portal' && b.push === 'notice'; })(), null);
+
+    /* inapp.js 를 jsdom 에서 실제 실행 */
+    const UA_AND_KAKAO = 'Mozilla/5.0 (Linux; Android 13; SM-S911N) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 KAKAOTALK 10.4.0';
+    const UA_AND_CHROME = 'Mozilla/5.0 (Linux; Android 13; SM-S911N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
+    const UA_IOS_SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+    const UA_IOS_KAKAO = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KAKAOTALK 10.4.0';
+    const UA_IOS_NAVER = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 NAVER(inapp;like Gecko) 14.0';
+    const runInapp17 = (ua, href, kind, opts) => {
+      opts = opts || {};
+      const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', { url: href, runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: new VirtualConsole() });
+      const w = dom.window;
+      Object.defineProperty(w.navigator, 'userAgent', { value: ua, configurable: true });
+      w.matchMedia = () => ({ matches: !!opts.standalone, addEventListener() {}, removeEventListener() {} });
+      if (kind) w.sessionStorage.setItem('church_inapp_try', JSON.stringify({ kind: kind, ts: Date.now() }));
+      w.eval(inapp17);
+      return w;
+    };
+    const DEEP17 = 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/?tab=weekly&div=elem&date=2026-12-27';
+
+    /* [1] 인앱 브라우저 감지 확대 */
+    {
+      const KINDS = [
+        ['kakao', UA_AND_KAKAO],
+        ['naver', 'Mozilla/5.0 (Linux; Android 13; SM-S911N) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 NAVER(inapp;like Gecko) 14.0'],
+        ['instagram', 'Mozilla/5.0 (Linux; Android 13; SM-S911N; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 Instagram 300.0.0.0 Android (33/13; 480dpi)'],
+        ['facebook', 'Mozilla/5.0 (Linux; Android 13; SM-S911N; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 [FBAN/FB4A;FBAV/440.0.0.0;]'],
+        ['band', 'Mozilla/5.0 (Linux; Android 13; SM-S911N) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 BAND/11.0.0'],
+        ['line', 'Mozilla/5.0 (Linux; Android 13; SM-S911N) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 Line/14.0.0'],
+        ['telegram', 'Mozilla/5.0 (Linux; Android 13; SM-S911N) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 Telegram 10.0'],
+        ['tiktok', 'Mozilla/5.0 (Linux; Android 13; SM-S911N; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 BytedanceWebview/d8a21c6 TikTok 30.0.0'],
+        ['snapchat', 'Mozilla/5.0 (Linux; Android 13; SM-S911N) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 Snapchat 12.0.0'],
+        ['whatsapp', 'Mozilla/5.0 (Linux; Android 13; SM-S911N) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 WhatsApp/2.23.1'],
+        ['twitter', 'Mozilla/5.0 (Linux; Android 13; SM-S911N) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 TwitterAndroid'],
+        ['linkedin', 'Mozilla/5.0 (Linux; Android 13; SM-S911N) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 LinkedInApp 4.0'],
+        ['kakaostory', 'Mozilla/5.0 (Linux; Android 13; SM-S911N) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 KAKAOSTORY'],
+        ['webview', 'Mozilla/5.0 (Linux; Android 13; SM-S911N; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36']
+      ];
+      const bad = [];
+      KINDS.forEach(([kind, ua]) => {
+        const w = runInapp17(ua, DEEP17, kind);
+        if (!(w.__INAPP.kind === kind && w.__INAPP.skip === false && w.__INAPP.android && (w.__INAPP.intentUrl || '').indexOf('intent://') === 0)) bad.push({ kind, got: w.__INAPP.kind, skip: w.__INAPP.skip });
+      });
+      ok('1226-17 (3-1) 인앱 감지 14종(카톡·네이버·인스타·페이스북·밴드·라인·텔레그램·틱톡·스냅챗·왓츠앱·X·링크드인·카카오스토리·안드 웹뷰): kind 식별 + skip=false + intentUrl 생성',
+        bad.length === 0 && KINDS.length === 14, bad);
+    }
+
+    /* [2] 일반 브라우저·설치 앱(standalone)에서는 배너·리다이렉트 없음 */
+    {
+      const wc = runInapp17(UA_AND_CHROME, DEEP17, null);
+      await tick(40);
+      const ws = runInapp17(UA_AND_KAKAO, DEEP17, 'kakao', { standalone: true });
+      await tick(40);
+      const wi = runInapp17(UA_IOS_SAFARI, DEEP17, null);
+      await tick(40);
+      ok('1226-17 (3-2) 일반 Chrome(안드로이드)·iOS Safari·설치 앱(standalone)은 skip=true · 배너 없음 · 자동 이동 없음',
+        wc.__INAPP.skip === true && !wc.document.getElementById('churchInappBar') && !wc.__INAPP.autoTried &&
+        ws.__INAPP.skip === true && !ws.document.getElementById('churchInappBar') && !ws.__INAPP.autoTried &&
+        wi.__INAPP.skip === true && !wi.document.getElementById('churchInappBar') && !wi.__INAPP.autoTried,
+        { chrome: wc.__INAPP.skip, standalone: ws.__INAPP.skip, iosSafari: wi.__INAPP.skip });
+    }
+
+    /* [3] 해시 주소 → 쿼리 딥링크(tab=·div=)로 옮겨 설치 앱에서도 같은 화면 · 원 주소(해시 포함)는 fallback_url 에 그대로 */
+    {
+      const HASH_DEEP = 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/#student?church_div=elem&church_stu_tab=att';
+      const w = runInapp17(UA_AND_KAKAO, HASH_DEEP, 'kakao');
+      await tick(40);
+      const a = w.document.querySelector('#churchInappBar a');
+      const href = a ? (a.getAttribute('href') || '') : '';
+      const fb = decodeURIComponent((href.match(/S\.browser_fallback_url=([^;]+);end/) || [])[1] || '');
+      ok('1226-17 (4-1) 해시 주소 #student?church_div=elem…: intent 경로가 /CHURCH_SCHOOL/?tab=student&div=elem 로 옮겨짐 · fallback_url 은 해시까지 포함한 원래 주소 그대로',
+        href.indexOf('intent://chltjddud083-debug.github.io/CHURCH_SCHOOL/?tab=student&div=elem#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;') === 0 && fb === HASH_DEEP, { href, fb });
+
+      const w2 = runInapp17(UA_AND_KAKAO, 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/#home', 'kakao');
+      await tick(40);
+      const a2 = w2.document.querySelector('#churchInappBar a');
+      const h2 = a2 ? (a2.getAttribute('href') || '') : '';
+      const w3 = runInapp17(UA_AND_KAKAO, 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/#foo', 'kakao');
+      await tick(40);
+      const a3 = w3.document.querySelector('#churchInappBar a');
+      const h3 = a3 ? (a3.getAttribute('href') || '') : '';
+      ok('1226-17 (4-2) #home → ?tab=home · 모르는 해시 #foo 는 쿼리를 덧붙이지 않고 fallback_url 에만 원 주소 유지',
+        h2.indexOf('intent://chltjddud083-debug.github.io/CHURCH_SCHOOL/?tab=home#Intent;scheme=https;') === 0 && h3.indexOf('intent://chltjddud083-debug.github.io/CHURCH_SCHOOL/#Intent;scheme=https;') === 0 && decodeURIComponent((h3.match(/S\.browser_fallback_url=([^;]+);end/) || [])[1] || '') === 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/#foo', { h2, h3 });
+
+      const w4 = runInapp17(UA_AND_KAKAO, DEEP17 + '#student', 'kakao');
+      await tick(40);
+      const a4 = w4.document.querySelector('#churchInappBar a');
+      const h4 = a4 ? (a4.getAttribute('href') || '') : '';
+      ok('1226-17 (4-3) 이미 ?tab= 쿼리가 있는 공유 주소에 해시가 붙어도 쿼리는 그대로(중복 tab 없음) · intent 에 package=com.android.chrome 을 넣지 않는다(설치 WebAPK 먼저 매칭)',
+        h4.indexOf('intent://chltjddud083-debug.github.io/CHURCH_SCHOOL/?tab=weekly&div=elem&date=2026-12-27#Intent;scheme=https;') === 0 && h4.indexOf('tab=student') < 0 && h4.indexOf('package=') < 0, h4);
+    }
+
+    /* [4] 자동 이동 시도 → 막혀서 화면이 남으면 안내 줄이 「앱에서 열기」를 누르라고 바뀐다 + 시도 기록 */
+    {
+      const w = runInapp17(UA_AND_KAKAO, DEEP17, null);
+      await tick(160);
+      const bar = w.document.getElementById('churchInappBar');
+      const a = bar ? bar.querySelector('a') : null;
+      const tried = (() => { try { return JSON.parse(w.sessionStorage.getItem('church_inapp_try') || 'null'); } catch (e) { return null; } })();
+      ok('1226-17 (5-1) 안드로이드 인앱 첫 진입: 자동으로 intent:// 로 이동 시도(autoPending·autoTried·navigatedTo) + church_inapp_try 에 시각 기록',
+        w.__INAPP.autoPending === true && w.__INAPP.autoTried === true && (w.__INAPP.navigatedTo || '').indexOf('intent://chltjddud083-debug.github.io/CHURCH_SCHOOL/?tab=weekly&div=elem&date=2026-12-27#Intent;') === 0 && !!tried && tried.kind === 'kakao', { auto: w.__INAPP.autoPending, tried: w.__INAPP.autoTried, nav: w.__INAPP.navigatedTo, try: tried });
+      ok('1226-17 (5-2) 자동 이동이 막혀 배너가 남으면 안내 줄 = 「안 열리면 「앱에서 열기」를 눌러 주세요」 · 앵커는 그대로 <a data-step="1">앱에서 열기</a>',
+        !!bar && txt(bar.__sub) === '안 열리면 「앱에서 열기」를 눌러 주세요' && !!a && a.tagName === 'A' && txt(a) === '앱에서 열기' && a.getAttribute('data-step') === '1', bar && txt(bar.__sub));
+    }
+
+    /* [5] iOS: intent:// 미지원 — 자동 이동 없이 안내만, 카톡만 kakaotalk:// 밖으로 열기 앵커 */
+    {
+      const wn = runInapp17(UA_IOS_NAVER, DEEP17, 'naver');
+      await tick(40);
+      const bn = wn.document.getElementById('churchInappBar');
+      const wk = runInapp17(UA_IOS_KAKAO, DEEP17, 'kakao');
+      await tick(40);
+      const bk = wk.document.getElementById('churchInappBar');
+      const ak = bk ? bk.querySelector('a') : null;
+      ok('1226-17 (6-1) iOS 비카톡 인앱(네이버 등): 자동 이동 없음 · intentUrl 없음 · 버튼 없이 안내 줄 「오른쪽 위 ⋯ → Safari로 열기」만',
+        !!bn && wn.__INAPP.ios === true && wn.__INAPP.intentUrl === '' && wn.__INAPP.autoTried === false && !bn.querySelector('a') && txt(bn.__sub) === '오른쪽 위 ⋯ → Safari로 열기' && !wn.__INAPP.skip, bn && txt(bn.__sub));
+      ok('1226-17 (6-2) iOS 카톡: 자동 이동 없음 · 안내 줄 「카톡 밖으로 열거나 오른쪽 위 ⋯ → Safari」 · 앵커는 kakaotalk://web/openExternal?url=… (원 주소 인코딩)',
+        !!bk && wk.__INAPP.autoTried === false && wk.__INAPP.intentUrl === '' && txt(bk.__sub) === '카톡 밖으로 열거나 오른쪽 위 ⋯ → Safari' && !!ak && (ak.getAttribute('href') || '').indexOf('kakaotalk://web/openExternal?url=') === 0 && decodeURIComponent((ak.getAttribute('href') || '').replace('kakaotalk://web/openExternal?url=', '')) === DEEP17, bk && txt(bk.__sub));
     }
   }
 
