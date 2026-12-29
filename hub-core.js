@@ -804,8 +804,19 @@
     return null;
   };
   C.clearDeeplinkApplied = function () { try { sessionStorage.removeItem('church_deeplink_applied'); } catch (e) {} };
+  /* 1226-17: 공유 링크 생성 규칙 한 곳 — 설치 앱 딥링크(session.js CH_DL)가 읽는 쿼리 파라미터만 쓴다.
+     C.APP_URL + '?tab=<탭>[&div=<kinder|elem>][&date=<YYYY-MM-DD>][&push=notice]'
+     해시(#student…)는 앱 안 이동 표시용이라 공유 주소에는 넣지 않는다(인앱→앱 intent 는 해시를 쿼리 tab= 으로 옮긴다). */
+  C.shareUrl = function (tab, opts) {
+    opts = opts || {};
+    var q = ['tab=' + encodeURIComponent(tab || 'home')];
+    if (opts.div) q.push('div=' + (opts.div === 'kinder' ? 'kinder' : 'elem'));
+    if (opts.date) q.push('date=' + encodeURIComponent(opts.date));
+    if (opts.push) q.push('push=' + encodeURIComponent(opts.push));
+    return C.APP_URL + '?' + q.join('&');
+  };
   C.weeklyUrl = function (div, date) {
-    return C.APP_URL + '?tab=weekly&div=' + (div === 'kinder' ? 'kinder' : 'elem') + (date ? '&date=' + date : '');
+    return C.shareUrl('weekly', { div: div === 'kinder' ? 'kinder' : 'elem', date: date });
   };
   /* 가입(회원정보) 때 고른 부서 → 화면 부서 키(kinder/elem). 유치부·초등부로 특정되지 않으면 '' */
   C.divOf = function (u) {

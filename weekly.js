@@ -1716,7 +1716,7 @@
       var songs = [];
       if (hymn) songs.push(hymn);
       if (song) songs.push(song);
-      var url = C.weeklyUrl ? C.weeklyUrl(div, sk) : (C.APP_URL || 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/') + '?tab=weekly&div=' + div + '&date=' + sk;
+      var url = C.weeklyUrl ? C.weeklyUrl(div, sk) : (C.shareUrl ? C.shareUrl('weekly', { div: div, date: sk }) : (C.APP_URL || 'https://chltjddud083-debug.github.io/CHURCH_SCHOOL/') + '?tab=weekly&div=' + div + '&date=' + sk);
       var vals = {
         '날짜': dateText,
         '부서': D.name,
