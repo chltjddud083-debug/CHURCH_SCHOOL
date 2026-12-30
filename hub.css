@@ -2341,3 +2341,17 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   .ch-manual-preview { max-width:none; height:100dvh; max-height:none; border-radius:0; }
   .ch-manual-preview-hd { padding:8px 8px; padding-top:max(8px, env(safe-area-inset-top, 0px)); }
 }
+
+/* 1226-19: 교사 매뉴얼 파일 첨부 = 앱 내부 저장 (사진 자동 압축 · 파일 최대 2MB) — 미리보기·다운로드 모달 */
+.ch-manual-file-link { cursor: pointer; }
+.ch-manual-file-size { color: #475569; font-weight: 600; font-size: 12px; }
+.ch-manual-upload-hint { margin-top: 5px; }
+.ch-manual-preview-size { flex: 0 0 auto; font-size: 12px; font-weight: 700; color: #475569; white-space: nowrap; }
+.ch-manual-preview-dl { flex: 0 0 auto; min-height: 32px; padding: 4px 9px; font-size: 12.5px; white-space: nowrap; display: inline-flex; align-items: center; text-decoration: none; }
+.ch-manual-preview-imgwrap { flex: 1 1 auto; min-height: 0; overflow: auto; background: #f8fafc; display: flex; align-items: center; justify-content: center; padding: 8px; box-sizing: border-box; }
+.ch-manual-preview-img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; display: block; }
+.ch-manual-preview-doc { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 14px; background: #f8fafc; text-align: center; }
+.ch-manual-preview-docicon { font-size: 44px; line-height: 1; }
+.ch-manual-preview-docname { font-weight: 800; font-size: 15px; color: #0f172a; word-break: break-all; }
+.ch-manual-preview-docsize { font-size: 12.5px; color: #475569; }
+.ch-manual-preview-bigdl { width: auto; min-width: 160px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
