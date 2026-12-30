@@ -6565,6 +6565,254 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     }
   }
 
+  /* --- 32) 1226-19: 교사 매뉴얼 파일 첨부 = 앱 내부 저장 (사진 자동 압축 · 파일 최대 2MB) --- */
+  {
+    const man = read('manual.js'), hcss = read('hub.css'), sw19 = read('sw.js'), html19 = read('index.html');
+
+    ok('1226-19 (0-1) 캐시 버전 1226-19 (index.html ?v= 전부 · sw.js VERSION)', (function () {
+      const m = /var VERSION = "([^"]+)"/.exec(sw19); const v = m ? m[1] : '';
+      const vs = html19.match(/\?v=[^"']+/g) || [];
+      return v === '1226-19' && vs.length > 0 && vs.every((x) => x === '?v=1226-19');
+    })(), null);
+    ok('1226-19 (0-2) manual.js: 메타·본문 경로 분리 상수(church_manual_files_meta · church_manual_files_data) · 2MB/1MB/1600px 상수',
+      /var META_PATH = 'church_manual_files_meta'/.test(man) && /var DATA_PATH = 'church_manual_files_data'/.test(man) && /var MAX_FILE = 2 \* 1024 \* 1024/.test(man) && /var IMG_TARGET = 1024 \* 1024/.test(man) && /var IMG_MAX_DIM = 1600/.test(man), null);
+    ok('1226-19 (0-3) manual.js: Apps Script·Google Drive 업로드 통로 제거(script.google.com·googleapis.com/upload·oauth2 없음) · Drive 미리보기 helper 는 유지',
+      man.indexOf('script.google.com') < 0 && man.indexOf('googleapis.com/upload') < 0 && man.indexOf('oauth2') < 0 && man.indexOf('DEFAULT_UPLOAD_URL') < 0 && /C\.manualDrivePreviewUrl = drivePreviewUrl/.test(man) && /C\.manualOpenPreview = openManualPreview/.test(man) && man.indexOf('apps.googleusercontent.com') < 0, null);
+    ok('1226-19 (0-4) manual.js: 목록 로드는 META_PATH 만 함께 읽고(DATA_PATH 는 loadPaths 에 없음) · 본문은 파일 클릭 때 1건씩 GET',
+      /C\.loadPaths\(\[PATH, CATS_PATH, LINKS_PATH, META_PATH\]/.test(man) && !/loadPaths\([^\n]*DATA_PATH/.test(man) && /fb\(DATA_PATH \+ '\/' \+ encodeURIComponent\(id\), 'GET'\)/.test(man) && /var FILE_BODIES = \{\}/.test(man) && /var PENDING_FILES = \{\}/.test(man), null);
+
+    /* 32-1) 순수 helper: 용량 표기·mime·압축 대상·압축 단계·첨부 정규화 */
+    const w0 = makeDom({ db: baseDb() });
+    w0.eval(read('manual.js'));
+    const C0 = w0.CH;
+    ok('1226-19 (1-1) manualFmtBytes: 3.4MB → "3.4MB" · 296960B → "290KB" · 512B → "512B"',
+      C0.manualFmtBytes(3565158) === '3.4MB' && C0.manualFmtBytes(296960) === '290KB' && C0.manualFmtBytes(512) === '512B', [C0.manualFmtBytes(3565158), C0.manualFmtBytes(296960)]);
+    ok('1226-19 (1-2) 사진 압축 단계: 긴 변 1600px·JPEG q0.80 시작 · 단계마다 품질/해상도 감소 · 최저 800px·0.50 · 목표 1MB · 최대 2MB', (function () {
+      const L = C0.manualFileLimits, st = L.IMG_STEPS;
+      return L.MAX_FILE === 2 * 1024 * 1024 && L.IMG_TARGET === 1024 * 1024 && L.IMG_MAX_DIM === 1600 &&
+        st[0].max === 1600 && st[0].q === 0.80 && st.length >= 4 && st[st.length - 1].max <= 800 && st[st.length - 1].q <= 0.50 &&
+        st.every((s, i) => i === 0 || (s.max <= st[i - 1].max && s.q <= st[i - 1].q && (s.max < st[i - 1].max || s.q < st[i - 1].q))) &&
+        st.every((s) => s.max <= 1600 && s.q <= 0.80 && s.q > 0);
+    })(), C0.manualFileLimits.IMG_STEPS);
+    ok('1226-19 (1-3) 압축 대상은 jpg/jpeg/png/webp/bmp 만 · gif·svg·pdf·hwp 는 Canvas 로 압축하지 않는다(원본 2MB 제한)',
+      C0.manualCanCompressImage('image/jpeg', 'a.jpg') && C0.manualCanCompressImage('image/png', 'a.png') && C0.manualCanCompressImage('image/webp', 'a.webp') && C0.manualCanCompressImage('', 'photo.JPG') &&
+      !C0.manualCanCompressImage('image/gif', 'a.gif') && !C0.manualCanCompressImage('image/svg+xml', 'a.svg') && !C0.manualCanCompressImage('application/pdf', 'a.pdf') && !C0.manualCanCompressImage('application/x-hwp', 'a.hwp'), null);
+    ok('1226-19 (1-4) normMime: 빈 type·octet-stream 은 확장자로 보정(pdf·hwpx·PPTX·png 등)',
+      C0.manualNormMime('', 'a.pdf') === 'application/pdf' && C0.manualNormMime('application/octet-stream', 'a.hwpx') === 'application/vnd.hancom.hwpx' && C0.manualNormMime('', 'x.PNG') === 'image/png' && C0.manualNormMime('text/plain', 'a.txt') === 'text/plain', null);
+    const norm19 = C0.manualNormAttachments([
+      { title: '입학식 PPT', url: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz01234/view' },
+      { kind: 'file', fileId: 'fabc123', title: '사진.jpg' },
+      { fileId: 'bad id!', url: 'https://example.com/x.pdf', title: '잘못된 id 는 링크로' },
+      { fileId: '../evil', title: '무시' },
+      { url: 'javascript:alert(1)', title: '무시2' }
+    ]);
+    ok('1226-19 (1-5) normAttachments: 내부 파일 {kind:file,fileId,title} 과 기존 외부 링크 {title,url} 공존 하위 호환 · 잘못된 fileId·위험 URL 제거',
+      norm19.length === 3 && norm19[0].url.indexOf('drive.google.com') >= 0 && !norm19[0].fileId && norm19[1].kind === 'file' && norm19[1].fileId === 'fabc123' && norm19[1].title === '사진.jpg' && norm19[2].url === 'https://example.com/x.pdf' && !norm19[2].fileId, norm19);
+    ok('1226-19 (1-6) hub.css: 내부 저장 파일 미리보기(이미지·문서 카드·다운로드 버튼·업로드 안내) 스타일',
+      /\.ch-manual-preview-imgwrap \{/.test(hcss) && /\.ch-manual-preview-img \{/.test(hcss) && /\.ch-manual-preview-dl \{/.test(hcss) && /\.ch-manual-preview-doc \{/.test(hcss) && /\.ch-manual-preview-bigdl \{/.test(hcss) && /\.ch-manual-upload-hint \{/.test(hcss), null);
+    ok('1226-19 (1-7) 안내 문구: "사진 자동 압축 · 파일 최대 2MB (큰 파일은 링크 추가)" · 2MB 초과 안내 "파일이 너무 커요(최대 2MB)…큰 파일은 외부 링크로 추가해 주세요"',
+      man.indexOf("var FOLDER_HINT = '사진 자동 압축 · 파일 최대 2MB (큰 파일은 링크 추가)'") >= 0 && man.indexOf("var TOO_BIG_MSG = '파일이 너무 커요(최대 2MB). 큰 파일은 외부 링크로 추가해 주세요.'") >= 0, null);
+
+    /* 32-2) 목록 로드·미리보기·다운로드 (로컬 mock DB) */
+    const IMG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const PDF_B64 = 'JVBERi0xLjQKJcOkw7zDtsOfCjIgMCBvYmoKPDwvTGVuZ3RoIDMgMCBSPj4Kc3RyZWFtCg==';
+    const TXT_B64 = '7JWI64+R66y47J6F64uI64uk';
+    const DID19 = '1AbCdEfGhIjKlMnOpQrStUvWxYz01234';
+    const DURL19 = 'https://drive.google.com/file/d/' + DID19 + '/view';
+    const db19 = baseDb();
+    db19.church_manual = {
+      m1: { id: 'm1', title: '사진 있는 기준', body: '내용', cat: 'worship', div: 'common', checklist: [], order: 1, updatedAt: 1000, updatedBy: '최성영',
+        attachments: [
+          { kind: 'file', fileId: 'fimg1', title: '표지사진.jpg' },
+          { kind: 'file', fileId: 'fpdf1', title: '계획안.pdf' },
+          { kind: 'file', fileId: 'ftxt1', title: '안내문.txt' },
+          { title: '입학식 PPT', url: DURL19 }
+        ] }
+    };
+    db19.church_manual_files_meta = {
+      fimg1: { id: 'fimg1', name: '표지사진.jpg', mime: 'image/jpeg', size: 296960, origSize: 3565158, compressed: true, div: 'common', updatedAt: 1000, updatedBy: '최성영' },
+      fpdf1: { id: 'fpdf1', name: '계획안.pdf', mime: 'application/pdf', size: 120000, origSize: 120000, compressed: false, div: 'common', updatedAt: 1000, updatedBy: '최성영' },
+      ftxt1: { id: 'ftxt1', name: '안내문.txt', mime: 'text/plain', size: 11, origSize: 11, compressed: false, div: 'common', updatedAt: 1000, updatedBy: '최성영' }
+    };
+    db19.church_manual_files_data = {
+      fimg1: { id: 'fimg1', name: '표지사진.jpg', mime: 'image/jpeg', size: 296960, data: IMG_B64 },
+      fpdf1: { id: 'fpdf1', name: '계획안.pdf', mime: 'application/pdf', size: 120000, data: PDF_B64 },
+      ftxt1: { id: 'ftxt1', name: '안내문.txt', mime: 'text/plain', size: 11, data: TXT_B64 }
+    };
+    db19.church_manual_links = { l1: { id: 'l1', title: '옛 공과 링크', url: DURL19, div: 'common', order: 1, updatedAt: 900 } };
+    const w1 = makeDom({ db: db19 });
+    w1.eval(read('manual.js'));
+    w1.CHDialog = { confirm: function () { return Promise.resolve(true); }, alert: function (m) { w1.__alerts.push(String(m)); return Promise.resolve(); }, prompt: function (m, d) { return Promise.resolve(d); }, choice: function (m, o) { return Promise.resolve(o && o[0] ? o[0].value : null); } };
+    const mh19 = { open: 0, close: 0 };
+    w1.MH = { open: function (e, fn) { mh19.open++; }, close: function (e) { mh19.close++; } };
+    const owner19 = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' };
+    const body1 = w1.document.createElement('div'); w1.document.body.appendChild(body1);
+    w1.CH.manualView(body1, owner19); await tick(200);
+    const gets19 = (p) => w1.__calls.filter((c) => c.m === 'GET' && c.p.indexOf(p) === 0).length;
+    ok('1226-19 (2-1) 목록 로드: 메타(META_PATH)만 읽고 본문(DATA_PATH)은 한 번도 안 읽는다',
+      gets19('church_manual_files_meta') === 1 && gets19('church_manual_files_data') === 0, { meta: gets19('church_manual_files_meta'), data: gets19('church_manual_files_data') });
+    ok('1226-19 (2-2) 카드 📎 표시 + 레거시 링크(church_manual_links) 그대로 보인다',
+      !!body1.querySelector('.ch-mitem-attmark') && txt(body1.querySelector('.ch-manual-links')).indexOf('옛 공과 링크') >= 0 && !!body1.querySelector('.ch-manual-links .ch-manual-link'), txt(body1.querySelector('.ch-manual-links')));
+    body1.querySelector('.ch-mitem-hd').click(); await tick(60);
+    const pop1 = body1.querySelector('.ch-manual-popup');
+    const fls1 = () => Array.from(pop1.querySelectorAll('.ch-manual-atts .ch-manual-file-link'));
+    ok('1226-19 (2-3) 항목 팝업: 내부 파일 3개 .ch-manual-file-link · 압축 전→후 표시(3.4MB → 290KB) · Drive 링크는 .ch-manual-preview-link 그대로',
+      fls1().length === 3 && txt(fls1()[0]).indexOf('표지사진.jpg') >= 0 && txt(fls1()[0]).indexOf('3.4MB → 290KB') >= 0 && fls1()[0].getAttribute('data-file-id') === 'fimg1' && !fls1()[0].getAttribute('target') && !!pop1.querySelector('.ch-manual-preview-link'), fls1().map((a) => txt(a)));
+    fls1()[0].click(); await tick(80);
+    const ovImg = w1.document.getElementById('chManualPreviewOv');
+    ok('1226-19 (2-4) 사진 파일 클릭 → 본문 1건 지연 로드 → 모달 <img data:image/jpeg;base64,…> · ⬇ 다운로드(download=원본 이름) · 크기 · ✕ · MH 등록',
+      gets19('church_manual_files_data') === 1 && !!ovImg && !!ovImg.querySelector('.ch-manual-preview-img') && ovImg.querySelector('.ch-manual-preview-img').getAttribute('src') === 'data:image/jpeg;base64,' + IMG_B64 && ovImg.querySelector('.ch-manual-preview-img').getAttribute('alt') === '표지사진.jpg' &&
+      (function () { const d = ovImg.querySelector('.ch-manual-preview-dl'); return !!d && d.getAttribute('download') === '표지사진.jpg' && (d.getAttribute('href') || '').indexOf('blob:') === 0; })() && txt(ovImg.querySelector('.ch-manual-preview-size')) === '290KB' && !!ovImg.querySelector('.ch-manual-preview-x') && mh19.open === 1,
+      ovImg ? { data: gets19('church_manual_files_data'), dl: ovImg.querySelector('.ch-manual-preview-dl') ? ovImg.querySelector('.ch-manual-preview-dl').getAttribute('download') : null, mh: mh19.open } : { data: gets19('church_manual_files_data') });
+    ovImg.querySelector('.ch-manual-preview-x').click(); await tick(20);
+    ok('1226-19 (2-5) ✕ 닫기 → 모달 제거 · MH.close 호출', !w1.document.getElementById('chManualPreviewOv') && mh19.close === 1, { close: mh19.close });
+    fls1()[0].click(); await tick(60);
+    ok('1226-19 (2-6) 같은 파일 다시 열면 세션 메모리 캐시 재사용 — 본문 GET 추가 0',
+      gets19('church_manual_files_data') === 1 && !!w1.document.getElementById('chManualPreviewOv'), gets19('church_manual_files_data'));
+    w1.document.querySelector('#chManualPreviewOv .ch-manual-preview-x').click(); await tick(20);
+    fls1()[1].click(); await tick(80);
+    const ovPdf = w1.document.getElementById('chManualPreviewOv');
+    ok('1226-19 (2-7) PDF 파일 → blob: iframe 미리보기 + ⬇ 다운로드(download=계획안.pdf) 항상 있음',
+      gets19('church_manual_files_data') === 2 && !!ovPdf && !!ovPdf.querySelector('iframe.ch-manual-preview-frame') && ovPdf.querySelector('iframe.ch-manual-preview-frame').getAttribute('src') === 'blob:x' && ovPdf.querySelector('.ch-manual-preview-dl').getAttribute('download') === '계획안.pdf' && ovPdf.querySelector('.ch-manual-preview-dl').getAttribute('href') === 'blob:x', ovPdf ? txt(ovPdf.querySelector('.ch-manual-preview-hd')) : null);
+    ovPdf.querySelector('.ch-manual-preview-x').click(); await tick(20);
+    fls1()[2].click(); await tick(80);
+    const ovDoc = w1.document.getElementById('chManualPreviewOv');
+    ok('1226-19 (2-8) 기타 문서(TXT) → 파일 카드 모달 + 큰 ⬇ 다운로드 버튼(download=안내문.txt)',
+      gets19('church_manual_files_data') === 3 && !!ovDoc && !ovDoc.querySelector('.ch-manual-preview-img') && !ovDoc.querySelector('iframe') && txt(ovDoc.querySelector('.ch-manual-preview-docname')) === '안내문.txt' &&
+      (function () { const d = ovDoc.querySelector('.ch-manual-preview-bigdl'); return !!d && d.getAttribute('download') === '안내문.txt' && d.getAttribute('href') === 'blob:x'; })() && !!ovDoc.querySelector('.ch-manual-preview-dl'), ovDoc ? txt(ovDoc.querySelector('.ch-manual-preview-doc')) : null);
+    ovDoc.querySelector('.ch-manual-preview-x').click(); await tick(20);
+    pop1.querySelector('.ch-manual-preview-link').click(); await tick(40);
+    const ovDrive = w1.document.getElementById('chManualPreviewOv');
+    ok('1226-19 (2-9) 기존 Drive 링크 클릭 → 기존 드라이브 미리보기 모달(iframe /preview · 새 탭) 그대로',
+      !!ovDrive && ovDrive.querySelector('.ch-manual-preview-frame').getAttribute('src') === 'https://drive.google.com/file/d/' + DID19 + '/preview' && !!ovDrive.querySelector('.ch-manual-preview-new'), ovDrive ? ovDrive.querySelector('.ch-manual-preview-frame').getAttribute('src') : null);
+    ovDrive.querySelector('.ch-manual-preview-x').click(); await tick(20);
+
+    /* 32-3) 수정 화면 업로드 → 저장 → 메타·본문 쓰기 (로컬 mock DB) */
+    pop1.querySelector('.ch-mitem-edit').click(); await tick(60);
+    const form1 = body1.querySelector('.ch-manual-form');
+    ok('1226-19 (3-1) 수정 화면 업로드 영역: ⬆️ 파일 올리기 버튼 · "사진 자동 압축 · 파일 최대 2MB (큰 파일은 링크 추가)" · 기존 첨부(내부 3 + Drive 1) 그대로',
+      !!form1 && !!form1.querySelector('.ch-manual-upload-btn') && txt(form1.querySelector('.ch-manual-upload-hint')) === '사진 자동 압축 · 파일 최대 2MB (큰 파일은 링크 추가)' && form1.querySelectorAll('.ch-manual-atts-edit .ch-manual-linkrow').length === 4, form1 ? form1.querySelectorAll('.ch-manual-atts-edit .ch-manual-linkrow').length : null);
+    const uploadFile19 = async (w, form, file) => {
+      form.querySelector('.ch-manual-upload-btn').click(); await tick(20);
+      const inp = w.document.querySelector('.ch-manual-upload-input');
+      Object.defineProperty(inp, 'files', { value: [file], configurable: true });
+      inp.dispatchEvent(new w.Event('change', { bubbles: true }));
+    };
+    const writes19 = () => w1.__calls.filter((c) => c.m !== 'GET' && c.p.indexOf('church_log') !== 0);
+    const before3 = writes19().length;
+    const smallTxt = new w1.File(['안내문입니다'], '새 안내문.txt', { type: 'text/plain' });
+    await uploadFile19(w1, form1, smallTxt); await tick(200);
+    ok('1226-19 (3-2) TXT 업로드: pending 첨부 + 용량 표시(18B) · 저장 전에는 DB에 쓰지 않는다',
+      form1.querySelectorAll('.ch-manual-atts-edit .ch-manual-linkrow').length === 5 && txt(body1).indexOf('저장을 누르면 반영됩니다') >= 0 && txt(form1.querySelectorAll('.ch-manual-file-link')[3]).indexOf('새 안내문.txt') >= 0 && txt(form1.querySelectorAll('.ch-manual-file-link')[3]).indexOf('18B') >= 0 && writes19().length === before3,
+      { rows: form1.querySelectorAll('.ch-manual-atts-edit .ch-manual-linkrow').length, msg: txt(body1.querySelector('.ch-manual-msg')), writes: writes19().length - before3 });
+    form1.querySelector('.ch-manual-save').click(); await tick(300);
+    const m1a = w1.__db.church_manual.m1;
+    const newAtt = m1a.attachments.find((a) => a.title === '새 안내문.txt');
+    const newFid = newAtt && newAtt.fileId;
+    const metaRec = newFid && w1.__db.church_manual_files_meta[newFid];
+    const dataRec = newFid && w1.__db.church_manual_files_data[newFid];
+    const putPaths = w1.__calls.filter((c) => c.m === 'PUT').map((c) => c.p);
+    ok('1226-19 (3-3) 저장 → 새 파일 메타(META_PATH: name·mime·size·origSize·compressed·div·updatedAt·updatedBy) + 본문(DATA_PATH: base64) + 항목 attachments {kind:file,fileId} · 메타/본문을 항목보다 먼저 쓴다',
+      !!newFid && newAtt.kind === 'file' && !!metaRec && metaRec.name === '새 안내문.txt' && metaRec.mime === 'text/plain' && metaRec.size === 18 && metaRec.origSize === 18 && metaRec.compressed === false && metaRec.div === 'common' && !!metaRec.updatedBy && !!dataRec && dataRec.data === Buffer.from('안내문입니다', 'utf8').toString('base64') &&
+      putPaths.indexOf('church_manual_files_meta/' + newFid) >= 0 && putPaths.indexOf('church_manual_files_data/' + newFid) >= 0 && putPaths.indexOf('church_manual/m1') > putPaths.indexOf('church_manual_files_data/' + newFid) &&
+      m1a.attachments.length === 5 && m1a.attachments.filter((a) => a.url).length === 1,
+      { fid: newFid, meta: metaRec, dataLen: dataRec && dataRec.data ? dataRec.data.length : 0, puts: putPaths });
+    ok('1226-19 (3-4) 저장 때 기존 파일(fimg1·fpdf1·ftxt1)의 메타·본문은 다시 쓰지 않는다',
+      putPaths.filter((p) => p.indexOf('church_manual_files_meta/') === 0).length === 1 && putPaths.filter((p) => p.indexOf('church_manual_files_data/') === 0).length === 1 && !!w1.__db.church_manual_files_meta.fimg1 && !!w1.__db.church_manual_files_data.fimg1, putPaths);
+
+    /* 32-4) 2MB 초과 차단 · 사진 자동 압축 */
+    body1.querySelector('.ch-mitem-hd').click(); await tick(60);
+    body1.querySelector('.ch-manual-popup .ch-mitem-edit').click(); await tick(60);
+    const form2 = body1.querySelector('.ch-manual-form');
+    w1.__alerts.length = 0;
+    const before4 = writes19().length;
+    const bigTxt = new w1.File(['x'], 'big.pdf', { type: 'application/pdf' });
+    Object.defineProperty(bigTxt, 'size', { value: 2 * 1024 * 1024 + 1 });
+    await uploadFile19(w1, form2, bigTxt); await tick(150);
+    ok('1226-19 (4-1) 2MB 초과 일반 파일(PDF) 차단: "파일이 너무 커요(최대 2MB). 큰 파일은 외부 링크로 추가해 주세요." 안내 · 첨부 변화 없음 · DB 쓰기 0',
+      w1.__alerts.some((m) => m.indexOf('파일이 너무 커요(최대 2MB)') >= 0 && m.indexOf('큰 파일은 외부 링크로 추가해 주세요') >= 0) && form2.querySelectorAll('.ch-manual-atts-edit .ch-manual-linkrow').length === 5 && writes19().length === before4,
+      { alerts: w1.__alerts, rows: form2.querySelectorAll('.ch-manual-atts-edit .ch-manual-linkrow').length, writes: writes19().length - before4 });
+    ok('1226-19 (4-2) 정확히 2MB 파일은 허용 경계 (MAX_FILE = 2,097,152B, 초과분만 차단)', /if \(out\.blob\.size > MAX_FILE\)/.test(man) && !/out\.blob\.size >= MAX_FILE/.test(man), null);
+    let compArgs = null;
+    w1.CH.manualCompressImage = function (f) {
+      compArgs = { name: f.name, size: f.size };
+      const blob = new w1.Blob([new Array(290 * 1024 + 1).join('a')], { type: 'image/jpeg' });
+      return Promise.resolve({ blob: blob, width: 1600, height: 1200, quality: 0.8, step: 0, max: 1600 });
+    };
+    const bigImg = new w1.File(['x'], '표지.png', { type: 'image/png' });
+    Object.defineProperty(bigImg, 'size', { value: Math.round(3.4 * 1024 * 1024) });
+    await uploadFile19(w1, form2, bigImg); await tick(400);
+    const imgRow = Array.from(form2.querySelectorAll('.ch-manual-file-link')).find((a) => txt(a).indexOf('표지.png') >= 0);
+    ok('1226-19 (4-3) 사진(PNG) 업로드 → 자동 압축 호출 · 압축 전→후 용량 표시(3.4MB → 290KB) · JPEG 로 pending 첨부',
+      !!compArgs && compArgs.name === '표지.png' && !!imgRow && txt(imgRow).indexOf('3.4MB → 290KB') >= 0 && txt(body1.querySelector('.ch-manual-msg')).indexOf('3.4MB → 290KB (사진 자동 압축)') >= 0 && form2.querySelectorAll('.ch-manual-atts-edit .ch-manual-linkrow').length === 6,
+      { compArgs, row: imgRow ? txt(imgRow) : null, msg: txt(body1.querySelector('.ch-manual-msg')) });
+    form2.querySelector('.ch-manual-save').click(); await tick(400);
+    const m1b = w1.__db.church_manual.m1;
+    const imgAtt = m1b.attachments.find((a) => a.title === '표지.png');
+    const imgMeta = imgAtt && w1.__db.church_manual_files_meta[imgAtt.fileId];
+    const imgData = imgAtt && w1.__db.church_manual_files_data[imgAtt.fileId];
+    ok('1226-19 (4-4) 압축 사진 저장: 메타 mime=image/jpeg · size=290KB · origSize=3.4MB · compressed=true · 본문 base64',
+      !!imgMeta && imgMeta.mime === 'image/jpeg' && imgMeta.size === 290 * 1024 && imgMeta.origSize === Math.round(3.4 * 1024 * 1024) && imgMeta.compressed === true && !!imgData && imgData.mime === 'image/jpeg' && imgData.data.length > 1000,
+      imgMeta);
+
+    /* 32-5) 압축 후에도 2MB 초과면 차단 */
+    body1.querySelector('.ch-mitem-hd').click(); await tick(60);
+    body1.querySelector('.ch-manual-popup .ch-mitem-edit').click(); await tick(60);
+    const form3 = body1.querySelector('.ch-manual-form');
+    w1.__alerts.length = 0;
+    w1.CH.manualCompressImage = function () { return Promise.resolve({ blob: { size: 2 * 1024 * 1024 + 5, type: 'image/jpeg' }, width: 800, height: 600, quality: 0.5, step: 6, max: 800 }); };
+    const hugeImg = new w1.File(['x'], '초고화질.png', { type: 'image/png' });
+    Object.defineProperty(hugeImg, 'size', { value: 9 * 1024 * 1024 });
+    await uploadFile19(w1, form3, hugeImg); await tick(200);
+    ok('1226-19 (5-1) 사진을 압축해도 2MB 초과면 차단 안내("사진을 압축해도 … 최대 2MB를 넘어요") · 첨부 안 됨',
+      w1.__alerts.some((m) => m.indexOf('사진을 압축해도') >= 0 && m.indexOf('최대 2MB를 넘어요') >= 0) && form3.querySelectorAll('.ch-manual-atts-edit .ch-manual-linkrow').length === 6,
+      { alerts: w1.__alerts, rows: form3.querySelectorAll('.ch-manual-atts-edit .ch-manual-linkrow').length });
+
+    /* 32-6) 내부 파일 삭제(메타+본문 함께) · 항목 삭제 */
+    const rows3 = Array.from(form3.querySelectorAll('.ch-manual-atts-edit .ch-manual-linkrow'));
+    const imgRow3 = rows3.find((r) => txt(r).indexOf('표지.png') >= 0);
+    imgRow3.querySelector('.ch-manual-att-del').click(); await tick(30);
+    form3.querySelector('.ch-manual-save').click(); await tick(350);
+    const dels1 = w1.__calls.filter((c) => c.m === 'DELETE').map((c) => c.p);
+    ok('1226-19 (6-1) 수정 화면에서 내부 파일 삭제 → 저장 때 메타+본문 함께 DELETE · 외부 링크(church_manual_links·Drive 첨부)는 그대로',
+      !!imgAtt && !w1.__db.church_manual_files_meta[imgAtt.fileId] && !w1.__db.church_manual_files_data[imgAtt.fileId] && dels1.indexOf('church_manual_files_meta/' + imgAtt.fileId) >= 0 && dels1.indexOf('church_manual_files_data/' + imgAtt.fileId) >= 0 &&
+      !dels1.some((p) => p.indexOf('church_manual_links') === 0) && !!w1.__db.church_manual_links.l1 && w1.__db.church_manual.m1.attachments.some((a) => a.url && a.url.indexOf('drive.google.com') >= 0) && !w1.__db.church_manual.m1.attachments.some((a) => a.title === '표지.png'),
+      { dels: dels1, atts: w1.__db.church_manual.m1.attachments });
+    body1.querySelector('.ch-mitem-hd').click(); await tick(60);
+    body1.querySelector('.ch-manual-popup .ch-mitem-del').click(); await tick(350);
+    const dels2 = w1.__calls.filter((c) => c.m === 'DELETE').map((c) => c.p);
+    ok('1226-19 (6-2) 기준 항목 삭제 → 그 항목의 내부 파일 3개 메타+본문도 함께 삭제 · church_manual_links 는 건드리지 않음',
+      !w1.__db.church_manual.m1 && ['fimg1', 'fpdf1', 'ftxt1'].every((id) => !w1.__db.church_manual_files_meta[id] && !w1.__db.church_manual_files_data[id]) && ['fimg1', 'fpdf1', 'ftxt1'].every((id) => dels2.indexOf('church_manual_files_meta/' + id) >= 0 && dels2.indexOf('church_manual_files_data/' + id) >= 0) &&
+      !!w1.__db.church_manual_links.l1 && dels2.filter((p) => p.indexOf('church_manual_links') === 0).length === 0,
+      dels2);
+
+    /* 32-7) 권한: 수정 권한 없는 교사는 업로드·수정 불가, 열람·미리보기는 가능 / "수정" 권한 교사는 가능 */
+    const w3 = makeDom({ db: db19 });
+    w3.eval(read('manual.js'));
+    const teacher19 = { key: 'u_km', name: '김지훈', role: 'teacher', dept: '초등부', perms: { elem: 'view' } };
+    const body3 = w3.document.createElement('div'); w3.document.body.appendChild(body3);
+    w3.CH.manualView(body3, teacher19); await tick(200);
+    ok('1226-19 (7-1) 수정 권한 없는 교사: 추가·업로드 버튼 없음 · 업로드 안내 문구 없음',
+      !body3.querySelector('.ch-manual-add') && !body3.querySelector('.ch-manual-upload-btn') && !body3.querySelector('.ch-manual-form') && txt(body3).indexOf('사진 자동 압축') < 0, txt(body3).slice(0, 120));
+    body3.querySelector('.ch-mitem-hd').click(); await tick(60);
+    ok('1226-19 (7-2) 권한 없는 교사 팝업: 수정·삭제 버튼 없음 · 내부 파일 링크 3개는 그대로',
+      !body3.querySelector('.ch-mitem-edit') && !body3.querySelector('.ch-mitem-del') && body3.querySelectorAll('.ch-manual-file-link').length === 3, body3.querySelectorAll('.ch-manual-file-link').length);
+    body3.querySelector('.ch-manual-file-link').click(); await tick(80);
+    ok('1226-19 (7-3) 권한 없는 교사도 파일 클릭 → 미리보기 모달 열림 (본문 GET 1회)',
+      !!w3.document.getElementById('chManualPreviewOv') && w3.__calls.filter((c) => c.m === 'GET' && c.p.indexOf('church_manual_files_data') === 0).length === 1, null);
+    const w4 = makeDom({ db: db19 });
+    w4.eval(read('manual.js'));
+    const editor19 = { key: 'u_km', name: '김지훈', role: 'teacher', dept: '초등부', perms: { manual: 'edit' } };
+    const body4 = w4.document.createElement('div'); w4.document.body.appendChild(body4);
+    w4.CH.manualView(body4, editor19); await tick(200);
+    body4.querySelector('.ch-mitem-hd').click(); await tick(60);
+    body4.querySelector('.ch-manual-popup .ch-mitem-edit').click(); await tick(60);
+    ok('1226-19 (7-4) "수정" 권한 교사는 업로드 버튼·안내 문구·첨부 삭제·저장 버튼이 열린다',
+      !!body4.querySelector('.ch-manual-upload-btn') && txt(body4.querySelector('.ch-manual-upload-hint')) === '사진 자동 압축 · 파일 최대 2MB (큰 파일은 링크 추가)' && !!body4.querySelector('.ch-manual-att-del') && !!body4.querySelector('.ch-manual-save'), null);
+    ok('1226-19 (7-5) manual.js 권한 가드: 업로드·삭제 함수가 admin 확인 · 삭제 전 확인창(C.confirm)',
+      /function startUpload\(file, draft, repaint\) \{\n\s+if \(!admin \|\| !file\) return;/.test(man) && /function pickAndUpload\(draft, repaint\) \{\n\s+if \(!admin \|\| upload\) return;/.test(man) && /기준을 삭제할까요\?/.test(man) && /if \(!admin\) return;/.test(man), null);
+  }
+
   const pass = results.filter((r) => r.pass).length;
   results.forEach((r) => { if (!r.pass) console.log('FAIL ' + r.name, JSON.stringify(r.detail)); });
   console.log(`\n${pass}/${results.length} 통과`);
