@@ -6813,6 +6813,260 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       /function startUpload\(file, draft, repaint\) \{\n\s+if \(!admin \|\| !file\) return;/.test(man) && /function pickAndUpload\(draft, repaint\) \{\n\s+if \(!admin \|\| upload\) return;/.test(man) && /기준을 삭제할까요\?/.test(man) && /if \(!admin\) return;/.test(man), null);
   }
 
+  /* --- 33) 1226-20: 교사 매뉴얼 다중업로드·사진 올리기·썸네일·앱 안 PDF/텍스트 미리보기 --- */
+  {
+    const man20 = read('manual.js'), hcss20 = read('hub.css'), sw20 = read('sw.js'), html20 = read('index.html');
+    ok('1226-20 (0-1) 캐시 버전 1226-20 (index.html ?v= 전부 · sw.js VERSION)', (function () {
+      const m = /var VERSION = "([^"]+)"/.exec(sw20); const v = m ? m[1] : '';
+      const vs = html20.match(/\?v=[^"']+/g) || [];
+      return v === '1226-20' && vs.length > 0 && vs.every((x) => x === '?v=1226-20');
+    })(), null);
+    ok('1226-20 (0-2) manual.js: multiple·image/* 사진 버튼·순차 큐(처리 중 n/N)·결과 요약 토스트·텍스트 200KB 컷·pdf.js CDN 상수',
+      /inp\.multiple = true/.test(man20) && /inp\.accept = 'image\/\*'/.test(man20) && man20.indexOf('📷 사진 올리기') >= 0 && man20.indexOf("'⬆️ 처리 중 ('") >= 0 && man20.indexOf("'개 추가'") >= 0 && /var TEXT_PREVIEW_MAX = 200 \* 1024/.test(man20) && /cdnjs\.cloudflare\.com\/ajax\/libs\/pdf\.js\/3\.11\.174\/pdf\.min\.js/.test(man20) && /function manualToast\(/.test(man20), null);
+    ok('1226-20 (0-3) hub.css: 업로드 두 버튼 한 줄·썸네일·미리보기 배지·텍스트/PDF canvas/폴백 스타일',
+      /\.ch-manual-upload-row \{/.test(hcss20) && /\.ch-manual-photo-btn \{/.test(hcss20) && /\.ch-manual-file-thumb \{/.test(hcss20) && /\.ch-manual-file-pv \{/.test(hcss20) && /\.ch-manual-preview-pdf \{/.test(hcss20) && /\.ch-manual-preview-pdfpage \{/.test(hcss20) && /\.ch-manual-preview-text \{/.test(hcss20), null);
+    ok('1226-20 (0-4) 목록 로드 때 본문 자동 GET 금지 유지 (loadPaths 에 DATA_PATH 없음) · Drive 미리보기 helper 유지',
+      /C\.loadPaths\(\[PATH, CATS_PATH, LINKS_PATH, META_PATH\]/.test(man20) && !/loadPaths\([^\n]*DATA_PATH/.test(man20) && /C\.manualDrivePreviewUrl = drivePreviewUrl/.test(man20) && /C\.manualOpenPreview = openManualPreview/.test(man20), null);
+
+    const IMG_B64_20 = 'UE5HREFUQQ==';
+    const PDF_B64_20 = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n', 'utf8').toString('base64');
+    const DID20 = '1AbCdEfGhIjKlMnOpQrStUvWxYz01234';
+    const DURL20 = 'https://drive.google.com/file/d/' + DID20 + '/view';
+    const db20 = baseDb();
+    db20.church_manual = {
+      m1: { id: 'm1', title: '입학식 안내', body: '입학식 준비 기준입니다.', cat: 'worship', div: 'common', checklist: [], order: 1, updatedAt: 1000, updatedBy: '최성영',
+        attachments: [{ title: '입학식 PPT', url: DURL20 }, { title: '외부 계획서', url: 'https://example.com/plan.pdf' }] },
+      m2: { id: 'm2', title: '업로드할 기준', body: '다중 업로드 시험용 기준입니다.', cat: 'worship', div: 'common', checklist: [], order: 2, updatedAt: 1001, updatedBy: '최성영', attachments: [] },
+      m3: { id: 'm3', title: '유치부 견학', body: '견학 계획안입니다.', cat: 'worship', div: 'common', checklist: [], order: 3, updatedAt: 1002, updatedBy: '최성영',
+        attachments: [{ kind: 'file', fileId: 'fpdf20', title: '계획안.pdf' }] }
+    };
+    db20.church_manual_files_meta = {
+      fpdf20: { id: 'fpdf20', name: '계획안.pdf', mime: 'application/pdf', size: 64, origSize: 64, compressed: false, div: 'common', updatedAt: 1000, updatedBy: '최성영' }
+    };
+    db20.church_manual_files_data = {
+      fpdf20: { id: 'fpdf20', name: '계획안.pdf', mime: 'application/pdf', size: 64, data: PDF_B64_20 }
+    };
+    db20.church_manual_links = { l1: { id: 'l1', title: '옛 공과 링크', url: DURL20, div: 'common', order: 1, updatedAt: 900 } };
+    const OWNER20 = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' };
+    const UA_MOBILE_20 = 'Mozilla/5.0 (Linux; Android 13; SM-S911N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
+    const openManual20 = async (w) => {
+      w.CHDialog = { confirm: () => Promise.resolve(true), alert: (m) => { w.__alerts.push(String(m)); return Promise.resolve(); }, prompt: (m, d) => Promise.resolve(d), choice: (m, o) => Promise.resolve(o && o[0] ? o[0].value : null) };
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.manualView(body, OWNER20); await tick(200);
+      return body;
+    };
+    const openEdit20 = async (body) => {
+      body.querySelector('.ch-mitem[data-id="m2"] .ch-mitem-hd').click(); await tick(50);
+      body.querySelector('.ch-manual-popup .ch-mitem-edit').click(); await tick(50);
+      return body.querySelector('.ch-manual-form');
+    };
+    const waitFor20 = async (fn, timeout) => {
+      const end = Date.now() + (timeout || 5000);
+      while (Date.now() < end) { let v = null; try { v = fn(); } catch (e) {} if (v) return v; await tick(20); }
+      return null;
+    };
+    const pick20 = async (w, form, files, photo) => {
+      const btn = photo ? form.querySelector('.ch-manual-photo-btn') : form.querySelector('.ch-manual-upload-btn');
+      btn.click(); await tick(10);
+      const inp = w.document.querySelector(photo ? '.ch-manual-photo-input' : '.ch-manual-upload-input');
+      if (!inp) return null;
+      const meta = { multiple: inp.multiple === true, accept: inp.getAttribute('accept'), pick: inp.getAttribute('data-pick'), inputClass: inp.className };
+      Object.defineProperty(inp, 'files', { value: files, configurable: true });
+      inp.dispatchEvent(new w.Event('change', { bubbles: true }));
+      return meta;
+    };
+    const dataGets20 = (w) => w.__calls.filter((c) => c.m === 'GET' && c.p.indexOf('church_manual_files_data') === 0).length;
+    const writes20 = (w) => w.__calls.filter((c) => c.m !== 'GET' && c.p.indexOf('church_log') !== 0);
+
+    /* 33-1) 텍스트 미리보기 helper: UTF-8·BOM·200KB 안전 컷 */
+    const wT = makeDom({ db: baseDb() }); wT.eval(read('manual.js'));
+    const bigTxt = Array(40000).join('가나다라마바사 ');
+    const bigPrev = wT.CH.manualDecodeTextPreview(Buffer.from(bigTxt, 'utf8').toString('base64'), 200 * 1024);
+    const smallPrev = wT.CH.manualDecodeTextPreview(Buffer.from('\uFEFF안내문입니다.\n둘째 줄', 'utf8').toString('base64'));
+    ok('1226-20 (1-1) 텍스트 미리보기: UTF-8 한글·BOM 제거 · 200KB 안전 컷(truncated·totalBytes·shownBytes)',
+      smallPrev.text === '안내문입니다.\n둘째 줄' && !smallPrev.truncated && bigPrev.truncated && bigPrev.totalBytes > 200 * 1024 && bigPrev.shownBytes === 200 * 1024 && bigPrev.text.indexOf('가나다라마바사') === 0 && bigPrev.text.length > 10000,
+      { small: smallPrev.text.slice(0, 20), cut: bigPrev.truncated, total: bigPrev.totalBytes, shown: bigPrev.shownBytes });
+    ok('1226-20 (1-2) 텍스트 대상: text/*·application/json·csv·txt/json/md 확장자 · 이미지·PDF·HWP 는 제외',
+      wT.CH.manualIsTextPreview('text/plain', 'a.txt') && wT.CH.manualIsTextPreview('text/csv', 'a.csv') && wT.CH.manualIsTextPreview('application/json', 'a.json') && wT.CH.manualIsTextPreview('', '메모.md') &&
+      !wT.CH.manualIsTextPreview('image/png', 'a.png') && !wT.CH.manualIsTextPreview('application/pdf', 'a.pdf') && !wT.CH.manualIsTextPreview('application/x-hwp', 'a.hwp'), null);
+
+    /* 33-2) 다중 업로드 큐: 5개 중 4개 성공 + 2MB 초과 1개 제외 → 계속 진행 · 요약 토스트 */
+    const w1 = makeDom({ db: db20 }); w1.eval(read('manual.js'));
+    const body1 = await openManual20(w1);
+    ok('1226-20 (2-1) 목록 로드: 메타만 GET(본문 GET 0) · 카드 3개 · Drive 링크 그대로',
+      dataGets20(w1) === 0 && body1.querySelectorAll('.ch-mitem').length === 3 && body1.querySelectorAll('.ch-manual-links .ch-manual-link').length === 1,
+      { data: dataGets20(w1), cards: body1.querySelectorAll('.ch-mitem').length });
+    const form1 = await openEdit20(body1);
+    const inspectPhoto = await pick20(w1, form1, [], true);
+    const inspectFile = await pick20(w1, form1, [], false);
+    ok('1226-20 (2-2) 버튼: 📷 사진 올리기(accept=image/* · multiple · data-pick=photo) · ⬆️ 파일 올리기(multiple · accept 미지정 · data-pick=file) · 두 버튼 한 줄',
+      !!inspectPhoto && inspectPhoto.accept === 'image/*' && inspectPhoto.multiple && inspectPhoto.pick === 'photo' && inspectPhoto.inputClass.indexOf('ch-manual-photo-input') >= 0 &&
+      !!inspectFile && inspectFile.accept === null && inspectFile.multiple && inspectFile.pick === 'file' && !!form1.querySelector('.ch-manual-upload-row .ch-manual-upload-btn') && !!form1.querySelector('.ch-manual-upload-row .ch-manual-photo-btn'),
+      { inspectPhoto, inspectFile });
+    ok('1226-20 (2-3) 사진 버튼 문구·차분한 스타일(primary 아님) · 기존 업로드 안내 문구 유지',
+      txt(form1.querySelector('.ch-manual-photo-btn')) === '📷 사진 올리기' && !form1.querySelector('.ch-manual-photo-btn').classList.contains('primary') && txt(form1.querySelector('.ch-manual-upload-hint')) === '사진 자동 압축 · 파일 최대 2MB (큰 파일은 링크 추가)', txt(form1.querySelector('.ch-manual-photo-btn')));
+
+    const seen20 = [];
+    const attBox1 = form1.querySelector('.ch-manual-atts-edit');
+    const mo = new w1.MutationObserver((muts) => {
+      muts.forEach((mu) => Array.from(mu.addedNodes || []).forEach((n) => {
+        if (n && n.nodeType === 1) {
+          const t = n.classList && n.classList.contains('ch-manual-upload-t') ? n : (n.querySelector ? n.querySelector('.ch-manual-upload-t') : null);
+          if (t && t.textContent) seen20.push(t.textContent);
+        }
+      }));
+    });
+    mo.observe(attBox1, { childList: true, subtree: true });
+    const beforeW20 = writes20(w1).length;
+    const fA = new w1.File(['첫 번째 안내문'], 'a.txt', { type: 'text/plain' });
+    const fB = new w1.File(['두 번째 안내문'], 'b.txt', { type: 'text/plain' });
+    const fBig = new w1.File(['x'], 'big.pdf', { type: 'application/pdf' });
+    Object.defineProperty(fBig, 'size', { value: 2 * 1024 * 1024 + 1 });
+    const fC = new w1.File(['세 번째 안내문'], 'c.txt', { type: 'text/plain' });
+    const fD = new w1.File(['네 번째 안내문'], 'd.txt', { type: 'text/plain' });
+    await pick20(w1, form1, [fA, fB, fC, fBig, fD], false);
+    const doneMixed = await waitFor20(() => form1.querySelectorAll('.ch-manual-atts-edit .ch-manual-linkrow').length === 4 && !form1.querySelector('.ch-manual-upload-t'), 8000);
+    mo.disconnect();
+    const q1 = { msg: txt(w1.document.querySelector('.ch-manual-msg')), toast: txt(w1.document.getElementById('chManualToast')), rows: Array.from(w1.document.querySelectorAll('.ch-manual-form .ch-manual-file-link')).map(txt), alerts: w1.__alerts.length };
+    ok('1226-20 (2-4) 5개 동시 선택 → 순차 처리(처리 중 (2/5): b.txt · (4/5) big.pdf) · 4개 추가 후 초과 파일도 지나 5번째까지 계속',
+      !!doneMixed && seen20.some((t) => t === '⬆️ 처리 중 (2/5): b.txt') && seen20.some((t) => t.indexOf('(4/5): big.pdf') >= 0) && q1.rows.length === 4 && q1.rows.some((t) => t.indexOf('d.txt') >= 0) && q1.rows.some((t) => t.indexOf('b.txt') >= 0), { seen: seen20, rows: q1.rows });
+    ok('1226-20 (2-5) 결과 요약: "4개 추가 · 1개 제외(2MB 초과: big.pdf)" 메시지 + 토스트 · 저장 전 DB 쓰기 0',
+      q1.msg.indexOf('4개 추가 · 1개 제외(2MB 초과: big.pdf)') >= 0 && q1.msg.indexOf('저장을 누르면 반영됩니다') >= 0 && q1.toast === '4개 추가 · 1개 제외(2MB 초과: big.pdf)' && writes20(w1).length === beforeW20,
+      { msg: q1.msg, toast: q1.toast, writes: writes20(w1).length - beforeW20 });
+
+    /* 33-3) 사진 올리기 → pending 썸네일 · 저장 전 미리보기(DB GET 0) */
+    let compCalls20 = 0;
+    w1.CH.manualCompressImage = function () { compCalls20++; return Promise.resolve({ blob: new w1.Blob(['x'.repeat(100)], { type: 'image/jpeg' }), width: 10, height: 10, quality: 0.8, step: 0, max: 1600 }); };
+    const fPhoto = new w1.File(['PNGDATA'], '표지.png', { type: 'image/png' });
+    await pick20(w1, form1, [fPhoto], true);
+    const gotPhotoRow = await waitFor20(() => Array.from(form1.querySelectorAll('.ch-manual-form .ch-manual-file-link')).find((a) => a.textContent.indexOf('표지.png') >= 0) && !form1.querySelector('.ch-manual-upload-t'), 5000);
+    const photoLink = Array.from(form1.querySelectorAll('.ch-manual-form .ch-manual-file-link')).find((a) => a.textContent.indexOf('표지.png') >= 0);
+    const photoThumb = photoLink && photoLink.querySelector('.ch-manual-file-thumb');
+    ok('1226-20 (3-1) 📷 사진 올리기 → 이미지 원본 유지(pending) · 작은 썸네일 <img data:image/png;base64,…> 즉시 표시 · \"미리보기\" 배지 · DB 쓰기 0',
+      !!gotPhotoRow && compCalls20 === 1 && !!photoLink && !!photoThumb && String(photoThumb.getAttribute('src')).indexOf('data:image/png;base64,') === 0 && txt(photoLink.querySelector('.ch-manual-file-pv')) === '미리보기' && writes20(w1).length === beforeW20,
+      { comp: compCalls20, thumb: photoThumb ? String(photoThumb.getAttribute('src')).slice(0, 30) : null, link: photoLink ? photoLink.textContent : null });
+    const dgBeforePending = dataGets20(w1);
+    photoLink.click(); await waitFor20(() => w1.document.querySelector('#chManualPreviewOv .ch-manual-preview-img'), 3000);
+    const pvPending = w1.document.getElementById('chManualPreviewOv');
+    ok('1226-20 (3-2) 저장 전(pending) 사진 클릭 → DB 본문 GET 없이 즉시 미리보기 모달(img·저장 전 배지·⬇ 다운로드) · PENDING 유지',
+      !!pvPending && dataGets20(w1) === dgBeforePending && pvPending.querySelector('.ch-manual-preview-img').getAttribute('src') === 'data:image/png;base64,' + IMG_B64_20 && txt(pvPending.querySelector('.ch-manual-preview-pending')) === '저장 전' && pvPending.querySelector('.ch-manual-preview-dl').getAttribute('download') === '표지.png' && form1.querySelectorAll('.ch-manual-file-link').length === 5,
+      { dg: dataGets20(w1) - dgBeforePending, img: pvPending ? pvPending.querySelector('.ch-manual-preview-img').getAttribute('src') : null });
+    pvPending.querySelector('.ch-manual-preview-x').click(); await tick(20);
+
+    /* 33-4) 저장 → 메타·본문 PUT · 캐시된 사진 썸네일 · 텍스트 미리보기 */
+    form1.querySelector('.ch-manual-save').click();
+    await waitFor20(() => !body1.querySelector('.ch-manual-popup-back') && body1.querySelectorAll('.ch-mitem').length === 3, 6000);
+    await tick(150);
+    const m2saved = w1.__db.church_manual.m2;
+    const pngAtt = (m2saved.attachments || []).find((a) => a.title === '표지.png');
+    const txtAtt = (m2saved.attachments || []).find((a) => a.title === 'a.txt');
+    const puts20 = w1.__calls.filter((c) => c.m === 'PUT').map((c) => c.p);
+    ok('1226-20 (4-1) 저장 → pending 5개(텍스트 4+사진 1) 메타·본문 PUT · 항목 attachments 5개 · big.pdf 제외 · 저장 후 pending 정리',
+      m2saved.attachments.length === 5 && !!pngAtt && !!txtAtt && pngAtt.kind === 'file' && !!w1.__db.church_manual_files_meta[pngAtt.fileId] && !!w1.__db.church_manual_files_data[pngAtt.fileId] &&
+      w1.__db.church_manual_files_data[pngAtt.fileId].data === IMG_B64_20 && puts20.filter((p) => p.indexOf('church_manual_files_meta/') === 0).length === 5 && puts20.filter((p) => p.indexOf('church_manual_files_data/') === 0).length === 5 && !(m2saved.attachments || []).some((a) => a.title === 'big.pdf'),
+      { atts: m2saved.attachments, puts: puts20 });
+    body1.querySelector('.ch-mitem[data-id="m2"] .ch-mitem-hd').click(); await tick(60);
+    const pop2 = body1.querySelector('.ch-manual-popup');
+    const dgBeforePopup = dataGets20(w1);
+    const pngLink2 = pop2.querySelector('.ch-manual-file-link[data-file-id="' + pngAtt.fileId + '"]');
+    ok('1226-20 (4-2) 저장 후 팝업: 사진 본문은 아직 캐시 전 → 자동 GET 없음 · 썸네일 없음(트래픽 절약)',
+      !!pngLink2 && dataGets20(w1) === dgBeforePopup && !pngLink2.querySelector('.ch-manual-file-thumb'), null);
+    pngLink2.click(); await waitFor20(() => w1.document.querySelector('#chManualPreviewOv .ch-manual-preview-img'), 3000); await tick(40);
+    ok('1226-20 (4-3) 사진 미리보기 → 본문 1건 지연 GET · 같은 팝업 링크에 썸네일 즉시 부착(캐시) · ⬇ 다운로드',
+      dataGets20(w1) === dgBeforePopup + 1 && !!pop2.querySelector('.ch-manual-file-link[data-file-id="' + pngAtt.fileId + '"] .ch-manual-file-thumb') && w1.document.querySelector('#chManualPreviewOv .ch-manual-preview-img').getAttribute('src').indexOf('data:image/png;base64,') === 0,
+      { dg: dataGets20(w1) - dgBeforePopup });
+    w1.document.querySelector('#chManualPreviewOv .ch-manual-preview-x').click(); await tick(20);
+    const txtLink2 = pop2.querySelector('.ch-manual-file-link[data-file-id="' + txtAtt.fileId + '"]');
+    txtLink2.click(); await waitFor20(() => w1.document.querySelector('#chManualPreviewOv .ch-manual-preview-text'), 3000);
+    const ovTxt = w1.document.getElementById('chManualPreviewOv');
+    ok('1226-20 (4-4) TXT 첨부 클릭 → 앱 안 UTF-8 텍스트 미리보기(내용 표시·파일명·⬇ 다운로드) · iframe/img 없음',
+      !!ovTxt && txt(ovTxt.querySelector('.ch-manual-preview-text')) === '첫 번째 안내문' && txt(ovTxt.querySelector('.ch-manual-preview-docname')) === 'a.txt' && ovTxt.querySelector('.ch-manual-preview-bigdl').getAttribute('download') === 'a.txt' && !ovTxt.querySelector('iframe') && !ovTxt.querySelector('.ch-manual-preview-img'),
+      ovTxt ? txt(ovTxt.querySelector('.ch-manual-preview-text')) : null);
+    ovTxt.querySelector('.ch-manual-preview-x').click(); await tick(20);
+    ok('1226-20 (4-5) 텍스트 요소 안내: text/plain · (size · 텍스트 미리보기 (UTF-8)) 스타일 클래스',
+      /ch-manual-preview-doc ch-manual-preview-textdoc/.test(man20) && /텍스트 미리보기 \(UTF-8\)/.test(man20), null);
+    body1.querySelector('.ch-manual-popup-x').click(); await tick(20);
+
+    /* 33-5) 기존 Drive 링크 호환 · 데스크톱 PDF(iframe + 새 탭) */
+    body1.querySelector('.ch-mitem[data-id="m1"] .ch-mitem-hd').click(); await tick(50);
+    const m1pop = body1.querySelector('.ch-manual-popup');
+    const ext20 = Array.from(m1pop.querySelectorAll('.ch-manual-atts .ch-manual-link')).find((a) => a.textContent.indexOf('외부 계획서') >= 0);
+    m1pop.querySelector('.ch-manual-preview-link').click(); await waitFor20(() => w1.document.querySelector('#chManualPreviewOv .ch-manual-preview-frame'), 3000);
+    const ovDrive20 = w1.document.getElementById('chManualPreviewOv');
+    ok('1226-20 (5-1) 기존 Drive 링크: 클릭 → drive /preview iframe + 새 탭 · 외부 링크는 새 탭(noopener) 그대로',
+      !!ovDrive20 && ovDrive20.querySelector('iframe.ch-manual-preview-frame').getAttribute('src') === 'https://drive.google.com/file/d/' + DID20 + '/preview' && !!ovDrive20.querySelector('.ch-manual-preview-new') && ext20 && ext20.getAttribute('target') === '_blank' && String(ext20.getAttribute('rel')).indexOf('noopener') >= 0,
+      { drive: ovDrive20 ? ovDrive20.querySelector('iframe') && ovDrive20.querySelector('iframe').getAttribute('src') : null, ext: ext20 && ext20.getAttribute('target') });
+    ovDrive20.querySelector('.ch-manual-preview-x').click(); await tick(20);
+    body1.querySelector('.ch-manual-popup-x').click(); await tick(20);
+    await w1.CH.manualOpenFilePreview('fpdf20', '계획안.pdf'); await tick(30);
+    const ovPdfDesk = w1.document.getElementById('chManualPreviewOv');
+    ok('1226-20 (5-2) 데스크톱(j) PDF → blob iframe + ⬇ 다운로드 + 새 탭(blob:) — 기존 방식 유지',
+      !!ovPdfDesk && !!ovPdfDesk.querySelector('iframe.ch-manual-preview-frame') && ovPdfDesk.querySelector('iframe.ch-manual-preview-frame').getAttribute('src') === 'blob:x' && ovPdfDesk.querySelector('.ch-manual-preview-dl').getAttribute('download') === '계획안.pdf' && ovPdfDesk.querySelector('.ch-manual-preview-new').getAttribute('href') === 'blob:x' && ovPdfDesk.querySelector('.ch-manual-preview-new').getAttribute('target') === '_blank' && !ovPdfDesk.querySelector('canvas.ch-manual-preview-pdfpage'),
+      ovPdfDesk ? txt(ovPdfDesk.querySelector('.ch-manual-preview-hd')) : null);
+    ovPdfDesk.querySelector('.ch-manual-preview-x').click(); await tick(20);
+
+    /* 33-6) 모바일 PDF: pdf.js canvas 렌더링(성공) / CDN 실패·오프라인 폴백(iframe + 새 탭 + 다운로드) */
+    const wM1 = makeDom({ db: db20 });
+    Object.defineProperty(wM1.navigator, 'userAgent', { value: UA_MOBILE_20, configurable: true });
+    wM1.HTMLCanvasElement.prototype.getContext = function () { return {}; };
+    wM1.eval(read('manual.js'));
+    let docArg20 = null;
+    wM1.CH.manualLoadPdfJs = function () {
+      return Promise.resolve({ GlobalWorkerOptions: {}, getDocument: function (opt) {
+        docArg20 = opt;
+        return { promise: Promise.resolve({ numPages: 2, getPage: function (n) {
+          return Promise.resolve({ getViewport: function (v) { return { width: 600 * v.scale, height: 800 * v.scale }; }, render: function () { return { promise: Promise.resolve() }; } });
+        } }) };
+      } });
+    };
+    await wM1.CH.manualOpenFilePreview('fpdf20', '계획안.pdf');
+    const gotCanvas = await waitFor20(() => wM1.document.querySelectorAll('#chManualPreviewOv canvas.ch-manual-preview-pdfpage').length === 2, 3000);
+    const ovM1 = wM1.document.getElementById('chManualPreviewOv');
+    const cvs = ovM1 ? Array.from(ovM1.querySelectorAll('canvas.ch-manual-preview-pdfpage')) : [];
+    ok('1226-20 (6-1) 모바일 PDF + pdf.js 성공 → 페이지별 canvas 2개(width·height>0) · 상태 "PDF 2쪽" · iframe 없음 · 새 탭/⬇ 다운로드 · pdf.js 동적 로드',
+      !!gotCanvas && !!ovM1 && cvs.length === 2 && cvs.every((c) => c.width > 0 && c.height > 0 && c.getAttribute('data-page')) && ovM1.querySelector('.ch-manual-preview-pdf').getAttribute('data-pages') === '2' && txt(ovM1.querySelector('.ch-manual-preview-pdfok')).indexOf('PDF 2쪽') >= 0 && !ovM1.querySelector('iframe') && ovM1.querySelector('.ch-manual-preview-new').getAttribute('href') === 'blob:x' && ovM1.querySelector('.ch-manual-preview-dl').getAttribute('download') === '계획안.pdf' && !!docArg20 && docArg20.data && docArg20.data.length > 10 && wM1.CH.manualIsMobilePdfDevice() === true,
+      { cvs: cvs.length, lanes: ovM1 ? txt(ovM1.querySelector('.ch-manual-preview-pdfok')) : null });
+    ovM1.querySelector('.ch-manual-preview-x').click(); await tick(20);
+    const wM2 = makeDom({ db: db20 });
+    Object.defineProperty(wM2.navigator, 'userAgent', { value: UA_MOBILE_20, configurable: true });
+    wM2.eval(read('manual.js'));
+    wM2.CH.manualLoadPdfJs = function () { return Promise.reject(new Error('offline')); };
+    await wM2.CH.manualOpenFilePreview('fpdf20', '계획안.pdf');
+    await waitFor20(() => wM2.document.querySelector('#chManualPreviewOv iframe.ch-manual-preview-frame'), 3000);
+    const ovM2 = wM2.document.getElementById('chManualPreviewOv');
+    ok('1226-20 (6-2) 모바일 PDF + pdf.js 실패(오프라인) → blob iframe 폴백 + 새 탭 + ⬇ 다운로드 · 안내 문구',
+      !!ovM2 && !!ovM2.querySelector('.ch-manual-preview-pdffallback') && ovM2.querySelector('iframe.ch-manual-preview-frame').getAttribute('src') === 'blob:x' && ovM2.querySelector('.ch-manual-preview-new').getAttribute('href') === 'blob:x' && ovM2.querySelector('.ch-manual-preview-dl').getAttribute('download') === '계획안.pdf' && txt(ovM2.querySelector('.ch-manual-preview-pdfmsg')).indexOf('기본 미리보기') >= 0 && !ovM2.querySelector('canvas.ch-manual-preview-pdfpage'),
+      ovM2 ? txt(ovM2.querySelector('.ch-manual-preview-pdffallback')) : null);
+    ovM2.querySelector('.ch-manual-preview-x').click(); await tick(20);
+
+    /* 33-7) 취소: 진행 중 항목 중단 + 남은 큐 중단 · 이미 추가된 성공분은 유지 */
+    const wC = makeDom({ db: db20 }); wC.eval(read('manual.js'));
+    const bodyC = await openManual20(wC);
+    const formC = await openEdit20(bodyC);
+    let releaseC = null;
+    wC.CH.manualCompressImage = function () {
+      return new Promise((resolve) => { releaseC = function () { resolve({ blob: new wC.Blob(['y'.repeat(100)], { type: 'image/jpeg' }), width: 10, height: 10, quality: 0.8, step: 0, max: 1600 }); }; });
+    };
+    const cA = new wC.File(['먼저 저장될 문서'], 'first.txt', { type: 'text/plain' });
+    const cImg = new wC.File(['PNGDATA'], 'slow.png', { type: 'image/png' });
+    const cC = new wC.File(['남은 문서'], 'later.txt', { type: 'text/plain' });
+    await pick20(wC, formC, [cA, cImg, cC], false);
+    const reachedSlow = await waitFor20(() => !!releaseC, 3000);
+    const cancelBtn = formC.querySelector('.ch-manual-upload-cancel');
+    if (cancelBtn) cancelBtn.click();
+    if (releaseC) releaseC();
+    const doneCancel = await waitFor20(() => formC.querySelectorAll('.ch-manual-atts-edit .ch-manual-linkrow').length === 1 && !formC.querySelector('.ch-manual-upload-t'), 5000);
+    const cRes = { rows: Array.from(wC.document.querySelectorAll('.ch-manual-form .ch-manual-file-link')).map(txt), msg: txt(wC.document.querySelector('.ch-manual-msg')), toast: txt(wC.document.getElementById('chManualToast')) };
+    ok('1226-20 (7-1) 취소 버튼 → 진행 중 2번째·남은 3번째 중단 · 이미 추가된 first.txt 1개는 유지 · 저장 전 DB 쓰기 0',
+      !!reachedSlow && !!cancelBtn && !!doneCancel && cRes.rows.length === 1 && cRes.rows[0].indexOf('first.txt') >= 0 && !cRes.rows.some((t) => t.indexOf('slow.png') >= 0 || t.indexOf('later.txt') >= 0) && writes20(wC).length === 0,
+      { reached: reachedSlow, rows: cRes.rows, writes: writes20(wC).length });
+    ok('1226-20 (7-2) 취소 알림: "첨부를 취소했습니다. 추가된 1개는 그대로 유지됩니다." 메시지 + 토스트',
+      cRes.msg.indexOf('첨부를 취소했습니다. 추가된 1개는 그대로 유지됩니다.') >= 0 && cRes.toast === '첨부를 취소했습니다. 추가된 1개는 그대로 유지됩니다.', cRes);
+
+    ok('1226-20 (7-3) 단일 파일 2MB 초과는 기존처럼 차단 안내(alert) · 다중 선택(2개 이상)에서는 알림 없이 나머지 계속 + 요약 토스트',
+      /if \(total === 1\) \{/.test(man20) && /if \(C\.alert\) C\.alert\(m0\)/.test(man20) && q1.alerts === 0, { alertsMixed: q1.alerts });
+  }
+
   const pass = results.filter((r) => r.pass).length;
   results.forEach((r) => { if (!r.pass) console.log('FAIL ' + r.name, JSON.stringify(r.detail)); });
   console.log(`\n${pass}/${results.length} 통과`);

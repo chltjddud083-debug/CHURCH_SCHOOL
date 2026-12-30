@@ -2355,3 +2355,25 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-manual-preview-docname { font-weight: 800; font-size: 15px; color: #0f172a; word-break: break-all; }
 .ch-manual-preview-docsize { font-size: 12.5px; color: #475569; }
 .ch-manual-preview-bigdl { width: auto; min-width: 160px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+
+/* 1226-20: 다중 업로드·사진 올리기 버튼·작은 썸네일·텍스트/PDF 앱 안 미리보기 */
+.ch-manual-upload-row { display: flex; align-items: stretch; gap: 6px; width: 100%; }
+.ch-manual-upload-row .ch-manual-upload-btn,
+.ch-manual-upload-row .ch-manual-photo-btn { flex: 1 1 0; width: auto; min-width: 0; min-height: 40px; padding: 4px 6px; font-size: 13px; font-weight: 800; white-space: nowrap; }
+.ch-manual-photo-btn { background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; }
+.ch-manual-file-link { display: flex; align-items: center; gap: 4px; }
+.ch-manual-att-del { flex: 0 0 auto; width: auto; min-height: 34px; padding: 4px 9px; font-size: 12.5px; white-space: nowrap; }
+.ch-manual-file-link .ch-manual-file-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-manual-file-link .ch-manual-file-size { flex: 0 0 auto; white-space: nowrap; }
+.ch-manual-file-thumb { flex: 0 0 auto; width: 34px; height: 34px; object-fit: cover; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; }
+.ch-manual-file-pv { flex: 0 0 auto; font-size: 11px; font-weight: 800; color: #1d4ed8; background: #dbeafe; border: 1px solid #bfdbfe; border-radius: 99px; padding: 2px 7px; white-space: nowrap; }
+.ch-manual-preview-pending { flex: 0 0 auto; font-size: 11.5px; font-weight: 800; color: #92400e; background: #fef3c7; border-radius: 99px; padding: 2px 8px; white-space: nowrap; }
+.ch-manual-preview-pdf { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; background: #e2e8f0; padding: 8px; box-sizing: border-box; }
+.ch-manual-preview-pdfpage { display: block; width: 100%; height: auto; max-width: 100%; margin: 0 auto 8px; background: #fff; border-radius: 4px; box-shadow: 0 2px 10px rgba(15,23,42,.16); }
+.ch-manual-preview-pdfmsg { font-size: 12px; font-weight: 700; color: #475569; text-align: center; padding: 4px 0 8px; }
+.ch-manual-preview-pdfok { color: #0f766e; }
+.ch-manual-preview-pdffallback { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; background: #f8fafc; }
+.ch-manual-preview-textdoc { align-items: stretch; justify-content: flex-start; text-align: left; overflow: hidden; gap: 6px; padding: 12px 12px 14px; }
+.ch-manual-preview-textdoc .ch-manual-preview-bigdl { align-self: center; flex: 0 0 auto; }
+.ch-manual-preview-text { flex: 1 1 auto; min-height: 0; overflow: auto; margin: 0; padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; color: #0f172a; font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; text-align: left; box-sizing: border-box; }
+.ch-manual-preview-textcut { flex: 0 0 auto; font-size: 12px; font-weight: 700; color: #92400e; background: #fef3c7; border-radius: 6px; padding: 5px 8px; text-align: center; }
