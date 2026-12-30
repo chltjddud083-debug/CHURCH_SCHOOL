@@ -9,7 +9,7 @@
      · 일반 파일(PDF·HWP·PPTX·DOCX·XLSX·TXT 등)은 개당 2MB 이하만 저장. 큰 파일은 공유 폴더에 올려 링크로 추가하라고 안내
      · GIF 애니·SVG 는 Canvas 로 압축하지 않고 원본 그대로 2MB 제한
      · 1226-20: 파일 다중 선택(순차 큐·진행 순번·부분 실패 요약) · 📷 사진 올리기(image/*) · pending/캐시 사진 썸네일
-       미리보기 = 저장 전 pending 도 즉시 · 모바일 PDF 는 pdf.js 캔버스(실패 시 blob iframe 폴백) · 텍스트는 UTF-8 200KB 안전 컷
+       미리보기 = 저장 전 pending 도 즉시 · PDF 는 기기와 관계없이 pdf.js 캔버스(worker 실패 시 disableWorker 재시도 · 최종 실패 시 iframe 없이 다시 시도/새 탭/다운로드 안내) · 텍스트는 UTF-8 200KB 안전 컷
    - 분류 목록: church_manual_cats/<id> = { id, name, order, updatedAt } (없으면 기본 분류 6개)
    - 열람: 탭 권한(featView 'manual')이 '없음'이 아니면 누구나 (권한 미설정 기존 회원은 열람 기본, 비로그인도 열람)
    - 글 추가·수정·삭제: C.canEditManual(관리자·부관리자 또는 '수정' 권한을 받은 회원)
@@ -412,22 +412,51 @@
       if (nm && nm.textContent.indexOf('📎 ') === 0) nm.textContent = nm.textContent.slice(2);
     });
   }
-  function mountPdfFallback(box, dlUrl, name) {
+  /* 1226-21: 최종 실패 시 자동 iframe(blob:) 금지 — Android Chrome·WebAPK 에서 blob iframe 이 다운로드를 띄운다.
+     차분한 안내 + 사용자가 직접 누를 때만 동작하는 [다시 시도 / 새 탭 / ⬇ 다운로드] 버튼만 보여 준다. */
+  function mountPdfFallback(box, dlUrl, name, retry) {
     box.textContent = '';
     box.className = 'ch-manual-preview-pdffallback';
-    box.appendChild(el('div', '', '앱 안 PDF 보기를 열지 못해 기본 미리보기로 표시합니다. 내용이 안 보이면 새 탭이나 다운로드를 눌러 주세요.', 'ch-manual-preview-pdfmsg'));
-    var fr = document.createElement('iframe');
-    fr.className = 'ch-manual-preview-frame'; fr.src = dlUrl; fr.setAttribute('title', name || 'PDF 미리보기');
-    box.appendChild(fr);
+    box.appendChild(el('div', '', '앱 안 PDF 미리보기를 열지 못했어요. 잠시 뒤 다시 시도하거나, 새 탭이나 다운로드를 눌러 주세요.', 'ch-manual-preview-pdfmsg ch-manual-preview-pdferr'));
+    var acts = el('div', '', undefined, 'ch-manual-preview-pdfacts');
+    if (typeof retry === 'function') {
+      var rb = el('button', '', '다시 시도', 'ch-btn sm ch-manual-preview-retry'); rb.type = 'button';
+      rb.onclick = function () { retry(); };
+      acts.appendChild(rb);
+    }
+    var nt = el('a', '', '새 탭', 'ch-btn sm ch-manual-preview-fallback-new'); nt.href = dlUrl; nt.target = '_blank'; nt.rel = 'noopener noreferrer'; nt.title = '새 탭에서 PDF 열기';
+    var dl = el('a', '', '⬇ 다운로드', 'ch-btn sm ch-manual-preview-fallback-dl'); dl.href = dlUrl; dl.download = name || 'PDF'; dl.title = (name || 'PDF') + ' 다운로드';
+    acts.appendChild(nt); acts.appendChild(dl);
+    box.appendChild(acts);
   }
-  /* 1226-20: 모바일 PDF — pdf.js 를 필요할 때만 CDN 에서 불러와 페이지별 canvas 로 렌더링. 실패하면 blob iframe 폴백 */
+  /* 1226-20: 모바일 PDF — pdf.js 를 필요할 때만 CDN 에서 불러와 페이지별 canvas 로 렌더링
+     1226-21: 기기 판별 없이 항상 pdf.js canvas 를 기본으로 쓴다.
+      ① lib.getDocument({data}).promise 실패(worker 교차 출처·WebView 제한 등)
+         → 새 바이트 사본으로 lib.getDocument({data, disableWorker:true}).promise 한 번 자동 재시도
+      ② 그래도 실패 → iframe 없이 안내 카드(다시 시도 / 새 탭 / ⬇ 다운로드)만 */
   function renderPdfCanvasPreview(box, bytes, name, dlUrl, isCancelled) {
+    box.textContent = '';
+    box.removeAttribute('data-pages');
     box.className = 'ch-manual-preview-pdf';
     var status = el('div', '', 'PDF 불러오는 중…', 'ch-manual-preview-pdfmsg');
     box.appendChild(status);
-    function failed() { if (isCancelled && isCancelled()) return; mountPdfFallback(box, dlUrl, name); }
+    function retry() {
+      if (isCancelled && isCancelled()) return;
+      renderPdfCanvasPreview(box, bytes, name, dlUrl, isCancelled);
+    }
+    function failed() { if (isCancelled && isCancelled()) return; mountPdfFallback(box, dlUrl, name, retry); }
+    function loadDoc(lib) {
+      var p1;
+      try { p1 = lib.getDocument({ data: new Uint8Array(bytes) }).promise; } catch (e) { p1 = Promise.reject(e); }
+      return Promise.resolve(p1).catch(function (e1) {
+        /* worker 실패 → disableWorker:true 로 한 번 더 (data 버퍼는 넘어갔을 수 있어 새 사본으로) */
+        var p2;
+        try { p2 = lib.getDocument({ data: new Uint8Array(bytes), disableWorker: true }).promise; } catch (e2) { p2 = Promise.reject(e2); }
+        return p2;
+      });
+    }
     return Promise.resolve().then(function () { return C.manualLoadPdfJs(); }).then(function (lib) {
-      return lib.getDocument({ data: new Uint8Array(bytes) }).promise;
+      return loadDoc(lib);
     }).then(function (pdf) {
       var total = Math.max(0, Number(pdf && pdf.numPages) || 0);
       if (!total) throw new Error('PDF 쪽이 없습니다.');
@@ -468,7 +497,7 @@
       });
     }).catch(function () { failed(); });
   }
-  /* 앱에 저장된 파일 미리보기: 사진=<img>, PDF=데스크톱 blob iframe / 모바일 pdf.js canvas, 텍스트=UTF-8 미리보기, 그 밖=파일 카드 */
+  /* 앱에 저장된 파일 미리보기: 사진=<img>, PDF=기기와 관계없이 pdf.js canvas(실패 시 안내 카드, blob iframe 자동 마운트 없음), 텍스트=UTF-8 미리보기, 그 밖=파일 카드 */
   function openManualFilePreview(fileId, fallbackTitle) {
     return loadFileBody(fileId).then(function (body) {
       var meta = fileMetaOf(fileId) || {};
@@ -501,17 +530,18 @@
         var tu = fileThumbUrl(fileId, name);
         if (tu) attachThumbToLinks(fileId, tu);
       } else if (pdf) {
-        if (isMobilePdfDevice()) {
-          bodyEl = el('div', '', undefined, 'ch-manual-preview-pdf');
-          afterMount = function () {
-            if (!bytes) { mountPdfFallback(bodyEl, dlUrl, name); return; }
-            renderPdfCanvasPreview(bodyEl, bytes, name, dlUrl, function () { return cancelled; });
-          };
-        } else {
-          var fr = document.createElement('iframe');
-          fr.className = 'ch-manual-preview-frame'; fr.src = dlUrl; fr.setAttribute('title', name);
-          bodyEl = fr;
-        }
+        /* 1226-21: 기기 판별 없이 항상 pdf.js canvas — blob: iframe 을 자동으로 꽂으면 Android 에서 다운로드가 뜬다 */
+        bodyEl = el('div', '', undefined, 'ch-manual-preview-pdf');
+        afterMount = function () {
+          if (!bytes) {
+            mountPdfFallback(bodyEl, dlUrl, name, function () {
+              if (cancelled || !bytes) return;
+              renderPdfCanvasPreview(bodyEl, bytes, name, dlUrl, function () { return cancelled; });
+            });
+            return;
+          }
+          renderPdfCanvasPreview(bodyEl, bytes, name, dlUrl, function () { return cancelled; });
+        };
       } else if (isTextPreview(mime, name)) {
         var tp = { text: '', truncated: false, totalBytes: size, error: true };
         try { tp = decodeTextPreview(b64, TEXT_PREVIEW_MAX); } catch (e) {}
