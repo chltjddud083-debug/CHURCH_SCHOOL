@@ -78,6 +78,244 @@
     return wrap;
   }
 
+  /* ======================= 1226-26/1226-27: 기능 모아보기(주일 담당자표) 공용 =======================
+     교사모임 5번째 탭 「모아보기」와 주일학교 기능담당자 박스의 📋 팝업이 같은 렌더 함수를 쓴다.
+     내 기능: 로그인한 사용자의 이름이 배정된 담당 기능만 날짜순 카드로.
+     전체 기능: 등록된 주일 담당을 표로 한 번에 — 날짜 · 부서 · 공과 이름 · 강사(공과 담당) · 담당 항목 · 찬양 제목.
+     읽기 전용 · DB 쓰기 없음. */
+  var DUTY_ROLE_COLS = ['찬율', '찬양', '반주', '손유희', '암송', '분반활동', '사진담당'];
+  function dutyNameMatch(stored, mine) {
+    if (!stored || !mine) return false;
+    var m = String(mine).replace(/\s+/g, '').replace(/선생님?$/, '');
+    if (!m) return false;
+    return String(stored).split(/[,/·&]/).some(function (x) {
+      x = x.replace(/\s+/g, '').replace(/\(.*?\)/g, '').replace(/선생님?$/, '');
+      return !!x && x === m;
+    });
+  }
+  function dutyDayLabel(sk) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(sk)) return sk;
+    var d = parse(sk);
+    return sk + '(' + DOW[d.getDay()] + ')';
+  }
+  function dutyLessonDefault(sk, d) {
+    try { return (typeof C.lessonFor === 'function') ? (C.lessonFor(sk, d) || {}) : {}; } catch (e) { return {}; }
+  }
+  function dutyRows(weekData, currData) {
+    var rows = [];
+    ['elem', 'kinder'].forEach(function (d) {
+      var wd = weekData[d] || {};
+      Object.keys(wd).forEach(function (mk) {
+        var w = wd[mk];
+        if (!w || !/^\d{4}-\d{2}-\d{2}$/.test(mk)) return;
+        var sunKey = addDays(mk, 6);
+        var ls = dutyLessonDefault(sunKey, d), cr = (currData && currData[sunKey]) || {};
+        var saved = (w.topic != null && String(w.topic).trim()) ? String(w.topic).trim()
+          : ((cr[d] != null && String(cr[d]).trim()) ? String(cr[d]).trim() : String((d === 'kinder' ? ls.kinder : ls.elem) || '').trim());
+        var no = cr.no || ls.no || '';
+        var topic = saved ? (C.withLessonNo ? C.withLessonNo(saved, no) : saved) : '';
+        var staff = {};
+        (Array.isArray(w.staff) ? w.staff : []).forEach(function (s) {
+          if (!s) return;
+          var r = String(s.role == null ? '' : s.role).trim(), n = String(s.name == null ? '' : s.name).trim();
+          if (r && n) staff[r] = n;
+        });
+        var hymn = String(w.hymn || (d === 'elem' ? (ls.hymn || '') : '')).trim();
+        var song = String(w.song || (d === 'elem' ? (ls.song || '') : '')).trim();
+        rows.push({ d: d, mk: mk, sun: sunKey, topic: topic, staff: staff, hymn: hymn, song: song, songTitle: [hymn, song].filter(Boolean).join(' / ') });
+      });
+    });
+    rows.sort(function (a, b) { return a.sun < b.sun ? -1 : a.sun > b.sun ? 1 : (a.d === b.d ? 0 : (a.d === 'kinder' ? -1 : 1)); });
+    return rows;
+  }
+  function dutyRoleCols(rows) {
+    var cols = DUTY_ROLE_COLS.slice();
+    rows.forEach(function (r) { Object.keys(r.staff).forEach(function (role) { if (role !== '공과' && role !== '강사' && cols.indexOf(role) < 0) cols.push(role); }); });
+    return cols;
+  }
+  function goSunday(d, sunKey) {
+    try {
+      sessionStorage.setItem('church_deeplink_applied', JSON.stringify({ tab: 'sunday', div: d, date: sunKey, push: '', sub: '', id: '' }));
+      sessionStorage.setItem('church_div', d);
+      sessionStorage.setItem('church_hub_tab', 'sunday');
+      /* 주소 해시도 주일로 바꿔야 새로고침 뒤 nav.js 가 옛 해시(#teacher)로 되돌리지 않는다 (그 주일 딥링크는 applied 로 적용) */
+      if (window.history && history.replaceState) history.replaceState({ ch: 1, tab: 'sunday', depth: 1 }, '', location.pathname + '#sunday');
+    } catch (e) {}
+    if (typeof window.goHubTab === 'function') window.goHubTab('sunday');
+  }
+  function dutyMineItems(rows, mine) {
+    var items = [];
+    rows.forEach(function (r) {
+      Object.keys(r.staff).forEach(function (role) {
+        if (dutyNameMatch(r.staff[role], mine)) items.push({ r: r, role: role, name: r.staff[role] });
+      });
+    });
+    return items;
+  }
+  /* 기능 모아보기 본문 렌더 — st = { mode, dept, q, mineOnly, paint } · onPick(부서, 주일날짜) */
+  function dutyRenderBody(host, rows, mine, st, onPick) {
+    var todayS = fmt(new Date());
+    if (st.mode === 'mine') {
+      st.paint = null;
+      var items = dutyMineItems(rows, mine);
+      if (!items.length) {
+        host.appendChild(el('div', 'padding:18px 8px;text-align:center;color:#94a3b8;font-size:13.5px;line-height:1.6;white-space:pre-line;',
+          (mine ? '「' + mine + '」 이름으로 등록된 담당 기능이 아직 없습니다.' : '로그인 정보에 이름이 없어 내 기능을 찾을 수 없습니다.') + '\n주일 담당자표에 이름이 등록되면 여기에 날짜순으로 모입니다.'));
+        return;
+      }
+      function dutyCard(x, isPast) {
+        var b = el('button', '', undefined, 'ch-duty-card dept-' + (x.r.d === 'elem' ? 'elem' : 'kinder') + (isPast ? ' past' : ''));
+        b.type = 'button';
+        b.setAttribute('data-sun', x.r.sun); b.setAttribute('data-dept', x.r.d); b.setAttribute('data-role', x.role);
+        var top = el('span', '', undefined, 'ch-duty-top');
+        top.appendChild(el('span', '', dutyDayLabel(x.r.sun), 'ch-duty-date'));
+        top.appendChild(el('span', '', NAMES[x.r.d], 'ch-dep-badge ' + x.r.d));
+        if (!isPast) { var gap = Math.round((parse(x.r.sun) - parse(todayS)) / 86400000); top.appendChild(el('span', '', gap === 0 ? '오늘' : (gap === 1 ? '내일' : 'D-' + gap), 'ch-duty-dday')); }
+        b.appendChild(top);
+        b.appendChild(el('span', '', x.role, 'ch-duty-role'));
+        var sub = [];
+        if (x.r.topic) sub.push((x.role === '공과' ? '' : '이 주 공과: ') + x.r.topic);
+        if (x.r.songTitle) sub.push('찬양: ' + x.r.songTitle);
+        if (sub.length) b.appendChild(el('span', '', sub.join(' · '), 'ch-duty-sub'));
+        b.onclick = function () { onPick(x.r.d, x.r.sun); };
+        return b;
+      }
+      var up = items.filter(function (x) { return x.r.sun >= todayS; });
+      var past = items.filter(function (x) { return x.r.sun < todayS; });
+      if (up.length) {
+        host.appendChild(el('div', '', '📅 앞으로 등록된 내 기능 (' + up.length + ')', 'ch-duty-head'));
+        var ul = el('div', '', undefined, 'ch-duty-list'); up.forEach(function (x) { ul.appendChild(dutyCard(x, false)); });
+        host.appendChild(ul);
+      } else host.appendChild(el('div', 'padding:10px 4px;color:#94a3b8;font-size:13px;', '앞으로 등록된 내 기능이 없습니다.'));
+      if (past.length) {
+        host.appendChild(el('div', '', '🗂 지난 내 기능 (' + past.length + ')', 'ch-duty-head past'));
+        var pl = el('div', '', undefined, 'ch-duty-list');
+        past.slice().sort(function (a, b) { return a.r.sun < b.r.sun ? 1 : a.r.sun > b.r.sun ? -1 : 0; }).forEach(function (x) { pl.appendChild(dutyCard(x, true)); });
+        host.appendChild(pl);
+      }
+      return;
+    }
+    /* ---- 전체 기능 모아보기: 표 ---- */
+    var box = el('div'); host.appendChild(box);
+    function paint() {
+      box.textContent = '';
+      var q = String(st.q || '').trim().toLowerCase();
+      var list = rows.filter(function (r) {
+        if (st.dept && r.d !== st.dept) return false;
+        if (st.mineOnly && !Object.keys(r.staff).some(function (role) { return dutyNameMatch(r.staff[role], mine); })) return false;
+        if (q) {
+          var hay = [r.topic, r.songTitle, NAMES[r.d], dutyDayLabel(r.sun)].concat(Object.keys(r.staff).map(function (k) { return r.staff[k]; })).join(' ').toLowerCase();
+          if (hay.indexOf(q) < 0) return false;
+        }
+        return true;
+      });
+      if (!list.length) { box.appendChild(el('div', 'padding:18px 8px;text-align:center;color:#94a3b8;font-size:13.5px;', (q || st.dept || st.mineOnly) ? '조건에 맞는 담당 기능이 없습니다.' : '등록된 주일 담당 기능이 없습니다.')); return; }
+      var cols = dutyRoleCols(list);
+      box.appendChild(el('div', 'font-size:12px;color:#64748b;margin-bottom:5px;', '📋 등록된 주일 담당 ' + list.length + '건 · 표를 옆으로 밀면 모든 열이 보입니다'));
+      var wrapT = el('div', '', undefined, 'table-scroll ch-duty-tblwrap');
+      var tbl = el('table', '', undefined, 'ch-duty-tbl');
+      var thead = el('thead'), hr = el('tr');
+      ['날짜', '부서', '공과 이름', '강사'].concat(cols, ['찬양 제목']).forEach(function (h) { hr.appendChild(el('th', '', h)); });
+      thead.appendChild(hr); tbl.appendChild(thead);
+      var tb = el('tbody');
+      list.forEach(function (r) {
+        var isMine = Object.keys(r.staff).some(function (role) { return dutyNameMatch(r.staff[role], mine); });
+        var tr = el('tr', '', undefined, isMine ? 'mine' : '');
+        tr.setAttribute('data-sun', r.sun); tr.setAttribute('data-dept', r.d);
+        tr.appendChild(el('td', '', dutyDayLabel(r.sun), 'date'));
+        tr.appendChild(el('td', '', NAMES[r.d], 'dept'));
+        tr.appendChild(el('td', '', r.topic || '—', 'topic'));
+        tr.appendChild(el('td', '', r.staff['공과'] || r.staff['강사'] || '', 'who'));
+        cols.forEach(function (c) { tr.appendChild(el('td', '', r.staff[c] || '', 'who')); });
+        tr.appendChild(el('td', '', r.songTitle || '', 'song'));
+        tb.appendChild(tr);
+      });
+      tbl.appendChild(tb); wrapT.appendChild(tbl); box.appendChild(wrapT);
+    }
+    st.paint = paint;
+    paint();
+  }
+
+  /* 1226-27: 주일학교 기능담당자 박스 우측 상단 📋 아이콘 → 그 자리에서 여는 기능 모아보기 팝업.
+     교사모임 5번째 탭 「모아보기」와 같은 내용(내 기능 / 전체 기능 · 필터 · 내 기능만 보기)을 .ch-modal-ov 모달로 띄운다
+     (FAB 숨김 · 서브탭 스와이프 가드 · 뒤로가기(MH)가 .ch-modal-ov 를 자동 인식). 읽기 전용 · DB 쓰기 0.
+     항목을 누르면 그 주일 날짜로 이동하며 팝업은 닫힌다. */
+  C.openDutyPopup = function (u) {
+    var prev = document.querySelector('.ch-duty-ov'); if (prev && prev.parentNode) prev.parentNode.removeChild(prev);
+    var ov = el('div', '', undefined, 'ch-modal-ov ch-duty-ov');
+    var bx = el('div', '', undefined, 'ch-duty-pop ch-wrap');
+    ov.appendChild(bx);
+    var keyH = function (ev) { if (ev && (ev.key === 'Escape' || ev.keyCode === 27)) closeNow(); };
+    function closeNow() {
+      document.removeEventListener('keydown', keyH);
+      if (window.MH) { try { window.MH.close(ov); } catch (e) {} }
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+    }
+    ov.onclick = function (ev) { if (ev.target === ov) closeNow(); };
+    document.body.appendChild(ov);
+    if (window.MH) window.MH.open(ov, closeNow);
+    document.addEventListener('keydown', keyH);
+
+    var hd = el('div', '', undefined, 'ch-duty-pop-hd');
+    hd.appendChild(el('strong', '', '📋 기능 모아보기', 'ch-duty-pop-t'));
+    var xb = el('button', '', '✕', 'ch-btn sm ch-duty-pop-x'); xb.type = 'button';
+    xb.title = '닫기'; xb.setAttribute('aria-label', '기능 모아보기 닫기');
+    xb.onclick = function () { closeNow(); };
+    hd.appendChild(xb);
+    bx.appendChild(hd);
+    var body = el('div', '', '불러오는 중...', 'ch-duty-pop-body');
+    bx.appendChild(body);
+
+    var st = { mode: 'mine', dept: '', q: '', mineOnly: false, paint: null };
+    var mine = (u && u.name) ? String(u.name) : '';
+    var popWeek = { elem: {}, kinder: {} }, popCurr = {};
+
+    function paint() {
+      body.textContent = '';
+      var top = el('div', '', undefined, 'ch-tchr-dutymode');
+      [['mine', '👤 내 기능 모아보기'], ['all', '📋 전체 기능 모아보기']].forEach(function (it) {
+        var b = el('button', '', it[1], 'ch-btn' + (st.mode === it[0] ? ' primary' : '')); b.type = 'button';
+        b.setAttribute('aria-pressed', st.mode === it[0] ? 'true' : 'false');
+        b.onclick = function () { st.mode = it[0]; paint(); };
+        top.appendChild(b);
+      });
+      body.appendChild(top);
+      if (st.mode === 'all') {
+        var df = el('div', '', undefined, 'ch-duty-filters');
+        var db = el('div', '', undefined, 'ch-duty-dept');
+        [['', '전체'], ['kinder', '🐥 유치부'], ['elem', '🎒 초등부']].forEach(function (it) {
+          var b = el('button', '', it[1], 'ch-btn' + (st.dept === it[0] ? ' primary' : '')); b.type = 'button';
+          b.setAttribute('aria-pressed', st.dept === it[0] ? 'true' : 'false');
+          b.onclick = function () { st.dept = it[0]; paint(); };
+          db.appendChild(b);
+        });
+        df.appendChild(db);
+        var drow = el('div', '', undefined, 'ch-duty-frow');
+        var qi = el('input', '', undefined, 'ch-input ch-duty-q'); qi.type = 'search';
+        qi.placeholder = '🔍 이름·공과·찬양 검색'; qi.value = st.q; qi.setAttribute('aria-label', '담당 기능 검색');
+        qi.oninput = function () { st.q = qi.value; if (st.paint) st.paint(); };
+        drow.appendChild(qi);
+        var mb = el('button', '', st.mineOnly ? '✓ 내 기능만 보기' : '👤 내 기능만 보기', 'ch-btn sm ch-duty-minebtn' + (st.mineOnly ? ' primary' : '')); mb.type = 'button';
+        mb.setAttribute('aria-pressed', st.mineOnly ? 'true' : 'false');
+        mb.onclick = function () { st.mineOnly = !st.mineOnly; paint(); };
+        drow.appendChild(mb);
+        df.appendChild(drow); body.appendChild(df);
+      }
+      var host = el('div'); body.appendChild(host);
+      dutyRenderBody(host, dutyRows(popWeek, popCurr), mine, st, function (d, sun) { closeNow(); goSunday(d, sun); });
+    }
+
+    C.loadPaths(['church_week_elem', 'church_week_kinder', 'church_curriculum'], function (vals) {
+      if (!C.alive(ov)) return;
+      popWeek = { elem: vals[0] || {}, kinder: vals[1] || {} }; popCurr = vals[2] || {};
+      paint();
+    }, function () {
+      if (!C.alive(ov)) return;
+      body.textContent = '';
+      body.appendChild(el('div', 'padding:16px 8px;text-align:center;color:#b91c1c;font-size:13px;', '기능 모아보기를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.'));
+    });
+  };
+
   C.teachersView = function (body, user, initDiv) {
     /* 1226-25: 교사모임 수정 권한(featEdit 'teacher')이 있으면 이 메뉴 안에서는 부관리자와 같은 권한 —
        교사 명단 추가·수정·삭제(삭제는 본인 비밀번호 확인 유지), 모든 교사 출석 체크·수정, 남이 쓴 교제록 수정·삭제.
@@ -104,8 +342,9 @@
     /* 교제록: 부서 서브탭(kinder/elem)과 검색어를 기억한다 */
     var FELL_DIV_KEY = 'church_tchr_fell_div';
     var fDiv = 'kinder', fMeet = '', fellowOpen = {}, fq = { kinder: '', elem: '' };
-    /* 1226-26: 기능 모아보기(내 기능 / 전체 기능) — 주일 담당자표(church_week_*, church_curriculum) 기반 */
-    var dutyMode = 'mine', dutyDept = '', dutyQ = '', dutyMineOnly = false, dutyPaint = null;
+    /* 1226-26: 기능 모아보기(내 기능 / 전체 기능) — 주일 담당자표(church_week_*, church_curriculum) 기반
+       1226-27: 탭과 주일학교 팝업이 같은 렌더 함수(dutyRenderBody)를 쓰도록 상태를 dutySt 하나로 묶었다 */
+    var dutySt = { mode: 'mine', dept: '', q: '', mineOnly: false, paint: null };
     var weekData = { elem: {}, kinder: {} }, currData = {};
     try { var fd0 = sessionStorage.getItem(FELL_DIV_KEY); if (fd0 === 'kinder' || fd0 === 'elem') fDiv = fd0; } catch (e) {}
     /* 1225-210: 첫 진입에도 기본 서브탭·부서를 기록해 히스토리 state.sub 가 되돌릴 값을 갖게 한다 */
@@ -386,18 +625,18 @@
         }));
       } else if (tab === 'duty') {
         /* 1226-26: 기능 모아보기 — 버튼으로 내 기능 / 전체 기능 즉시 전환 */
-        filt.appendChild(seg('ch-tchr-dutymode', [['mine', '👤 내 기능 모아보기'], ['all', '📋 전체 기능 모아보기']], dutyMode, function (v) { dutyMode = v === 'all' ? 'all' : 'mine'; }));
-        if (dutyMode === 'all') {
+        filt.appendChild(seg('ch-tchr-dutymode', [['mine', '👤 내 기능 모아보기'], ['all', '📋 전체 기능 모아보기']], dutySt.mode, function (v) { dutySt.mode = v === 'all' ? 'all' : 'mine'; }));
+        if (dutySt.mode === 'all') {
           var df = el('div', '', undefined, 'ch-duty-filters');
-          df.appendChild(seg('ch-duty-dept', [['', '전체'], ['kinder', '🐥 유치부'], ['elem', '🎒 초등부']], dutyDept, function (v) { dutyDept = (v === 'kinder' || v === 'elem') ? v : ''; }));
+          df.appendChild(seg('ch-duty-dept', [['', '전체'], ['kinder', '🐥 유치부'], ['elem', '🎒 초등부']], dutySt.dept, function (v) { dutySt.dept = (v === 'kinder' || v === 'elem') ? v : ''; }));
           var drow = el('div', '', undefined, 'ch-duty-frow');
           var qi = el('input', '', undefined, 'ch-input ch-duty-q'); qi.type = 'search';
-          qi.placeholder = '🔍 이름·공과·찬양 검색'; qi.value = dutyQ; qi.setAttribute('aria-label', '담당 기능 검색');
-          qi.oninput = function () { dutyQ = qi.value; if (dutyPaint) dutyPaint(); };
+          qi.placeholder = '🔍 이름·공과·찬양 검색'; qi.value = dutySt.q; qi.setAttribute('aria-label', '담당 기능 검색');
+          qi.oninput = function () { dutySt.q = qi.value; if (dutySt.paint) dutySt.paint(); };
           drow.appendChild(qi);
-          var mb = el('button', '', dutyMineOnly ? '✓ 내 기능만 보기' : '👤 내 기능만 보기', 'ch-btn sm ch-duty-minebtn' + (dutyMineOnly ? ' primary' : '')); mb.type = 'button';
-          mb.setAttribute('aria-pressed', dutyMineOnly ? 'true' : 'false');
-          mb.onclick = function () { dutyMineOnly = !dutyMineOnly; draw(); };
+          var mb = el('button', '', dutySt.mineOnly ? '✓ 내 기능만 보기' : '👤 내 기능만 보기', 'ch-btn sm ch-duty-minebtn' + (dutySt.mineOnly ? ' primary' : '')); mb.type = 'button';
+          mb.setAttribute('aria-pressed', dutySt.mineOnly ? 'true' : 'false');
+          mb.onclick = function () { dutySt.mineOnly = !dutySt.mineOnly; draw(); };
           drow.appendChild(mb);
           df.appendChild(drow); filt.appendChild(df);
         }
@@ -1133,7 +1372,9 @@
         .filter(function (e) {
           if (!q) return true;
           var names = (Array.isArray(e.attendees) ? e.attendees : []).map(function (tid) { return teachers[tid] && teachers[tid].name ? teachers[tid].name : ''; });
-          var hay = [e.title, e.content, names.join(' '), e.author, fellowMeetLabel(e)].join(' ').toLowerCase();
+          /* 1226-27: 리치 HTML 로 저장된 본문도 태그가 아니라 본문 글자로 검색되게 C.rich.toText 로 평문 변환 */
+          var bodyTxt = C.rich ? C.rich.toText(e.content || '') : e.content;
+          var hay = [e.title, bodyTxt, names.join(' '), e.author, fellowMeetLabel(e)].join(' ').toLowerCase();
           return hay.indexOf(q) >= 0;
         })
         .sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')) || ((b.createdAt || 0) - (a.createdAt || 0)); });
@@ -1183,7 +1424,15 @@
         });
       } else ab.appendChild(el('span', 'font-size:12.5px;color:#94a3b8;', '참석 교사 기록 없음'));
       det.appendChild(ab);
-      if (e.content) det.appendChild(el('div', '', e.content, 'ch-tf-body'));
+      /* 1226-27: 리치 본문(굵게·형광펜·글자색·크기·구분선·체크박스)은 sanitize 한 HTML 로 표시.
+         기존 평문은 그대로 이스케이프해 pre-wrap 으로 보여 준다(호환 100%). */
+      if (e.content) {
+        var rawBody = String(e.content);
+        var richBody = !!(C.rich && C.rich.isRich(rawBody));
+        var bodyEl = el('div', '', undefined, 'ch-tf-body' + (richBody ? ' rt-rich' : ''));
+        bodyEl.innerHTML = C.rich ? C.rich.html(rawBody) : C.esc(rawBody);
+        det.appendChild(bodyEl);
+      }
       var foot = el('div', '', undefined, 'ch-tf-foot');
       var meta = []; /* 작성자는 위 요약줄에만 — 아래에서 또 나오지 않게 */
       if (e.updatedAt) meta.push('수정 ' + fellowTs(e.updatedAt));
@@ -1221,7 +1470,8 @@
       lines.push('📅 ' + (e.date ? nice(e.date) : ''));
       lines.push('📌 ' + fellowTitle(e));
       lines.push('👥 ' + (atts.length ? '참석 ' + atts.length + '명 — ' + names.join(', ') : '참석 교사 기록 없음'));
-      var content = String(e.content == null ? '' : e.content).trim();
+      /* 1226-27: 공유 문구는 항상 깔끔한 평문 — 리치 HTML 은 C.rich.toText(☐/☑ · • · 1. · ────────)로 벗긴다 */
+      var content = String(C.rich ? C.rich.toText(e.content == null ? '' : e.content) : (e.content == null ? '' : e.content)).trim();
       if (content) { lines.push(''); lines.push('💬 ' + content); }
       if (e.author) { lines.push(''); lines.push('✍️ 작성자 ' + e.author); }
       lines.push('', '🔗 앱에서 보기', url);
@@ -1372,9 +1622,15 @@
 
       bx.appendChild(el('label', '', '본문 (나눔 · 기도제목)', 'ch-flabel'));
       /* 1226-26: 본문 입력칸을 크게(폰 12줄 이상, PC는 CSS 로 더 넓고 높게) — 입력하는 대로 높이가 자동으로 늘어긴다 */
-      var bodyInp = el('textarea', '', undefined, 'ch-input ch-tf-textarea'); bodyInp.id = 'chTfContent'; bodyInp.rows = 12;
-      bodyInp.placeholder = '나눈 이야기, 은혜, 기도제목을 적어 주세요'; bodyInp.value = orig ? (orig.content || '') : '';
+      /* 1226-27: 삼성 노트(갤럭시 노트) 스타일 편집 툴바 + 리치 텍스트 편집기(contenteditable).
+         저장 필드는 기존 church_teacher_fellowship/<id>.content 그대로 — 서식이 없으면 평문(태그 0), 있으면 sanitize 된 HTML. */
+      if (C.rich && C.rich.toolbarHtml) bx.insertAdjacentHTML('beforeend', C.rich.toolbarHtml('chTfToolbar'));
+      var bodyInp = el('div', '', undefined, 'ch-input ch-tf-textarea rt-editor'); bodyInp.id = 'chTfContent';
+      bodyInp.setAttribute('contenteditable', 'true'); bodyInp.setAttribute('role', 'textbox'); bodyInp.setAttribute('aria-multiline', 'true');
+      bodyInp.setAttribute('aria-label', '본문 (나눔 · 기도제목)'); bodyInp.setAttribute('data-placeholder', '나눈 이야기, 은혜, 기도제목을 적어 주세요');
+      bodyInp.innerHTML = C.rich ? C.rich.editorHtml(orig ? (orig.content || '') : '') : C.esc(orig ? (orig.content || '') : '');
       bx.appendChild(bodyInp);
+      if (C.rich && C.rich.attach) C.rich.attach(bodyInp, document.getElementById('chTfToolbar'));
       function autosizeBody() {
         try {
           bodyInp.style.height = 'auto';
@@ -1420,158 +1676,10 @@
 
     /* 1224-178: tab-teacher — 메인 메뉴 「교사모임」 카드(#db2777) 띠 색을 화면 위·안 패널에도 적용.
        (이 줄이 body.className 을 통째로 바꾸므로 tab-teacher·ch-tchr-scope 를 여기서 함께 단다) */
-    /* ======================= 1226-26: 기능 모아보기 (주일 담당자표) =======================
-       내 기능: 로그인한 사용자의 이름이 배정된 담당 기능만 날짜순 카드로.
-       전체 기능: 등록된 주일 담당을 표로 한 번에 — 날짜 · 부서 · 공과 이름 · 강사(공과 담당) · 담당 항목 · 찬양 제목.
-       항목을 누르면 그 주일 담당자표(?tab=weekly 딥링크)로 이동. 읽기 전용 · DB 쓰기 없음. */
-    var DUTY_ROLE_COLS = ['찬율', '찬양', '반주', '손유희', '암송', '분반활동', '사진담당'];
-    function dutyNameMatch(stored, mine) {
-      if (!stored || !mine) return false;
-      var m = String(mine).replace(/\s+/g, '').replace(/선생님?$/, '');
-      if (!m) return false;
-      return String(stored).split(/[,/·&]/).some(function (x) {
-        x = x.replace(/\s+/g, '').replace(/\(.*?\)/g, '').replace(/선생님?$/, '');
-        return !!x && x === m;
-      });
-    }
-    function dutyDayLabel(sk) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(sk)) return sk;
-      var d = parse(sk);
-      return sk + '(' + DOW[d.getDay()] + ')';
-    }
-    function dutyLessonDefault(sk, d) {
-      try { return (typeof C.lessonFor === 'function') ? (C.lessonFor(sk, d) || {}) : {}; } catch (e) { return {}; }
-    }
-    function dutyRows() {
-      var rows = [];
-      ['elem', 'kinder'].forEach(function (d) {
-        var wd = weekData[d] || {};
-        Object.keys(wd).forEach(function (mk) {
-          var w = wd[mk];
-          if (!w || !/^\d{4}-\d{2}-\d{2}$/.test(mk)) return;
-          var sunKey = addDays(mk, 6);
-          var ls = dutyLessonDefault(sunKey, d), cr = currData[sunKey] || {};
-          var saved = (w.topic != null && String(w.topic).trim()) ? String(w.topic).trim()
-            : ((cr[d] != null && String(cr[d]).trim()) ? String(cr[d]).trim() : String((d === 'kinder' ? ls.kinder : ls.elem) || '').trim());
-          var no = cr.no || ls.no || '';
-          var topic = saved ? (C.withLessonNo ? C.withLessonNo(saved, no) : saved) : '';
-          var staff = {};
-          (Array.isArray(w.staff) ? w.staff : []).forEach(function (s) {
-            if (!s) return;
-            var r = String(s.role == null ? '' : s.role).trim(), n = String(s.name == null ? '' : s.name).trim();
-            if (r && n) staff[r] = n;
-          });
-          var hymn = String(w.hymn || (d === 'elem' ? (ls.hymn || '') : '')).trim();
-          var song = String(w.song || (d === 'elem' ? (ls.song || '') : '')).trim();
-          rows.push({ d: d, mk: mk, sun: sunKey, topic: topic, staff: staff, hymn: hymn, song: song, songTitle: [hymn, song].filter(Boolean).join(' / ') });
-        });
-      });
-      rows.sort(function (a, b) { return a.sun < b.sun ? -1 : a.sun > b.sun ? 1 : (a.d === b.d ? 0 : (a.d === 'kinder' ? -1 : 1)); });
-      return rows;
-    }
-    function dutyRoleCols(rows) {
-      var cols = DUTY_ROLE_COLS.slice();
-      rows.forEach(function (r) { Object.keys(r.staff).forEach(function (role) { if (role !== '공과' && role !== '강사' && cols.indexOf(role) < 0) cols.push(role); }); });
-      return cols;
-    }
-    function goSunday(d, sunKey) {
-      try {
-        sessionStorage.setItem('church_deeplink_applied', JSON.stringify({ tab: 'sunday', div: d, date: sunKey, push: '', sub: '', id: '' }));
-        sessionStorage.setItem('church_div', d);
-        sessionStorage.setItem('church_hub_tab', 'sunday');
-        /* 주소 해시도 주일로 바꿔야 새로고침 뒤 nav.js 가 옛 해시(#teacher)로 되돌리지 않는다 (그 주일 덕링크는 applied 로 적용) */
-        if (window.history && history.replaceState) history.replaceState({ ch: 1, tab: 'sunday', depth: 1 }, '', location.pathname + '#sunday');
-      } catch (e) {}
-      if (typeof window.goHubTab === 'function') window.goHubTab('sunday');
-    }
+    /* 1226-27: 기능 모아보기 본문은 모듈 공용 dutyRenderBody 가 그린다 (교사모임 탭·주일학교 📋 팝업 공용) */
     function drawDuty() {
-      var rows = dutyRows();
-      var mine = user && user.name ? String(user.name) : '';
-      var todayS = fmt(new Date());
-      if (dutyMode === 'mine') {
-        dutyPaint = null;
-        var items = [];
-        rows.forEach(function (r) {
-          Object.keys(r.staff).forEach(function (role) {
-            if (dutyNameMatch(r.staff[role], mine)) items.push({ r: r, role: role, name: r.staff[role] });
-          });
-        });
-        if (!items.length) {
-          main.appendChild(el('div', 'padding:18px 8px;text-align:center;color:#94a3b8;font-size:13.5px;line-height:1.6;white-space:pre-line;',
-            (mine ? '「' + mine + '」 이름으로 등록된 담당 기능이 아직 없습니다.' : '로그인 정보에 이름이 없어 내 기능을 찾을 수 없습니다.') + '\n주일 담당자표에 이름이 등록되면 여기에 날짜순으로 모입니다.'));
-          return;
-        }
-        function dutyCard(x, isPast) {
-          var b = el('button', '', undefined, 'ch-duty-card dept-' + (x.r.d === 'elem' ? 'elem' : 'kinder') + (isPast ? ' past' : ''));
-          b.type = 'button';
-          b.setAttribute('data-sun', x.r.sun); b.setAttribute('data-dept', x.r.d); b.setAttribute('data-role', x.role);
-          var top = el('span', '', undefined, 'ch-duty-top');
-          top.appendChild(el('span', '', dutyDayLabel(x.r.sun), 'ch-duty-date'));
-          top.appendChild(el('span', '', NAMES[x.r.d], 'ch-dep-badge ' + x.r.d));
-          if (!isPast) { var gap = Math.round((parse(x.r.sun) - parse(todayS)) / 86400000); top.appendChild(el('span', '', gap === 0 ? '오늘' : (gap === 1 ? '내일' : 'D-' + gap), 'ch-duty-dday')); }
-          b.appendChild(top);
-          b.appendChild(el('span', '', x.role, 'ch-duty-role'));
-          var sub = [];
-          if (x.r.topic) sub.push((x.role === '공과' ? '' : '이 주 공과: ') + x.r.topic);
-          if (x.r.songTitle) sub.push('찬양: ' + x.r.songTitle);
-          if (sub.length) b.appendChild(el('span', '', sub.join(' · '), 'ch-duty-sub'));
-          b.onclick = function () { goSunday(x.r.d, x.r.sun); };
-          return b;
-        }
-        var up = items.filter(function (x) { return x.r.sun >= todayS; });
-        var past = items.filter(function (x) { return x.r.sun < todayS; });
-        if (up.length) {
-          main.appendChild(el('div', '', '📅 앞으로 등록된 내 기능 (' + up.length + ')', 'ch-duty-head'));
-          var ul = el('div', '', undefined, 'ch-duty-list');          up.forEach(function (x) { ul.appendChild(dutyCard(x, false)); });
-          main.appendChild(ul);
-        } else main.appendChild(el('div', 'padding:10px 4px;color:#94a3b8;font-size:13px;', '앞으로 등록된 내 기능이 없습니다.'));
-        if (past.length) {
-          main.appendChild(el('div', '', '🗂 지난 내 기능 (' + past.length + ')', 'ch-duty-head past'));
-          var pl = el('div', '', undefined, 'ch-duty-list');
-          past.slice().sort(function (a, b) { return a.r.sun < b.r.sun ? 1 : a.r.sun > b.r.sun ? -1 : 0; }).forEach(function (x) { pl.appendChild(dutyCard(x, true)); });
-          main.appendChild(pl);
-        }
-        return;
-      }
-      /* ---- 전체 기능 모아보기: 표 ---- */
-      var box = el('div'); main.appendChild(box);
-      function paint() {
-        box.textContent = '';
-        var q = String(dutyQ || '').trim().toLowerCase();
-        var list = rows.filter(function (r) {
-          if (dutyDept && r.d !== dutyDept) return false;
-          if (dutyMineOnly && !Object.keys(r.staff).some(function (role) { return dutyNameMatch(r.staff[role], mine); })) return false;
-          if (q) {
-            var hay = [r.topic, r.songTitle, NAMES[r.d], dutyDayLabel(r.sun)].concat(Object.keys(r.staff).map(function (k) { return r.staff[k]; })).join(' ').toLowerCase();
-            if (hay.indexOf(q) < 0) return false;
-          }
-          return true;
-        });
-        if (!list.length) { box.appendChild(el('div', 'padding:18px 8px;text-align:center;color:#94a3b8;font-size:13.5px;', (q || dutyDept || dutyMineOnly) ? '조건에 맞는 담당 기능이 없습니다.' : '등록된 주일 담당 기능이 없습니다.')); return; }
-        var cols = dutyRoleCols(list);
-        box.appendChild(el('div', 'font-size:12px;color:#64748b;margin-bottom:5px;', '📋 등록된 주일 담당 ' + list.length + '건 · 표를 옆으로 밀면 모든 열이 보입니다'));
-        var wrapT = el('div', '', undefined, 'table-scroll ch-duty-tblwrap');
-        var tbl = el('table', '', undefined, 'ch-duty-tbl');
-        var thead = el('thead'), hr = el('tr');
-        ['날짜', '부서', '공과 이름', '강사'].concat(cols, ['찬양 제목']).forEach(function (h) { hr.appendChild(el('th', '', h)); });
-        thead.appendChild(hr); tbl.appendChild(thead);
-        var tb = el('tbody');
-        list.forEach(function (r) {
-          var isMine = Object.keys(r.staff).some(function (role) { return dutyNameMatch(r.staff[role], mine); });
-          var tr = el('tr', '', undefined, isMine ? 'mine' : '');
-          tr.setAttribute('data-sun', r.sun); tr.setAttribute('data-dept', r.d);
-          tr.appendChild(el('td', '', dutyDayLabel(r.sun), 'date'));
-          tr.appendChild(el('td', '', NAMES[r.d], 'dept'));
-          tr.appendChild(el('td', '', r.topic || '—', 'topic'));
-          tr.appendChild(el('td', '', r.staff['공과'] || r.staff['강사'] || '', 'who'));
-          cols.forEach(function (c) { tr.appendChild(el('td', '', r.staff[c] || '', 'who')); });
-          tr.appendChild(el('td', '', r.songTitle || '', 'song'));
-          tb.appendChild(tr);
-        });
-        tbl.appendChild(tb); wrapT.appendChild(tbl); box.appendChild(wrapT);
-      }
-      dutyPaint = paint;
-      paint();
+      dutySt.paint = null;
+      dutyRenderBody(main, dutyRows(weekData, currData), user && user.name ? String(user.name) : '', dutySt, goSunday);
     }
     function draw() { if (!C.alive(main)) return; body.className = 'ch-card tab-teacher ch-deptscope ch-tchr-scope ' + (fDept === 'kinder' ? 'dept-kinder' : 'dept-elem'); drawTabs(); drawFilter(); main.textContent = ''; if (tab === 'att') drawAtt(); else if (tab === 'stat') drawStat(); else if (tab === 'roster') drawRoster(); else if (tab === 'duty') drawDuty(); else drawFellow(); }
 

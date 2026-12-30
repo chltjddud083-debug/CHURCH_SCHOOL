@@ -1376,6 +1376,12 @@
       grid.appendChild(b3);
 
       var b4 = box('👥 기능 담당자', 'wide wk-staffbox');
+      /* 1226-27: 기능담당자 박스 헤더 우측 상단 📋 아이콘 — 누르면 화면을 옮기지 않고
+         그 자리에서 기능 모아보기 팝업(교사모임 5번째 탭 「모아보기」와 같은 내용)을 연다 */
+      var dutyBtn = el('button', '', '📋', 'ch-btn sm ch-wk-duties-btn');
+      dutyBtn.type = 'button'; dutyBtn.title = '기능 모아보기'; dutyBtn.setAttribute('aria-label', '기능 모아보기');
+      dutyBtn.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); if (C.openDutyPopup) C.openDutyPopup(C.getUser ? C.getUser() : null); };
+      b4.querySelector('.ch-wk-h').appendChild(dutyBtn);
       if (ed) {
         ed.staff.forEach(function (s, idx) {
           var r = el('div', 'margin-bottom:6px;', undefined, 'ch-actions');
