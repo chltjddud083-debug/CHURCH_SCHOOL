@@ -208,6 +208,53 @@
     }).then(function (r) { if (!r.ok) throw new Error('서버 오류 (' + r.status + ')'); return r.json(); });
   }
 
+  /* ===== 1226-23: 행사관리 일정카드 — 체크리스트 도우미 =====
+     읽기는 기존 데이터 100% 호환: [{t,d}] · {text,done} · 문자열 배열 · 줄바꿈 문자열(□/☑, [ ]/[x]) · checklist 없음 → [{t,d}].
+     쓰기는 checklist 필드만 최소 쓰기 — 단일 일정은 church_events/<id>/checklist PUT, 반복 회차는 그 회차의 overrides 에만 PATCH. */
+  function evChkList(e) {
+    var raw = e && e.checklist, out = [];
+    function push(t, d) {
+      t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
+      if (t) out.push({ t: t, d: !!d });
+    }
+    if (typeof raw === 'string') {
+      raw.split(/\r?\n/).forEach(function (line) {
+        var s = String(line).trim(); if (!s) return;
+        var on = /^(?:☑|✅|✔|\[x\]|\[X\])\s*/.exec(s);
+        if (on) { push(s.slice(on[0].length), true); return; }
+        push(s.replace(/^(?:☐|□|\[\s?\])\s*/, ''), false);
+      });
+    } else if (Array.isArray(raw)) {
+      raw.forEach(function (x) {
+        if (x == null) return;
+        if (typeof x === 'string') { push(x, false); return; }
+        if (typeof x === 'object') push(x.t != null ? x.t : x.text, x.d != null ? x.d : x.done);
+      });
+    } else if (raw && typeof raw === 'object') {
+      Object.keys(raw).forEach(function (k) {
+        var x = raw[k];
+        if (x && typeof x === 'object') push(x.t != null ? x.t : x.text, x.d != null ? x.d : x.done);
+        else if (typeof x === 'string') push(x, false);
+      });
+    }
+    return out;
+  }
+  function evSaveChk(id, e, arr) {
+    var saveReq = e._repeat
+      ? req(P + '/' + e._base + '/overrides/' + e._occ, 'PATCH', { checklist: arr })
+      : req(P + '/' + id + '/checklist', 'PUT', arr);
+    return saveReq.then(function () { e.checklist = arr; });
+  }
+  /* D-day 배지: 남음 D-n(초록) · 오늘/진행 중 D-day(파랑) · 지난 일정 D+n(회색) */
+  function evDdayInfo(e, today) {
+    var st = e && e.start ? String(e.start) : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(st)) return null;
+    var en = endOf(e);
+    if (en && en < today) return { text: 'D+' + Math.round((parse(today) - parse(st)) / 86400000), cls: 'past' };
+    if (st <= today) return { text: 'D-day', cls: 'today' };
+    return { text: 'D-' + Math.round((parse(st) - parse(today)) / 86400000), cls: 'up' };
+  }
+
   C.eventsView = function (body, user, div) {
     var canEdit = C.featEdit(user, 'event');
     var rawData = {}, data = {}, evatt = {};
@@ -359,6 +406,7 @@
       var card = document.getElementById('ev-card-' + id);
       if (!card && (search.value.trim() || tagSelCount())) { search.value = ''; tagSel = {}; drawLegend(); render(); card = document.getElementById('ev-card-' + id); }
       if (!card) return;
+      if (!evOpen[id]) { evOpen[id] = true; applyEvOpen(card, true); }   /* 이동한 카드는 펼쳐서 상세를 보여 준다 */
       if (card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
       card.classList.remove('ch-ev-flash');
       void card.offsetWidth;
@@ -502,53 +550,199 @@
       } catch (er) { C.alert('삭제 실패: ' + er.message); }
     }
 
-    function card(id, e, past) {
-      var kind = evKind(e), K = evColor(e), both = kind === 'common';
-      var css = 'background:' + (past ? '#f1f5f9' : '#ffffff') + ';border-color:' + (past ? '#cbd5e1' : K.edge) + ';border-left-color:' + K.line + ';' + (past ? 'opacity:.88;' : '');
-      var item = el('div', css, undefined, 'ch-item ch-ev-item ev-' + kind + (past ? ' is-past' : ''));
-      item.id = 'ev-card-' + id; item.dataset.eventId = id;
-      var head = el('div', 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;');
-      head.appendChild(el('b', 'font-size:16px;', e.title || '(제목 없음)'));
-      head.appendChild(el('span', '', (kind === 'kinder' ? '🐣 ' : kind === 'elem' ? '🎒 ' : '') + K.label, 'ch-dep-badge ch-ev-badge ev-' + kind));
-      if (e._repeat) head.appendChild(el('span', 'font-size:11px;padding:2px 8px;border-radius:10px;background:#ede9fe;color:#5b21b6;', repeatText(e)));
-      if (past) head.appendChild(el('span', 'font-size:11px;padding:2px 8px;border-radius:10px;background:#e2e8f0;color:#475569;', '지난 행사'));
-      else if (e.start) {
-        var today = fmt(new Date()), dd = Math.round((parse(e.start) - parse(today)) / 86400000);
-        head.appendChild(el('span', 'font-size:11px;padding:2px 8px;border-radius:10px;background:#dcfce7;color:#15803d;', dd > 0 ? 'D-' + dd : (endOf(e) >= today && dd <= 0 ? '진행 중' : 'D-day')));
+    /* 1226-23: 카드 펼침 상태 기억(다시 그려도 유지) · 접힘/펼침 적용 */
+    var evOpen = {};
+    function applyEvOpen(cardEl, open, sumEl) {
+      if (!cardEl) return;
+      cardEl.classList.toggle('open', !!open);
+      cardEl.classList.toggle('collapsed', !open);
+      var det = cardEl.querySelector('.ch-ev-detail'); if (det) det.hidden = !open;
+      var ch = cardEl.querySelector('.ch-ev-chev'); if (ch) ch.textContent = open ? '▴' : '▾';
+      var su = sumEl || cardEl.querySelector('.ch-ev-sum'); if (su) su.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    function toggleEvCard(cardEl, id, sumEl) {
+      var open = !evOpen[id];
+      if (open) evOpen[id] = true; else delete evOpen[id];
+      applyEvOpen(cardEl, open, sumEl);
+    }
+
+    /* 1226-23: 카드 안 체크리스트 박스 — 접힌 상태에서도 바로 체크(체크박스)·추가(＋)·수정(✎/길게 누르기)·삭제(✕).
+       권한이 없으면 읽기 전용(체크박스 잠김)이고, 항목도 없고 권한도 없으면 박스를 그리지 않는다.
+       다른 탭과 연동하지 않는다 — 오직 이 행사(checklist)만 다룬다. */
+    function chkBox(id, e, canChk) {
+      var box = el('div', '', undefined, 'ch-ev-chk');
+      /* 체크리스트 영역 안의 입력·버튼·체크박스는 카드 접힘/펼침으로 번지지 않게 이벤트 전파를 막는다 */
+      ['click', 'pointerdown', 'mousedown', 'touchstart', 'keydown', 'keypress', 'keyup'].forEach(function (evn) {
+        box.addEventListener(evn, function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); });
+      });
+      function curList() { return evChkList(e); }
+      function saveFail(er) { C.alert('저장 실패: ' + er.message); render(); }
+      function commit(arr, focusAdd) {
+        evSaveChk(id, e, arr).then(function () {
+          render();
+          if (focusAdd) {
+            var cEl = document.getElementById('ev-card-' + id);
+            var fi = cEl ? cEl.querySelector('.ch-ev-chk-addinp') : null;
+            if (fi) { try { fi.focus(); } catch (er) {} }
+          }
+        }, saveFail);
       }
-      item.appendChild(head);
-      if (e.start) item.appendChild(el('div', 'margin-top:4px;font-weight:600;color:#1e293b;', '📅 ' + nice(e.start) + (e.end && e.end !== e.start ? ' ~ ' + nice(e.end) + ' (' + (Math.round((parse(e.end) - parse(e.start)) / 86400000) + 1) + '일간)' : '')));
-      if (e.place) item.appendChild(el('div', 'margin-top:2px;', '📍 ' + e.place));
-      if (e.owner) { var ow = el('div', 'margin-top:2px;'); ow.appendChild(document.createTextNode('👤 ')); ow.appendChild(C.nameEl(e.owner)); item.appendChild(ow); }
-      if (e.note) item.appendChild(el('div', 'margin-top:4px;white-space:pre-wrap;color:#475569;', e.note));
-      var cl = (e.checklist || []).filter(Boolean);
-      if (cl.length) {
-        var done = cl.filter(function (x) { return x.d; }).length;
-        var cb = el('div', 'margin-top:8px;padding:8px 10px;background:#f8fafc;border-radius:8px;');
-        cb.appendChild(el('div', 'font-size:12px;font-weight:700;color:#334155;margin-bottom:4px;', '✅ 준비 체크리스트 ' + done + '/' + cl.length));
-        var barOut = el('div', 'height:6px;background:#e2e8f0;border-radius:3px;margin-bottom:6px;overflow:hidden;');
-        barOut.appendChild(el('div', 'height:100%;background:#16a34a;width:' + Math.round(done / cl.length * 100) + '%;'));
-        cb.appendChild(barOut);
-        cl.forEach(function (x, i) {
-          var row = el('label', 'display:flex;gap:8px;align-items:center;padding:3px 0;cursor:' + (canEdit ? 'pointer' : 'default') + ';' + (x.d ? 'color:#94a3b8;text-decoration:line-through;' : ''));
-          var c = el('input'); c.type = 'checkbox'; c.checked = !!x.d; c.disabled = !canEdit;
-          c.onchange = function () {
-            var arr = (e.checklist || []).slice(); arr[i] = { t: x.t, d: c.checked };
-            /* 반복 회차의 체크는 그 회차에만 남긴다(overrides), 단일 일정은 기존 그대로 */
-            var saveReq = e._repeat
-              ? req(P + '/' + e._base + '/overrides/' + e._occ, 'PATCH', { checklist: arr })
-              : req(P + '/' + id + '/checklist', 'PUT', arr);
-            saveReq.then(function () { e.checklist = arr; render(); })
-              .catch(function (er) { c.checked = !c.checked; C.alert('저장 실패: ' + er.message); });
+      function editRow(i) {
+        if (!canChk) return;
+        var row = box.querySelector('.ch-ev-chk-row[data-idx="' + i + '"]');
+        if (!row || row.querySelector('.ch-ev-chk-inp')) return;   /* 이미 수정 중이면 그대로 둔다 */
+        var cur = curList(); if (!cur[i]) return;
+        row.textContent = '';
+        row.classList.add('editing');
+        var inp = el('input', '', undefined, 'ch-ev-chk-inp'); inp.type = 'text';
+        inp.value = cur[i].t; inp.setAttribute('aria-label', '체크 항목 수정');
+        var okB = el('button', '', '✓', 'ch-ev-chk-edit'); okB.type = 'button'; okB.title = '저장'; okB.setAttribute('aria-label', '체크 항목 저장');
+        var noB = el('button', '', '✕', 'ch-ev-chk-del'); noB.type = 'button'; noB.title = '취소'; noB.setAttribute('aria-label', '체크 항목 수정 취소');
+        var done = false;
+        function commitEdit() {
+          if (done) return; done = true;
+          var v = String(inp.value || '').replace(/\s+/g, ' ').trim();
+          var arr = curList();
+          if (!arr[i] || !v || v === arr[i].t) { render(); return; }
+          arr[i].t = v;
+          commit(arr);
+        }
+        inp.onkeydown = function (ev) {
+          if (ev.key === 'Enter') { ev.preventDefault(); commitEdit(); }
+          else if (ev.key === 'Escape') { ev.preventDefault(); done = true; render(); }
+        };
+        inp.onblur = function () { commitEdit(); };
+        okB.onclick = function (ev) { ev.stopPropagation(); commitEdit(); };
+        noB.onclick = function (ev) { ev.stopPropagation(); done = true; render(); };
+        row.appendChild(inp); row.appendChild(okB); row.appendChild(noB);
+        try { inp.focus(); } catch (er) {}
+      }
+
+      function paint() {
+        var arr = curList();
+        var done = arr.filter(function (x) { return x.d; }).length;
+        box.textContent = '';
+        var head = el('div', '', undefined, 'ch-ev-chk-head');
+        head.appendChild(el('span', '', '✅ 준비 체크리스트'));
+        if (arr.length) head.appendChild(el('span', '', done + '/' + arr.length, 'ch-ev-chk-count'));
+        box.appendChild(head);
+        if (arr.length) {
+          var bar = el('div', '', undefined, 'ch-ev-chk-bar');
+          bar.appendChild(el('div', '', undefined, 'ch-ev-chk-fill')).style.width = Math.round(done / arr.length * 100) + '%';
+          box.appendChild(bar);
+        }
+        arr.forEach(function (x, i) {
+          var row = el('div', '', undefined, 'ch-ev-chk-row' + (x.d ? ' done' : ''));
+          row.setAttribute('data-idx', i);
+          var lab = el('label', '', undefined, 'ch-ev-chk-lab');
+          var cb = el('input', '', undefined, 'ch-ev-chk-box'); cb.type = 'checkbox'; cb.checked = !!x.d; cb.disabled = !canChk;
+          cb.setAttribute('data-idx', i); cb.setAttribute('aria-label', '체크: ' + x.t);
+          cb.onchange = function (ev) {
+            if (ev && ev.stopPropagation) ev.stopPropagation();
+            if (!canChk) return;
+            var cur = curList(); if (!cur[i]) return;
+            cur[i].d = !!cb.checked;
+            commit(cur);
           };
-          row.appendChild(c); row.appendChild(el('span', '', x.t));
-          cb.appendChild(row);
+          lab.appendChild(cb);
+          lab.appendChild(el('span', '', x.t, 'ch-ev-chk-text'));
+          row.appendChild(lab);
+          if (canChk) {
+            var eb = el('button', '', '✎', 'ch-ev-chk-edit'); eb.type = 'button'; eb.title = '항목 수정'; eb.setAttribute('aria-label', '체크 항목 수정');
+            eb.onclick = function (ev) { ev.stopPropagation(); editRow(i); };
+            var db = el('button', '', '✕', 'ch-ev-chk-del'); db.type = 'button'; db.title = '항목 삭제'; db.setAttribute('aria-label', '체크 항목 삭제');
+            db.onclick = function (ev) {
+              ev.stopPropagation();
+              var cur = curList(); cur.splice(i, 1);
+              commit(cur);
+            };
+            row.appendChild(eb); row.appendChild(db);
+            /* 길게 누르면(약 0.5초) 그 항목을 인라인으로 수정 — 짧은 탭은 체크 토글로 남는다 */
+            var lpTimer = null, lpFired = false;
+            row.addEventListener('pointerdown', function (ev) {
+              if (ev && ev.pointerType === 'mouse' && ev.button !== 0) return;
+              lpFired = false;
+              lpTimer = setTimeout(function () { lpTimer = null; lpFired = true; editRow(i); }, 520);
+            });
+            ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (evn) {
+              row.addEventListener(evn, function () { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } });
+            });
+            row.addEventListener('click', function (ev) {
+              if (lpFired) { lpFired = false; if (ev.preventDefault) ev.preventDefault(); if (ev.stopPropagation) ev.stopPropagation(); }
+            }, true);
+          }
+          box.appendChild(row);
         });
-        item.appendChild(cb);
+        if (!arr.length && !canChk) return;
+        if (canChk) {
+          var add = el('div', '', undefined, 'ch-ev-chk-add');
+          var ai = el('input', '', undefined, 'ch-ev-chk-addinp'); ai.type = 'text';
+          ai.placeholder = '+ 항목 추가 (Enter)'; ai.setAttribute('aria-label', '체크 항목 추가');
+          function addNow() {
+            var texts = String(ai.value || '').split(',').map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+            if (!texts.length) return;
+            var cur = curList();
+            texts.forEach(function (t) { cur.push({ t: t, d: false }); });
+            ai.value = '';
+            commit(cur, true);
+          }
+          ai.onkeydown = function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); addNow(); } };
+          var ab = el('button', '', '＋', 'ch-ev-chk-addbtn'); ab.type = 'button'; ab.title = '항목 추가'; ab.setAttribute('aria-label', '체크 항목 추가');
+          ab.onclick = function (ev) { ev.stopPropagation(); addNow(); };
+          add.appendChild(ai); add.appendChild(ab); box.appendChild(add);
+        }
       }
+      paint();
+      return box;
+    }
+
+    function card(id, e, past) {
+      var kind = evKind(e), K = evColor(e);
+      var today = fmt(new Date());
+      var open = !!evOpen[id];
+      /* 1226-23: TOGETHER(동행부) 일정카드 스타일 — 흰 카드 · 왼쪽 4px 색 띠(분류 태그 색) · 기본 접힘.
+         색은 인라인(background·border-left-color)으로 두어 부서 스코프·격자 nth-child 규칙보다 우선한다. */
+      var css = 'background:' + (past ? '#f8fafc' : '#ffffff') + ';border-color:#e2e8f0;border-left-color:' + (past ? '#94a3b8' : K.line) + ';';
+      var item = el('div', css, undefined, 'ch-item ch-ev-item ch-ev-card ev-' + kind + (past ? ' is-past' : '') + ' ' + (open ? 'open' : 'collapsed'));
+      item.id = 'ev-card-' + id; item.dataset.eventId = id;
+
+      /* 요약(카드 머리) — 여기를 누르면 접힘/펼침. 안의 체크리스트 박스는 버블링을 막아 따로 동작한다 */
+      var sum = el('div', '', undefined, 'ch-ev-sum');
+      sum.setAttribute('role', 'button'); sum.setAttribute('tabindex', '0');
+      sum.setAttribute('aria-expanded', open ? 'true' : 'false');
+      sum.onclick = function () { toggleEvCard(item, id, sum); };
+      sum.onkeydown = function (ev) {
+        if (ev.target !== sum) return;
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggleEvCard(item, id, sum); }
+      };
+      var sm = el('span', '', undefined, 'ch-ev-sum-main');
+      /* 1줄 메타: ● 분류 배지 + (반복) + D-day + 📅 날짜 */
+      var top = el('span', '', undefined, 'ch-ev-sum-top');
+      var badge = el('span', '', '● ' + K.label, 'ch-ev-card-badge');
+      badge.style.background = K.chip; badge.style.color = K.chipInk;
+      top.appendChild(badge);
+      var freq = evRepeatFreq(e);
+      if (freq) top.appendChild(el('span', '', '🔁 ' + EV_REPEAT_LABEL[freq], 'ch-ev-rep'));
+      var dd = evDdayInfo(e, today);
+      if (dd) top.appendChild(el('span', '', dd.text, 'ch-ev-dday ' + dd.cls));
+      if (e.start) top.appendChild(el('span', '', '📅 ' + nice(e.start) + (e.end && e.end !== e.start ? ' ~ ' + nice(e.end) + ' (' + (Math.round((parse(e.end) - parse(e.start)) / 86400000) + 1) + '일간)' : ''), 'ch-ev-card-date'));
+      sm.appendChild(top);
+      sm.appendChild(el('span', '', e.title || '(제목 없음)', 'ch-ev-title'));
+      /* 접혀 있을 때도 바로 보이는 체크리스트 박스 */
+      if (canEdit || evChkList(e).length) sm.appendChild(chkBox(id, e, canEdit));
+      sum.appendChild(sm);
+      sum.appendChild(el('span', '', open ? '▴' : '▾', 'ch-ev-chev'));
+      item.appendChild(sum);
+
+      /* 펼쳤을 때만 보이는 상세: 반복 설명 · 장소 · 담당 · 내용/메모 · 참가자 체크 · 수정/복사/삭제 */
+      var det = el('div', '', undefined, 'ch-ev-detail'); det.hidden = !open;
+      if (freq) det.appendChild(el('div', '', repeatText(e), 'ch-ev-detail-line ch-ev-rep-line'));
+      if (e.place) det.appendChild(el('div', '', '📍 ' + e.place, 'ch-ev-detail-line'));
+      if (e.owner) { var ow = el('div', '', undefined, 'ch-ev-detail-line'); ow.appendChild(document.createTextNode('👤 ')); ow.appendChild(C.nameEl(e.owner)); det.appendChild(ow); }
+      if (e.note) det.appendChild(el('div', '', e.note, 'ch-ev-note'));
       var pc = Object.keys(evatt[id] || {}).length;
       var pb = el('button', '', '👥 참가자 체크' + (pc ? ' (' + pc + '명)' : ''), 'ch-btn sm'); pb.type = 'button';
-      pb.onclick = function () { partic(id, e); };
+      pb.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); partic(id, e); };
       if (canEdit) {
         var act = el('div', '', undefined, 'ch-ev-acts');
         var eb = el('button', '', '수정', 'ch-btn sm'); eb.type = 'button';
@@ -557,8 +751,14 @@
         var db = el('button', '', '삭제', 'ch-btn sm danger'); db.type = 'button';
         db.onclick = function () { deleteEvent(id, e); };
         act.appendChild(pb); act.appendChild(eb); act.appendChild(cp); act.appendChild(db);
-        item.appendChild(act);
-      } else { pb.style.marginTop = '8px'; item.appendChild(pb); }
+        det.appendChild(act);
+      } else {
+        var act0 = el('div', '', undefined, 'ch-ev-acts');
+        pb.className += ' only';
+        act0.appendChild(pb);
+        det.appendChild(act0);
+      }
+      item.appendChild(det);
       return item;
     }
 
