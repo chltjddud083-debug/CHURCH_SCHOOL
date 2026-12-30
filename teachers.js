@@ -1048,6 +1048,51 @@
       var ml = fellowMeetLabel(e);
       return ml ? ml + ' 교제록' : '교제록';
     }
+    /* 1226-22: 교제록 체크리스트 — TOGETHER(동행부) 일정카드처럼 카드 안에서 바로 체크·추가·수정한다.
+       이미 등록된 데이터 호환: 배열([{t,d}] / {text,done}) · 문자열 배열 · 줄바꿈 문자열을 모두 [{ t, d }]로 읽는다.
+       저장은 교제록의 checklist 필드만 최소 쓰기(PUT)로 바꾸고 다른 필드는 건드리지 않는다. */
+    function fellowChkList(e) {
+      var raw = e && e.checklist, out = [];
+      function push(t, d) {
+        t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
+        if (t) out.push({ t: t, d: !!d });
+      }
+      if (typeof raw === 'string') {
+        raw.split(/\r?\n/).forEach(function (line) {
+          var s = String(line).trim(); if (!s) return;
+          var on = /^(?:☑|✅|✔|\[x\]|\[X\])\s*/.exec(s);
+          if (on) { push(s.slice(on[0].length), true); return; }
+          push(s.replace(/^(?:☐|□|\[\s?\])\s*/, ''), false);
+        });
+      } else if (Array.isArray(raw)) {
+        raw.forEach(function (x) {
+          if (x == null) return;
+          if (typeof x === 'string') { push(x, false); return; }
+          if (typeof x === 'object') push(x.t != null ? x.t : x.text, x.d != null ? x.d : x.done);
+        });
+      } else if (raw && typeof raw === 'object') {
+        Object.keys(raw).forEach(function (k) {
+          var x = raw[k];
+          if (x && typeof x === 'object') push(x.t != null ? x.t : x.text, x.d != null ? x.d : x.done);
+          else if (typeof x === 'string') push(x, false);
+        });
+      }
+      return out;
+    }
+    function fellowSaveChk(id, arr) {
+      return req(FP + '/' + id + '/checklist', 'PUT', arr).then(function () {
+        if (fellow[id]) fellow[id].checklist = arr;
+        C.cacheSet(FP, fellow);
+      });
+    }
+    /* 오늘 기준 D-day 배지: 앞이면 D-n(초록) · 오늘이면 D-day(파랑) · 지났으면 D+n(회색으로 차분하게) */
+    function fellowDday(date) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) return null;
+      var dd = Math.round((parse(date) - parse(fmt(new Date()))) / 86400000);
+      if (dd === 0) return { text: 'D-day', cls: 'today' };
+      if (dd > 0) return { text: 'D-' + dd, cls: 'up' };
+      return { text: 'D+' + (-dd), cls: 'past' };
+    }
     function fellowPool(dept) {
       return Object.keys(teachers).filter(function (id) {
         var t = teachers[id]; return t && t.name && t.dept === dept && !C.deletedOn(t, fmt(new Date()));
@@ -1063,7 +1108,7 @@
         .filter(function (e) {
           if (!q) return true;
           var names = (Array.isArray(e.attendees) ? e.attendees : []).map(function (tid) { return teachers[tid] && teachers[tid].name ? teachers[tid].name : ''; });
-          var hay = [e.title, e.content, names.join(' '), e.author, fellowMeetLabel(e)].join(' ').toLowerCase();
+          var hay = [e.title, e.content, names.join(' '), e.author, fellowMeetLabel(e), fellowChkList(e).map(function (x) { return x.t; }).join(' ')].join(' ').toLowerCase();
           return hay.indexOf(q) >= 0;
         })
         .sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')) || ((b.createdAt || 0) - (a.createdAt || 0)); });
@@ -1078,31 +1123,165 @@
       if (sum) sum.setAttribute('aria-expanded', open ? 'true' : 'false');
       var ch = card.querySelector('.ch-tf-chev'); if (ch) ch.textContent = open ? '▴' : '▾';
     }
+    /* 1226-22: 카드 안 체크리스트 박스 — 접힌 상태에서도 바로 체크(체크박스)·추가(＋)·수정(✎/길게 누르기)·삭제(✕).
+       권한이 없으면 읽기 전용(체크박스 잠김)이고, 항목도 없고 권한도 없으면 박스를 그리지 않는다. */
+    function fellowChkBox(e, canChk) {
+      var box = el('div', '', undefined, 'ch-tf-chk');
+      /* 체크리스트 영역 안의 입력·버튼·체크박스는 카드 접힘/펼침으로 번지지 않게 이벤트 전파를 막는다 */
+      ['click', 'pointerdown', 'mousedown', 'touchstart', 'keydown', 'keypress', 'keyup'].forEach(function (evn) {
+        box.addEventListener(evn, function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); });
+      });
+      function curList() { return fellowChkList(fellow[e.id] || e); }
+      function saveFail(er) { C.alert('저장 실패: ' + er.message).then(function () { paint(); }); }
+
+      function editRow(i) {
+        if (!canChk) return;
+        var row = box.querySelector('.ch-tf-chk-row[data-idx="' + i + '"]');
+        if (!row || row.querySelector('.ch-tf-chk-inp')) return;   /* 이미 수정 중이면 그대로 둔다 */
+        var cur = curList(); if (!cur[i]) return;
+        row.textContent = '';
+        row.classList.add('editing');
+        var inp = el('input', '', undefined, 'ch-tf-chk-inp'); inp.type = 'text';
+        inp.value = cur[i].t; inp.setAttribute('aria-label', '체크 항목 수정');
+        var okB = el('button', '', '✓', 'ch-tf-chk-edit'); okB.type = 'button'; okB.title = '저장'; okB.setAttribute('aria-label', '체크 항목 저장');
+        var noB = el('button', '', '✕', 'ch-tf-chk-del'); noB.type = 'button'; noB.title = '취소'; noB.setAttribute('aria-label', '체크 항목 수정 취소');
+        var done = false;
+        function commit() {
+          if (done) return; done = true;
+          var v = String(inp.value || '').replace(/\s+/g, ' ').trim();
+          var arr = curList();
+          if (!arr[i] || !v || v === arr[i].t) { paint(); return; }
+          arr[i].t = v;
+          fellowSaveChk(e.id, arr).then(function () { paint(); }, saveFail);
+        }
+        inp.onkeydown = function (ev) {
+          if (ev.key === 'Enter') { ev.preventDefault(); commit(); }
+          else if (ev.key === 'Escape') { ev.preventDefault(); done = true; paint(); }
+        };
+        inp.onblur = function () { commit(); };
+        okB.onclick = function (ev) { ev.stopPropagation(); commit(); };
+        noB.onclick = function (ev) { ev.stopPropagation(); done = true; paint(); };
+        row.appendChild(inp); row.appendChild(okB); row.appendChild(noB);
+        try { inp.focus(); } catch (er) {}
+      }
+
+      function paint(focusAdd) {
+        var arr = curList();
+        var done = arr.filter(function (x) { return x.d; }).length;
+        box.textContent = '';
+        var head = el('div', '', undefined, 'ch-tf-chk-head');
+        head.appendChild(el('span', '', '✅ 준비 체크리스트'));
+        if (arr.length) head.appendChild(el('span', '', done + '/' + arr.length, 'ch-tf-chk-count'));
+        box.appendChild(head);
+        if (arr.length) {
+          var bar = el('div', '', undefined, 'ch-tf-chk-bar');
+          bar.appendChild(el('div', '', undefined, 'ch-tf-chk-fill')).style.width = Math.round(done / arr.length * 100) + '%';
+          box.appendChild(bar);
+        }
+        arr.forEach(function (x, i) {
+          var row = el('div', '', undefined, 'ch-tf-chk-row' + (x.d ? ' done' : ''));
+          row.setAttribute('data-idx', i);
+          var lab = el('label', '', undefined, 'ch-tf-chk-lab');
+          var cb = el('input', '', undefined, 'ch-tf-chk-box'); cb.type = 'checkbox'; cb.checked = !!x.d; cb.disabled = !canChk;
+          cb.setAttribute('data-idx', i);
+          cb.onchange = function (ev) {
+            if (ev && ev.stopPropagation) ev.stopPropagation();
+            if (!canChk) return;
+            var cur = curList(); if (!cur[i]) return;
+            cur[i].d = !!cb.checked;
+            fellowSaveChk(e.id, cur).then(function () { paint(); }, saveFail);
+          };
+          lab.appendChild(cb);
+          lab.appendChild(el('span', '', x.t, 'ch-tf-chk-text'));
+          row.appendChild(lab);
+          if (canChk) {
+            var eb = el('button', '', '✎', 'ch-tf-chk-edit'); eb.type = 'button'; eb.title = '항목 수정'; eb.setAttribute('aria-label', '체크 항목 수정');
+            eb.onclick = function (ev) { ev.stopPropagation(); editRow(i); };
+            var db = el('button', '', '✕', 'ch-tf-chk-del'); db.type = 'button'; db.title = '항목 삭제'; db.setAttribute('aria-label', '체크 항목 삭제');
+            db.onclick = function (ev) {
+              ev.stopPropagation();
+              var cur = curList(); cur.splice(i, 1);
+              fellowSaveChk(e.id, cur).then(function () { paint(); }, saveFail);
+            };
+            row.appendChild(eb); row.appendChild(db);
+            /* 길게 누르면(약 0.5초) 그 항목을 인라인으로 수정 — 짧은 탭은 체크 토글로 남는다 */
+            var lpTimer = null, lpFired = false;
+            row.addEventListener('pointerdown', function (ev) {
+              if (ev && ev.pointerType === 'mouse' && ev.button !== 0) return;
+              lpFired = false;
+              lpTimer = setTimeout(function () { lpTimer = null; lpFired = true; editRow(i); }, 520);
+            });
+            ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (evn) {
+              row.addEventListener(evn, function () { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } });
+            });
+            row.addEventListener('click', function (ev) {
+              if (lpFired) { lpFired = false; if (ev.preventDefault) ev.preventDefault(); if (ev.stopPropagation) ev.stopPropagation(); }
+            }, true);
+          }
+          box.appendChild(row);
+        });
+        if (!arr.length && !canChk) return;
+        if (canChk) {
+          var add = el('div', '', undefined, 'ch-tf-chk-add');
+          var ai = el('input', '', undefined, 'ch-tf-chk-addinp'); ai.type = 'text';
+          ai.placeholder = '+ 항목 추가 (Enter)'; ai.setAttribute('aria-label', '체크 항목 추가');
+          function addNow() {
+            var texts = String(ai.value || '').split(',').map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+            if (!texts.length) return;
+            var cur = curList();
+            texts.forEach(function (t) { cur.push({ t: t, d: false }); });
+            ai.value = '';
+            fellowSaveChk(e.id, cur).then(function () { paint(true); }, saveFail);
+          }
+          ai.onkeydown = function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); addNow(); } };
+          var ab = el('button', '', '＋', 'ch-tf-chk-addbtn'); ab.type = 'button'; ab.title = '항목 추가'; ab.setAttribute('aria-label', '체크 항목 추가');
+          ab.onclick = function (ev) { ev.stopPropagation(); addNow(); };
+          add.appendChild(ai); add.appendChild(ab); box.appendChild(add);
+        }
+        if (focusAdd) { var fi = box.querySelector('.ch-tf-chk-addinp'); if (fi) { try { fi.focus(); } catch (er) {} } }
+      }
+      paint();
+      return box;
+    }
     function fellowCard(e) {
       var open = !!fellowOpen[e.id];
-      var card = el('div', '', undefined, 'ch-tf-card dept-' + (e.dept === 'elem' ? 'elem' : 'kinder') + ' ' + (open ? 'open' : 'collapsed'));
+      var dk = e.dept === 'elem' ? 'elem' : 'kinder';
+      var card = el('div', '', undefined, 'ch-tf-card dept-' + dk + ' ' + (open ? 'open' : 'collapsed'));
       card.setAttribute('data-fid', e.id);
       var atts = []; (Array.isArray(e.attendees) ? e.attendees : []).forEach(function (tid) { if (tid && atts.indexOf(tid) < 0) atts.push(tid); }); /* 참석자 중복 표시 방지 */
-      var sum = el('button', '', undefined, 'ch-tf-sum'); sum.type = 'button';
+      var canChk = fellowCanEditEntry(e);
+      /* 요약(카드 머리) — 여기를 누르면 접힘/펼침. 안의 체크리스트는 버블링을 막아 따로 동작한다 */
+      var sum = el('div', '', undefined, 'ch-tf-sum');
+      sum.setAttribute('role', 'button'); sum.setAttribute('tabindex', '0');
       sum.setAttribute('aria-expanded', open ? 'true' : 'false');
+      sum.onclick = function () { toggleFellowCard(card, e.id, sum); };
+      sum.onkeydown = function (ev) {
+        if (ev.target !== sum) return;
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggleFellowCard(card, e.id, sum); }
+      };
       var sm = el('span', '', undefined, 'ch-tf-sum-main');
+      /* 1줄 메타: ● 부서 배지 + 모임 배지 + D-day + 📅 날짜(요일) */
       var top = el('span', '', undefined, 'ch-tf-sum-top');
-      top.appendChild(el('span', '', fellowTitle(e), 'ch-tf-title'));
-      var dk = e.dept === 'elem' ? 'elem' : 'kinder';
-      top.appendChild(el('span', '', NAMES[dk], 'ch-dep-badge ' + dk));
+      top.appendChild(el('span', '', '● ' + NAMES[dk], 'ch-dep-badge ch-tf-dept-badge ' + dk));
       var mt = fellowMeetType(e);
       if (mt) top.appendChild(el('span', '', fellowMeetLabel(e), 'ch-tf-meet-badge ' + mt));
+      var dd = fellowDday(e.date);
+      if (dd) top.appendChild(el('span', '', dd.text, 'ch-tf-dday ' + dd.cls));
+      top.appendChild(el('span', '', '📅 ' + fellowDay(e.date), 'ch-tf-date'));
       sm.appendChild(top);
-      var line = el('span', '', undefined, 'ch-tf-sumline');
-      line.appendChild(el('span', '', fellowDay(e.date), 'ch-tf-date'));
+      /* 2줄: 굵은 제목, 3줄: 참석 인원 · 작성자 */
+      sm.appendChild(el('span', '', fellowTitle(e), 'ch-tf-title'));
+      var line = el('span', '', undefined, 'ch-tf-subline');
       line.appendChild(el('span', '', '👤 ' + atts.length + '명', 'ch-tf-cnt'));
       if (e.author) line.appendChild(el('span', '', '· ' + e.author, 'ch-tf-author'));
       sm.appendChild(line);
+      /* 접혀 있을 때도 바로 보이는 체크리스트 박스 — 카드 안에서 바로 체크·추가·수정 */
+      if (canChk || fellowChkList(e).length) sm.appendChild(fellowChkBox(e, canChk));
       sum.appendChild(sm);
       sum.appendChild(el('span', '', open ? '▴' : '▾', 'ch-tf-chev'));
-      sum.onclick = function () { toggleFellowCard(card, e.id, sum); };
       card.appendChild(sum);
 
+      /* 펼쳤을 때만 보이는 상세: 참석 교사 · 본문 · 수정/삭제 */
       var det = el('div', '', undefined, 'ch-tf-detail'); det.hidden = !open;
       var ab = el('div', '', undefined, 'ch-tf-atts');
       if (atts.length) {
@@ -1119,7 +1298,7 @@
       if (e.updatedAt) meta.push('수정 ' + fellowTs(e.updatedAt));
       else if (e.createdAt) meta.push(fellowTs(e.createdAt));
       foot.appendChild(el('span', '', meta.join(' · '), 'ch-tf-meta'));
-      if (fellowCanEditEntry(e)) {
+      if (canChk) {
         var acts = el('span', '', undefined, 'ch-tf-acts');
         var eb = el('button', '', '✏️ 수정', 'ch-btn sm'); eb.type = 'button';
         eb.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); openFellowForm(e.id); };
@@ -1254,6 +1433,13 @@
       bodyInp.placeholder = '나눈 이야기, 은혜, 기도제목을 적어 주세요'; bodyInp.value = orig ? (orig.content || '') : '';
       bx.appendChild(bodyInp);
 
+      /* 1226-22: 준비 체크리스트 — 한 줄에 하나씩 적으면 카드에서 바로 체크·추가·수정할 수 있다 */
+      bx.appendChild(el('label', '', '✅ 준비 체크리스트 (한 줄에 하나씩 · 비워 두면 없음)', 'ch-flabel'));
+      var chkInp = el('textarea', '', undefined, 'ch-input ch-tf-textarea'); chkInp.id = 'chTfChk'; chkInp.rows = 3;
+      chkInp.placeholder = '예: 연간 예산 세우기\n예: 심방 진행방식 교제';
+      chkInp.value = orig ? fellowChkList(orig).map(function (x) { return x.t; }).join('\n') : '';
+      bx.appendChild(chkInp);
+
       var act = el('div', '', undefined, 'ch-tf-acts2');
       var cancelB = el('button', '', '취소', 'ch-btn'); cancelB.type = 'button'; cancelB.onclick = function () { guard.close(); };
       var saveB = el('button', '', orig ? '수정 저장' : '저장', 'ch-btn primary'); saveB.type = 'button'; saveB.id = 'chTfSave';
@@ -1272,6 +1458,15 @@
           createdAt: orig ? (orig.createdAt || Date.now()) : Date.now()
         };
         if (orig) { rec.updatedAt = Date.now(); rec.updatedBy = (user && user.name) || ''; }
+        /* 체크리스트: 입력값이 있으면 [{ t, d }] 로 저장(기존 항목의 체크 상태는 같은 문구면 유지). 비우면 필드 없음 */
+        var chkLines = String(chkInp.value || '').split(/\r?\n/).map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+        if (chkLines.length) {
+          var prevChk = orig ? fellowChkList(orig) : [];
+          rec.checklist = chkLines.map(function (t) {
+            for (var i = 0; i < prevChk.length; i++) if (prevChk[i].t === t) return { t: t, d: !!prevChk[i].d };
+            return { t: t, d: false };
+          });
+        }
         saveB.disabled = true;
         req(FP + '/' + rid, 'PUT', rec).then(function () {
           fellow[rid] = rec;
