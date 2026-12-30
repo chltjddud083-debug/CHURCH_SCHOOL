@@ -150,10 +150,14 @@
       e.preventDefault(); e.stopPropagation();
       if (!cur.items.length) return;
       cur.active = (cur.active + (e.key === 'ArrowDown' ? 1 : -1) + cur.items.length) % cur.items.length;
+      cur.nav = true;
       paintActive();
       return;
     }
     if (e.key === 'Enter') {
+      /* 1226-28: 공과·담당자표처럼 Enter 로 아래 칸 이동을 쓰는 입력칸(enterDown)은
+         목록을 위·아래로 골라 고른 경우(nav)에만 선택하고, 그 밖의 Enter 는 그대로 통과시킨다 */
+      if (cur.input && cur.input.__chAc && cur.input.__chAc.enterDown && !cur.nav) return;
       if (!cur.items.length) return;
       e.preventDefault(); e.stopPropagation();
       pick(cur.items[Math.max(0, cur.active)]);
@@ -173,19 +177,32 @@
     closeList();
     try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (err) { if (inp.oninput) inp.oninput(); }
   }
+  /* 1226-28: 입력값이 후보와 완전히 일치(trim 기준)하면 추천 목록을 닫는다 — 이름을 다 치면 아래 탭이 안 뜨게.
+     일부만 치거나 지우면 다시 정상적으로 뜬다. 전 화면 공용(C.ac.attach 를 쓰는 모든 입력칸). */
+  function exactHit(items, input) {
+    var q = String(input.value == null ? '' : input.value).trim();
+    if (!q) return false;
+    for (var i = 0; i < items.length; i++) {
+      var e = items[i]; if (!e) continue;
+      var v = String(e.value == null ? '' : e.value).trim();
+      var lb = String(e.label == null ? '' : e.label).trim();
+      if (v === q || (lb && lb === q)) return true;
+    }
+    return false;
+  }
   function showList(input) {
     var cfg = input.__chAc;
     if (!cfg) return;
     var listIn = typeof cfg.entries === 'function' ? cfg.entries(input.value) : cfg.entries;
     var items = rank(listIn || [], input.value, cfg.max || 12);
-    if (!items.length) { closeList(); return; }
+    if (!items.length || exactHit(items, input)) { closeList(); return; }
     if (!cur || cur.input !== input) {
       closeList();
       var box = C.el('div', '', undefined, 'ch-ac-list');
       box.setAttribute('role', 'listbox');
       box.id = 'chAcList';
       document.body.appendChild(box);
-      cur = { input: input, list: box, items: [], active: 0, pick: pick };
+      cur = { input: input, list: box, items: [], active: 0, nav: false, pick: pick };
       input.setAttribute('aria-expanded', 'true');
       input.setAttribute('aria-controls', 'chAcList');
       input.setAttribute('autocomplete', 'off');
@@ -196,7 +213,7 @@
     }
     var list = cur.list;
     while (list.firstChild) list.removeChild(list.firstChild);
-    cur.items = items; cur.active = 0;
+    cur.items = items; cur.active = 0; cur.nav = false;
     items.forEach(function (e, i) {
       var b = C.el('button', '', undefined, 'ch-ac-item' + (i === 0 ? ' on' : ''));
       b.type = 'button'; b.setAttribute('role', 'option');

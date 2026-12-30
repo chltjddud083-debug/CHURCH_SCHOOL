@@ -852,6 +852,38 @@
     body.appendChild(bar);
     var view = el('div', '', '불러오는 중...');
     body.appendChild(view);
+    /* 1226-28: 수정 입력칸에서 Enter → 같은 열의 바로 아래 행 칸(단일 입력칸이면 다음 입력칸)으로 이동.
+       · 표(.ch-gridwrap) 안은 grid.js 가 같은 열 아래 칸으로 옮긴다(기본 동작 막힘 e.defaultPrevented 로 건너뜀).
+       · 담당자 줄(.ch-wk-staffrow: 역할·이름)은 같은 자리의 아래 줄 칸으로, 그 밖의 칸(공과·찬율·성경노래)은 다음 입력칸으로.
+       · 한글 IME 조합 중(e.isComposing || keyCode 229) Enter 는 조합 확정이므로 건드리지 않는다. */
+    view.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+      var t = e.target;
+      if (!t || t.tagName !== 'INPUT' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (e.defaultPrevented || (t.closest && t.closest('.ch-gridwrap'))) return;
+      if (!editing) return;
+      var row = t.closest ? t.closest('.ch-wk-staffrow') : null;
+      if (row) {
+        e.preventDefault();
+        var rowsEls = [].slice.call(view.querySelectorAll('.ch-wk-staffrow'));
+        var cols = [].slice.call(row.querySelectorAll('input'));
+        var idx = cols.indexOf(t);
+        var nr = rowsEls[rowsEls.indexOf(row) + 1];
+        if (nr) { var nx = nr.querySelectorAll('input')[idx]; if (nx) { nx.focus(); nx.select(); } }
+        return;
+      }
+      var all = [].slice.call(view.querySelectorAll('input')).filter(function (x) {
+        if (x.disabled || /^(hidden|checkbox|radio|button|submit)$/.test(x.type)) return false;
+        if (x.closest && (x.closest('.ch-gridwrap') || x.closest('details:not([open])'))) return false;
+        return true;
+      });
+      var i = all.indexOf(t);
+      if (i >= 0 && i < all.length - 1) {
+        e.preventDefault();
+        var nx2 = all[i + 1];
+        try { nx2.focus(); nx2.select(); } catch (er) {}
+      }
+    });
 
     var sx = null, sy = null, st = 0;
     /* 좌우 스와이프 감도는 동행부(TOGETHER core.js 서브탭 스와이프)와 동일: 500ms 안에 |dx|>56, |dx|>|dy|×1.6
@@ -903,7 +935,7 @@
           var s = st.filter(function (x) { return x.role === role; })[0]; return s ? s.name : '';
         }), [hy, so, vs]);
       });
-      var g = C.makeGrid(cols, 10, init, { freeze: 3 });
+      var g = C.makeGrid(cols, 10, init, { freeze: 1 });   /* 1226-28: 왼쪽 고정은 「날짜」 열 하나만 */
       f.appendChild(g.el);
       var tblEl = g.el.querySelector('table'); if (tblEl) tblEl.className += ' ch-grid-band';
       /* 수정할 때만: 공과 주제·찬율·노래로 외우는 성경 칸에 초성·번호 자동완성
@@ -913,12 +945,12 @@
           [['lesson', 2], ['hymn', iHymn], ['song', iSong]].forEach(function (a) {
             var td = tr.children[a[1]]; if (!td || !td.firstChild) return;
             var entries = a[0] === 'lesson' ? C.lessonSearchItems(div) : (a[0] === 'hymn' ? C.hymnMaster.items() : C.songMaster.items());
-            C.ac.attach(td.firstChild, entries, null, 10);
+            acAttach(td.firstChild, entries);
           });
           /* 담당 교사 열: 그 부서 교사 명단을 초성·이름으로 자동완성 */
           D.roles.forEach(function (role, ri) {
             var tdN = tr.children[3 + ri]; if (!tdN || !tdN.firstChild) return;
-            C.ac.attach(tdN.firstChild, teacherItems, null, 10);
+            acAttach(tdN.firstChild, teacherItems);
           });
           if (tr.children[2] && tr.children[2].firstChild && tr.children[iVerse] && tr.children[iVerse].firstChild) {
             var tInp = tr.children[2].firstChild, vInp = tr.children[iVerse].firstChild, st = { prog: false, touched: false };
@@ -1250,11 +1282,17 @@
       i.value = v || ''; i.oninput = function () { set(i.value); };
       return i;
     }
+    /* 1226-28: 자동완성 연결 + Enter 는 아래 칸 이동으로 통과(목록은 Arrow 로 골랐을 때만 Enter 로 선택) */
+    function acAttach(inp, entries) {
+      if (!C.ac || !inp) return;
+      C.ac.attach(inp, entries, null, 10);
+      if (inp.__chAc) inp.__chAc.enterDown = true;
+    }
     /* 수정 중에만: 초성·번호 자동완성 입력칸 */
     function acInp(v, set, entries, ph) {
       var i = inp(v, set);
       if (ph) i.placeholder = ph;
-      if (C.ac) C.ac.attach(i, entries, null, 10);
+      acAttach(i, entries);
       return i;
     }
 
@@ -1380,14 +1418,14 @@
          그 자리에서 기능 모아보기 팝업(교사모임 5번째 탭 「모아보기」와 같은 내용)을 연다 */
       var dutyBtn = el('button', '', '📋', 'ch-btn sm ch-wk-duties-btn');
       dutyBtn.type = 'button'; dutyBtn.title = '기능 모아보기'; dutyBtn.setAttribute('aria-label', '기능 모아보기');
-      dutyBtn.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); if (C.openDutyPopup) C.openDutyPopup(C.getUser ? C.getUser() : null); };
+      dutyBtn.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); if (C.openDutyPopup) C.openDutyPopup(C.getUser ? C.getUser() : null, div); };
       b4.querySelector('.ch-wk-h').appendChild(dutyBtn);
       if (ed) {
         ed.staff.forEach(function (s, idx) {
-          var r = el('div', 'margin-bottom:6px;', undefined, 'ch-actions');
+          var r = el('div', 'margin-bottom:6px;', undefined, 'ch-actions ch-wk-staffrow');
           var a = inp(s.role, function (v) { s.role = v; }); a.placeholder = '역할'; a.style.flex = '1';
           var n = inp(s.name, function (v) { s.name = v; }); n.placeholder = '담당자 이름'; n.style.flex = '1';
-          if (C.ac) C.ac.attach(n, teacherItems, null, 10);
+          acAttach(n, teacherItems);
           var x = el('button', '', '✕', 'ch-btn sm danger'); x.type = 'button';
           x.onclick = function () { ed.staff.splice(idx, 1); render(); };
           r.appendChild(a); r.appendChild(n); r.appendChild(x); b4.appendChild(r);

@@ -899,6 +899,36 @@
     return row;
   };
 
+  /* ================= 날짜 잠금 (출석·달란트 공통 · 1226-28) =================
+     전부 7일(일주일) 기준이다 — 교사모임 출석(teachers.js) · 학생 출석·달란트(students.js)가 같은 헬퍼를 쓴다.
+     · 미래 날짜(날짜 > 오늘): 'future' — 그 날 00:00 이 지나면 자동으로 열린다.
+     · 오늘 ~ 7일 전(diffDays <= days): '' — 잠금 없이 바로 편집.
+     · 8일 전~ (diffDays > days): 'past' — unlockedSet[날짜] 가 참이면 그 날짜만 '' (잠금 풀기).
+     ymd 는 'YYYY-MM-DD' (또는 'YYYY-MM-DD_pm' — 뒤 접미사는 날짜 계산에서 무시) · today 도 'YYYY-MM-DD'(없으면 오늘).
+     날짜가 없거나 형식이 틀리면 ''. */
+  C.DATE_LOCK_FREE_DAYS = 7;
+  C.dateDiffDays = function (ymd, today) {
+    var d = String(ymd == null ? '' : ymd).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
+    var t = String(today == null ? '' : today).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) {
+      var n = new Date();
+      t = n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2);
+    }
+    var ms = function (s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).getTime(); };
+    return Math.round((ms(t) - ms(d)) / 86400000);
+  };
+  C.dateLockState = function (ymd, today, unlockedSet, days) {
+    var gap = C.dateDiffDays(ymd, today);
+    if (gap == null) return '';
+    if (gap < 0) return 'future';
+    var free = (days == null) ? C.DATE_LOCK_FREE_DAYS : days;
+    var key = String(ymd == null ? '' : ymd), d = key.slice(0, 10);
+    var un = !!unlockedSet && !!(unlockedSet[key] || unlockedSet[d]);
+    if (gap > free && !un) return 'past';
+    return '';
+  };
+
   /* ================= 내 정보(🔑): 현재 비밀번호 확인 → 소속·아이디·비밀번호 변경 =================
      · 아이디는 곧 로그인 이름(church_users 의 키 = ukey(이름))이다. 아이디를 바꾸면 members 의 기록도 새 키로 옮긴다.
      · 권한(role·perms)은 그대로 두고, 본인이 고칠 수 있는 것은 소속·아이디·비밀번호뿐이다.
@@ -1243,11 +1273,13 @@
     var xb = C.el('button', '', '✕', 'ch-share-x'); xb.type = 'button'; xb.setAttribute('aria-label', '닫기');
     hd.appendChild(xb); card.appendChild(hd);
     var bd = C.el('div', '', undefined, 'ch-share-bd');
-    var prev = C.el('div', '', undefined, 'ch-share-prev');
-    var ptx = C.el('div', '', undefined, 'ch-share-ptx');
-    ptx.appendChild(C.el('div', '', opts.previewTitle || '광양교회 교회학교', 'ch-share-ptitle'));
-    if (opts.previewDesc) ptx.appendChild(C.el('div', '', opts.previewDesc, 'ch-share-pdesc'));
-    prev.appendChild(ptx); bd.appendChild(prev);
+    if (!opts.noPreview) {
+      var prev = C.el('div', '', undefined, 'ch-share-prev');
+      var ptx = C.el('div', '', undefined, 'ch-share-ptx');
+      ptx.appendChild(C.el('div', '', opts.previewTitle || '광양교회 교회학교', 'ch-share-ptitle'));
+      if (opts.previewDesc) ptx.appendChild(C.el('div', '', opts.previewDesc, 'ch-share-pdesc'));
+      prev.appendChild(ptx); bd.appendChild(prev);
+    }
     bd.appendChild(C.el('div', '', opts.hint || '아래 문구를 확인하고 복사하거나 공유하세요. 칸에서 바로 고쳐도 됩니다.', 'ch-share-hint'));
     var ta = document.createElement('textarea');
     ta.className = 'ch-share-text'; ta.setAttribute('aria-label', '공유할 문구'); ta.spellcheck = false;
