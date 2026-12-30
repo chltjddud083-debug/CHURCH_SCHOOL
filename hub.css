@@ -2469,7 +2469,11 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-duty-tbl td.date { font-weight: 700; color: #1d4ed8; }
 .ch-duty-tbl td.topic { white-space: normal; min-width: 130px; max-width: 220px; word-break: keep-all; font-weight: 700; color: #0f172a; }
 .ch-duty-tbl tr.mine td { background: #eff6ff; }
-/* 1226-26: 교사모임 출석체크 날짜 잠금 안내 */
+/* 1226-28: 전체 기능 모아보기 표 — 첫 열「날짜」를 왼쪽에 고정(가로 스크롤해도 늘 보이게). 배경은 행별 불투명 색 */
+.ch-duty-tbl th:first-child, .ch-duty-tbl td:first-child { position: sticky; left: 0; z-index: 2; background: #fff; box-shadow: 2px 0 0 #e2e8f0; }
+.ch-duty-tbl thead th:first-child { z-index: 4; background: #f1f5f9; }
+.ch-duty-tbl tr.mine td:first-child { background: #eff6ff; }
+/* 1226-26: 교사모임 출석체크 날짜 잠금 안내 · 1226-28: 학생 출석·달란트·개인 달력 날짜 잠금 안내 */
 .ch-att-lock { line-height: 1.45; }
 .ch-att-lock .ch-btn { font-weight: 800; }
 /* 교제록 작성 폼 PC 폭 확대 */

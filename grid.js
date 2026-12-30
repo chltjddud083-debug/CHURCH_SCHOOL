@@ -123,6 +123,8 @@
       }
       var t = e.target;
       if (t.tagName !== 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
+      /* 1226-28: 한글 IME 조합 중 Enter(조합 확정)는 칸 이동으로 처리하지 않는다 */
+      if (e.isComposing || e.keyCode === 229) return;
       var td = t.parentNode, p = pos(td), nx = null;
       if (e.key === 'ArrowDown' || e.key === 'Enter') nx = cell(p.r + 1, p.c);
       else if (e.key === 'ArrowUp') nx = cell(p.r - 1, p.c);

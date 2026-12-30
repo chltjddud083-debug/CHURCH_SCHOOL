@@ -78,19 +78,28 @@
     return wrap;
   }
 
-  /* ======================= 1226-26/1226-27: 기능 모아보기(주일 담당자표) 공용 =======================
-     교사모임 5번째 탭 「모아보기」와 주일학교 기능담당자 박스의 📋 팝업이 같은 렌더 함수를 쓴다.
+  /* ======================= 1226-26/1226-27/1226-28: 기능 모아보기(주일 담당자표) =======================
+     주일학교 기능담당자 박스의 📋 팝업(C.openDutyPopup)이 이 렌더 함수를 쓴다.
      내 기능: 로그인한 사용자의 이름이 배정된 담당 기능만 날짜순 카드로.
      전체 기능: 등록된 주일 담당을 표로 한 번에 — 날짜 · 부서 · 공과 이름 · 강사(공과 담당) · 담당 항목 · 찬양 제목.
      읽기 전용 · DB 쓰기 없음. */
   var DUTY_ROLE_COLS = ['찬율', '찬양', '반주', '손유희', '암송', '분반활동', '사진담당'];
+  /* 1226-28: 이름 매칭을 넓힌다 — 괄호(반·직책) 무시 · '선생님' 접미사 무시 · 쉼표/가운뎃점/빗금/&/공백으로
+     여러 명을 적은 경우 각각과 비교 · 전각 쉼표(，)·가나다순 나열(、)·'및' 포함 */
   function dutyNameMatch(stored, mine) {
     if (!stored || !mine) return false;
-    var m = String(mine).replace(/\s+/g, '').replace(/선생님?$/, '');
+    function clean(s) {
+      return String(s == null ? '' : s)
+        .replace(/\([^)]*\)|（[^）]*）|\[[^\]]*\]/g, '')
+        .replace(/\s+/g, '').replace(/(선생님|선생|교사|목사|집사|전도사|권사|형제|자매)$/, '');
+    }
+    var m = clean(mine);
     if (!m) return false;
-    return String(stored).split(/[,/·&]/).some(function (x) {
-      x = x.replace(/\s+/g, '').replace(/\(.*?\)/g, '').replace(/선생님?$/, '');
-      return !!x && x === m;
+    var s = String(stored);
+    if (clean(s) === m) return true;
+    return s.split(/[,，、/·&+＋]|및/).some(function (x) {
+      if (clean(x) === m) return true;
+      return x.trim().split(/\s+/).some(function (y) { return clean(y) === m; });
     });
   }
   function dutyDayLabel(sk) {
@@ -115,7 +124,17 @@
         var no = cr.no || ls.no || '';
         var topic = saved ? (C.withLessonNo ? C.withLessonNo(saved, no) : saved) : '';
         var staff = {};
-        (Array.isArray(w.staff) ? w.staff : []).forEach(function (s) {
+        /* 1226-28: RTDB 가 배열을 숫자 키 객체({"0":…,"2":…})로 돌려주거나 역할→이름 맵으로 저장된 경우도 읽는다 */
+        var stArr = [];
+        if (Array.isArray(w.staff)) stArr = w.staff;
+        else if (w.staff && typeof w.staff === 'object') {
+          Object.keys(w.staff).forEach(function (k) {
+            var v = w.staff[k];
+            if (v && typeof v === 'object') stArr.push(v);
+            else if (typeof v === 'string' && v.trim() && isNaN(Number(k))) stArr.push({ role: k, name: v });
+          });
+        }
+        stArr.forEach(function (s) {
           if (!s) return;
           var r = String(s.role == null ? '' : s.role).trim(), n = String(s.name == null ? '' : s.name).trim();
           if (r && n) staff[r] = n;
@@ -236,11 +255,12 @@
     paint();
   }
 
-  /* 1226-27: 주일학교 기능담당자 박스 우측 상단 📋 아이콘 → 그 자리에서 여는 기능 모아보기 팝업.
-     교사모임 5번째 탭 「모아보기」와 같은 내용(내 기능 / 전체 기능 · 필터 · 내 기능만 보기)을 .ch-modal-ov 모달로 띄운다
+  /* 1226-27/1226-28: 주일학교 기능담당자 박스 우측 상단 📋 아이콘 → 그 자리에서 여는 기능 모아보기 팝업.
+     내 기능 / 전체 기능 · 필터 · 내 기능만 보기 를 .ch-modal-ov 모달로 띄운다
      (FAB 숨김 · 서브탭 스와이프 가드 · 뒤로가기(MH)가 .ch-modal-ov 를 자동 인식). 읽기 전용 · DB 쓰기 0.
-     항목을 누르면 그 주일 날짜로 이동하며 팝업은 닫힌다. */
-  C.openDutyPopup = function (u) {
+     항목을 누르면 그 주일 날짜로 이동하며 팝업은 닫힌다.
+     1226-28: 부서 필터는 유치부/초등부만(기본 = 지금 보고 있는 부서) · 열 때마다 서버에서 새로 읽는다(방금 기입한 담당자표 반영). */
+  C.openDutyPopup = function (u, initDept) {
     var prev = document.querySelector('.ch-duty-ov'); if (prev && prev.parentNode) prev.parentNode.removeChild(prev);
     var ov = el('div', '', undefined, 'ch-modal-ov ch-duty-ov');
     var bx = el('div', '', undefined, 'ch-duty-pop ch-wrap');
@@ -266,7 +286,7 @@
     var body = el('div', '', '불러오는 중...', 'ch-duty-pop-body');
     bx.appendChild(body);
 
-    var st = { mode: 'mine', dept: '', q: '', mineOnly: false, paint: null };
+    var st = { mode: 'mine', dept: (initDept === 'kinder' || initDept === 'elem') ? initDept : 'elem', q: '', mineOnly: false, paint: null };
     var mine = (u && u.name) ? String(u.name) : '';
     var popWeek = { elem: {}, kinder: {} }, popCurr = {};
 
@@ -283,7 +303,7 @@
       if (st.mode === 'all') {
         var df = el('div', '', undefined, 'ch-duty-filters');
         var db = el('div', '', undefined, 'ch-duty-dept');
-        [['', '전체'], ['kinder', '🐥 유치부'], ['elem', '🎒 초등부']].forEach(function (it) {
+        [['kinder', '🐥 유치부'], ['elem', '🎒 초등부']].forEach(function (it) {
           var b = el('button', '', it[1], 'ch-btn' + (st.dept === it[0] ? ' primary' : '')); b.type = 'button';
           b.setAttribute('aria-pressed', st.dept === it[0] ? 'true' : 'false');
           b.onclick = function () { st.dept = it[0]; paint(); };
@@ -305,12 +325,26 @@
       dutyRenderBody(host, dutyRows(popWeek, popCurr), mine, st, function (d, sun) { closeNow(); goSunday(d, sun); });
     }
 
-    C.loadPaths(['church_week_elem', 'church_week_kinder', 'church_curriculum'], function (vals) {
-      if (!C.alive(ov)) return;
+    var POP_PATHS = ['church_week_elem', 'church_week_kinder', 'church_curriculum'];
+    var popSig = '';
+    function applyPop(vals) {
+      var sig = JSON.stringify(vals);
+      if (sig === popSig) return;
+      popSig = sig;
       popWeek = { elem: vals[0] || {}, kinder: vals[1] || {} }; popCurr = vals[2] || {};
       paint();
-    }, function () {
+    }
+    /* 받아 둔 값이 있으면 곧바로 먼저 그리고(0.1초), 서버에서 강제로 새로 읽어 바뀐 게 있으면 다시 그린다.
+       1226-28: 2.5초 캐시 단축(FETCHED_AT)에 걸려 방금 저장한 담당자표가 안 보이는 일이 없게 force 로 읽는다 */
+    var cachedPop = POP_PATHS.map(function (p) { return C.cacheGet(p); });
+    if (cachedPop.every(function (v) { return v !== undefined; })) applyPop(cachedPop);
+    Promise.all(POP_PATHS.map(function (p) {
+      return C.fetchPath(p, true).then(function (x) { if (!x.same) C.cacheSet(p, x.v); return x.v; });
+    })).then(function (vals) {
       if (!C.alive(ov)) return;
+      applyPop(vals);
+    }).catch(function () {
+      if (!C.alive(ov) || popSig) return;
       body.textContent = '';
       body.appendChild(el('div', 'padding:16px 8px;text-align:center;color:#b91c1c;font-size:13px;', '기능 모아보기를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.'));
     });
@@ -338,12 +372,13 @@
     var tab = 'fellow', day = defaultDay(), fDept = (initDiv === 'kinder' || initDiv === 'elem') ? initDiv : '', wk = sundayOf(fmt(new Date()));
     /* 부서·화면을 오가도 보던 세부탭(출석체크/출석현황/교사 현황)을 그대로 연다 */
     var TCH_TAB_KEY = 'church_tchr_tab_v2';
-    try { var st0 = sessionStorage.getItem(TCH_TAB_KEY); if (st0 === 'att' || st0 === 'stat' || st0 === 'roster' || st0 === 'fellow' || st0 === 'duty') tab = st0; } catch (e) {}
+    try { var st0 = sessionStorage.getItem(TCH_TAB_KEY); if (st0 === 'att' || st0 === 'stat' || st0 === 'roster' || st0 === 'fellow') tab = st0; } catch (e) {}
     /* 교제록: 부서 서브탭(kinder/elem)과 검색어를 기억한다 */
     var FELL_DIV_KEY = 'church_tchr_fell_div';
     var fDiv = 'kinder', fMeet = '', fellowOpen = {}, fq = { kinder: '', elem: '' };
     /* 1226-26: 기능 모아보기(내 기능 / 전체 기능) — 주일 담당자표(church_week_*, church_curriculum) 기반
-       1226-27: 탭과 주일학교 팝업이 같은 렌더 함수(dutyRenderBody)를 쓰도록 상태를 dutySt 하나로 묶었다 */
+       1226-27: 탭과 주일학교 팝업이 같은 렌더 함수(dutyRenderBody)를 쓰도록 상태를 dutySt 하나로 묶었다
+       1226-28: 교사모임 탭의 모아보기 탭은 제거 — 기능 모아보기는 주일학교 기능담당자 박스의 📋 팝업(C.openDutyPopup)만 쓴다 */
     var dutySt = { mode: 'mine', dept: '', q: '', mineOnly: false, paint: null };
     var weekData = { elem: {}, kinder: {} }, currData = {};
     try { var fd0 = sessionStorage.getItem(FELL_DIV_KEY); if (fd0 === 'kinder' || fd0 === 'elem') fDiv = fd0; } catch (e) {}
@@ -375,19 +410,16 @@
        jump = { k: 기록키(예: 2026-12-27_pm), s: 날짜, id: 교사id } 안내 줄 · hitTid = 그 교사 카드를 잠깐 노랗게 강조 */
     var jump = null, hitTid = '';
     function clearJump() { jump = null; hitTid = ''; }
-    /* 1226-26: 교사모임 출석체크 날짜 잠금 — 학생 출석(students.js)은 건드리지 않고 교사모임 출석에만 적용한다.
+    /* 1226-26: 교사모임 출석체크 날짜 잠금 — 공통 C.dateLockState 를 쓴다.
        · 아직 오지 않은 날(날짜 > 오늘): 잠김 — 그 날 00:00 이 지나면 자동으로 열린다.
-       · 오늘 ~ 그 날 이후 10일 안: 잠금 없이 바로 체크(기존 그대로).
-       · 11일 넘게 지난 날: 🔒 잠김 — 그 날짜의 🔒 잠금 풀기 버튼을 누르면 열린다(화면을 나가면 다시 잠김 — 메모리에만 기억). */
-    var ATT_FREE_DAYS = 10;
+       · 오늘 ~ 7일 전까지(1226-28: 10일 → 7일): 잠금 없이 바로 체크(기존 그대로).
+       · 8일 넘게 지난 날: 🔒 잠김 — 그 날짜의 🔒 잠금 풀기 버튼을 누르면 열린다(화면을 나가면 다시 잠김 — 메모리에만 기억). */
+    var ATT_FREE_DAYS = 7;
     var attUnlocked = {};
     function attLockState(key) {
       var sd2 = slotDate(key);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(sd2)) return '';
-      var gap = Math.round((parse(fmt(new Date())) - parse(sd2)) / 86400000);
-      if (gap < 0) return 'future';
-      if (gap > ATT_FREE_DAYS && !attUnlocked[key]) return 'past';
-      return '';
+      return C.dateLockState(key, fmt(new Date()), attUnlocked, ATT_FREE_DAYS);
     }
     var nowD = new Date(), cMode = 'q', cYear = nowD.getFullYear(), cQ = Math.floor(nowD.getMonth() / 3) + 1;
 
@@ -553,9 +585,8 @@
 
     function drawTabs() {
       tabs.textContent = '';
-      [['fellow', '📖', '교제록'], ['att', '✅', '출석체크'], ['stat', '📊', '출석현황'], ['roster', '👩‍🏫', '교사 현황'], ['duty', '📋', '모아보기']].forEach(function (t) {
+      [['fellow', '📖', '교제록'], ['att', '✅', '출석체크'], ['stat', '📊', '출석현황'], ['roster', '👩‍🏫', '교사 현황']].forEach(function (t) {
         var b = el('button', '', undefined, 'ch-btn' + (tab === t[0] ? ' primary' : '')); b.type = 'button';
-        if (t[0] === 'duty') { b.title = '기능 모아보기 (내 기능 · 전체 기능)'; b.setAttribute('aria-label', '기능 모아보기'); }
         b.appendChild(el('span', '', t[1], 'ic')); b.appendChild(el('span', '', t[2], 'tx'));
         b.onclick = function () { tab = t[0]; clearJump(); try { sessionStorage.setItem(TCH_TAB_KEY, tab); } catch (e) {} pushHist(); draw(); };
         tabs.appendChild(b);
@@ -623,24 +654,6 @@
           mf = v; gv = v;   /* 그래프도 같은 보기로 맞춘다 */
           if (v === 'wed' || v === 'sun_pm' || v === 'sun') day = v;
         }));
-      } else if (tab === 'duty') {
-        /* 1226-26: 기능 모아보기 — 버튼으로 내 기능 / 전체 기능 즉시 전환 */
-        filt.appendChild(seg('ch-tchr-dutymode', [['mine', '👤 내 기능 모아보기'], ['all', '📋 전체 기능 모아보기']], dutySt.mode, function (v) { dutySt.mode = v === 'all' ? 'all' : 'mine'; }));
-        if (dutySt.mode === 'all') {
-          var df = el('div', '', undefined, 'ch-duty-filters');
-          df.appendChild(seg('ch-duty-dept', [['', '전체'], ['kinder', '🐥 유치부'], ['elem', '🎒 초등부']], dutySt.dept, function (v) { dutySt.dept = (v === 'kinder' || v === 'elem') ? v : ''; }));
-          var drow = el('div', '', undefined, 'ch-duty-frow');
-          var qi = el('input', '', undefined, 'ch-input ch-duty-q'); qi.type = 'search';
-          qi.placeholder = '🔍 이름·공과·찬양 검색'; qi.value = dutySt.q; qi.setAttribute('aria-label', '담당 기능 검색');
-          qi.oninput = function () { dutySt.q = qi.value; if (dutySt.paint) dutySt.paint(); };
-          drow.appendChild(qi);
-          var mb = el('button', '', dutySt.mineOnly ? '✓ 내 기능만 보기' : '👤 내 기능만 보기', 'ch-btn sm ch-duty-minebtn' + (dutySt.mineOnly ? ' primary' : '')); mb.type = 'button';
-          mb.setAttribute('aria-pressed', dutySt.mineOnly ? 'true' : 'false');
-          mb.onclick = function () { dutySt.mineOnly = !dutySt.mineOnly; draw(); };
-          drow.appendChild(mb);
-          df.appendChild(drow); filt.appendChild(df);
-        }
-        return;
       }
       if (tab === 'stat' || tab === 'roster') filt.appendChild(seg('ch-tchr-dept', [['', '전체'], ['kinder', '🐣 유치부', 'kinder'], ['elem', '🎒 초등부', 'elem']], fDept, function (v) { fDept = v; clearJump(); }));
     }
@@ -1465,8 +1478,8 @@
       (Array.isArray(e.attendees) ? e.attendees : []).forEach(function (tid) { if (tid && atts.indexOf(tid) < 0) atts.push(tid); });
       var names = atts.map(function (tid) { return (teachers[tid] && teachers[tid].name) ? teachers[tid].name : tid; });
       var mt = fellowMeetLabel(e);
+      /* 1226-28: 맨 위 「📖 부서 교제록 · 모임유형」 줄은 공유 미리보기·카드와 중복되어 뺀다 — 📅 날짜 줄부터만 */
       var lines = [];
-      lines.push('📖 ' + NAMES[fd] + ' 교제록' + (mt ? ' · ' + mt : ''));
       lines.push('📅 ' + (e.date ? nice(e.date) : ''));
       lines.push('📌 ' + fellowTitle(e));
       lines.push('👥 ' + (atts.length ? '참석 ' + atts.length + '명 — ' + names.join(', ') : '참석 교사 기록 없음'));
@@ -1479,8 +1492,7 @@
         url: url,
         text: lines.join('\n'),
         title: '광양교회 ' + NAMES[fd] + ' 교제록 · ' + fellowTitle(e),
-        previewTitle: NAMES[fd] + ' 교제록 · ' + fellowTitle(e),
-        previewDesc: [fellowDay(e.date), mt, atts.length ? '참석 ' + atts.length + '명' : ''].filter(Boolean).join(' · ')
+        noPreview: true   /* 1226-28: 모달 상단 요약 상자도 본문(날짜·제목·참석)과 중복이라 숨긴다 */
       };
     }
     function openFellowShare(e) {
@@ -1676,15 +1688,12 @@
 
     /* 1224-178: tab-teacher — 메인 메뉴 「교사모임」 카드(#db2777) 띠 색을 화면 위·안 패널에도 적용.
        (이 줄이 body.className 을 통째로 바꾸므로 tab-teacher·ch-tchr-scope 를 여기서 함께 단다) */
-    /* 1226-27: 기능 모아보기 본문은 모듈 공용 dutyRenderBody 가 그린다 (교사모임 탭·주일학교 📋 팝업 공용) */
-    function drawDuty() {
-      dutySt.paint = null;
-      dutyRenderBody(main, dutyRows(weekData, currData), user && user.name ? String(user.name) : '', dutySt, goSunday);
-    }
-    function draw() { if (!C.alive(main)) return; body.className = 'ch-card tab-teacher ch-deptscope ch-tchr-scope ' + (fDept === 'kinder' ? 'dept-kinder' : 'dept-elem'); drawTabs(); drawFilter(); main.textContent = ''; if (tab === 'att') drawAtt(); else if (tab === 'stat') drawStat(); else if (tab === 'roster') drawRoster(); else if (tab === 'duty') drawDuty(); else drawFellow(); }
+    /* 1226-28: 교사모임 탭의 모아보기 탭은 제거 — 기능 모아보기는 주일학교 기능담당자 박스의 📋 팝업(C.openDutyPopup)만 쓴다 */
+    function draw() { if (!C.alive(main)) return; body.className = 'ch-card tab-teacher ch-deptscope ch-tchr-scope ' + (fDept === 'kinder' ? 'dept-kinder' : 'dept-elem'); drawTabs(); drawFilter(); main.textContent = ''; if (tab === 'att') drawAtt(); else if (tab === 'stat') drawStat(); else if (tab === 'roster') drawRoster(); else drawFellow(); }
 
     load();
-    C.watch(main, ['church_teachers', 'church_teacher_att', 'church_teacher_absn', 'church_teacher_off', 'church_classes', 'church_teacher_fellowship'], load, function () { return !!main.querySelector('.ch-form, .ch-tf-form'); });
+    /* 1226-28: 주일 담당자표(week·curriculum)도 감시 목록에 넣는다 — 주일 화면에서 담당자를 바꿔도 이 화면이 새로 받는다 */
+    C.watch(main, ['church_teachers', 'church_teacher_att', 'church_teacher_absn', 'church_teacher_off', 'church_classes', 'church_teacher_fellowship', 'church_week_elem', 'church_week_kinder', 'church_curriculum'], load, function () { return !!main.querySelector('.ch-form, .ch-tf-form'); });
 
   };
 })();
