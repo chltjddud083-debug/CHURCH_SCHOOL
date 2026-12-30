@@ -46,16 +46,22 @@ var CH_DL = (function () {
     var q;
     try { q = new URLSearchParams(location.search); } catch (e) { return null; }
     var rawTab = q.get('tab'), rawDiv = q.get('div'), rawDate = q.get('date');
+    /* 1226-26: 교제록·일정 카드 공유 딥링크 — sub: 하위 탭(fellow 등) · id: 펼칠 카드 id */
+    var rawSub = q.get('sub'), rawId = q.get('id');
     var push = String(q.get('push') || '').trim().toLowerCase();
-    if (rawTab == null && rawDiv == null && rawDate == null && !push) return null;
+    if (rawTab == null && rawDiv == null && rawDate == null && rawSub == null && rawId == null && !push) return null;
     var tab = normTab(rawTab);
     /* 공지 알림 클릭: 유초등부 메뉴로 열고 공지 팝업을 바로 띄운다 */
-    if (push === 'notice') return { tab: 'portal', div: '', date: '', push: 'notice' };
+    if (push === 'notice') return { tab: 'portal', div: '', date: '', push: 'notice', sub: '', id: '' };
     if (!tab) { if (rawDiv || rawDate) tab = 'sunday'; else return null; }
-    return { tab: tab, div: normDiv(rawDiv), date: normDate(rawDate), push: '' };
+    var sub = String(rawSub == null ? '' : rawSub).trim().toLowerCase();
+    if (!/^[a-z0-9_-]{1,20}$/.test(sub)) sub = '';
+    var id = String(rawId == null ? '' : rawId).trim();
+    if (!/^[A-Za-z0-9_@.:-]{1,80}$/.test(id)) id = '';
+    return { tab: tab, div: normDiv(rawDiv), date: normDate(rawDate), push: '', sub: sub, id: id };
   }
   function savePending(dl) {
-    try { sessionStorage.setItem(PEND_KEY, JSON.stringify({ tab: dl.tab, div: dl.div || '', date: dl.date || '', push: dl.push || '', ts: Date.now() })); } catch (e) {}
+    try { sessionStorage.setItem(PEND_KEY, JSON.stringify({ tab: dl.tab, div: dl.div || '', date: dl.date || '', push: dl.push || '', sub: dl.sub || '', id: dl.id || '', ts: Date.now() })); } catch (e) {}
   }
   function readPending() {
     try { var x = JSON.parse(sessionStorage.getItem(PEND_KEY)); if (x && x.tab) return x; } catch (e) {}
@@ -70,7 +76,7 @@ var CH_DL = (function () {
     sessionStorage.setItem('church_hub_tab', dl.tab || 'home');
     var div = (dl.div === 'kinder' || dl.div === 'elem') ? dl.div : '';
     if (div) sessionStorage.setItem('church_div', div);
-    try { sessionStorage.setItem(APPLIED_KEY, JSON.stringify({ tab: dl.tab || 'home', div: div, date: dl.date || '', push: dl.push || '' })); } catch (e) {}
+    try { sessionStorage.setItem(APPLIED_KEY, JSON.stringify({ tab: dl.tab || 'home', div: div, date: dl.date || '', push: dl.push || '', sub: dl.sub || '', id: dl.id || '' })); } catch (e) {}
     clearPending();
     cleanUrl();
     return true;

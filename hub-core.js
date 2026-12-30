@@ -805,15 +805,114 @@
   };
   C.clearDeeplinkApplied = function () { try { sessionStorage.removeItem('church_deeplink_applied'); } catch (e) {} };
   /* 1226-17: 공유 링크 생성 규칙 한 곳 — 설치 앱 딥링크(session.js CH_DL)가 읽는 쿼리 파라미터만 쓴다.
-     C.APP_URL + '?tab=<탭>[&div=<kinder|elem>][&date=<YYYY-MM-DD>][&push=notice]'
-     해시(#student…)는 앱 안 이동 표시용이라 공유 주소에는 넣지 않는다(인앱→앱 intent 는 해시를 쿼리 tab= 으로 옮긴다). */
+     C.APP_URL + '?tab=<탭>[&div=<kinder|elem>][&date=<YYYY-MM-DD>][&sub=<하위탭>][&id=<항목id>][&push=notice]'
+     해시(#student…)는 앱 안 이동 표시용이라 공유 주소에는 넣지 않는다(인앱→앱 intent 는 해시를 쿼리 tab= 으로 옮긴다).
+     1226-26: 교제록·일정 카드 공유용 sub(교제록 등 하위 탭)·id(카드 항목 id)를 덧붙인다 — 기존 tab/div/date/push 순서·값은 그대로. */
   C.shareUrl = function (tab, opts) {
     opts = opts || {};
     var q = ['tab=' + encodeURIComponent(tab || 'home')];
     if (opts.div) q.push('div=' + (opts.div === 'kinder' ? 'kinder' : 'elem'));
     if (opts.date) q.push('date=' + encodeURIComponent(opts.date));
+    if (opts.sub) q.push('sub=' + encodeURIComponent(String(opts.sub).replace(/[^a-z0-9_]/gi, '').slice(0, 20)));
+    if (opts.id) q.push('id=' + encodeURIComponent(opts.id));
     if (opts.push) q.push('push=' + encodeURIComponent(opts.push));
     return C.APP_URL + '?' + q.join('&');
+  };
+  /* 1226-26: 공유 토스트 — 주일 공유(weekly.js #chShareToast)와 같은 요소·스타일을 쓴다 */
+  C.shareToast = function (msg) {
+    var t = document.getElementById('chShareToast');
+    if (!t) { t = C.el('div', '', undefined, 'ch-share-toast'); t.id = 'chShareToast'; document.body.appendChild(t); }
+    t.textContent = msg;
+    clearTimeout(C.shareToast._t);
+    C.shareToast._t = setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 2600);
+  };
+  /* 1226-26: 카드 공유 모달 — 교제록·일정 카드처럼 짧은 글(문구 + 딥링크)을 공유한다.
+     weekly.js 공유 모달과 같은 .ch-share-ov / .ch-share-card / .ch-share-text / .ch-share-toast 스타일을 재사용한다
+     (FAB 숨김 #chFabStack·서브탭 스와이프 가드·뒤로가기(MH)가 .ch-share-ov 를 이미 인식).
+     opts: { previewTitle, previewDesc, text, title, hint }
+     문구 칸은 직접 고칠 수 있고, 📋 복사하기(navigator.clipboard → execCommand 폴백) · 📤 공유하기(navigator.share) · 닫기.
+     DB 쓰기 0건 — 읽기 전용 사용자도 그대로 쓴다. */
+  C.openShareText = function (opts) {
+    opts = opts || {};
+    var prevOv = document.querySelector('.ch-share-ov');
+    if (prevOv && prevOv.parentNode) { if (window.MH) { try { window.MH.close(prevOv); } catch (e) {} } prevOv.parentNode.removeChild(prevOv); }
+    var ov = C.el('div', '', undefined, 'ch-share-ov');
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '공유');
+    var card = C.el('div', '', undefined, 'ch-share-card');
+    var hd = C.el('div', '', undefined, 'ch-share-hd');
+    hd.appendChild(C.el('strong', '', '🔗 공유'));
+    var xb = C.el('button', '', '✕', 'ch-share-x'); xb.type = 'button'; xb.setAttribute('aria-label', '닫기');
+    hd.appendChild(xb); card.appendChild(hd);
+    var bd = C.el('div', '', undefined, 'ch-share-bd');
+    var prev = C.el('div', '', undefined, 'ch-share-prev');
+    var ptx = C.el('div', '', undefined, 'ch-share-ptx');
+    ptx.appendChild(C.el('div', '', opts.previewTitle || '광양교회 교회학교', 'ch-share-ptitle'));
+    if (opts.previewDesc) ptx.appendChild(C.el('div', '', opts.previewDesc, 'ch-share-pdesc'));
+    prev.appendChild(ptx); bd.appendChild(prev);
+    bd.appendChild(C.el('div', '', opts.hint || '아래 문구를 확인하고 복사하거나 공유하세요. 칸에서 바로 고쳐도 됩니다.', 'ch-share-hint'));
+    var ta = document.createElement('textarea');
+    ta.className = 'ch-share-text'; ta.setAttribute('aria-label', '공유할 문구'); ta.spellcheck = false;
+    ta.value = String(opts.text == null ? '' : opts.text);
+    bd.appendChild(ta);
+    card.appendChild(bd);
+    var acts = C.el('div', '', undefined, 'ch-share-acts');
+    function curText() { return String(ta.value == null ? '' : ta.value); }
+    function legacyCopy(text) {
+      try {
+        var tmp = document.createElement('textarea');
+        tmp.value = text; tmp.setAttribute('readonly', '');
+        tmp.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+        document.body.appendChild(tmp); tmp.select();
+        if (tmp.setSelectionRange) tmp.setSelectionRange(0, text.length);
+        var ok = !!(document.execCommand && document.execCommand('copy'));
+        document.body.removeChild(tmp);
+        return ok;
+      } catch (e) { return false; }
+    }
+    function closeNow() {
+      document.removeEventListener('keydown', keyHandler);
+      if (window.MH) { try { window.MH.close(ov); } catch (e) {} }
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+    }
+    function keyHandler(e) { if (e && (e.key === 'Escape' || e.keyCode === 27)) closeNow(); }
+    xb.onclick = closeNow;
+    ov.onclick = function (e) { if (e.target === ov) closeNow(); };
+    var cp = C.el('button', '', '📋 복사하기', 'ch-btn primary'); cp.type = 'button'; cp.id = 'chShareCopy';
+    cp.onclick = function () {
+      var t = curText();
+      function ok() { C.shareToast('공유 문구를 복사했습니다. 카톡에 붙여넣어 주세요.'); }
+      function manual() { try { ta.focus(); ta.select(); } catch (e) {} C.shareToast('문구를 길게 눌러 복사해 주세요.'); }
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(t).then(ok, function () { if (legacyCopy(t)) ok(); else manual(); });
+          return;
+        }
+      } catch (e) {}
+      if (legacyCopy(t)) ok(); else manual();
+    };
+    acts.appendChild(cp);
+    if (typeof navigator.share === 'function') {
+      var sb = C.el('button', '', '📤 공유하기', 'ch-btn'); sb.type = 'button'; sb.id = 'chShareSend';
+      sb.onclick = function () {
+        try {
+          var pr = navigator.share({ title: opts.title || opts.previewTitle || '광양교회 교회학교', text: curText() });
+          if (pr && pr.catch) pr.catch(function (e) { if (!e || e.name !== 'AbortError') C.shareToast('공유를 열 수 없습니다. 복사하기를 눌러 주세요.'); });
+        } catch (e) { C.shareToast('공유를 열 수 없습니다. 복사하기를 눌러 주세요.'); }
+      };
+      acts.appendChild(sb);
+    }
+    var cl = C.el('button', '', '닫기', 'ch-btn'); cl.type = 'button'; cl.id = 'chShareClose'; cl.onclick = closeNow;
+    acts.appendChild(cl); card.appendChild(acts);
+    ov.appendChild(card);
+    document.body.appendChild(ov);
+    document.addEventListener('keydown', keyHandler);
+    if (window.MH) window.MH.open(ov, closeNow);
+    /* 줄바꿈 수에 맞춰 문구 칸 높이를 잡는다 (링크까지 한 번에 보이게 넉넉한 최대 18줄) */
+    (function () {
+      var lines = String(ta.value).split('\n').length;
+      ta.rows = Math.max(6, Math.min(18, lines + 2));
+    })();
+    return ov;
   };
   C.weeklyUrl = function (div, date) {
     return C.shareUrl('weekly', { div: div === 'kinder' ? 'kinder' : 'elem', date: date });

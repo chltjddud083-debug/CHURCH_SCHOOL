@@ -338,6 +338,22 @@
     /* 홈 '다가오는 일정'에서 항목을 눌러 들어온 경우: 그 행사 카드로 이동·강조 */
     var pendingFocus = '';
     try { pendingFocus = sessionStorage.getItem('church_ev_focus') || ''; } catch (e) {}
+    /* 1226-26: 일정 카드 공유 딥링크(?tab=events&div=…&date=…&id=…) — 해당 월·날짜 선택 + 그 카드 자동 펼침·스크롤.
+       한 번 적용하면 church_ev_dl_done 에 기록해 같은 화면에서 다시 스크롤하지 않는다. */
+    var evDlId = '';
+    (function () {
+      var dl = C.deeplinkApplied ? C.deeplinkApplied('event') : null;
+      if (!dl || !dl.id) return;
+      var id = String(dl.id), done = '';
+      try { done = sessionStorage.getItem('church_ev_dl_done') || ''; } catch (e) {}
+      if (done === id) return;
+      evDlId = id;
+      if (dl.date && /^\d{4}-\d{2}-\d{2}$/.test(dl.date)) {
+        var dd = parse(dl.date);
+        if (!isNaN(dd.getTime())) { cm = new Date(dd.getFullYear(), dd.getMonth(), 1); selDay = dl.date; }
+      }
+      pendingFocus = id;
+    })();
     /* 달력에서 날짜 칸·잘린 행사 칩을 누르면 그 날 행사 전체 내용을 팝업으로 보여 준다 (이동하기 → 아래 카드로 스크롤) */
     function openDay(k, focusId) {
       var dayIds = calIds.filter(function (id) {
@@ -696,6 +712,48 @@
       return box;
     }
 
+    /* 1226-26: 일정 카드 공유 — 분류/태그 · 날짜(반복은 그 회차 날짜) · D-day · 제목 · 장소/담당/메모 · 준비 체크리스트 + 딥링크.
+       딥링크: ?tab=events&div=…&date=<회차 날짜>&id=<카드 id> → 열면 행사관리 · 그 달·날짜 선택 · 그 카드 자동 펼침 */
+    function eventShareInfo(id, e) {
+      var kc = evColor(e);
+      var ld = (e.divs && e.divs[div]) ? div : (e.divs && e.divs.kinder ? 'kinder' : 'elem');
+      var occDate = e._occ || e.start || '';
+      var url = C.shareUrl ? C.shareUrl('events', { div: ld, date: occDate, id: id }) : '';
+      var lines = [];
+      lines.push('📅 [' + kc.label + '] ' + (e.title || '(제목 없음)'));
+      var dd = evDdayInfo(e, fmt(new Date()));
+      var dline = '🗓 ';
+      if (e.start) dline += nice(e.start) + (e.end && e.end !== e.start ? ' ~ ' + nice(e.end) + ' (' + (Math.round((parse(e.end) - parse(e.start)) / 86400000) + 1) + '일간)' : '');
+      if (dd && dd.text) dline += (e.start ? ' · ' : '') + dd.text;
+      lines.push(dline);
+      var freq = evRepeatFreq(e);
+      if (freq) lines.push(repeatText(e));
+      if (e.place) lines.push('📍 장소: ' + e.place);
+      if (e.owner) lines.push('👤 담당: ' + e.owner);
+      if (e.note) lines.push('📝 ' + String(e.note).trim());
+      var chk = evChkList(e);
+      if (chk.length) {
+        var doneN = chk.filter(function (x) { return x.d; }).length;
+        lines.push('✅ 준비 체크리스트 (' + doneN + '/' + chk.length + ')');
+        chk.forEach(function (x) { lines.push((x.d ? '[x] ' : '[ ] ') + x.t); });
+      }
+      lines.push('', '🔗 앱에서 보기', url);
+      return {
+        url: url,
+        text: lines.join('\n'),
+        title: '광양교회 교회학교 일정 · ' + (e.title || ''),
+        previewTitle: kc.label + ' · ' + (e.title || '(제목 없음)'),
+        previewDesc: [e.start ? nice(e.start) + (e.end && e.end !== e.start ? ' ~ ' + nice(e.end) : '') : '', dd && dd.text ? dd.text : ''].filter(Boolean).join(' · ')
+      };
+    }
+    function openEventShare(id, e) {
+      var info = eventShareInfo(id, e);
+      C.lastShareInfo = info;
+      if (C.openShareText) C.openShareText(info);
+      return info;
+    }
+    C._eventShareInfo = eventShareInfo;
+
     function card(id, e, past) {
       var kind = evKind(e), K = evColor(e);
       var today = fmt(new Date());
@@ -749,6 +807,10 @@
       var pc = Object.keys(evatt[id] || {}).length;
       var pb = el('button', '', '👥 참가자 체크' + (pc ? ' (' + pc + '명)' : ''), 'ch-btn sm'); pb.type = 'button';
       pb.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); partic(id, e); };
+      /* 1226-26: 🔗 공유 — 수정 권한이 없는 열람자에게도 표시 (DB 쓰기 없음) */
+      var shb = el('button', '', '🔗 공유', 'ch-btn sm ch-ev-share'); shb.type = 'button';
+      shb.setAttribute('aria-label', '일정 공유');
+      shb.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); openEventShare(id, e); };
       if (canEdit) {
         var act = el('div', '', undefined, 'ch-ev-acts');
         var eb = el('button', '', '수정', 'ch-btn sm'); eb.type = 'button';
@@ -756,12 +818,11 @@
         var cp = el('button', '', '복사', 'ch-btn sm'); cp.type = 'button'; cp.onclick = function () { form(null, e, true); };
         var db = el('button', '', '삭제', 'ch-btn sm danger'); db.type = 'button';
         db.onclick = function () { deleteEvent(id, e); };
-        act.appendChild(pb); act.appendChild(eb); act.appendChild(cp); act.appendChild(db);
+        act.appendChild(pb); act.appendChild(shb); act.appendChild(eb); act.appendChild(cp); act.appendChild(db);
         det.appendChild(act);
       } else {
         var act0 = el('div', '', undefined, 'ch-ev-acts');
-        pb.className += ' only';
-        act0.appendChild(pb);
+        act0.appendChild(pb); act0.appendChild(shb);
         det.appendChild(act0);
       }
       item.appendChild(det);
@@ -794,6 +855,7 @@
           : Object.keys(data).filter(function (k) { return data[k] && data[k]._base === pendingFocus; }).sort()[0];
         pendingFocus = '';
         try { sessionStorage.removeItem('church_ev_focus'); } catch (e) {}
+        if (evDlId) { try { sessionStorage.setItem('church_ev_dl_done', evDlId); } catch (e) {} evDlId = ''; }
         setTimeout(function () { goToCard(pf); }, 80);
       }
     }
@@ -1013,8 +1075,8 @@
       var f = {};
       function addIn(k, label, ty) {
         box.appendChild(el('label', '', label, 'ch-flabel'));
-        var i = ty === 'ta' ? el('textarea', '', undefined, 'ch-input') : el('input', '', undefined, 'ch-input');
-        if (ty === 'ta') i.rows = 3; else i.type = ty || 'text';
+        var i = ty === 'ta' ? el('textarea', '', undefined, 'ch-input' + (k === 'note' ? ' ch-ev-note-ta' : '')) : el('input', '', undefined, 'ch-input');
+        if (ty === 'ta') i.rows = k === 'note' ? 5 : 3; else i.type = ty || 'text';
         i.value = (rec[k] || '') + (isCopy && k === 'title' ? ' (복사)' : '');
         f[k] = i; box.appendChild(i);
       }
