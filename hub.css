@@ -311,10 +311,12 @@
   .ch-wrap.ch-home .ch-dept { padding-top: 16px; padding-bottom: 16px; }
 }
 
-/* ===== 행사관리: 참가자 체크·수정·복사·삭제 한 줄 + 기간 달력 선택기 ===== */
-.ch-wrap .ch-ev-acts { display: grid; grid-template-columns: 1.75fr 1fr 1fr 1fr; gap: 4px; margin-top: 8px; }
-.ch-wrap .ch-ev-acts .ch-btn { width: 100%; min-height: 36px; padding: 4px 2px; font-size: 13px; white-space: nowrap; overflow: hidden; }
-.ch-wrap .ch-ev-acts .ch-btn.only { grid-column: 1 / -1; }
+/* ===== 행사관리: 참가자 체크·공유·수정·복사·삭제 한 줄 + 기간 달력 선택기 =====
+   1226-26: 🔗 공유 버튼이 더해져 내용 폭에 맞춰 한 줄 유지 — 참가자 체크만 남는 폭을 채운다 */
+.ch-wrap .ch-ev-acts { display: flex; gap: 4px; margin-top: 8px; flex-wrap: nowrap; }
+.ch-wrap .ch-ev-acts .ch-btn { flex: 0 0 auto; min-height: 36px; padding: 4px 8px; font-size: 13px; white-space: nowrap; }
+.ch-wrap .ch-ev-acts .ch-btn:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 4px 4px; }
+.ch-wrap .ch-ev-acts .ch-btn.only { flex: 1 1 100%; }
 .ch-ev-cal { border: 1px solid #bfdbfe; border-radius: 10px; padding: 8px; background: #fff; margin-bottom: 8px; }
 .ch-ev-cal-hd { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
 .ch-ev-cal-hd b { font-size: 15px; color: #1e3a8a; }
@@ -328,7 +330,7 @@
 .ch-ev-range { font-size: 14px; font-weight: 700; color: #1d4ed8; margin: 0 0 6px; }
 
 /* ===== 교사 출석체크 ===== */
-.ch-wrap .ch-tchr-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; }
+.ch-wrap .ch-tchr-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; }
 .ch-wrap .ch-tchr-tabs .ch-btn { min-height: 36px; padding: 4px 0; font-size: 13px; line-height: 1.2; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 3px; overflow: hidden; }
 .ch-wrap .ch-tchr-tabs .ch-btn .ic { font-size: 14px; line-height: 1; }
 .ch-tchr-day { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
@@ -432,7 +434,7 @@
 .ch-wrap .ch-tf-acts .ch-btn { min-height: 26px; padding: 2px 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 /* 추가/수정 모달 (window.MH 등록) */
 .ch-modal-ov.ch-tf-ov { padding: 10px; }
-.ch-tf-form { background: #fff; border-radius: 14px; width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; overflow-x: hidden; padding: 12px; box-sizing: border-box; }
+.ch-tf-form { background: #fff; border-radius: 14px; width: 100%; max-width: 520px; max-height: 92vh; max-height: calc(100dvh - 16px); overflow-y: auto; overflow-x: hidden; padding: 12px; box-sizing: border-box; }
 .ch-tf-form .ch-input { width: 100%; box-sizing: border-box; min-width: 0; }
 .ch-tf-form-hd { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
 .ch-tf-frow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-width: 0; }
@@ -447,7 +449,15 @@
 .ch-tf-chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; max-height: 150px; overflow-y: auto; }
 .ch-tf-chip { font-family: inherit; font-size: 12.5px; font-weight: 700; color: #334155; background: #fff; border: 1px solid #cbd5e1; border-radius: 999px; padding: 4px 9px; cursor: pointer; white-space: nowrap; }
 .ch-tf-chip.on { background: #2563eb; border-color: #1d4ed8; color: #fff; }
-.ch-tf-textarea { margin-top: 2px; padding: 7px 9px; font-size: 14px; line-height: 1.5; resize: vertical; font-family: inherit; }
+/* 1226-26: 교제록 본문(내용) 입력칸을 크게 — 제목·날짜 칸보다 확실히 넓고 높게. 폰도 최소 10줄 이상, PC·태블릿은 폼 자체를 넓게 */
+.ch-tf-textarea { margin-top: 2px; padding: 9px 10px; font-size: 14.5px; line-height: 1.55; resize: vertical; font-family: inherit; min-height: 260px; }
+@media (min-width: 768px) {
+  .ch-modal-ov.ch-tf-ov { padding: 18px; }
+  .ch-tf-form { max-width: 860px; padding: 16px; max-height: calc(100dvh - 36px); }
+  .ch-tf-textarea { min-height: 460px; font-size: 15px; padding: 11px 12px; }
+}
+/* 행사관리 내용/메모 입력칸(긴 글) */
+.ch-ev-note-ta { min-height: 120px; line-height: 1.5; resize: vertical; }
 .ch-tf-acts2 { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
 .ch-wrap .ch-tf-acts2 .ch-btn { min-height: 36px; padding: 4px 14px; font-size: 13.5px; font-weight: 700; }
 
@@ -2429,3 +2439,40 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-ev-detail-line.ch-ev-rep-line { color: #5b21b6; font-weight: 700; }
 .ch-ev-note { margin-top: 4px; white-space: pre-wrap; color: #475569; font-size: 13.5px; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
 .ch-ev-card .ch-ev-acts { margin-top: 8px; }
+
+/* ===== 1226-26: 기능 모아보기 (내 기능 / 전체 기능 표) ===== */
+@media (max-width: 430px) {
+  .ch-wrap .ch-tchr-tabs .ch-btn { font-size: 12px; }
+}
+.ch-wrap .ch-tchr-dutymode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+.ch-wrap .ch-tchr-dutymode .ch-btn { min-height: 36px; padding: 4px 2px; font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+.ch-duty-filters { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.ch-duty-frow { display: flex; gap: 6px; align-items: center; }
+.ch-duty-frow .ch-duty-q { flex: 1 1 auto; min-width: 0; height: 36px; min-height: 0; margin: 0; padding: 0 10px; font-size: 13.5px; box-sizing: border-box; }
+.ch-wrap .ch-duty-frow .ch-duty-minebtn { flex: 0 0 auto; min-height: 36px; padding: 4px 8px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.ch-duty-head { margin: 10px 2px 5px; font-size: 13px; font-weight: 800; color: #1e3a8a; }
+.ch-duty-head.past { color: #64748b; }
+.ch-duty-list { display: flex; flex-direction: column; gap: 6px; }
+.ch-wrap .ch-duty-card { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid #2563eb; border-radius: 10px; padding: 8px 10px; cursor: pointer; font-family: inherit; box-sizing: border-box; }
+.ch-wrap .ch-duty-card.dept-kinder { border-left-color: #eab308; }
+.ch-wrap .ch-duty-card.dept-elem { border-left-color: #3b82f6; }
+.ch-wrap .ch-duty-card.past { opacity: .55; }
+.ch-duty-top { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.ch-duty-date { font-size: 13px; font-weight: 800; color: #1d4ed8; }
+.ch-duty-dday { font-size: 11px; font-weight: 800; color: #166534; background: #dcfce7; border-radius: 999px; padding: 1px 7px; }
+.ch-duty-role { font-size: 15px; font-weight: 800; color: #0f172a; }
+.ch-duty-sub { font-size: 12px; color: #475569; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+.ch-duty-tblwrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; max-width: 100%; }
+.ch-duty-tbl { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 12.5px; }
+.ch-duty-tbl th, .ch-duty-tbl td { border-bottom: 1px solid #eef2f7; padding: 6px 8px; white-space: nowrap; text-align: left; color: #334155; }
+.ch-duty-tbl thead th { background: #f1f5f9; font-weight: 800; color: #334155; }
+.ch-duty-tbl td.date { font-weight: 700; color: #1d4ed8; }
+.ch-duty-tbl td.topic { white-space: normal; min-width: 130px; max-width: 220px; word-break: keep-all; font-weight: 700; color: #0f172a; }
+.ch-duty-tbl tr.mine td { background: #eff6ff; }
+/* 1226-26: 교사모임 출석체크 날짜 잠금 안내 */
+.ch-att-lock { line-height: 1.45; }
+.ch-att-lock .ch-btn { font-weight: 800; }
+/* 교제록 작성 폼 PC 폭 확대 */
+@media (min-width: 768px) {
+  .ch-tf-form.dept-kinder, .ch-tf-form.dept-elem { border-top-width: 5px; }
+}
