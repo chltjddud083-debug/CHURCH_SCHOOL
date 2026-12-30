@@ -6670,10 +6670,11 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('1226-19 (2-6) 같은 파일 다시 열면 세션 메모리 캐시 재사용 — 본문 GET 추가 0',
       gets19('church_manual_files_data') === 1 && !!w1.document.getElementById('chManualPreviewOv'), gets19('church_manual_files_data'));
     w1.document.querySelector('#chManualPreviewOv .ch-manual-preview-x').click(); await tick(20);
+    w1.CH.manualLoadPdfJs = function () { return Promise.reject(new Error('offline')); };
     fls1()[1].click(); await tick(80);
     const ovPdf = w1.document.getElementById('chManualPreviewOv');
-    ok('1226-19 (2-7) PDF 파일 → blob: iframe 미리보기 + ⬇ 다운로드(download=계획안.pdf) 항상 있음',
-      gets19('church_manual_files_data') === 2 && !!ovPdf && !!ovPdf.querySelector('iframe.ch-manual-preview-frame') && ovPdf.querySelector('iframe.ch-manual-preview-frame').getAttribute('src') === 'blob:x' && ovPdf.querySelector('.ch-manual-preview-dl').getAttribute('download') === '계획안.pdf' && ovPdf.querySelector('.ch-manual-preview-dl').getAttribute('href') === 'blob:x', ovPdf ? txt(ovPdf.querySelector('.ch-manual-preview-hd')) : null);
+    ok('1226-19 (2-7) PDF 파일(1226-21 기준 갱신) → pdf.js 실패 시 blob iframe 없이 안내 카드(다시 시도·새 탭·⬇ 다운로드) + ⬇ 다운로드(download=계획안.pdf) 항상 있음',
+      gets19('church_manual_files_data') === 2 && !!ovPdf && !ovPdf.querySelector('iframe') && !!ovPdf.querySelector('.ch-manual-preview-pdffallback') && !!ovPdf.querySelector('.ch-manual-preview-retry') && ovPdf.querySelector('.ch-manual-preview-fallback-new').getAttribute('href') === 'blob:x' && ovPdf.querySelector('.ch-manual-preview-fallback-dl').getAttribute('download') === '계획안.pdf' && ovPdf.querySelector('.ch-manual-preview-dl').getAttribute('download') === '계획안.pdf' && ovPdf.querySelector('.ch-manual-preview-dl').getAttribute('href') === 'blob:x', ovPdf ? txt(ovPdf.querySelector('.ch-manual-preview-hd')) : null);
     ovPdf.querySelector('.ch-manual-preview-x').click(); await tick(20);
     fls1()[2].click(); await tick(80);
     const ovDoc = w1.document.getElementById('chManualPreviewOv');
@@ -6816,10 +6817,10 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 33) 1226-20: 교사 매뉴얼 다중업로드·사진 올리기·썸네일·앱 안 PDF/텍스트 미리보기 --- */
   {
     const man20 = read('manual.js'), hcss20 = read('hub.css'), sw20 = read('sw.js'), html20 = read('index.html');
-    ok('1226-20 (0-1) 캐시 버전 1226-20 (index.html ?v= 전부 · sw.js VERSION)', (function () {
+    ok('1226-20 (0-1) 캐시 버전 승계 1226-20 → 1226-21 (index.html ?v= 전부 · sw.js VERSION)', (function () {
       const m = /var VERSION = "([^"]+)"/.exec(sw20); const v = m ? m[1] : '';
       const vs = html20.match(/\?v=[^"']+/g) || [];
-      return v === '1226-20' && vs.length > 0 && vs.every((x) => x === '?v=1226-20');
+      return v === '1226-21' && vs.length > 0 && vs.every((x) => x === '?v=1226-21');
     })(), null);
     ok('1226-20 (0-2) manual.js: multiple·image/* 사진 버튼·순차 큐(처리 중 n/N)·결과 요약 토스트·텍스트 200KB 컷·pdf.js CDN 상수',
       /inp\.multiple = true/.test(man20) && /inp\.accept = 'image\/\*'/.test(man20) && man20.indexOf('📷 사진 올리기') >= 0 && man20.indexOf("'⬆️ 처리 중 ('") >= 0 && man20.indexOf("'개 추가'") >= 0 && /var TEXT_PREVIEW_MAX = 200 \* 1024/.test(man20) && /cdnjs\.cloudflare\.com\/ajax\/libs\/pdf\.js\/3\.11\.174\/pdf\.min\.js/.test(man20) && /function manualToast\(/.test(man20), null);
@@ -6998,10 +6999,20 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       { drive: ovDrive20 ? ovDrive20.querySelector('iframe') && ovDrive20.querySelector('iframe').getAttribute('src') : null, ext: ext20 && ext20.getAttribute('target') });
     ovDrive20.querySelector('.ch-manual-preview-x').click(); await tick(20);
     body1.querySelector('.ch-manual-popup-x').click(); await tick(20);
-    await w1.CH.manualOpenFilePreview('fpdf20', '계획안.pdf'); await tick(30);
+    w1.HTMLCanvasElement.prototype.getContext = function () { return {}; };
+    let pdfDeskCalls20 = [];
+    w1.CH.manualLoadPdfJs = function () {
+      return Promise.resolve({ GlobalWorkerOptions: {}, getDocument: function (opt) {
+        pdfDeskCalls20.push(opt);
+        return { promise: Promise.resolve({ numPages: 1, getPage: function () {
+          return Promise.resolve({ getViewport: function (v) { return { width: 600 * v.scale, height: 800 * v.scale }; }, render: function () { return { promise: Promise.resolve() }; } });
+        } }) };
+      } });
+    };
+    await w1.CH.manualOpenFilePreview('fpdf20', '계획안.pdf'); await waitFor20(() => w1.document.querySelector('#chManualPreviewOv canvas.ch-manual-preview-pdfpage'), 3000);
     const ovPdfDesk = w1.document.getElementById('chManualPreviewOv');
-    ok('1226-20 (5-2) 데스크톱(j) PDF → blob iframe + ⬇ 다운로드 + 새 탭(blob:) — 기존 방식 유지',
-      !!ovPdfDesk && !!ovPdfDesk.querySelector('iframe.ch-manual-preview-frame') && ovPdfDesk.querySelector('iframe.ch-manual-preview-frame').getAttribute('src') === 'blob:x' && ovPdfDesk.querySelector('.ch-manual-preview-dl').getAttribute('download') === '계획안.pdf' && ovPdfDesk.querySelector('.ch-manual-preview-new').getAttribute('href') === 'blob:x' && ovPdfDesk.querySelector('.ch-manual-preview-new').getAttribute('target') === '_blank' && !ovPdfDesk.querySelector('canvas.ch-manual-preview-pdfpage'),
+    ok('1226-20 (5-2) 데스크톱(j) PDF 도 기기 판별 없이 pdf.js canvas 로 렌더(1226-21 기준 갱신) — iframe 없음 · ⬇ 다운로드 + 새 탭(blob:)',
+      !!ovPdfDesk && !!ovPdfDesk.querySelector('canvas.ch-manual-preview-pdfpage') && !ovPdfDesk.querySelector('iframe') && ovPdfDesk.querySelector('.ch-manual-preview-dl').getAttribute('download') === '계획안.pdf' && ovPdfDesk.querySelector('.ch-manual-preview-dl').getAttribute('href') === 'blob:x' && ovPdfDesk.querySelector('.ch-manual-preview-new').getAttribute('href') === 'blob:x' && ovPdfDesk.querySelector('.ch-manual-preview-new').getAttribute('target') === '_blank' && !!pdfDeskCalls20[0] && pdfDeskCalls20[0].data && pdfDeskCalls20[0].data.length > 10,
       ovPdfDesk ? txt(ovPdfDesk.querySelector('.ch-manual-preview-hd')) : null);
     ovPdfDesk.querySelector('.ch-manual-preview-x').click(); await tick(20);
 
@@ -7032,10 +7043,10 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     wM2.eval(read('manual.js'));
     wM2.CH.manualLoadPdfJs = function () { return Promise.reject(new Error('offline')); };
     await wM2.CH.manualOpenFilePreview('fpdf20', '계획안.pdf');
-    await waitFor20(() => wM2.document.querySelector('#chManualPreviewOv iframe.ch-manual-preview-frame'), 3000);
+    await waitFor20(() => wM2.document.querySelector('#chManualPreviewOv .ch-manual-preview-pdffallback'), 3000);
     const ovM2 = wM2.document.getElementById('chManualPreviewOv');
-    ok('1226-20 (6-2) 모바일 PDF + pdf.js 실패(오프라인) → blob iframe 폴백 + 새 탭 + ⬇ 다운로드 · 안내 문구',
-      !!ovM2 && !!ovM2.querySelector('.ch-manual-preview-pdffallback') && ovM2.querySelector('iframe.ch-manual-preview-frame').getAttribute('src') === 'blob:x' && ovM2.querySelector('.ch-manual-preview-new').getAttribute('href') === 'blob:x' && ovM2.querySelector('.ch-manual-preview-dl').getAttribute('download') === '계획안.pdf' && txt(ovM2.querySelector('.ch-manual-preview-pdfmsg')).indexOf('기본 미리보기') >= 0 && !ovM2.querySelector('canvas.ch-manual-preview-pdfpage'),
+    ok('1226-20 (6-2) 모바일 PDF + pdf.js 실패(오프라인) → blob iframe 자동 마운트 없음 · 다시 시도/새 탭/⬇ 다운로드 버튼 안내 카드(1226-21 기준 갱신)',
+      !!ovM2 && !!ovM2.querySelector('.ch-manual-preview-pdffallback') && !ovM2.querySelector('iframe') && !!ovM2.querySelector('.ch-manual-preview-retry') && ovM2.querySelector('.ch-manual-preview-fallback-new').getAttribute('href') === 'blob:x' && ovM2.querySelector('.ch-manual-preview-fallback-dl').getAttribute('download') === '계획안.pdf' && ovM2.querySelector('.ch-manual-preview-dl').getAttribute('download') === '계획안.pdf' && txt(ovM2.querySelector('.ch-manual-preview-pdfmsg')).indexOf('열지 못했어요') >= 0 && !ovM2.querySelector('canvas.ch-manual-preview-pdfpage'),
       ovM2 ? txt(ovM2.querySelector('.ch-manual-preview-pdffallback')) : null);
     ovM2.querySelector('.ch-manual-preview-x').click(); await tick(20);
 
@@ -7065,6 +7076,279 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
 
     ok('1226-20 (7-3) 단일 파일 2MB 초과는 기존처럼 차단 안내(alert) · 다중 선택(2개 이상)에서는 알림 없이 나머지 계속 + 요약 토스트',
       /if \(total === 1\) \{/.test(man20) && /if \(C\.alert\) C\.alert\(m0\)/.test(man20) && q1.alerts === 0, { alertsMixed: q1.alerts });
+  }
+
+  /* --- 34) 1226-21: FAB 팝업숨김·스크롤체크 + 매뉴얼 PDF 항상 pdf.js canvas(iframe 자동 마운트 금지) --- */
+  {
+    const { VirtualConsole } = require('/workspace/jstest/node_modules/jsdom');
+    const st21 = read('scrolltop.js'), html21 = read('index.html'), sw21 = read('sw.js'), hcss21 = read('hub.css'), man21 = read('manual.js');
+
+    ok('1226-21 (0-1) 캐시 버전 1226-21 (index.html ?v= 전부 · sw.js VERSION) · 1226-20 ?v= 없음',
+      /var VERSION = "1226-21"/.test(sw21) && /\?v=1226-21/.test(html21) && !/\?v=1226-20/.test(html21) && (html21.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-21'), null);
+    ok('1226-21 (0-2) scrolltop.js: 모든 팝업 클래스(.ch-manual-popup-back·.ch-score-ov·.modal-overlay.active·.ch-modal-ov·.ch-ev-sheet·.ch-share-ov·.ch-ev-formov·.ch-studay-bg·.ch-manual-preview-ov·100001) + role=dialog/aria-modal + fixed 전체화면(z≥100·≥90%·≥80%) 일반 감지',
+      /\.ch-manual-popup-back/.test(st21) && /\.ch-score-ov/.test(st21) && /\.modal-overlay\.active/.test(st21) && /\.ch-modal-ov/.test(st21) && /\.ch-ev-sheet/.test(st21) && /\.ch-share-ov/.test(st21) && /\.ch-ev-formov/.test(st21) && /\.ch-studay-bg/.test(st21) && /\.ch-manual-preview-ov/.test(st21) && /div\[style\*="100001"\]/.test(st21) && /\[role="dialog"\], \[aria-modal="true"\]/.test(st21) && /isFullScreenOverlay/.test(st21) && /vw \* 0\.9/.test(st21) && /vh \* 0\.8/.test(st21) && /z >= 100/.test(st21), null);
+    ok('1226-21 (0-3) scrolltop.js: 제외 목록(#chFabStack·#deptLauncher·#authGate·#chInappBar·토스트) · subtree MutationObserver + rAF 스로틀 · scroll·resize·orientationchange·load 반영 · ↑↓만 숨김 클래스',
+      /chFabStack/.test(st21) && /deptLauncher/.test(st21) && /authGate/.test(st21) && /chInappBar/.test(st21) && /\.ch-toast/.test(st21) && /subtree: true/.test(st21) && /requestAnimationFrame/.test(st21) && /addEventListener\('scroll'/.test(st21) && /addEventListener\('resize'/.test(st21) && /addEventListener\('orientationchange'/.test(st21) && /ch-fab-noscroll/.test(st21) && /ch-fab-hidden/.test(st21) && /scrollHeight - clientHeight|sh - ch/.test(st21) && /toggle\('ch-fab-hide', onLogin \|\| modalOpen\(\) \|\| onMainScreen\(\)\)/.test(st21), null);
+    ok('1226-21 (0-4) hub.css: .ch-fab-noscroll #toTopBtn/#toBottomBtn 및 .ch-fab.ch-fab-hidden display:none !important · 기존 42px/36px/6px 간격 유지',
+      /\.ch-fab-stack\.ch-fab-noscroll #toTopBtn/.test(hcss21) && /\.ch-fab-stack\.ch-fab-noscroll #toBottomBtn/.test(hcss21) && /\.ch-fab\.ch-fab-hidden \{ display: none !important; \}/.test(hcss21) && /\.ch-fab \{[^}]*width: 42px; height: 42px/.test(hcss21) && /\.ch-fab-refresh \{[^}]*width: 36px; height: 36px/.test(hcss21) && /gap: 6px/.test(hcss21), null);
+    ok('1226-21 (0-5) manual.js: PDF 는 기기 판별 없이 pdf.js canvas · worker 실패 시 disableWorker:true 재시도 · 최종 실패는 iframe 마운트 없이 다시 시도/새 탭/⬇ 다운로드 카드',
+      /disableWorker: true/.test(man21) && /function mountPdfFallback\(box, dlUrl, name, retry\)/.test(man21) && !/function mountPdfFallback[\s\S]*?createElement\('iframe'\)[\s\S]*?\n  \}/.test(man21) && !/if \(isMobilePdfDevice\(\)\)/.test(man21) && /ch-manual-preview-retry/.test(man21) && /다시 시도/.test(man21) && /ch-manual-preview-fallback-new/.test(man21) && /ch-manual-preview-fallback-dl/.test(man21) && /ch-manual-preview-pdfacts/.test(hcss21), null);
+    ok('1226-21 (0-6) manual.js: getDocument 2단계(새 Uint8Array 사본 → 실패 시 disableWorker:true 새 사본) · 최종 catch → failed() 안내 카드(자동 blob iframe 없음)',
+      /lib\.getDocument\(\{ data: new Uint8Array\(bytes\) \}\)\.promise/.test(man21) && /lib\.getDocument\(\{ data: new Uint8Array\(bytes\), disableWorker: true \}\)\.promise/.test(man21) && /mountPdfFallback\(box, dlUrl, name, retry\)/.test(man21) && !/ch-manual-preview-pdffallback[\s\S]{0,600}iframe/.test(man21), null);
+
+    /* FAB: 창 하나 만들어 시나리오별 확인 */
+    const makeFab21 = (setup) => {
+      const dom = new JSDOM('<!doctype html><html><body><div id="authGate" style="display:none"></div><div id="deptLauncher" style="display:block"></div><div id="chFabStack" class="ch-fab-stack" aria-label="빠른 이동"><button type="button" id="toTopBtn" class="ch-fab">↑</button><button type="button" id="toBottomBtn" class="ch-fab">↓</button><button type="button" id="refreshBtn" class="ch-fab ch-fab-refresh" aria-label="새로고침" title="새로고침">↻</button><button type="button" id="homeBtn" class="ch-fab ch-fab-home">⌂</button></div></body></html>', { url: 'https://church.example/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: new VirtualConsole() });
+      const w = dom.window;
+      w.setInterval = () => 0;
+      w.scrollTo = function () {};
+      w.__gateMode = 'hub';
+      w.sessionStorage.setItem('church_hub_tab', 'sunday');
+      w.NAV = { goHome: function () {} };
+      if (setup) setup(w);
+      w.eval(st21);
+      return w;
+    };
+    const setLauncherScroll = (w, sh, ch) => {
+      const l = w.document.getElementById('deptLauncher');
+      Object.defineProperty(l, 'scrollHeight', { value: sh, configurable: true });
+      Object.defineProperty(l, 'clientHeight', { value: ch, configurable: true });
+    };
+    const isHidden21 = (w) => w.document.getElementById('chFabStack').classList.contains('ch-fab-hide');
+    const noScroll21 = (w) => w.document.getElementById('chFabStack').classList.contains('ch-fab-noscroll');
+    const btnHidden21 = (w, id) => w.document.getElementById(id).classList.contains('ch-fab-hidden');
+    const syncNow = async (w) => { w.document.body.click(); await tick(20); };
+
+    /* (1-1) 모든 팝업 클래스: 열면 스택 4버튼 전체 숨김 · 닫으면 복귀 */
+    const modalShapes = [
+      ['ch-manual-popup-back', (x) => { x.className = 'ch-manual-popup-back'; x.style.display = 'flex'; }],
+      ['ch-modal-ov', (x) => { x.className = 'ch-modal-ov'; x.style.display = 'flex'; }],
+      ['ch-ev-sheet', (x) => { x.className = 'ch-ev-sheet'; x.style.display = 'flex'; }],
+      ['ch-share-ov', (x) => { x.className = 'ch-share-ov'; x.style.display = 'flex'; }],
+      ['ch-ev-formov', (x) => { x.className = 'ch-ev-formov'; x.style.display = 'flex'; }],
+      ['ch-studay-bg', (x) => { x.className = 'ch-studay-bg'; x.style.display = 'flex'; }],
+      ['ch-manual-preview-ov', (x) => { x.className = 'ch-manual-preview-ov'; x.style.display = 'flex'; }],
+      ['ch-score-ov', (x) => { x.className = 'ch-score-ov'; x.style.display = 'flex'; }],
+      ['modal-overlay active', (x) => { x.className = 'modal-overlay active'; }],
+      ['inline 100001', (x) => { x.setAttribute('style', 'position:fixed;inset:0;z-index:100001;display:flex;'); }]
+    ];
+    let modalAllOk = true, modalFail = '';
+    for (const [nm, fill] of modalShapes) {
+      const w = makeFab21();
+      const el = w.document.createElement('div'); fill(el); w.document.body.appendChild(el);
+      await syncNow(w);
+      const hid = isHidden21(w);
+      el.parentNode.removeChild(el);
+      await syncNow(w);
+      const back = !isHidden21(w);
+      if (!hid || !back) { modalAllOk = false; modalFail = nm + ' hid=' + hid + ' back=' + back; break; }
+    }
+    ok('1226-21 (1-1) 모든 팝업·시트 클래스(매뉴얼 수정 팝업·점수·모달·시트·공유·행사·수동·드라이브·100001) 열림 → #chFabStack 전체 숨김 · 닫힘 → 복귀', modalAllOk, modalFail);
+
+    /* (1-2) role=dialog / aria-modal=true (보이는 것만) */
+    {
+      const w = makeFab21();
+      const d1 = w.document.createElement('div'); d1.setAttribute('role', 'dialog'); d1.setAttribute('aria-modal', 'true'); d1.getBoundingClientRect = () => ({ width: 320, height: 400 });
+      w.document.body.appendChild(d1); await syncNow(w);
+      const hid1 = isHidden21(w);
+      d1.parentNode.removeChild(d1); await syncNow(w);
+      const d2 = w.document.createElement('div'); d2.setAttribute('aria-modal', 'true'); d2.getBoundingClientRect = () => ({ width: 0, height: 0 });
+      w.document.body.appendChild(d2); await syncNow(w);
+      const hid2 = isHidden21(w);
+      d2.parentNode.removeChild(d2); await syncNow(w);
+      const d3 = w.document.createElement('div'); d3.setAttribute('role', 'dialog'); d3.style.display = 'none'; d3.getBoundingClientRect = () => ({ width: 320, height: 400 });
+      w.document.body.appendChild(d3); await syncNow(w);
+      const hid3 = isHidden21(w);
+      ok('1226-21 (1-2) role="dialog"·aria-modal="true" 보이는 요소(rect.width>0) → 숨김 · 크기 0 이거나 display:none 이면 유지', hid1 && !hid2 && !hid3, { hid1, hid2, hid3 });
+    }
+
+    /* (1-3) 일반 감지: position:fixed 전체화면 z-index≥100 · 제외 대상 */
+    {
+      const w = makeFab21();
+      const full = () => ({ width: w.innerWidth, height: w.innerHeight });
+      const big = w.document.createElement('div'); big.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;display:flex;z-index:99999;'; big.getBoundingClientRect = full;
+      w.document.body.appendChild(big); await syncNow(w);
+      const hidBig = isHidden21(w);
+      big.parentNode.removeChild(big); await syncNow(w);
+      const low = w.document.createElement('div'); low.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;display:flex;z-index:50;'; low.getBoundingClientRect = full;
+      w.document.body.appendChild(low); await syncNow(w);
+      const hidLow = isHidden21(w);
+      low.parentNode.removeChild(low); await syncNow(w);
+      const small = w.document.createElement('div'); small.style.cssText = 'position:fixed;left:0;top:0;width:120px;height:120px;display:flex;z-index:99999;'; small.getBoundingClientRect = () => ({ width: 120, height: 120 });
+      w.document.body.appendChild(small); await syncNow(w);
+      const hidSmall = isHidden21(w);
+      small.parentNode.removeChild(small); await syncNow(w);
+      const toast = w.document.createElement('div'); toast.className = 'ch-share-toast'; toast.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:100060;'; toast.getBoundingClientRect = full;
+      const bar = w.document.createElement('div'); bar.id = 'chInappBar'; bar.setAttribute('style', 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;'); bar.getBoundingClientRect = full;
+      w.document.body.appendChild(toast); w.document.body.appendChild(bar); await syncNow(w);
+      const hidExcluded = isHidden21(w);
+      ok('1226-21 (1-3) 일반 감지: position:fixed 전체화면(≥90%·≥80%) z-index≥100 → 숨김 · z-index<100·작은 상자·토스트·인앱 배너는 제외', hidBig && !hidLow && !hidSmall && !hidExcluded, { hidBig, hidLow, hidSmall, hidExcluded });
+    }
+
+    /* (1-4) #deptLauncher 안쪽에서 열린 팝업: MutationObserver subtree + rAF 로 클릭 없이 반영 */
+    {
+      const w = makeFab21();
+      const inner = w.document.createElement('div'); inner.className = 'ch-manual-popup-back'; inner.style.display = 'flex';
+      w.document.getElementById('deptLauncher').appendChild(inner);
+      await tick(90);
+      const hid = isHidden21(w);
+      inner.style.display = 'none';
+      await tick(90);
+      const back = !isHidden21(w);
+      ok('1226-21 (1-4) #deptLauncher 내부 팝업도 subtree MutationObserver+rAF 로 즉시(클릭 없이) 숨김 · display:none 닫힘 → 복귀', hid && back, { hid, back });
+    }
+
+    /* (2-1)(2-2) 스크롤 가능 여부: 24px 이하 → ↑↓ 숨김(↻⌂ 유지), 크면 4버튼 모두 표시 */
+    {
+      const w = makeFab21((x) => { setLauncherScroll(x, 500, 480); });
+      const shortState = { hidden: isHidden21(w), noScroll: noScroll21(w), top: btnHidden21(w, 'toTopBtn'), bottom: btnHidden21(w, 'toBottomBtn'), refresh: btnHidden21(w, 'refreshBtn'), home: btnHidden21(w, 'homeBtn') };
+      ok('1226-21 (2-1) 짧은 화면(scrollHeight-clientHeight=20 ≤ 24) → ↑·↓ 만 숨김(ch-fab-hidden·ch-fab-noscroll) · ↻·⌂·스택은 유지',
+        !shortState.hidden && shortState.noScroll && shortState.top && shortState.bottom && !shortState.refresh && !shortState.home, shortState);
+      setLauncherScroll(w, 2000, 800);
+      w.document.getElementById('deptLauncher').dispatchEvent(new w.Event('scroll'));
+      await tick(90);
+      const longState = { hidden: isHidden21(w), noScroll: noScroll21(w), top: btnHidden21(w, 'toTopBtn'), bottom: btnHidden21(w, 'toBottomBtn'), refresh: btnHidden21(w, 'refreshBtn'), home: btnHidden21(w, 'homeBtn') };
+      ok('1226-21 (2-2) 긴 화면(scrollHeight-clientHeight=1200 > 24) → ↑·↓ 다시 표시 + ↻·⌂ = 4버튼 모두 표시 (scroll 이벤트로 재계산)',
+        !longState.hidden && !longState.noScroll && !longState.top && !longState.bottom && !longState.refresh && !longState.home, longState);
+      setLauncherScroll(w, 520, 500);
+      w.document.body.click(); await tick(20);
+      const backShort = noScroll21(w) && btnHidden21(w, 'toTopBtn') && btnHidden21(w, 'toBottomBtn');
+      setLauncherScroll(w, 900, 500);
+      w.dispatchEvent(new w.Event('resize')); await tick(90);
+      const backLong = !noScroll21(w) && !btnHidden21(w, 'toTopBtn') && !btnHidden21(w, 'toBottomBtn');
+      ok('1226-21 (2-3) 클릭·resize 때도 다시 계산 — 짧아지면 ↑↓ 숨김 · 길어지면 다시 표시', backShort && backLong, { backShort, backLong });
+    }
+
+    /* (2-4) 문서 스크롤(회계 화면: __gateMode 없음·#deptLauncher 숨김)에서도 스크롤 가능 여부 반영 */
+    {
+      const w = makeFab21((x) => {
+        x.__gateMode = undefined;
+        x.document.getElementById('deptLauncher').style.display = 'none';
+        const de = x.document.documentElement;
+        Object.defineProperty(x.document, 'scrollingElement', { value: de, configurable: true });
+        Object.defineProperty(de, 'scrollHeight', { value: 820, configurable: true });
+        Object.defineProperty(de, 'clientHeight', { value: 800, configurable: true });
+      });
+      const docShort = { hidden: isHidden21(w), noScroll: noScroll21(w), top: btnHidden21(w, 'toTopBtn'), refresh: btnHidden21(w, 'refreshBtn'), home: btnHidden21(w, 'homeBtn') };
+      Object.defineProperty(w.document.documentElement, 'scrollHeight', { value: 3000, configurable: true });
+      w.dispatchEvent(new w.Event('scroll')); await tick(90);
+      const docLong = { noScroll: noScroll21(w), top: btnHidden21(w, 'toTopBtn'), bottom: btnHidden21(w, 'toBottomBtn'), refresh: btnHidden21(w, 'refreshBtn'), home: btnHidden21(w, 'homeBtn') };
+      ok('1226-21 (2-4) 회계(문서 스크롤) 짧은 문서(20px) → ↑↓ 숨김 · ↻⌂ 유지 / 긴 문서 → ↑↓ 표시 · 스택 표시',
+        !docShort.hidden && docShort.noScroll && docShort.top && !docShort.refresh && !docShort.home && !docLong.noScroll && !docLong.top && !docLong.bottom && !docLong.refresh && !docLong.home, { docShort, docLong });
+    }
+
+    /* (2-5) 메인 화면 숨김 기존 동작 유지 */
+    {
+      const w = makeFab21((x) => { x.sessionStorage.setItem('church_hub_tab', 'portal'); });
+      ok('1226-21 (2-5) 메인 메뉴(portal)에서는 스크롤 가능 여부와 관계없이 스택 전체 숨김 유지', isHidden21(w), w.document.getElementById('chFabStack').className);
+    }
+
+    /* 매뉴얼 PDF 미리보기: 항상 pdf.js canvas · worker 실패 disableWorker 재시도 · 최종 실패 iframe 금지 */
+    const PDF_B64_21 = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n', 'utf8').toString('base64');
+    const HWP_B64_21 = Buffer.from('HWP-DATA', 'utf8').toString('base64');
+    const db21 = baseDb();
+    db21.church_manual = {};
+    db21.church_manual_files_meta = {
+      fpdf21: { id: 'fpdf21', name: '계획안.pdf', mime: 'application/pdf', size: 64, origSize: 64, compressed: false, updatedAt: 1000 },
+      fhwp21: { id: 'fhwp21', name: '안내.hwp', mime: 'application/x-hwp', size: 8, origSize: 8, compressed: false, updatedAt: 1000 }
+    };
+    db21.church_manual_files_data = {
+      fpdf21: { id: 'fpdf21', name: '계획안.pdf', mime: 'application/pdf', size: 64, data: PDF_B64_21 },
+      fhwp21: { id: 'fhwp21', name: '안내.hwp', mime: 'application/x-hwp', size: 8, data: HWP_B64_21 }
+    };
+    const fakePdfSuccess = (calls) => ({ GlobalWorkerOptions: {}, getDocument: function (opt) {
+      calls.push(opt);
+      return { promise: Promise.resolve({ numPages: 2, getPage: function () {
+        return Promise.resolve({ getViewport: function (v) { return { width: 600 * v.scale, height: 800 * v.scale }; }, render: function () { return { promise: Promise.resolve() }; } });
+      } }) };
+    } });
+    const mkMan21 = (ua) => {
+      const w = makeDom({ db: db21 });
+      Object.defineProperty(w.navigator, 'userAgent', { value: ua || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120 Safari/537.36', configurable: true });
+      w.HTMLCanvasElement.prototype.getContext = function () { return {}; };
+      w.eval(read('manual.js'));
+      return w;
+    };
+    const waitCanvas21 = async (w) => {
+      const end = Date.now() + 3000;
+      while (Date.now() < end) { const c = w.document.querySelectorAll('#chManualPreviewOv canvas.ch-manual-preview-pdfpage'); if (c.length >= 2) return c.length; await tick(20); }
+      return w.document.querySelectorAll('#chManualPreviewOv canvas.ch-manual-preview-pdfpage').length;
+    };
+    {
+      /* 데스크톱 UA + pdf.js 성공 → canvas (기존 데스크톱 blob iframe 분기 없음) */
+      const w = mkMan21();
+      let calls = [];
+      w.CH.manualLoadPdfJs = function () { return Promise.resolve(fakePdfSuccess(calls)); };
+      await w.CH.manualOpenFilePreview('fpdf21', '계획안.pdf');
+      const n = await waitCanvas21(w);
+      const ov = w.document.getElementById('chManualPreviewOv');
+      ok('1226-21 (3-1) 데스크톱 UA 에서도 PDF 미리보기 = pdf.js canvas 2쪽 · iframe 0 · getDocument({data}) 호출 · ⬇ 다운로드 + 새 탭(blob:)',
+        n === 2 && !!ov && !ov.querySelector('iframe') && calls.length === 1 && !!calls[0].data && !calls[0].disableWorker && ov.querySelector('.ch-manual-preview-dl').getAttribute('download') === '계획안.pdf' && ov.querySelector('.ch-manual-preview-dl').getAttribute('href') === 'blob:x' && ov.querySelector('.ch-manual-preview-new').getAttribute('href') === 'blob:x',
+        { n, iframe: ov ? !!ov.querySelector('iframe') : null, calls: calls.length });
+    }
+    {
+      /* worker 실패 → disableWorker:true 자동 재시도 성공 */
+      const w = mkMan21();
+      let calls = [];
+      w.CH.manualLoadPdfJs = function () { return Promise.resolve({ GlobalWorkerOptions: {}, getDocument: function (opt) {
+        calls.push(opt);
+        if (calls.length === 1) return { promise: Promise.reject(new Error('worker failed')) };
+        return fakePdfSuccess([]).getDocument(opt);
+      } }); };
+      await w.CH.manualOpenFilePreview('fpdf21', '계획안.pdf');
+      const n = await waitCanvas21(w);
+      const ov = w.document.getElementById('chManualPreviewOv');
+      ok('1226-21 (3-2) pdf.worker 실패 → 새 Uint8Array 사본 + disableWorker:true 자동 재시도 → canvas 2쪽 렌더 · iframe 0 · getDocument 2회(1회차 disableWorker 없음, 2회차 true · data 참조 다름)',
+        n === 2 && !!ov && !ov.querySelector('iframe') && calls.length === 2 && !calls[0].disableWorker && calls[1].disableWorker === true && calls[0].data !== calls[1].data && calls[1].data && calls[1].data.length > 10,
+        { n, iframe: ov ? !!ov.querySelector('iframe') : null, calls: calls.map((c) => ({ dw: c.disableWorker, len: c.data && c.data.length })) });
+    }
+    {
+      /* 두 번 모두 실패 → iframe 없이 안내 카드 + 버튼, 다시 시도 → 성공 */
+      const w = mkMan21();
+      let calls = []; let mode = 'fail';
+      w.CH.manualLoadPdfJs = function () { return Promise.resolve({ GlobalWorkerOptions: {}, getDocument: function (opt) {
+        calls.push(opt);
+        if (mode === 'fail') return { promise: Promise.reject(new Error('still failed')) };
+        return fakePdfSuccess([]).getDocument(opt);
+      } }); };
+      await w.CH.manualOpenFilePreview('fpdf21', '계획안.pdf');
+      let end = Date.now() + 3000;
+      while (Date.now() < end && !w.document.querySelector('#chManualPreviewOv .ch-manual-preview-pdffallback')) await tick(20);
+      const ov = w.document.getElementById('chManualPreviewOv');
+      const fb = ov ? ov.querySelector('.ch-manual-preview-pdffallback') : null;
+      const state1 = !!fb && !ov.querySelector('iframe') && !ov.querySelector('canvas.ch-manual-preview-pdfpage') && !!fb.querySelector('.ch-manual-preview-retry') && txt(fb.querySelector('.ch-manual-preview-retry')) === '다시 시도' && !!fb.querySelector('.ch-manual-preview-fallback-new') && fb.querySelector('.ch-manual-preview-fallback-new').getAttribute('href') === 'blob:x' && fb.querySelector('.ch-manual-preview-fallback-new').getAttribute('target') === '_blank' && !!fb.querySelector('.ch-manual-preview-fallback-dl') && fb.querySelector('.ch-manual-preview-fallback-dl').getAttribute('download') === '계획안.pdf' && fb.querySelector('.ch-manual-preview-fallback-dl').getAttribute('href') === 'blob:x' && calls.length === 2 && calls[1].disableWorker === true;
+      mode = 'ok';
+      if (fb) fb.querySelector('.ch-manual-preview-retry').click();
+      const n2 = await waitCanvas21(w);
+      const ov2 = w.document.getElementById('chManualPreviewOv');
+      ok('1226-21 (3-3) 정상·disableWorker 모두 실패 → blob iframe 자동 마운트 0 · 다시 시도/새 탭/⬇ 다운로드 버튼 카드 · 다시 시도 클릭 → 성공 시 canvas 표시',
+        state1 && n2 === 2 && !!ov2 && !ov2.querySelector('iframe') && calls.length === 3 && !calls[2].disableWorker,
+        { state1, n2, calls: calls.length });
+    }
+    {
+      /* pdf.js 자체 로드 실패(CDN 차단) → iframe 없이 안내 카드 */
+      const w = mkMan21();
+      w.CH.manualLoadPdfJs = function () { return Promise.reject(new Error('offline')); };
+      await w.CH.manualOpenFilePreview('fpdf21', '계획안.pdf');
+      let end = Date.now() + 3000;
+      while (Date.now() < end && !w.document.querySelector('#chManualPreviewOv .ch-manual-preview-pdffallback')) await tick(20);
+      const ov = w.document.getElementById('chManualPreviewOv');
+      ok('1226-21 (3-4) pdf.js 로드 실패(오프라인/CDN 차단) → iframe 0 · 안내 카드(다시 시도·새 탭·⬇ 다운로드) + 헤더 다운로드(download=계획안.pdf)',
+        !!ov && !ov.querySelector('iframe') && !!ov.querySelector('.ch-manual-preview-pdffallback') && !!ov.querySelector('.ch-manual-preview-retry') && ov.querySelector('.ch-manual-preview-dl').getAttribute('download') === '계획안.pdf' && txt(ov.querySelector('.ch-manual-preview-pdferr')).indexOf('열지 못했어요') >= 0,
+        ov ? txt(ov.querySelector('.ch-manual-preview-pdffallback')) : null);
+    }
+    {
+      /* HWP 같은 비미리보기 문서: 앱 안 안내 카드 + ⬇ 다운로드만 (자동 다운로드 없음) */
+      const w = mkMan21();
+      w.__anchorClicks = 0;
+      const origClick = w.HTMLAnchorElement.prototype.click;
+      w.HTMLAnchorElement.prototype.click = function () { w.__anchorClicks++; };
+      await w.CH.manualOpenFilePreview('fhwp21', '안내.hwp');
+      const ov = w.document.getElementById('chManualPreviewOv');
+      const okHwp = !!ov && !ov.querySelector('iframe') && !ov.querySelector('canvas.ch-manual-preview-pdfpage') && !!ov.querySelector('.ch-manual-preview-doc') && txt(ov.querySelector('.ch-manual-preview-docname')) === '안내.hwp' && ov.querySelector('.ch-manual-preview-bigdl').getAttribute('download') === '안내.hwp' && ov.querySelector('.ch-manual-preview-bigdl').getAttribute('href') === 'blob:x' && w.__anchorClicks === 0;
+      w.HTMLAnchorElement.prototype.click = origClick;
+      ok('1226-21 (3-5) HWP 등 비미리보기 문서 → 앱 안 안내 카드 + ⬇ 다운로드(download=안내.hwp)만 · iframe·canvas 0 · 자동 다운로드(앵커 클릭) 0', okHwp, okHwp ? null : (ov ? txt(ov) : null));
+    }
   }
 
   const pass = results.filter((r) => r.pass).length;

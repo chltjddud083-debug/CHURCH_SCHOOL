@@ -4,7 +4,7 @@
 //   D: 기존 Drive 링크 미리보기 모달(iframe /preview) 하위 호환
 //   U: 수정 화면 업로드 영역(⬆️ 파일 올리기 · "사진 자동 압축 · 파일 최대 2MB (큰 파일은 링크 추가)")
 //   I: 큰 PNG 사진 업로드 → Canvas 자동 압축 → 압축 전→후 용량 표시 → 저장(메타/본문 분리 PUT) → 미리보기 모달(<img>) · ⬇ 다운로드(download=원본 이름)
-//   P: PDF(blob: iframe) · TXT(문서 카드) 첨부 → 저장 → 미리보기·다운로드 버튼
+//   P: PDF(안내 카드 + ⬇ 다운로드, blob iframe 자동 마운트 없음 1226-21) · TXT(문서 카드) 첨부 → 저장 → 미리보기·다운로드 버튼
 //   B: 2MB 초과 파일 차단 안내(.ch-dialog-ov) · 첨부 안 됨
 //   X: 수정 화면에서 내부 파일 삭제 → 저장 → 메타+본문 DELETE · 기존 외부 링크·church_manual_links 그대로
 //   · 본문 지연 로드 1회 + 세션 메모리 캐시 재사용(재열람 GET 추가 0) · 콘솔 에러 0 · 가로 넘침 0
@@ -356,15 +356,19 @@ const UA_CHROME = 'Mozilla/5.0 (Linux; Android 13; SM-S911N) AppleWebKit/537.36 
 
     await openItem(page, 'm2');
     await page.evaluate(() => { const a = Array.from(document.querySelectorAll('.ch-manual-popup .ch-manual-file-link')).find((x) => x.textContent.indexOf('계획안.pdf') >= 0); if (a) a.click(); });
-    await waitFn(page, () => !!document.querySelector('#chManualPreviewOv iframe.ch-manual-preview-frame'), null, 5000);
+    await waitFn(page, () => !!document.querySelector('#chManualPreviewOv .ch-manual-preview-pdffallback'), null, 15000);
     const pvPdf = await page.evaluate(() => {
       const ov = document.getElementById('chManualPreviewOv');
       if (!ov) return null;
-      const fr = ov.querySelector('iframe.ch-manual-preview-frame');
+      const box = ov.querySelector('.ch-manual-preview-pdffallback');
+      const fr = ov.querySelector('iframe');
       const dl = ov.querySelector('.ch-manual-preview-dl');
-      return { src: fr ? String(fr.getAttribute('src')).slice(0, 8) : '', dlDownload: dl ? dl.getAttribute('download') : '', dlHref: dl ? String(dl.getAttribute('href')).slice(0, 8) : '', over: document.documentElement.scrollWidth <= innerWidth + 1 };
+      const fdl = box ? box.querySelector('.ch-manual-preview-fallback-dl') : null;
+      const fnew = box ? box.querySelector('.ch-manual-preview-fallback-new') : null;
+      const retry = box ? box.querySelector('.ch-manual-preview-retry') : null;
+      return { src: fr ? String(fr.getAttribute('src')).slice(0, 8) : '', fallback: !!box, retry: !!retry, fnewHref: fnew ? String(fnew.getAttribute('href')).slice(0, 8) : '', fdlDownload: fdl ? fdl.getAttribute('download') : '', dlDownload: dl ? dl.getAttribute('download') : '', dlHref: dl ? String(dl.getAttribute('href')).slice(0, 8) : '', over: document.documentElement.scrollWidth <= innerWidth + 1 };
     });
-    ck(tag + ' P-3 PDF 미리보기 모달: blob: iframe + ⬇ 다운로드(download=계획안.pdf) 항상 있음 · 넘침 0', !!pvPdf && pvPdf.src === 'blob:htt' && pvPdf.dlDownload === '계획안.pdf' && pvPdf.dlHref === 'blob:htt' && pvPdf.over, pvPdf);
+    ck(tag + ' P-3 PDF 미리보기 모달(1226-21 기준 갱신): pdf.js CDN 차단 시 blob iframe 자동 마운트 0 · 다시 시도/새 탭/⬇ 다운로드 안내 카드 · ⬇ 다운로드(download=계획안.pdf) 항상 있음 · 넘침 0', !!pvPdf && pvPdf.fallback && pvPdf.src === '' && pvPdf.retry && pvPdf.fnewHref === 'blob:htt' && pvPdf.fdlDownload === '계획안.pdf' && pvPdf.dlDownload === '계획안.pdf' && pvPdf.dlHref === 'blob:htt' && pvPdf.over, pvPdf);
     if (w === 390) await shot(page, 'manual_internal_pdf_1226_19_390.png');
     await page.click('#chManualPreviewOv .ch-manual-preview-x'); await sleep(200);
 
