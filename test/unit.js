@@ -381,7 +381,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     w.CH.teachersView(body, t3, 'elem');
     await tick(160);
     btn(body, '교사 현황').click(); await tick(80);
-    ok('권한표: teacher 는 교사 명단 보기 전용(+추가·삭제 없음, 본인 카드만 ✏️ 수정)', !btn(body, '+ 교사 추가') && !Array.from(body.querySelectorAll('.ch-tchr-acts button')).some((b) => txt(b) === '삭제') && body.querySelectorAll('#chTchrSelfEdit').length <= 1, Array.from(body.querySelectorAll('.ch-tchr-acts button')).map(txt));
+    ok('권한표: 1226-25 teacher(교사모임 수정 권한)는 교사 명단 추가·수정·삭제까지 부관리자와 동일', !!btn(body, '+ 교사 추가') && Array.from(body.querySelectorAll('.ch-tchr-acts button')).some((b) => txt(b) === '수정') && Array.from(body.querySelectorAll('.ch-tchr-acts button')).some((b) => txt(b) === '삭제'), Array.from(body.querySelectorAll('.ch-tchr-acts button')).map(txt));
 
     const body2 = w.document.createElement('div'); w.document.body.appendChild(body2);
     w.CH.studentsView(body2, t3, 'elem');
@@ -984,13 +984,13 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     }
     ok('학생 삭제: 비밀번호가 맞으면 삭제', !w.__db.church_stu_elem.s1, Object.keys(w.__db.church_stu_elem));
 
-    /* 일반 교사는 삭제 버튼 자체가 없다 */
+    /* 수정 권한이 없는 보기 전용 교사는 삭제 버튼 자체가 없다 */
     const body3 = w.document.createElement('div'); w.document.body.appendChild(body3);
-    w.CH.teachersView(body3, { key: 'u_t3', name: '위하영', role: 'teacher', scope: 'class', tid: 'te7', dept: '초등부', perms: { teacher: 'edit' } }, '');
+    w.CH.teachersView(body3, { key: 'u_t3', name: '위하영', role: 'teacher', scope: 'class', tid: 'te7', dept: '초등부', perms: { teacher: 'view' } }, '');
     await tick(220);
     btn(body3, '교사 현황').click(); await tick(160);
     const delBtns = Array.from(body3.querySelectorAll('.ch-tchr-acts button')).filter((b) => txt(b) === '삭제');
-    ok('삭제: 일반 교사에게는 교사 삭제 버튼 없음', delBtns.length === 0, delBtns.length);
+    ok('삭제: 보기 전용(수정 권한 없음)에게는 교사 삭제 버튼 없음', delBtns.length === 0 && !btn(body3, '+ 교사 추가'), delBtns.length);
   }
 
   /* --- 9-9) 내 반 먼저 보기 (개인 설정) --- */
@@ -2615,13 +2615,13 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const db = db0();
       const w = makeDom({ db });
       const body = w.document.createElement('div'); w.document.body.appendChild(body);
-      const t3 = { key: 'u_t3', name: '위하영', role: 'teacher', scope: 'all', tid: 'te3', dept: '초등부', perms: { elem: 'edit', teacher: 'edit' } };
+      const t3 = { key: 'u_t3', name: '위하영', role: 'teacher', scope: 'all', tid: 'te3', dept: '초등부', perms: { elem: 'edit', teacher: 'view' } };
       w.CH.teachersView(body, t3, 'elem'); await tick(200);
       btn(body, '교사 현황').click(); await tick(160);
       const selfB = body.querySelector('#chTchrSelfEdit');
-      ok('1218-83 (5) 일반 교사도 본인 카드에 ✏️ 수정 버튼', !!selfB && txt(selfB) === '✏️ 수정', selfB && txt(selfB));
+      ok('1218-83 (5) 보기 전용 교사도 본인 카드에 ✏️ 수정 버튼', !!selfB && txt(selfB) === '✏️ 수정', selfB && txt(selfB));
       ok('1218-83 (5) 다른 교사 카드에는 수정 버튼 없음', body.querySelectorAll('#chTchrSelfEdit').length === 1, body.querySelectorAll('#chTchrSelfEdit').length);
-      ok('1218-83 (5) 교사 추가·삭제는 그대로 관리자 전용', !btn(body, '+ 교사 추가') && !Array.from(body.querySelectorAll('.ch-tchr-acts button')).some((b) => txt(b) === '삭제'), Array.from(body.querySelectorAll('.ch-tchr-acts button')).map(txt));
+      ok('1218-83 (5) 보기 전용은 교사 추가·삭제 버튼 없음', !btn(body, '+ 교사 추가') && !Array.from(body.querySelectorAll('.ch-tchr-acts button')).some((b) => txt(b) === '삭제'), Array.from(body.querySelectorAll('.ch-tchr-acts button')).map(txt));
       selfB.click(); await tick(120);
       const fbox = body.querySelector('.ch-self-form');
       ok('1218-83 (5) 본인 수정 팝업: 연락처·특이사항만 고칠 수 있다', !!fbox && fbox.querySelectorAll('input').length === 2 && !fbox.querySelector('select') && txt(fbox).indexOf('이름·부서') >= 0, fbox && fbox.querySelectorAll('input').length);
@@ -3779,7 +3779,7 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1224-159 (8-4) 본인 작성 글(초등)에는 수정·삭제 버튼', !!btn(ce, '수정') && !!btn(ce, '삭제'), txt(ce.querySelector('.ch-tf-foot')));
       Array.from(b2.querySelectorAll('.ch-tf-div .ch-btn'))[0].click(); await tick(60);
       ce = b2.querySelector('.ch-tf-card'); ce.querySelector('.ch-tf-sum').click(); await tick(20);
-      ok('1224-159 (8-5) 남이 쓴 글(유치부·최성영)에는 수정·삭제 버튼 없음', !!ce && txt(ce).indexOf('유치부 교사 교제') >= 0 && !btn(ce, '수정') && !btn(ce, '삭제'), txt(ce && ce.querySelector('.ch-tf-foot')));
+      ok('1224-159 (8-5) 수정 권한 교사는 남이 쓴 글(유치부·최성영)에도 수정·삭제 버튼(1226-25)', !!ce && txt(ce).indexOf('유치부 교사 교제') >= 0 && !!btn(ce, '수정') && !!btn(ce, '삭제'), txt(ce && ce.querySelector('.ch-tf-foot')));
       /* 일반 교사가 새로 쓰면 authorKey = 본인 */
       b2.querySelector('#chTfNew').click(); await tick(40);
       const ov2 = w2.document.querySelector('.ch-tf-ov');
@@ -6817,10 +6817,10 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 33) 1226-20: 교사 매뉴얼 다중업로드·사진 올리기·썸네일·앱 안 PDF/텍스트 미리보기 --- */
   {
     const man20 = read('manual.js'), hcss20 = read('hub.css'), sw20 = read('sw.js'), html20 = read('index.html');
-    ok('1226-20 (0-1) 캐시 버전 승계 1226-20 → 1226-24 (index.html ?v= 전부 · sw.js VERSION)', (function () {
+    ok('1226-20 (0-1) 캐시 버전 승계 1226-20 → 1226-25 (index.html ?v= 전부 · sw.js VERSION)', (function () {
       const m = /var VERSION = "([^"]+)"/.exec(sw20); const v = m ? m[1] : '';
       const vs = html20.match(/\?v=[^"']+/g) || [];
-      return v === '1226-24' && vs.length > 0 && vs.every((x) => x === '?v=1226-24');
+      return v === '1226-25' && vs.length > 0 && vs.every((x) => x === '?v=1226-25');
     })(), null);
     ok('1226-20 (0-2) manual.js: multiple·image/* 사진 버튼·순차 큐(처리 중 n/N)·결과 요약 토스트·텍스트 200KB 컷·pdf.js CDN 상수',
       /inp\.multiple = true/.test(man20) && /inp\.accept = 'image\/\*'/.test(man20) && man20.indexOf('📷 사진 올리기') >= 0 && man20.indexOf("'⬆️ 처리 중 ('") >= 0 && man20.indexOf("'개 추가'") >= 0 && /var TEXT_PREVIEW_MAX = 200 \* 1024/.test(man20) && /cdnjs\.cloudflare\.com\/ajax\/libs\/pdf\.js\/3\.11\.174\/pdf\.min\.js/.test(man20) && /function manualToast\(/.test(man20), null);
@@ -7083,8 +7083,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const { VirtualConsole } = require('/workspace/jstest/node_modules/jsdom');
     const st21 = read('scrolltop.js'), html21 = read('index.html'), sw21 = read('sw.js'), hcss21 = read('hub.css'), man21 = read('manual.js');
 
-    ok('1226-21 (0-1) 캐시 버전 승계 1226-21 → 1226-24 (index.html ?v= 전부 · sw.js VERSION)',
-      /var VERSION = "1226-24"/.test(sw21) && /\?v=1226-24/.test(html21) && !/\?v=1226-21/.test(html21) && (html21.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-24'), null);
+    ok('1226-21 (0-1) 캐시 버전 승계 1226-21 → 1226-25 (index.html ?v= 전부 · sw.js VERSION)',
+      /var VERSION = "1226-25"/.test(sw21) && /\?v=1226-25/.test(html21) && !/\?v=1226-21/.test(html21) && (html21.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-25'), null);
     ok('1226-21 (0-2) scrolltop.js: 모든 팝업 클래스(.ch-manual-popup-back·.ch-score-ov·.modal-overlay.active·.ch-modal-ov·.ch-ev-sheet·.ch-share-ov·.ch-ev-formov·.ch-studay-bg·.ch-manual-preview-ov·100001) + role=dialog/aria-modal + fixed 전체화면(z≥100·≥90%·≥80%) 일반 감지',
       /\.ch-manual-popup-back/.test(st21) && /\.ch-score-ov/.test(st21) && /\.modal-overlay\.active/.test(st21) && /\.ch-modal-ov/.test(st21) && /\.ch-ev-sheet/.test(st21) && /\.ch-share-ov/.test(st21) && /\.ch-ev-formov/.test(st21) && /\.ch-studay-bg/.test(st21) && /\.ch-manual-preview-ov/.test(st21) && /div\[style\*="100001"\]/.test(st21) && /\[role="dialog"\], \[aria-modal="true"\]/.test(st21) && /isFullScreenOverlay/.test(st21) && /vw \* 0\.9/.test(st21) && /vh \* 0\.8/.test(st21) && /z >= 100/.test(st21), null);
     ok('1226-21 (0-3) scrolltop.js: 제외 목록(#chFabStack·#deptLauncher·#authGate·#chInappBar·토스트) · subtree MutationObserver + rAF 스로틀 · scroll·resize·orientationchange·load 반영 · ↑↓만 숨김 클래스',
@@ -7356,8 +7356,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const tjs23 = read('teachers.js'), hcss23 = read('hub.css'), ejs23 = read('events.js'), html23 = read('index.html'), sw23 = read('sw.js');
 
     /* (0) 버전 · 교제록 원복 · 소스 */
-    ok('1226-23 (0-1) 캐시 버전 승계 1226-23 → 1226-24 (index.html ?v= 전부 · sw.js VERSION) · 1226-22 ?v= 없음',
-      /var VERSION = "1226-24"/.test(sw23) && /\?v=1226-24/.test(html23) && !/\?v=1226-22/.test(html23) && !/\?v=1226-23/.test(html23) && (html23.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-24'), null);
+    ok('1226-23 (0-1) 캐시 버전 승계 1226-23 → 1226-25 (index.html ?v= 전부 · sw.js VERSION) · 1226-22 ?v= 없음',
+      /var VERSION = "1226-25"/.test(sw23) && /\?v=1226-25/.test(html23) && !/\?v=1226-22/.test(html23) && !/\?v=1226-23/.test(html23) && (html23.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-25'), null);
     ok('1226-23 (0-2) 교제록 원복: teachers.js 에 1226-22 전용(fellowChkList·ch-tf-chk·chTfChk·1226-22)이 없고 1226-21 원래 카드(버튼 요약·제목 윗줄)다',
       tjs23.indexOf('fellowChkList') < 0 && tjs23.indexOf('ch-tf-chk') < 0 && tjs23.indexOf('fellowDday') < 0 && tjs23.indexOf('1226-22') < 0 && tjs23.indexOf('chTfChk') < 0 &&
       /var sum = el\('button', '', undefined, 'ch-tf-sum'\); sum\.type = 'button';/.test(tjs23) && /top\.appendChild\(el\('span', '', fellowTitle\(e\), 'ch-tf-title'\)\);/.test(tjs23), null);
@@ -7529,8 +7529,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 36) 1226-24: 행사카드 접힘 화살표를 상단 메타 줄 오른쪽 끝으로 이동(체크리스트 박스 가로 꽉 채움) --- */
   {
     const ejs24 = read('events.js'), hcss24 = read('hub.css'), html24 = read('index.html'), sw24 = read('sw.js');
-    ok('1226-24 (0-1) 캐시 버전 1226-24 (index.html ?v= 전부 · sw.js VERSION) · 1226-23 ?v= 없음',
-      /var VERSION = "1226-24"/.test(sw24) && /\?v=1226-24/.test(html24) && !/\?v=1226-23/.test(html24) && (html24.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-24'), null);
+    ok('1226-24 (0-1) 캐시 버전 승계 1226-24 → 1226-25 (index.html ?v= 전부 · sw.js VERSION) · 1226-23 ?v= 없음',
+      /var VERSION = "1226-25"/.test(sw24) && /\?v=1226-25/.test(html24) && !/\?v=1226-23/.test(html24) && (html24.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-25'), null);
     ok('1226-24 (0-2) events.js: 화살표를 .ch-ev-sum-top 안(메타 뒤)에 붙이고, .ch-ev-sum 바로 아래 화살표 형제는 없음',
       /topRow\.appendChild\(top\);\s*var chev = el\('span', '', open \? '▴' : '▾', 'ch-ev-chev'\);\s*chev\.setAttribute\('aria-hidden', 'true'\);\s*topRow\.appendChild\(chev\);\s*sm\.appendChild\(topRow\);/.test(ejs24) &&
       ejs24.indexOf("sum.appendChild(el('span', '', open ? '▴' : '▾', 'ch-ev-chev'))") < 0 && /var topRow = el\('span', '', undefined, 'ch-ev-sum-top'\);/.test(ejs24) && /var top = el\('span', '', undefined, 'ch-ev-sum-meta'\);/.test(ejs24), null);
@@ -7577,6 +7577,250 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     ok('1226-24 (1-5) 상단 화살표 이동 후에도 체크박스 저장·버블링 차단 그대로(2/2 · 접힘 유지)',
       w24.__db.church_events.e1.checklist[0].d === true && body24.querySelector('.ch-ev-card[data-event-id="e1"]').classList.contains('collapsed') &&
       txt(body24.querySelector('.ch-ev-card[data-event-id="e1"] .ch-ev-chk-count')) === '2/2', null);
+  }
+
+  /* --- 37) 1226-25: 교사모임·비학생관리 메뉴 — 해당 메뉴 수정 권한(featEdit)이 있으면 부관리자와 동일 --- */
+  {
+    const tSrc = read('teachers.js'), eSrc = read('events.js'), mSrc = read('manual.js'), wSrc = read('weekly.js'), aSrc = read('accounting.js'), sw25 = read('sw.js'), html25 = read('index.html');
+    ok('1226-25 (0-1) 캐시 버전 1226-25 (index.html ?v= 전부 · sw.js VERSION) · 1226-24 ?v= 없음',
+      /var VERSION = "1226-25"/.test(sw25) && /\?v=1226-25/.test(html25) && !/\?v=1226-24/.test(html25) && (html25.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-25'), null);
+    ok('1226-25 (0-2) sw.js 자동 강제 새로고침(location.reload 등) 없음 — 작성 중 화면 보호',
+      sw25.indexOf('location.reload') < 0 && sw25.indexOf('reload(') < 0 && sw25.indexOf('window.location.href') < 0, null);
+    ok('1226-25 (0-3) teachers.js: 수정 권한 게이트 — featEdit(teacher) 하나 · noClassTeacher·canManage·authorKey 제한 제거',
+      tSrc.indexOf('noClassTeacher') < 0 && tSrc.indexOf('canManage') < 0 && tSrc.indexOf('fellowIsAdmin') < 0 &&
+      /function refreshEditGate\(\) \{ canEdit = C\.featEdit\(user, 'teacher'\); \}/.test(tSrc) &&
+      /function attPermTid\(tid\) \{\s*return !!canEdit;\s*\}/.test(tSrc) &&
+      /function fellowCanEditEntry\(e\) \{\s*return !!\(e && fellowCanWrite\(\)\);\s*\}/.test(tSrc), null);
+    ok('1226-25 (0-4) 교제록 스키마 유지(dept·meetingType·date·title·attendees·content·author·authorKey·createdAt) + 수정 시 원작성자 보존',
+      /dept: fd, meetingType: fm, date: dv, title: tv, attendees: [\s\S]*?content: cv,/.test(tSrc) &&
+      /author: orig \? \(orig\.author \|\| ''\) : \(\(user && user\.name\) \|\| ''\),/.test(tSrc) &&
+      /authorKey: orig \? \(orig\.authorKey \|\| ''\) : \(\(user && user\.key\) \|\| ''\),/.test(tSrc) &&
+      /createdAt: orig \? \(orig\.createdAt \|\| Date\.now\(\)\) : Date\.now\(\)/.test(tSrc), null);
+    ok('1226-25 (0-5) 교사 삭제는 수정 권한자에게 열되 본인 비밀번호 확인(C.pwConfirm) 유지',
+      /function deleteTeacher\(id, t\) \{[\s\S]*?C\.pwConfirm\(user, \{[\s\S]*?title: '교사 삭제'[\s\S]*?okLabel: '확인하고 삭제'/.test(tSrc) && /if \(!canEdit\) \{ C\.alert\('교사 삭제는 교사모임 수정 권한이 있는 교사만 할 수 있습니다\.'\); return; \}/.test(tSrc), null);
+    ok('1226-25 (0-6) events.js: 태그 설정 canAdmin 게이트 제거 → canEdit(featEdit event) · canAdmin 호출 없음',
+      eSrc.indexOf('canAdmin') < 0 && /if \(canEdit\) \{\s*var tb = el\('button', '', '🏷️ 태그 설정'/.test(eSrc) && /if \(!canEdit\) \{ C\.alert\('태그 설정은 행사관리 수정 권한이 있는 교사만 할 수 있어요\.'\); return; \}/.test(eSrc), null);
+    ok('1226-25 (0-7) manual.js: 분류 관리 adminOnly=canEdit(manual) · 관리자만 문구·adminMark 제거',
+      /var adminOnly = canEdit;/.test(mSrc) && mSrc.indexOf('관리자만') < 0 && mSrc.indexOf('adminMark') < 0 && /isAdmin\(user\)/.test(mSrc) === false, null);
+    ok('1226-25 (0-8) weekly.js·accounting.js: 변경 0 — 주일은 이미 featEdit(sunday)만, 회계는 permOf(elem/mid)=edit 로 부관리자와 동일 · canAdmin 게이트 없음',
+      wSrc.indexOf('canAdmin') < 0 && /var canEdit = C\.featEdit\(user, 'sunday'\)/.test(wSrc) && aSrc.indexOf('canAdmin') < 0 && /function hasEditPerm\(u\) \{ return permOf\(u, DEPT\) === 'edit'; \}/.test(aSrc), null);
+    ok('1226-25 (0-9) 학생관리·회원관리 권한 코드 그대로 (students.js featEdit student 유지 · members.js 관리자 전용 유지)',
+      read('students.js').indexOf("return isYouth ? (C.perm(user, '중고등부') === 'edit') : C.featEdit(user, 'student');") >= 0 &&
+      read('students.js').indexOf('var canManage = !!(C.cls && C.cls.canAdmin(user));') >= 0 &&
+      /if \(!CLS\.canAdmin\(me\)\) \{ body\.appendChild\(el\('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 관리자만 볼 수 있습니다\.'\)\); return; \}/.test(read('members.js')), null);
+
+    const TDB = () => {
+      const d = baseDb();
+      d.church_teachers = clone(TEACHERS);
+      d.church_classes = clone(CLASSES);
+      d.church_teacher_att = {}; d.church_teacher_absn = {}; d.church_teacher_off = {};
+      d.church_teacher_fellowship = {
+        f1: { dept: 'elem', meetingType: 'wed', date: '2026-12-16', title: '초등 교제', attendees: ['te3'], content: '초등 나눔', author: '위하영', authorKey: 'u_t3', createdAt: 111 },
+        f2: { dept: 'kinder', meetingType: 'sun', date: '2026-12-13', title: '유치 교제', attendees: ['tk2'], content: '유치 나눔', author: '최성영', authorKey: 'u_owner', createdAt: 222 }
+      };
+      return d;
+    };
+    const uEdit = { key: 'u_t3', name: '위하영', role: 'teacher', tid: 'te3', dept: '초등부', perms: { elem: 'edit', teacher: 'edit' } };
+    const uNoClass = { key: 'u_tm', name: '최성영', role: 'teacher', tid: 'tmx1', dept: '유초등부', perms: { teacher: 'edit' } };
+    const uView = { key: 'u_v', name: '손탁안', role: 'teacher', tid: 'te7', dept: '초등부', perms: { elem: 'view', teacher: 'view' } };
+    const mkT = async (u, db) => {
+      const w = makeDom({ db: db || TDB() });
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.teachersView(body, clone(u), ''); await tick(220);
+      return { w, body };
+    };
+    const tOpenAtt = (body) => { btn(body, '출석체크').click(); };
+    const deptAll = (body) => { const b = Array.from(body.querySelectorAll('.ch-tchr-filtrow .ch-tchr-dept .ch-btn')).find((x) => txt(x) === '전체'); if (b) b.click(); };
+    const attBtns = (body, tid) => Array.from(body.querySelectorAll('.ch-tchr-card[data-tid="' + tid + '"] .ch-tchr-st .ch-btn'));
+
+    /* 37-1) 담당 반 있는 교사 + teacher 수정 권한: 모든 교사 출석 체크·수정 */
+    {
+      const { w, body } = await mkT(uEdit);
+      tOpenAtt(body); await tick(140);
+      deptAll(body); await tick(140);
+      const ids = Array.from(body.querySelectorAll('.ch-tchr-card[data-tid]')).map((c) => c.getAttribute('data-tid')).sort();
+      ok('1226-25 (1-1) 담당 반 있는 교사+teacher 수정 권한: 전체 교사 카드 4명(유치부 김로운 포함) 표시',
+        ids.join(',') === 'te3,te7,tk2,tmx1', ids);
+      const allEnabled = ids.every((id) => attBtns(body, id).length === 3 && attBtns(body, id).every((b) => !b.disabled));
+      ok('1226-25 (1-2) 모든 교사(다른 반·다른 부서 포함)의 참석·지각·결석 버튼 활성 + 전원 참석 버튼 있음',
+        allEnabled && !!body.querySelector('.ch-att-acts'), ids.map((id) => id + ':' + attBtns(body, id).map((b) => b.disabled).join('/')));
+      attBtns(body, 'tk2').find((b) => txt(b) === '✅ 참석').click(); await tick(160);
+      ok('1226-25 (1-3) 다른 부서 교사(김로운·tk2) 참석 클릭 → church_teacher_att 저장(PUT)',
+        !!w.__db.church_teacher_att['2026-12-20'] && w.__db.church_teacher_att['2026-12-20'].tk2 === 'p', w.__db.church_teacher_att);
+      attBtns(body, 'te7').find((b) => txt(b) === '⏰ 지각').click(); await tick(160);
+      ok('1226-25 (1-4) 다른 반 교사(손탁안·te7) 지각 클릭 → 지각(l)·사유 자리 생성',
+        w.__db.church_teacher_att['2026-12-20'].te7 === 'l' && Object.prototype.hasOwnProperty.call(w.__db.church_teacher_absn['2026-12-20'] || {}, 'te7'), { att: w.__db.church_teacher_att, absn: w.__db.church_teacher_absn });
+      ok('1226-25 (1-5) 교사모임 미진행 표시 버튼도 수정 권한자에게 보임', txt(body).indexOf('교사모임 미진행으로 표시') >= 0, null);
+    }
+
+    /* 37-2) 담당 반 없는 교사 + teacher 수정 권한: 부서 전체·모든 교사 출석 */
+    {
+      const { w, body } = await mkT(uNoClass);
+      tOpenAtt(body); await tick(140);
+      const ids = Array.from(body.querySelectorAll('.ch-tchr-card[data-tid]')).map((c) => c.getAttribute('data-tid')).sort();
+      ok('1226-25 (2-1) 담당 반 없는 teacher 수정 권한: 부서 필터 없이 전체 4명 카드 표시', ids.join(',') === 'te3,te7,tk2,tmx1', ids);
+      attBtns(body, 'te3').find((b) => txt(b) === '✅ 참석').click(); await tick(160);
+      attBtns(body, 'tk2').find((b) => txt(b) === '❌ 결석').click(); await tick(160);
+      ok('1226-25 (2-2) 담당 반 없는 교사도 다른 반(te3)·다른 부서(tk2) 교사 출석 체크 저장',
+        w.__db.church_teacher_att['2026-12-20'].te3 === 'p' && !!w.__db.church_teacher_absn['2026-12-20'] && Object.prototype.hasOwnProperty.call(w.__db.church_teacher_absn['2026-12-20'], 'tk2'), { att: w.__db.church_teacher_att, absn: w.__db.church_teacher_absn });
+    }
+
+    /* 37-3) 교사 명단 추가·수정·삭제 (비밀번호 확인 유지) */
+    {
+      const { w, body } = await mkT(uEdit);
+      btn(body, '교사 현황').click(); await tick(160);
+      const rAll = Array.from(body.querySelectorAll('.ch-tchr-dept .ch-btn')).find((x) => txt(x) === '전체');
+      if (rAll) { rAll.click(); await tick(140); }
+      ok('1226-25 (3-1) 교사 현황: 수정 권한자에게 + 교사 추가 · 모든 카드에 수정/삭제 버튼(👑 관리자 표시 없음)',
+        !!btn(body, '+ 교사 추가') && body.querySelectorAll('.ch-tchr-item').length === 4 &&
+        Array.from(body.querySelectorAll('.ch-tchr-item')).every((c) => !!btn(c, '수정') && !!btn(c, '삭제')) && body.querySelectorAll('.ch-admin-mark').length === 0,
+        body.querySelectorAll('.ch-tchr-item').length);
+      const cardOf = (c) => Array.from(body.querySelectorAll('.ch-tchr-item')).find((x) => txt(x).indexOf(c) >= 0);
+      btn(cardOf('손탁안'), '수정').click(); await tick(80);
+      const box = body.querySelector('.ch-form');
+      const field = (lab) => { const l = Array.from(box.querySelectorAll('label.ch-flabel')).find((x) => txt(x).indexOf(lab) === 0); return l ? l.nextElementSibling : null; };
+      field('이름').value = '손탁안B'; field('연락처').value = '010-5555-6666';
+      btn(box, '저장').click(); await tick(320);
+      ok('1226-25 (3-2) 남의 교사 정보 수정 저장 → church_teachers 반영(이름·연락처)',
+        !!w.__db.church_teachers.te7 && w.__db.church_teachers.te7.name === '손탁안B' && w.__db.church_teachers.te7.phone === '010-5555-6666' && w.__db.church_teachers.te7.updatedBy === '위하영', w.__db.church_teachers.te7);
+      btn(body, '+ 교사 추가').click(); await tick(80);
+      const box2 = body.querySelector('.ch-form');
+      const field2 = (lab) => { const l = Array.from(box2.querySelectorAll('label.ch-flabel')).find((x) => txt(x).indexOf(lab) === 0); return l ? l.nextElementSibling : null; };
+      field2('이름').value = '새교사'; btn(box2, '저장').click(); await tick(320);
+      const added = Object.keys(w.__db.church_teachers).filter((k) => w.__db.church_teachers[k] && w.__db.church_teachers[k].name === '새교사');
+      ok('1226-25 (3-3) + 교사 추가 저장 → church_teachers 에 새 교사 기록', added.length === 1 && w.__db.church_teachers[added[0]].dept === 'kinder', added);
+      const pwCalls = [];
+      w.CH.pwConfirm = (u, o) => { pwCalls.push({ u: u && u.name, o }); return Promise.resolve(false); };
+      btn(cardOf('손탁안B'), '삭제').click(); await tick(100);
+      ok('1226-25 (3-4) 교사 삭제 → 본인 비밀번호 확인(C.pwConfirm) 호출 · 취소하면 삭제 안 함',
+        pwCalls.length === 1 && pwCalls[0].o && pwCalls[0].o.title === '교사 삭제' && !w.__db.church_teachers.te7.deletedAt, { pwCalls: pwCalls.length, del: w.__db.church_teachers.te7.deletedAt });
+      w.CH.pwConfirm = (u, o) => { pwCalls.push({ u: u && u.name, o }); return Promise.resolve(true); };
+      btn(cardOf('손탁안B'), '삭제').click(); await tick(320);
+      ok('1226-25 (3-5) 비밀번호 확인을 통과하면 교사 삭제(deletedAt·deletedBy)',
+        pwCalls.length === 2 && !!w.__db.church_teachers.te7.deletedAt && w.__db.church_teachers.te7.deletedBy === '위하영', w.__db.church_teachers.te7);
+    }
+
+    /* 37-4) 교제록: 남이 쓴 글 수정·삭제 + 원작성자 보존 */
+    {
+      const { w, body } = await mkT(uEdit);
+      const card = () => body.querySelector('.ch-tf-card[data-fid="f2"]');
+      ok('1226-25 (4-1) 교제록: 수정 권한자에게 + 새 기록 있음', !!body.querySelector('#chTfNew'), null);
+      card().querySelector('.ch-tf-sum').click(); await tick(20);
+      ok('1226-25 (4-2) 남이 쓴 교제록(최성영 작성·유치부)에 수정·삭제 버튼 표시',
+        !!btn(card(), '수정') && !!btn(card(), '삭제'), txt(card().querySelector('.ch-tf-foot')));
+      btn(card(), '수정').click(); await tick(60);
+      const ov = w.document.querySelector('.ch-tf-ov');
+      ov.querySelector('#chTfTitle').value = '유치 교제(수정)';
+      ov.querySelector('#chTfContent').value = '고친 본문';
+      ov.querySelector('#chTfSave').click(); await tick(320);
+      const f2 = w.__db.church_teacher_fellowship.f2;
+      ok('1226-25 (4-3) 남의 교제록 수정 저장 → 같은 id에 반영 · 원작성자(최성영·u_owner·createdAt 222) 보존 · updatedBy=위하영',
+        !!f2 && f2.title === '유치 교제(수정)' && f2.content === '고친 본문' && f2.author === '최성영' && f2.authorKey === 'u_owner' && f2.createdAt === 222 && f2.updatedBy === '위하영' && !!f2.updatedAt, f2);
+      if (!card().classList.contains('open')) { card().querySelector('.ch-tf-sum').click(); await tick(20); }
+      btn(card(), '삭제').click(); await tick(220);
+      ok('1226-25 (4-4) 남이 쓴 교제록 삭제 → church_teacher_fellowship 에서 빠짐', !w.__db.church_teacher_fellowship.f2 && !card(), Object.keys(w.__db.church_teacher_fellowship || {}));
+    }
+
+    /* 37-5) 보기 전용(수정 권한 없음): 읽기 전용 철저 차단 */
+    {
+      const { w, body } = await mkT(uView);
+      tOpenAtt(body); await tick(140);
+      deptAll(body); await tick(140);
+      const btns = Array.from(body.querySelectorAll('.ch-tchr-st .ch-btn'));
+      ok('1226-25 (5-1) 보기 전용: 모든 교사 출석 버튼 disabled · 전원 참석/미진행 버튼 없음',
+        btns.length > 0 && btns.every((b) => b.disabled) && !body.querySelector('.ch-att-acts') && txt(body).indexOf('교사모임 미진행으로 표시') < 0, btns.map((b) => b.disabled).join(','));
+      const before = JSON.stringify(w.__db.church_teacher_att || {});
+      btns[0].click(); await tick(100);
+      ok('1226-25 (5-2) 보기 전용: 비활성 출석 버튼 클릭해도 저장 요청 0', JSON.stringify(w.__db.church_teacher_att || {}) === before, w.__db.church_teacher_att);
+      btn(body, '교제록').click(); await tick(120);
+      ok('1226-25 (5-3) 보기 전용: + 새 기록 없음 · 교제록 수정/삭제 버튼 없음',
+        !body.querySelector('#chTfNew') && Array.from(body.querySelectorAll('.ch-tf-card')).every((c) => !btn(c, '수정') && !btn(c, '삭제')), null);
+      btn(body, '교사 현황').click(); await tick(140);
+      ok('1226-25 (5-4) 보기 전용: + 교사 추가·다른 교사 수정/삭제 없음(본인 카드 인적사항 1개만) · 👑 없음',
+        !btn(body, '+ 교사 추가') && body.querySelectorAll('#chTchrSelfEdit').length === 1 && !Array.from(body.querySelectorAll('.ch-tchr-acts button')).some((b) => txt(b) === '삭제' || txt(b) === '수정') && body.querySelectorAll('.ch-admin-mark').length === 0,
+        Array.from(body.querySelectorAll('.ch-tchr-acts button')).map(txt));
+    }
+
+    /* 37-6) 행사관리: 태그 설정(분류태그 추가·삭제)을 event 수정 권한자에게 부관리자와 동일하게 */
+    {
+      const mkEv = async (u) => {
+        const w = makeDom({ db: baseDb() });
+        w.eval(read('events.js'));
+        const body = w.document.createElement('div'); w.document.body.appendChild(body);
+        w.CH.eventsView(body, u, 'elem'); await tick(200);
+        return { w, body };
+      };
+      const eEdit = { key: 'u_e', name: '행사교사', role: 'teacher', dept: '초등부', perms: { event: 'edit' } };
+      const eView = { key: 'u_ev', name: '행사보기', role: 'teacher', dept: '초등부', perms: { event: 'view' } };
+      const a = await mkEv(eEdit);
+      const tagB = a.body.querySelector('#chEvTagSettings');
+      ok('1226-25 (6-1) event 수정 권한 일반 교사에게 🏷️ 태그 설정 버튼 표시(+ 추가) · 제목에 (관리자) 없음',
+        !!tagB && !!a.body.querySelector('#chEvAdd') && (tagB.title || '').indexOf('관리자') < 0, tagB && tagB.title);
+      if (tagB) { tagB.click(); await tick(80); }
+      ok('1226-25 (6-2) 태그 설정 팝업: 기본 태그 3개 행 + + 태그 추가',
+        a.w.document.querySelectorAll('.ch-ev-tagset-row').length === 3 && !!btn(a.w.document.body, '+ 태그 추가'), a.w.document.querySelectorAll('.ch-ev-tagset-row').length);
+      const b = await mkEv(eView);
+      ok('1226-25 (6-3) event 보기 전용: 태그 설정·+ 추가 없음 · 🔒 수정 버튼', !b.body.querySelector('#chEvTagSettings') && !b.body.querySelector('#chEvAdd') && !!b.body.querySelector('#chEvLock'), null);
+    }
+
+    /* 37-7) 교사 매뉴얼: 분류 관리(추가·이름 변경·삭제)도 manual 수정 권한자에게 부관리자와 동일 */
+    {
+      const w = makeDom({ db: baseDb() });
+      ['autocomplete.js', 'manual.js'].forEach((f) => w.eval(read(f)));
+      const mEdit = { key: 'u_m', name: '매뉴얼교사', role: 'teacher', dept: '초등부', perms: { manual: 'edit' } };
+      const mView = { key: 'u_mv', name: '매뉴얼보기', role: 'teacher', dept: '초등부' };
+      const b1 = w.document.createElement('div'); w.document.body.appendChild(b1);
+      w.CH.manualView(b1, mEdit); await tick(140);
+      const cmB = b1.querySelector('#chManualCatAdmin');
+      ok('1226-25 (7-1) manual 수정 권한 교사에게 ⚙ 분류 버튼 · 👑 관리자 표시 없음', !!cmB && !cmB.querySelector('.ch-admin-mark') && !!b1.querySelector('#chManualAdd'), cmB && cmB.className);
+      if (cmB) { cmB.click(); await tick(40); }
+      const catBox = b1.querySelector('.ch-manual-catadmin');
+      ok('1226-25 (7-2) 분류 관리 열림: 분류 행 5개 + 삭제/이름 변경 버튼 · adminMark 없음',
+        !!catBox && catBox.querySelectorAll('.ch-cat-row').length === 5 && catBox.querySelectorAll('.ch-cat-del').length === 5 && catBox.querySelectorAll('.ch-admin-mark').length === 0, catBox && catBox.querySelectorAll('.ch-cat-row').length);
+      catBox.querySelector('.ch-cat-new').value = '찬양팀';
+      catBox.querySelector('.ch-cat-add').click(); await tick(160);
+      const saved = Object.values(w.__db.church_manual_cats || {}).find((c) => c && c.name === '찬양팀');
+      ok('1226-25 (7-3) manual 수정 권한 교사가 분류 추가 저장 → church_manual_cats 저장 + 필터 칩 표시',
+        !!saved && Array.from(b1.querySelectorAll('.ch-manual-cat')).some((c) => txt(c) === '찬양팀'), Object.values(w.__db.church_manual_cats || {}).map((c) => c.name));
+      const b2 = w.document.createElement('div'); w.document.body.appendChild(b2);
+      w.CH.manualView(b2, mView); await tick(140);
+      ok('1226-25 (7-4) manual 보기 전용: ⚙ 분류·+ 추가·수정/삭제 버튼 없음',
+        !b2.querySelector('#chManualCatAdmin') && !b2.querySelector('#chManualAdd') && !b2.querySelector('.ch-mitem-edit') && !b2.querySelector('.ch-mitem-del'), null);
+    }
+
+    /* 37-8) 회계: elem 수정 권한 교사 = 부관리자와 동일한 수정 모드 (변경 0 확인) */
+    {
+      const mkAcct = (u) => {
+        const w = new JSDOM(read('index.html'), { url: 'https://church.example/', runScripts: 'outside-only', pretendToBeVisual: true }).window;
+        w.HTMLElement.prototype.scrollIntoView = function () {};
+        w.scrollTo = function () {};
+        w.EventSource = function () { return { addEventListener() {}, close() {} }; };
+        w.print = function () {};
+        w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+        w.DEPT = '유초등부'; w.DB_SUFFIX = '';
+        w.CUR_USER = clone(u);
+        w.permOf = (uu, d) => { if (!uu) return 'none'; const admin = uu.role === 'owner' || uu.role === 'admin' || uu.role === 'subadmin'; if (admin && uu.permAdmin !== true) return 'edit'; if (uu.role === 'viewer') return 'view'; const v = (uu.perms || {})[d === '중고등부' ? 'mid' : 'elem']; return v === 'edit' ? 'edit' : v === 'view' ? 'view' : 'none'; };
+        w.PHOTO_PLACEHOLDER_SRC = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+        w.sha256 = (s) => { let h = 0; const t = String(s); for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(16); };
+        w.toasts = [];
+        w.CHDialog = { confirm: () => Promise.resolve(true), alert: () => Promise.resolve(), prompt: (m, d) => Promise.resolve(d), choice: (m, o) => Promise.resolve(o && o[0] ? o[0].value : null) };
+        try { w.localStorage.clear(); } catch (e) {}
+        const src = read('accounting.js');
+        const cut = src.indexOf('\nloadFromLocalStorage();\n');
+        w.eval(src.slice(0, cut) + '\n;window.__acct = { get isAdmin(){ return isAdmin; }, get canEdit(){ return canEdit; } };');
+        if (w.applyAdminMode) w.applyAdminMode();
+        w.showToast = function (m) { w.toasts.push(String(m)); };
+        w.saveToFirebase = function () {};
+        return w;
+      };
+      const wSub = mkAcct({ key: 'u_sub', name: '김로운', role: 'subadmin', dept: '유치부' });
+      const wTea = mkAcct({ key: 'u_t3', name: '위하영', role: 'teacher', dept: '초등부', perms: { elem: 'edit' } });
+      const wView = mkAcct({ key: 'u_v', name: '보기교사', role: 'teacher', dept: '초등부', perms: { elem: 'view' } });
+      ok('1226-25 (8-1) 회계: elem 수정 권한 교사는 부관리자와 동일하게 [수정 모드] (isAdmin·canEdit true)',
+        wSub.__acct.isAdmin === true && wTea.__acct.isAdmin === true && wTea.__acct.canEdit === true && !wTea.document.body.classList.contains('viewer-mode') && !wSub.document.body.classList.contains('viewer-mode'), { sub: wSub.__acct.isAdmin, tea: wTea.__acct.isAdmin });
+      ok('1226-25 (8-2) 회계: elem 보기 권한만 있으면 [보기 전용] (canEdit false · viewer-mode)',
+        wView.__acct.isAdmin === false && wView.__acct.canEdit === false && wView.document.body.classList.contains('viewer-mode'), { view: wView.__acct.isAdmin });
+    }
   }
 
   const pass = results.filter((r) => r.pass).length;

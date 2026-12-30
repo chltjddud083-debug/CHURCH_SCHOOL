@@ -79,9 +79,10 @@
   }
 
   C.teachersView = function (body, user, initDiv) {
+    /* 1226-25: 교사모임 수정 권한(featEdit 'teacher')이 있으면 이 메뉴 안에서는 부관리자와 같은 권한 —
+       교사 명단 추가·수정·삭제(삭제는 본인 비밀번호 확인 유지), 모든 교사 출석 체크·수정, 남이 쓴 교제록 수정·삭제.
+       수정 권한이 없는 회원(보기 전용 등)은 읽기 전용. */
     var canEdit = C.featEdit(user, 'teacher');
-    /* 교사 명단(추가·수정·삭제)은 관리자 전용. 교사 출석체크는 지금처럼 권한대로 */
-    var canManage = !!(C.cls && C.cls.canAdmin(user));
     if (C.featView && !C.featView(user, 'teacher')) {
       body.appendChild(el('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 이 메뉴는 접근 권한이 없습니다. 관리자에게 요청하세요.'));
       return;
@@ -130,19 +131,17 @@
     /* 세션별 출석 키(att·absn·off 공통): 수요교제 = 그 주일 4일 전 수요일 'YYYY-MM-DD' ·
        주일학교 = 주일 'YYYY-MM-DD'(오전 교회학교) · 주일교제 = 주일 'YYYY-MM-DD_pm'(오후 교사모임) */
     function dateKey() { return attKey(day, wk); }
-    /* 담당 반 있는 일반 교사는 모든 반 교사를 볼 수 있지만, 교사 출석 체크는 자기 담당 반 교사(와 본인)만.
-       담당 반이 없는 교사는 소속 부서 교사 전체가 보이지만 보기만(canEdit 차단, 본인 인적사항 수정은 허용).
-       소속 부서를 알 수 없으면 본인 카드만 보인다. 오너·부관리자·보기 전용은 기존대로 전체 */
+    /* 수정 권한이 없는 일반 교사(보기 전용): 담당 반이 있으면 모든 교사를 보되 체크는 못 하고,
+       담당 반이 없으면 소속 부서 교사만 본다(본인 인적사항 수정은 허용). 소속 부서를 모르면 본인 카드만.
+       1226-25: 수정 권한(featEdit 'teacher')이 있으면 담당 반 유무·부서와 관계없이 모든 교사를 본다 */
     function myDeptOf() {
       if (!user || !C.cls) return '';
       return C.cls.deptOf(user.tid && teachers[user.tid] ? teachers[user.tid].dept : '') || C.cls.deptOf(user.dept);
     }
-    function noClassTeacher() {
-      return !!(user && C.cls && C.cls.roleOf(user) === 'teacher' && !C.cls.myCids(classes, teachers, user).length);
-    }
-    function refreshEditGate() { canEdit = C.featEdit(user, 'teacher') && !noClassTeacher(); }
+    function refreshEditGate() { canEdit = C.featEdit(user, 'teacher'); }
     function myTids() {
       if (!user || !C.cls || C.cls.roleOf(user) !== 'teacher') return null;
+      if (canEdit) return null;   /* 1226-25: 수정 권한이 있으면 모든 교사(다른 반·다른 부서 포함) */
       var mine = C.cls.myCids(classes, teachers, user);
       if (!mine.length) {
         var dept = myDeptOf(), out2 = {};
@@ -152,17 +151,11 @@
         });
         return out2;
       }
-      return null;   /* 담당 반 교사: 보기는 전체 교사, 체크는 attPermTid로 담당 반만 */
+      return null;   /* 담당 반 교사: 보기는 전체 교사 */
     }
-    /* 교사 출석 체크 가능: 관리자 전체, 일반 교사는 본인과 자기 담당 반 교사만 */
+    /* 1226-25: 교사모임 수정 권한(featEdit 'teacher')이 있으면 모든 교사 출석 체크·수정 가능 */
     function attPermTid(tid) {
-      if (!canEdit) return false;
-      if (canManage) return true;
-      if (!user || C.cls.roleOf(user) !== 'teacher') return false;
-      if (tid === user.tid) return true;
-      var mine = C.cls.myCids(classes, teachers, user);
-      var cs = teachers[tid] ? C.cls.teacherCids(classes, teachers[tid]) : [];
-      return cs.some(function (cid) { return mine.indexOf(cid) >= 0; });
+      return !!canEdit;
     }
     /* 담당 반 표시값: 실제 담당 반(church_classes)이 있으면 그 반 이름으로 보여준다.
        교사 cids 와 반의 teacherTids 어느 쪽으로 묶여 있어도 담당으로 인정한다(classes.js teachersOf 와 같은 기준).
@@ -265,9 +258,9 @@
       })
         .catch(function (e) { C.alert('저장 실패: ' + e.message).then(function () { if (bad) bad(); }); });
     }
-    /* 교사 삭제 — 관리자(오너·부관리자)만, 본인 비밀번호를 확인한 뒤에만 지운다 */
+    /* 교사 삭제 — 교사모임 수정 권한이 있으면 가능하되, 본인 비밀번호를 확인한 뒤에만 지운다 */
     function deleteTeacher(id, t) {
-      if (!canManage) { C.alert('교사 삭제는 관리자만 할 수 있습니다.'); return; }
+      if (!canEdit) { C.alert('교사 삭제는 교사모임 수정 권한이 있는 교사만 할 수 있습니다.'); return; }
       if (!t) return;
       function go() {
         var next = {}; Object.keys(teachers).forEach(function (k) { next[k] = teachers[k]; });
@@ -470,7 +463,7 @@
             C.queuedReq(OP + '/' + d, 'PUT', true).catch(function () { load(); });
           }
         };
-        if (canManage) sum.appendChild(offBtn);   /* 미진행 표시는 전체에 걸리므로 관리자만 */
+        if (canEdit) sum.appendChild(offBtn);   /* 1226-25: 미진행 표시도 교사모임 수정 권한자(부관리자 포함) */
       }
       main.appendChild(sum);
 
@@ -852,10 +845,10 @@
       var ids = sortedIds();
       var allIds = Object.keys(teachers).filter(function (k) { return teachers[k] && teachers[k].name && !C.deletedOn(teachers[k], fmt(new Date())); });
       var kc = allIds.filter(function (k) { return teachers[k].dept === 'kinder'; }).length, ec = allIds.length - kc;
-      if (canManage) {
+      if (canEdit) {
         var ab = el('button', '', '+ 교사 추가', 'ch-btn primary'); ab.type = 'button'; ab.style.marginBottom = '8px';
         ab.onclick = function () { form(null, { dept: fDept || 'kinder' }); };
-        main.appendChild(C.adminMark(ab));
+        main.appendChild(ab);
       }
       main.appendChild(el('div', 'font-size:13px;color:#475569;font-weight:700;margin-bottom:6px;', '교사 현황 · 전체 ' + allIds.length + '명 (유치부 ' + kc + ' · 초등부 ' + ec + ')' + (fDept ? ' · ' + NAMES[fDept] + '만 보기' : '')));
       var fb = el('div'); main.appendChild(fb);
@@ -883,17 +876,18 @@
           else if (t.grade) meta.appendChild(el('span', '', t.grade, 'ch-tchr-gr'));
           /* 고유번호(tk1·te3)는 화면에 쓰지 않는다 — 내부 데이터 키·연결 관리용 */
           head.appendChild(meta);
-          if (canManage) {
+          if (canEdit) {
+            /* 1226-25: 교사모임 수정 권한이 있으면 모든 교사 카드의 인적사항·담당 반을 수정·삭제(비밀번호 확인) */
             var act = el('div', '', undefined, 'ch-tchr-acts');
             var eb = el('button', '', '수정', 'ch-btn sm'); eb.type = 'button'; eb.onclick = function () { form(id, t); };
             var db = el('button', '', '삭제', 'ch-btn sm danger'); db.type = 'button';
             db.onclick = function () { deleteTeacher(id, t); };
-            act.appendChild(C.adminMark(eb)); act.appendChild(C.adminMark(db)); head.appendChild(act);
+            act.appendChild(eb); act.appendChild(db); head.appendChild(act);
           } else if (user && isMe(id, t)) {
-            /* 일반 교사: 자기 카드에만 인적사항 수정 버튼 (다른 교사·추가·삭제는 관리자만) */
+            /* 수정 권한이 없는 교사(보기 전용): 자기 카드에만 인적사항 수정 버튼 */
             var actS = el('div', '', undefined, 'ch-tchr-acts ch-tchr-self');
             var ebS = el('button', '', '✏️ 수정', 'ch-btn sm'); ebS.type = 'button'; ebS.id = 'chTchrSelfEdit';
-            ebS.title = '내 인적사항 수정 (연락처·특이사항) — 이름·부서·담당 반은 관리자만';
+            ebS.title = '내 인적사항 수정 (연락처·특이사항) — 이름·부서·담당 반은 교사모임 수정 권한이 있는 교사만';
             ebS.onclick = function () { selfForm(id, t); };
             actS.appendChild(ebS); head.appendChild(actS);
           }
@@ -915,7 +909,7 @@
         fb.textContent = '';
         var box = el('div', '', undefined, 'ch-form ch-self-form');
         box.appendChild(el('div', 'font-weight:700;margin-bottom:4px;', '✏️ 내 인적사항 수정'));
-        box.appendChild(el('div', 'font-size:12px;color:#64748b;line-height:1.45;margin-bottom:6px;', '이름·부서·직책·담당 반은 관리자만 바꿀 수 있습니다. 연락처와 특이사항을 고쳐 주세요.'));
+        box.appendChild(el('div', 'font-size:12px;color:#64748b;line-height:1.45;margin-bottom:6px;', '이름·부서·직책·담당 반은 교사모임 수정 권한이 있는 교사만 바꿀 수 있습니다. 연락처와 특이사항을 고쳐 주세요.'));
         var info = el('div', 'font-size:13.5px;color:#334155;margin-bottom:6px;');
         info.appendChild(C.nameEl(rec.name, 'ch-tchr-nm'));
         var infoLab = labelOf(rec, id);
@@ -985,7 +979,7 @@
         var sv = el('button', '', '저장', 'ch-btn primary'); sv.type = 'button';
         var cn = el('button', '', '취소', 'ch-btn'); cn.type = 'button'; cn.onclick = C.guardClose(box, function () { fb.textContent = ''; }).close;
         sv.onclick = function () {
-          if (!canManage) { C.alert('교사 명단은 관리자만 수정할 수 있습니다.'); return; }
+          if (!canEdit) { C.alert('교사 명단은 교사모임 수정 권한이 있는 교사만 수정할 수 있습니다.'); return; }
           var out = { dept: fv.dept.value === 'elem' ? 'elem' : 'kinder', grade: fv.grade.value.trim(), name: fv.name.value.trim(), phone: fv.phone.value.trim(), note: fv.note.value.trim(), updatedBy: user.name, updatedAt: Date.now() };
           if (!out.name) { C.alert('이름을 입력하세요.'); return; }
           if (cChecks.length) {
@@ -1009,20 +1003,18 @@
             (C.syncClassTeachers ? C.syncClassTeachers([nid]) : Promise.resolve([])).then(function () { draw(); }, function () { draw(); });
           }, function () { sv.disabled = false; });
         };
-        act.appendChild(C.adminMark(sv)); act.appendChild(cn); box.appendChild(act); fb.appendChild(box);
+        act.appendChild(sv); act.appendChild(cn); box.appendChild(act); fb.appendChild(box);
         box.scrollIntoView({ block: 'nearest' });
       }
     }
 
     /* ======================= 교제록 (church_teacher_fellowship) =======================
        유치부/초등부 교제 기록. 목록 카드는 기본 접힘 → 누르면 펼침(참석 교사·본문·수정/삭제).
-       작성·수정은 teacher 수정 권한, 수정·삭제는 관리자 또는 본인 작성 글만. */
+       1226-25: 작성·수정·삭제는 교사모임 수정 권한(featEdit 'teacher')이 있으면 남이 쓴 글까지 가능.
+       수정 저장 시 원작성자(author·authorKey·createdAt)는 그대로 보존한다. */
     function fellowCanWrite() { return !!(user && C.featEdit && C.featEdit(user, 'teacher')); }
-    function fellowIsAdmin() { return !!(user && C.cls && C.cls.canAdmin(user)); }
     function fellowCanEditEntry(e) {
-      if (!e || !fellowCanWrite()) return false;
-      if (fellowIsAdmin()) return true;
-      return !!(e.authorKey && user && user.key && String(e.authorKey) === String(user.key));
+      return !!(e && fellowCanWrite());
     }
     function fellowDay(s) {
       var v = String(s || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
@@ -1149,7 +1141,7 @@
     }
     async function deleteFellow(id) {
       var e = fellow[id];
-      if (!fellowCanEditEntry(e)) { C.alert('본인이 작성한 교제록만 삭제할 수 있습니다.'); return; }
+      if (!fellowCanEditEntry(e)) { C.alert('교제록 삭제는 교사모임 수정 권한이 있는 교사만 할 수 있습니다.'); return; }
       if (!(await C.confirm('교제록 「' + fellowTitle(e) + '」을(를) 삭제할까요?\n삭제하면 되돌릴 수 없습니다.'))) return;
       req(FP + '/' + id, 'DELETE').then(function () {
         delete fellow[id]; delete fellowOpen[id];
@@ -1162,7 +1154,7 @@
       if (!fellowCanWrite()) { C.alert('교제록 작성·수정은 수정 권한이 있는 교사만 할 수 있습니다.'); return; }
       var orig = id && fellow[id] ? fellow[id] : null;
       if (id && !orig) return;
-      if (orig && !fellowCanEditEntry(orig)) { C.alert('본인이 작성한 교제록만 수정할 수 있습니다.'); return; }
+      if (orig && !fellowCanEditEntry(orig)) { C.alert('교제록 수정은 교사모임 수정 권한이 있는 교사만 할 수 있습니다.'); return; }
       var fd = orig ? (orig.dept === 'elem' ? 'elem' : 'kinder') : fDiv;
       var fm = orig ? (fellowMeetType(orig) || defaultDay(orig.date || fmt(new Date()))) : (fMeet || defaultDay());
       var meetTouched = !!(orig && (orig.meetingType === 'wed' || orig.meetingType === 'sun'));
@@ -1260,6 +1252,7 @@
       act.appendChild(cancelB); act.appendChild(saveB); bx.appendChild(act);
 
       saveB.onclick = function () {
+        if (!fellowCanWrite()) { C.alert('교제록 작성·수정은 교사모임 수정 권한이 있는 교사만 할 수 있습니다.'); return; }
         var dv = String(dateInp.value || '').trim(), tv = String(titleInp.value || '').trim(), cv = String(bodyInp.value || '').trim();
         var dm = dv.match(/^(\d{4})-(\d{2})-(\d{2})$/);
         if (!dm || fmt(new Date(+dm[1], +dm[2] - 1, +dm[3])) !== dv) { C.alert('날짜를 선택하세요.'); return; }
