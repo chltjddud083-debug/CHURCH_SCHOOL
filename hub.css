@@ -2383,3 +2383,52 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-manual-preview-textdoc .ch-manual-preview-bigdl { align-self: center; flex: 0 0 auto; }
 .ch-manual-preview-text { flex: 1 1 auto; min-height: 0; overflow: auto; margin: 0; padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; color: #0f172a; font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; text-align: left; box-sizing: border-box; }
 .ch-manual-preview-textcut { flex: 0 0 auto; font-size: 12px; font-weight: 700; color: #92400e; background: #fef3c7; border-radius: 6px; padding: 5px 8px; text-align: center; }
+
+/* ===== 1226-22: 교사모임 교제록 카드 — TOGETHER(동행부) 일정카드 스타일 =====
+   왼쪽 부서 색 띠 · 윗줄에 분류/D-day/날짜 · 제목 + ▾ · 접힌 상태에서도 바로 보이고 조작하는 체크리스트 박스.
+   펼치면 상세(참석 교사·본문)와 수정/삭제 버튼이 나온다. */
+.ch-tchr-scope .ch-tf-card {
+  border: 1px solid #e2e8f0; border-left: 4px solid #db2777; border-radius: 14px; background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 14px rgba(15, 23, 42, .035);
+}
+.ch-tchr-scope .ch-tf-card.dept-kinder { border-left-color: #eab308; }
+.ch-tchr-scope .ch-tf-card.dept-elem { border-left-color: #3b82f6; }
+.ch-tchr-scope .ch-tf-card.open { border-color: #e2e8f0; border-left-width: 4px; box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 4px 14px rgba(15, 23, 42, .07); }
+.ch-tf-list { gap: 9px; }
+.ch-tchr-scope .ch-tf-card .ch-tf-sum,
+.ch-tchr-scope .ch-tf-card.open .ch-tf-sum { display: flex; align-items: center; gap: 6px; width: 100%; padding: 11px 11px 11px 12px; background: #fff; border: 0; text-align: left; cursor: pointer; box-sizing: border-box; }
+.ch-tf-card.open .ch-tf-sum { padding-bottom: 11px; }
+.ch-tf-sum-main { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; text-align: left; }
+.ch-tf-sum-top { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; row-gap: 3px; }
+.ch-tf-sum-top .ch-dep-badge.kinder { background: #fef9c3; border: 1px solid #fde68a; color: #854d0e; }
+.ch-tf-sum-top .ch-dep-badge.elem { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
+.ch-tf-dday { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 800; white-space: nowrap; line-height: 1.5; }
+.ch-tf-dday.up { background: #dcfce7; color: #15803d; }
+.ch-tf-dday.today { background: #dbeafe; color: #1d4ed8; }
+.ch-tf-dday.past { background: #e2e8f0; color: #475569; }
+.ch-tf-date { font-size: 12px; font-weight: 700; color: #475569; white-space: nowrap; }
+.ch-tf-title { display: block; margin-top: 1px; font-size: 15.5px; font-weight: 800; color: #0f172a; line-height: 1.35; overflow-wrap: anywhere; letter-spacing: -.2px; }
+.ch-tf-subline { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 11.5px; color: #64748b; line-height: 1.3; }
+.ch-tf-sumline { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12px; color: #64748b; line-height: 1.3; }
+.ch-tf-cnt { font-weight: 600; color: #475569; white-space: nowrap; }
+.ch-tf-author { color: #64748b; overflow-wrap: anywhere; }
+.ch-tf-chev { flex: 0 0 auto; font-size: 16px; color: #94a3b8; width: 18px; text-align: center; align-self: center; }
+/* 체크리스트 박스 — 접힌 상태에서도 보이고, 바로 체크·추가·수정 */
+.ch-tf-chk { display: block; margin-top: 7px; padding: 7px 9px 8px; border-radius: 10px; background: #f8fafc; border: 1px solid #eef2f7; }
+.ch-tf-chk-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 800; color: #334155; margin-bottom: 3px; }
+.ch-tf-chk-count { font-size: 11.5px; font-weight: 800; color: #15803d; }
+.ch-tf-chk-bar { height: 5px; background: #e2e8f0; border-radius: 3px; overflow: hidden; margin-bottom: 4px; }
+.ch-tf-chk-fill { height: 100%; background: #16a34a; border-radius: 3px; }
+.ch-tf-chk-row { display: flex; align-items: center; gap: 5px; padding: 3px 0; }
+.ch-tf-chk-lab { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; margin: 0; font-size: 13px; color: #1e293b; cursor: pointer; line-height: 1.4; }
+.ch-tf-chk-box { width: 17px; height: 17px; flex: none; margin: 0; accent-color: #16a34a; }
+.ch-tf-chk-text { overflow-wrap: anywhere; }
+.ch-tf-chk-row.done .ch-tf-chk-text { color: #94a3b8; text-decoration: line-through; }
+.ch-tf-chk-edit, .ch-tf-chk-del { flex: none; border: 1px solid #e2e8f0; background: #fff; color: #64748b; border-radius: 7px; font-size: 11px; line-height: 1; padding: 4px 6px; min-height: 24px; font-family: inherit; cursor: pointer; }
+.ch-tf-chk-del { color: #b91c1c; border-color: #fecaca; }
+.ch-tf-chk-inp { flex: 1; min-width: 0; width: 100%; height: 32px; border: 1px solid #93c5fd; border-radius: 8px; padding: 0 8px; font-size: 13px; outline: none; background: #fff; box-sizing: border-box; font-family: inherit; }
+.ch-tf-chk-add { display: flex; gap: 5px; margin-top: 5px; align-items: center; }
+.ch-tf-chk-addinp { flex: 1; min-width: 0; height: 32px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 8px; font-size: 12.5px; box-sizing: border-box; font-family: inherit; background: #fff; }
+.ch-tf-chk-addbtn { flex: none; min-height: 32px; padding: 0 9px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #334155; font-size: 12px; font-weight: 700; font-family: inherit; cursor: pointer; }
+.ch-tf-chk-row.editing { gap: 4px; }
+.ch-tchr-scope .ch-tf-detail { padding: 9px 12px 10px; border-top: 1px solid #eef2f7; background: #fff; }
