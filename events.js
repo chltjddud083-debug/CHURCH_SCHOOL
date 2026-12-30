@@ -272,10 +272,10 @@
       lb.onclick = function () { if (!user) C.authView('login'); else C.alert('수정 권한이 없습니다. 관리자에게 유초등부 수정 권한을 요청하세요.'); };
       bar.appendChild(lb);
     }
-    var isAdmin = !!(C.cls && C.cls.canAdmin(user));
-    if (isAdmin) {
+    /* 1226-25: 분류태그 설정도 행사관리 수정 권한(featEdit 'event')이 있으면 부관리자와 같게 연다 */
+    if (canEdit) {
       var tb = el('button', '', '🏷️ 태그 설정', 'ch-btn sm'); tb.type = 'button'; tb.id = 'chEvTagSettings';
-      tb.title = '분류태그 추가·삭제·이름·색상 설정 (관리자)';
+      tb.title = '분류태그 추가·삭제·이름·색상 설정';
       tb.onclick = function () { tagSettings(); };
       bar.appendChild(tb);
     }
@@ -923,7 +923,7 @@
       return n;
     }
     function tagSettings() {
-      if (!isAdmin) { C.alert('태그 설정은 관리자만 할 수 있어요.'); return; }
+      if (!canEdit) { C.alert('태그 설정은 행사관리 수정 권한이 있는 교사만 할 수 있어요.'); return; }
       var ov = el('div', '', undefined, 'ch-ev-formov');
       var box = el('div', '', undefined, 'ch-ev-formbx ch-form');
       function closeSet() {

@@ -13,7 +13,7 @@
    - 분류 목록: church_manual_cats/<id> = { id, name, order, updatedAt } (없으면 기본 분류 6개)
    - 열람: 탭 권한(featView 'manual')이 '없음'이 아니면 누구나 (권한 미설정 기존 회원은 열람 기본, 비로그인도 열람)
    - 글 추가·수정·삭제: C.canEditManual(관리자·부관리자 또는 '수정' 권한을 받은 회원)
-   - 분류 관리(분류 추가·이름 변경·삭제): 오너·부관리자(canAdmin)만
+   - 분류 관리(분류 추가·이름 변경·삭제): 1226-25부터 교사 매뉴얼 수정 권한(featEdit 'manual')이 있으면 부관리자와 같게 가능
    - DB가 비어 있으면 실용적인 기본 예시 6개를 보여 주고, 수정 권한이 있으면 「기본 예시 채우기」로 저장하거나 바로 수정해 다듬는다
    - 검색: 초성·띄어쓰기·문장부호 무시(autocomplete.js 의 C.ac.rank)로 제목·본문을 바로 거른다 */
 (function () {
@@ -698,7 +698,7 @@
       return root;
     }
     var admin = canEdit;
-    var adminOnly = isAdmin(user); /* 분류 관리는 오너·부관리자만 */
+    var adminOnly = canEdit; /* 1226-25: 분류 관리도 매뉴얼 수정 권한(featEdit 'manual')이 있으면 부관리자와 같게 */
     var items = [], cats = normCats(null), links = [], loaded = false, loadErr = '', usingSamples = false;
     var upload = null, popupItem = null, popupEdit = false; /* upload={name,text,cancelled} */
     var cat = 'all', divTab = 'common', query = '', openIds = {}, editingId = null, editDraft = null, msg = '', catAdmin = false;
@@ -760,7 +760,6 @@
       cmB.title = '분류 관리';
       cmB.setAttribute('aria-label', '분류 관리');
       cmB.onclick = function () { catAdmin = !catAdmin; paintCatAdmin(); };
-      if (C.adminMark) C.adminMark(cmB);
       bar.appendChild(cmB);
     }
     root.appendChild(bar);
@@ -1026,7 +1025,7 @@
         if (rbox && !admin) rbox.appendChild(el('div', 'font-size:12.5px;color:#475569;font-weight:500;margin-top:6px;', '(기본 예시를 보여 줍니다)'));
       } else if (loaded && !items.length) {
         noteBox.style.display = '';
-        noteBox.textContent = '아직 등록된 운영 기준이 없어 기본 예시를 보여 주고 있어요. ' + (admin ? '관리자·부관리자·수정 권한이 있는 교사는 「기본 예시 채우기」로 저장하거나, 각 항목을 바로 수정해 다듬을 수 있습니다.' : '관리자가 기준을 등록하면 여기에 표시됩니다.');
+        noteBox.textContent = '아직 등록된 운영 기준이 없어 기본 예시를 보여 주고 있어요. ' + (admin ? '수정 권한이 있는 교사는 「기본 예시 채우기」로 저장하거나, 각 항목을 바로 수정해 다듬을 수 있습니다.' : '관리자가 기준을 등록하면 여기에 표시됩니다.');
       } else {
         noteBox.style.display = 'none';
         noteBox.textContent = '';
@@ -1276,7 +1275,6 @@
         rn.onclick = function () { renameCat(c.id, inp.value); };
         var dl = el('button', '', '삭제', 'ch-btn sm danger ch-cat-del'); dl.type = 'button';
         dl.onclick = function () { deleteCat(c.id); };
-        if (C.adminMark) { C.adminMark(rn); C.adminMark(dl); }
         row.appendChild(inp); row.appendChild(rn); row.appendChild(dl);
         catAdminBox.appendChild(row);
       });
@@ -1286,14 +1284,13 @@
       ni.setAttribute('aria-label', '새 분류 이름');
       var ab = el('button', '', '+ 분류 추가', 'ch-btn sm primary ch-cat-add'); ab.type = 'button';
       ab.onclick = function () { addCat(ni.value); };
-      if (C.adminMark) C.adminMark(ab);
       addRow.appendChild(ni); addRow.appendChild(ab);
       catAdminBox.appendChild(addRow);
     }
     /* 분류 목록 전체를 church_manual_cats 에 저장한다 (처음 분류를 고칠 때 기본 분류까지 함께 저장되어 다음 로드에도 유지).
        removedIds 는 null 로 지운다 */
     function persistCats(nextList, removedIds) {
-      if (!adminOnly) return Promise.reject(new Error('분류 관리는 관리자만 가능합니다.'));
+      if (!adminOnly) return Promise.reject(new Error('분류 관리는 교사 매뉴얼 수정 권한이 있는 교사만 가능합니다.'));
       var payload = {}, now = Date.now();
       nextList.forEach(function (c, i) { payload[c.id] = { id: c.id, name: c.name, order: c.order || (i + 1), updatedAt: now }; });
       (removedIds || []).forEach(function (id) { payload[id] = null; });
@@ -1301,7 +1298,7 @@
       return fb(CATS_PATH, 'PATCH', payload);
     }
     function addCat(name) {
-      if (!adminOnly) { setMsg('분류 관리는 관리자만 가능합니다.', true); return; }
+      if (!adminOnly) { setMsg('분류 관리는 교사 매뉴얼 수정 권한이 있는 교사만 가능합니다.', true); return; }
       name = String(name || '').trim();
       if (!name) { setMsg('새 분류 이름을 입력하세요.', true); return; }
       if (cats.some(function (c) { return c.name === name; })) { setMsg('같은 이름의 분류가 이미 있습니다.', true); return; }
@@ -1317,7 +1314,7 @@
       }).catch(function (e) { setMsg('분류 추가 실패: ' + e.message, true); });
     }
     function renameCat(id, name) {
-      if (!adminOnly) { setMsg('분류 관리는 관리자만 가능합니다.', true); return; }
+      if (!adminOnly) { setMsg('분류 관리는 교사 매뉴얼 수정 권한이 있는 교사만 가능합니다.', true); return; }
       name = String(name || '').trim();
       var c = cats.filter(function (x) { return x.id === id; })[0];
       if (!c) return;
@@ -1333,7 +1330,7 @@
       }).catch(function (e) { setMsg('분류 이름 변경 실패: ' + e.message, true); });
     }
     async function deleteCat(id) {
-      if (!adminOnly) { setMsg('분류 관리는 관리자만 가능합니다.', true); return; }
+      if (!adminOnly) { setMsg('분류 관리는 교사 매뉴얼 수정 권한이 있는 교사만 가능합니다.', true); return; }
       var c = cats.filter(function (x) { return x.id === id; })[0];
       if (!c) return;
       if (cats.length <= 1) { setMsg('분류가 하나뿐이라 지울 수 없습니다.', true); return; }
