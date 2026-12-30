@@ -899,14 +899,14 @@
     return row;
   };
 
-  /* ================= 날짜 잠금 (출석·달란트 공통 · 1226-28) =================
-     전부 7일(일주일) 기준이다 — 교사모임 출석(teachers.js) · 학생 출석·달란트(students.js)가 같은 헬퍼를 쓴다.
+  /* ================= 날짜 잠금 (출석·달란트 공통 · 1226-29: 당일만 열림) =================
+     전부 0일(당일만 열림) 기준이다 — 교사모임 출석(teachers.js) · 학생 출석·달란트(students.js)가 같은 헬퍼를 쓴다.
      · 미래 날짜(날짜 > 오늘): 'future' — 그 날 00:00 이 지나면 자동으로 열린다.
-     · 오늘 ~ 7일 전(diffDays <= days): '' — 잠금 없이 바로 편집.
-     · 8일 전~ (diffDays > days): 'past' — unlockedSet[날짜] 가 참이면 그 날짜만 '' (잠금 풀기).
+     · 오늘(당일, diffDays === 0): '' — 잠금 없이 바로 편집.
+     · 하루 지난 날(어제~, diffDays > days): 'past' — unlockedSet[날짜] 가 참이면 그 날짜만 '' (🔒 잠금 풀기).
      ymd 는 'YYYY-MM-DD' (또는 'YYYY-MM-DD_pm' — 뒤 접미사는 날짜 계산에서 무시) · today 도 'YYYY-MM-DD'(없으면 오늘).
      날짜가 없거나 형식이 틀리면 ''. */
-  C.DATE_LOCK_FREE_DAYS = 7;
+  C.DATE_LOCK_FREE_DAYS = 0;
   C.dateDiffDays = function (ymd, today) {
     var d = String(ymd == null ? '' : ymd).slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
