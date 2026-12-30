@@ -199,17 +199,17 @@
     var rkSort = 'grade', rkFrom = '', rkTo = '', perCfg = null;
     /* 상세 팝업의 「수정」 → 달란트 지급 탭 그 날짜로 이동 (jumpTo: 안내 줄, hitId: 그 학생 행 강조) */
     var jumpTo = null, hitId = '';
-    /* 1226-28: 학생 출석·달란트 날짜 잠금 — 7일(일주일) 기준 · 교사모임 출석과 같은 공통 C.dateLockState.
+    /* 1226-28/1226-29: 학생 출석·달란트 날짜 잠금 — 0일(당일만 열림) 기준 · 교사모임 출석과 같은 공통 C.dateLockState.
        날짜 키는 그 주 주일(wk) · 개인 달력의 날짜(d).
        · 미래(날짜 > 오늘): 잠김 — 그 날 00:00 이 지나면 자동으로 열린다.
-       · 오늘 ~ 7일 전: 잠금 없이 바로 체크·수정.
-       · 8일 전~: 🔒 잠김 — 🔒 잠금 풀기 버튼으로 그 날짜만 연다(메모리에만 · 화면을 나가면 다시 잠김).
+       · 오늘(당일): 잠금 없이 바로 체크·수정.
+       · 하루 지난 날(어제~): 🔒 잠김 — 🔒 잠금 풀기 버튼으로 그 날짜만 연다(메모리에만 · 화면을 나가면 다시 잠김).
        출석(attUnlocked)과 달란트(talUnlocked)는 따로 기억한다. 보기 전용·권한 없는 계정은 잠금 풀기 버튼도 없다. */
-    var STU_FREE_DAYS = 7;
+    var STU_FREE_DAYS = 0;
     var attUnlocked = {}, talUnlocked = {};
     function attLockState(k) { return C.dateLockState(k, fmt(new Date()), attUnlocked, STU_FREE_DAYS); }
     function talLockState(k) { return C.dateLockState(k, fmt(new Date()), talUnlocked, STU_FREE_DAYS); }
-    function lockWhy(lkState) { return lkState === 'future' ? '아직 오지 않은 날짜라 잠겨 있습니다' : STU_FREE_DAYS + '일 넘게 지난 날짜라 잠겨 있습니다'; }
+    function lockWhy(lkState) { return lkState === 'future' ? '아직 오지 않은 날짜라 잠겨 있습니다' : '하루 지난 날짜라 잠겨 있습니다'; }
     /* 달란트 현황의 합산 기간 영역은 기본으로 접어 둔다 (자주 안 쓰니까) */
     var perOpen = false;
 
@@ -774,10 +774,10 @@
           box.appendChild(el('div', 'margin:4px 0 8px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;color:#475569;', '사유: ' + (rsnV || '—')));
           box.appendChild(el('div', 'margin:8px 0;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:12.5px;color:#64748b;', '🔒 출석 수정은 담당 반 교사·관리자만 할 수 있습니다.'));
         } else if (dlocked) {
-          /* 1226-28: 미래 날·7일 넘은 지난 날은 잠김 — 그 날 00:00 에 자동으로 열리거나 🔒 잠금 풀기로 연다 */
+          /* 1226-29: 미래 날·하루 지난 날은 잠김 — 그 날 00:00 에 자동으로 열리거나 🔒 잠금 풀기로 연다 */
           var dlb = el('div', 'margin:6px 0 8px;padding:8px 10px;border-radius:10px;background:#fef3c7;border:1px solid #fcd34d;font-size:12.5px;color:#92400e;font-weight:700;line-height:1.45;', undefined, 'ch-att-lock ch-studay-lock ' + dlk);
-          dlb.appendChild(el('div', '', dlk === 'future' ? '🔒 아직 오지 않은 날짜라 학생 출석을 체크할 수 없습니다' : '🔒 ' + STU_FREE_DAYS + '일 넘게 지난 날짜라 잠겨 있습니다'));
-          dlb.appendChild(el('div', 'font-weight:600;margin-top:2px;', dlk === 'future' ? nice(d) + '이(가) 되면 자동으로 열립니다' : '수정하려면 잠금을 풀어 주세요'));
+          dlb.appendChild(el('div', '', dlk === 'future' ? '🔒 아직 오지 않은 날짜라 학생 출석을 체크할 수 없습니다' : '🔒 하루 지난 날짜라 잠겨 있습니다'));
+          dlb.appendChild(el('div', 'font-weight:600;margin-top:2px;', dlk === 'future' ? nice(d) + '이(가) 되면 자정이 지나 자동으로 열립니다' : '당일(오늘)만 바로 체크 · 수정하려면 🔒 잠금 풀기'));
           if (dlk === 'past') {
             var dul = el('button', '', '🔒 잠금 풀기', 'ch-btn sm ch-att-unlock'); dul.type = 'button'; dul.id = 'stuDayUnlock';
             dul.style.cssText = 'margin-top:6px;';
@@ -864,20 +864,19 @@
       }
       function daySaveStatus(st) {
         if (!editPerm(id) || !dayDate) return;
-        if (attLockState(dayDate)) return;   /* 1226-28: 잠긴 날짜는 저장하지 않는다 */
+        if (attLockState(dayDate)) return;   /* 1226-29: 잠긴 날짜는 저장하지 않는다 */
         var d = dayDate;
         (att[d] = att[d] || {});
         if (st === 'present') {
-          attSet(d, id, true);          /* 사유도 함께 지워진다 */
-          talAttSet(d, id, true);
+          attTalSync(d, id, true);      /* 출석 + 사유 삭제 + 달란트 「출석」 지급 (1226-29 양방향 연동) */
         } else if (st === 'absent') {
           att[d][id] = false;           /* 명시적 결석: 체크 기록 없는 주일도 '결석'으로 남는다 */
           C.queuedReq(AP + '/' + d + '/' + id, 'PUT', false).catch(function () { load(); });
-          talAttSet(d, id, false);
+          talAttSet(d, id, false);      /* 결석 → 달란트 「출석」 해제 */
         } else if (st === 'none') {
           delete att[d][id];
           C.queuedReq(AP + '/' + d + '/' + id, 'DELETE').catch(function () { load(); });
-          talAttSet(d, id, false);
+          talAttSet(d, id, false);      /* 미체크 → 달란트 「출석」 해제 */
           if ((rsn[d] || {})[id]) { delete rsn[d][id]; C.queuedReq(RP + '/' + d + '/' + id, 'DELETE').catch(function () { load(); }); }
         } else return;
         refreshAfterDay();
@@ -1037,18 +1036,36 @@
       } else delete att[d][id];
       return (on ? C.queuedReq(p, 'PUT', true) : C.queuedReq(p, 'DELETE')).catch(function () { load(); });
     }
-    /* 달란트 '출석' 항목 저장 (로컬 반영 + 서버) */
-    function talAttSet(d, id, on) {
+    /* 달란트 '출석' 항목 저장 (로컬 반영 + 서버) — v 를 주면 그 값, 없으면 항목 설정값(attVal), 0·빈값이면 해제.
+       달란트 쪽의 「출석」(att) 키 하나만 쓴다 — 다른 항목(머릿돌·암송·헌금·아침미션·노래·기타·비고)은 건드리지 않는다. */
+    function talAttSet(d, id, on, v) {
       var p = TP + '/' + d + '/' + id + '/att';
+      var val = on ? ((v == null || v === '') ? attVal() : v) : 0;
       (tal[d] = tal[d] || {}); (tal[d][id] = tal[d][id] || {});
-      if (on) tal[d][id].att = attVal(); else delete tal[d][id].att;
-      return (on ? C.queuedReq(p, 'PUT', attVal()) : C.queuedReq(p, 'DELETE')).catch(function () { load(); });
+      if (val) tal[d][id].att = val; else delete tal[d][id].att;
+      return (val ? C.queuedReq(p, 'PUT', val) : C.queuedReq(p, 'DELETE')).catch(function () { load(); });
+    }
+    /* 1226-29: 출석체크 ↔ 출석 달란트 양방향 자동 연동 — 이 헬퍼 하나가 유일한 통로다.
+       · 방향 A(출석 → 달란트): 출석을 체크하면 같은 날짜 달란트 「출석」도 지급, 해제하면 함께 해제.
+       · 방향 B(달란트 → 출석): 달란트 「출석」을 지급하면 같은 날짜 학생 출석도 출석, 해제하면 함께 미체크.
+       · 달란트는 「출석」(att) 항목만 바뀐다 — 다른 달란트 항목은 절대 건드리지 않는다.
+       · attTalBusy 로 재진입을 막아 서로를 다시 부르는 무한 루프 0 · 같은 경로를 두 번 쓰지 않는다.
+       · 잠금: 부르는 쪽(출석체크 탭·달란트 지급 탭·개인 달력)이 각자 잠금을 먼저 확인한 뒤에만 불린다.
+         그래서 잠긴 날짜에서 자동 연동으로 잠금을 우회해 쓰는 일은 없다. */
+    var attTalBusy = false;
+    function attTalSync(d, id, on, talV) {
+      if (attTalBusy) return false;
+      attTalBusy = true;
+      try {
+        attSet(d, id, on);
+        talAttSet(d, id, on, talV);
+      } finally { attTalBusy = false; }
+      return true;
     }
     function setAtt(id, on) {
       if (!editPerm(id)) return;   /* 다른 반 학생은 보기만 — 출석 체크 불가 */
-      if (attLockState(wk)) return;   /* 1226-28: 미래 날·잠긴 지난 날은 체크하지 않는다 */
-      attSet(wk, id, on);        /* 출석체크 → 달란트 출석 자동 연동 */
-      talAttSet(wk, id, on);
+      if (attLockState(wk)) return;   /* 1226-29: 미래 날·하루 지난 날은 체크하지 않는다 */
+      attTalSync(wk, id, on);        /* 출석체크 → 달란트 출석 양방향 연동 */
       draw();
     }
     /* ---- 출석현황 (기간·학년 필터 · 출석률 요약 · 추이 · 학생별 표 · 사유/장기결석) ---- */
@@ -1320,11 +1337,11 @@
       var sum = section('📅 ' + nice(wk) + ' 출석');
       sum.appendChild(el('div', 'font-size:22px;font-weight:800;color:var(--d-ink2,#1d4ed8);', pres + ' / ' + ids.length + '명 (' + (ids.length ? Math.round(pres / ids.length * 100) : 0) + '%)'));
       var editIds = ids.filter(editPerm);   /* 전체 출석·초기화는 수정 가능한(담당 반) 학생만 */
-      /* 1226-28: 날짜 잠금 안내 — 미래 날은 그 날 00:00 에 자동으로 열리고, 7일 넘은 지난 날은 🔒 잠금 풀기로 연다 */
+      /* 1226-29: 날짜 잠금 안내 — 당일(오늘)만 바로 체크, 미래 날은 자정이 지나 자동으로 열리고, 하루 지난 날은 🔒 잠금 풀기로 연다 */
       if (locked) {
         var slb = el('div', 'margin-top:8px;padding:8px 10px;border-radius:10px;background:#fef3c7;border:1px solid #fcd34d;font-size:12.5px;color:#92400e;font-weight:700;line-height:1.45;', undefined, 'ch-att-lock ch-stu-lock ' + lkState);
-        slb.appendChild(el('div', '', lkState === 'future' ? '🔒 아직 오지 않은 날짜라 학생 출석을 체크할 수 없습니다' : '🔒 ' + STU_FREE_DAYS + '일 넘게 지난 날짜라 잠겨 있습니다'));
-        slb.appendChild(el('div', 'font-weight:600;margin-top:2px;', lkState === 'future' ? nice(wk) + '이(가) 되면 자동으로 열립니다' : '수정하려면 잠금을 풀어 주세요'));
+        slb.appendChild(el('div', '', lkState === 'future' ? '🔒 아직 오지 않은 날짜라 학생 출석을 체크할 수 없습니다' : '🔒 하루 지난 날짜라 잠겨 있습니다'));
+        slb.appendChild(el('div', 'font-weight:600;margin-top:2px;', lkState === 'future' ? nice(wk) + '이(가) 되면 자정이 지나 자동으로 열립니다' : '당일(오늘)만 바로 체크 · 수정하려면 🔒 잠금 풀기'));
         if (lkState === 'past' && editIds.length) {
           var sul = el('button', '', '🔒 잠금 풀기', 'ch-btn sm ch-att-unlock'); sul.type = 'button'; sul.id = 'chStuAttUnlock';
           sul.style.cssText = 'margin-top:6px;';
@@ -1533,11 +1550,11 @@
         main.appendChild(jb);
       }
       if (showSet && canManage) drawSettings(box);
-      /* 1226-28: 달란트 날짜 잠금 안내 — 학생 출석과 같은 7일 규칙 · 이 탭에서만 잠금을 푼다 */
+      /* 1226-29: 달란트 날짜 잠금 안내 — 학생 출석과 같은 0일(당일만 열림) 규칙 · 이 탭에서만 잠금을 푼다 */
       if (locked) {
         var tlb = el('div', 'padding:8px 10px;border-radius:10px;background:#fef3c7;border:1px solid #fcd34d;font-size:12.5px;color:#92400e;font-weight:700;line-height:1.45;margin-bottom:8px;', undefined, 'ch-att-lock ch-stu-tal-lock ' + lkState);
-        tlb.appendChild(el('div', '', lkState === 'future' ? '🔒 아직 오지 않은 날짜라 달란트를 지급할 수 없습니다' : '🔒 ' + STU_FREE_DAYS + '일 넘게 지난 날짜라 잠겨 있습니다'));
-        tlb.appendChild(el('div', 'font-weight:600;margin-top:2px;', lkState === 'future' ? nice(wk) + '이(가) 되면 자동으로 열립니다' : '수정하려면 잠금을 풀어 주세요'));
+        tlb.appendChild(el('div', '', lkState === 'future' ? '🔒 아직 오지 않은 날짜라 달란트를 지급할 수 없습니다' : '🔒 하루 지난 날짜라 잠겨 있습니다'));
+        tlb.appendChild(el('div', 'font-weight:600;margin-top:2px;', lkState === 'future' ? nice(wk) + '이(가) 되면 자정이 지나 자동으로 열립니다' : '당일(오늘)만 바로 지급 · 수정하려면 🔒 잠금 풀기'));
         if (lkState === 'past' && canTal) {
           var tul = el('button', '', '🔒 잠금 풀기', 'ch-btn sm ch-att-unlock'); tul.type = 'button'; tul.id = 'chStuTalUnlock';
           tul.style.cssText = 'margin-top:6px;';
@@ -1596,7 +1613,13 @@
                 var ei = el('input', '', undefined, 'ch-input num'); ei.type = 'number'; ei.step = '1'; ei.inputMode = 'numeric';
                 ei.value = v ? String(v) : ''; ei.disabled = !canEdit || !ok || locked; ei.placeholder = abs ? '💤' : (locked ? '🔒' : '±');
                 ei.title = locked ? lockWhy(lkState) : (ok ? '직접 입력 (마이너스 가능)' : (abs ? '💤 장기결석 학생은 달란트를 지급하지 않습니다' : '담당 반 교사만 수정할 수 있습니다'));
-                ei.onchange = function () { if (locked) return; setTal(id, c.k, intOr(ei.value)); draw(); };
+                ei.onchange = function () {
+                  if (locked) return;
+                  var nv = intOr(ei.value);
+                  /* 1226-29: 「출석」 항목이 직접 입력형이어도 학생 출석과 함께 바뀐다 */
+                  if (c.k === 'att') { attTalSync(sundayOf(wk), id, nv !== '' && nv > 0, nv); draw(); return; }
+                  setTal(id, c.k, nv); draw();
+                };
                 td.appendChild(ei); r.appendChild(td); return;
               }
               var step = (c.v > 0 && c.s && c.s >= 1) ? Math.min(c.s, c.v) : c.v;
@@ -1606,8 +1629,9 @@
               bt.title = locked ? lockWhy(lkState) : (abs ? '💤 장기결석 학생은 달란트를 지급하지 않습니다' : !ok ? '담당 반 교사만 수정할 수 있습니다' : (c.n + ' 최대 ' + c.v + '개 · 지금 ' + v + '개, 누르면 ' + nxt + '개' + (c.k === 'att' ? ' · 출석체크와 함께 바뀝니다' : '')));
               bt.onclick = function () {
                 if (locked) return;
+                /* 1226-29: 달란트 「출석」 클릭 → 같은 날짜 학생 출석체크도 함께 (양방향 자동 연동 · 다른 항목은 그대로) */
+                if (c.k === 'att') { attTalSync(sundayOf(wk), id, nxt > 0, nxt); draw(); return; }
                 setTal(id, c.k, nxt);
-                if (c.k === 'att') attSet(sundayOf(wk), id, nxt > 0);   /* 달란트 출석 ↔ 출석체크 */
                 draw();
               };
               td.appendChild(bt); r.appendChild(td);

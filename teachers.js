@@ -112,33 +112,78 @@
   }
   function dutyRows(weekData, currData) {
     var rows = [];
+    /* 1226-29: 주일 키는 언제나 월요일이 기준이다. 혹시 일요일 날짜로 저장돼 있으면 그 주 월요일로 되돌린다 */
+    function normMk(k) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return '';
+      try { if (parse(k).getDay() === 0) return addDays(k, -6); } catch (e) { return ''; }
+      return k;
+    }
+    /* 1226-29: 담당자 저장 모양을 모두 읽는다 — 배열 · RTDB 숫자키 객체({"0":{role,name}}) ·
+       한 줄 객체({role,name}) · 역할→이름 맵({공과:"위하영"}) · 문자열 배열 */
+    function dutyStaff(st) {
+      var out = {};
+      function add(role, name) {
+        role = String(role == null ? '' : role).trim(); name = String(name == null ? '' : name).trim();
+        if (role && name) out[role] = name;
+      }
+      if (!st) return out;
+      if (Array.isArray(st)) {
+        st.forEach(function (s) {
+          if (!s) return;
+          if (typeof s === 'object') add(s.role, s.name);
+          else if (typeof s === 'string' && s.trim()) add('공과', s);
+        });
+        return out;
+      }
+      if (typeof st === 'object') {
+        if (st.role != null || st.name != null) { add(st.role, st.name); return out; }
+        Object.keys(st).forEach(function (k) {
+          var v = st[k];
+          if (v && typeof v === 'object') add(v.role != null ? v.role : (isNaN(Number(k)) ? k : ''), v.name);
+          else if (typeof v === 'string' && v.trim() && isNaN(Number(k))) add(k, v);
+        });
+      }
+      return out;
+    }
     ['elem', 'kinder'].forEach(function (d) {
       var wd = weekData[d] || {};
-      Object.keys(wd).forEach(function (mk) {
-        var w = wd[mk];
-        if (!w || !/^\d{4}-\d{2}-\d{2}$/.test(mk)) return;
+      /* 1226-29: 주간 데이터(church_week_*)와 공과·담당자표(church_curriculum)를 합쳐서 만든다 —
+         공과 이름만 저장된 주일(또는 담당자표에만 있는 주일)도 빠짐없이 행으로 보여 준다.
+         같은 주는 월요일 키 하나로 합친다 */
+      var map = {};
+      /* 1226-29: 같은 주(월요일 키)가 주간 데이터와 공과표 양쪽에 있거나 월요일·일요일 키로 중복 저장됐으면
+         담당자(역할→이름)를 합치고, 비어 있는 제목·찬양은 다른 쪽 것으로 채운다 */
+      function putMk(mk, w) {
+        w = (w && typeof w === 'object') ? w : {};
+        var st = dutyStaff(w.staff);
+        var cur = map[mk];
+        if (!cur) { map[mk] = { w: w, staff: st }; return; }
+        Object.keys(st).forEach(function (k) { if (!cur.staff[k]) cur.staff[k] = st[k]; });
+        ['topic', 'hymn', 'song'].forEach(function (f) {
+          if ((cur.w[f] == null || cur.w[f] === '') && w[f] != null && w[f] !== '') cur.w[f] = w[f];
+        });
+      }
+      Object.keys(wd).forEach(function (k) {
+        var w = wd[k]; if (!w || typeof w !== 'object') return;
+        var mk = normMk(k); if (!mk) return;
+        putMk(mk, w);
+      });
+      Object.keys(currData || {}).forEach(function (sk) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(sk)) return;
+        var cr0 = (currData && currData[sk]) || {};
+        if (typeof cr0 !== 'object' || cr0[d] == null || !String(cr0[d]).trim()) return;
+        var mk = normMk(sk); if (!mk) return;
+        if (!map[mk]) map[mk] = { w: {}, staff: {} };   /* 주간 데이터 없이 공과표에만 있는 주일 */
+      });
+      Object.keys(map).forEach(function (mk) {
+        var w = map[mk].w || {};
         var sunKey = addDays(mk, 6);
         var ls = dutyLessonDefault(sunKey, d), cr = (currData && currData[sunKey]) || {};
         var saved = (w.topic != null && String(w.topic).trim()) ? String(w.topic).trim()
           : ((cr[d] != null && String(cr[d]).trim()) ? String(cr[d]).trim() : String((d === 'kinder' ? ls.kinder : ls.elem) || '').trim());
         var no = cr.no || ls.no || '';
         var topic = saved ? (C.withLessonNo ? C.withLessonNo(saved, no) : saved) : '';
-        var staff = {};
-        /* 1226-28: RTDB 가 배열을 숫자 키 객체({"0":…,"2":…})로 돌려주거나 역할→이름 맵으로 저장된 경우도 읽는다 */
-        var stArr = [];
-        if (Array.isArray(w.staff)) stArr = w.staff;
-        else if (w.staff && typeof w.staff === 'object') {
-          Object.keys(w.staff).forEach(function (k) {
-            var v = w.staff[k];
-            if (v && typeof v === 'object') stArr.push(v);
-            else if (typeof v === 'string' && v.trim() && isNaN(Number(k))) stArr.push({ role: k, name: v });
-          });
-        }
-        stArr.forEach(function (s) {
-          if (!s) return;
-          var r = String(s.role == null ? '' : s.role).trim(), n = String(s.name == null ? '' : s.name).trim();
-          if (r && n) staff[r] = n;
-        });
+        var staff = map[mk].staff;
         var hymn = String(w.hymn || (d === 'elem' ? (ls.hymn || '') : '')).trim();
         var song = String(w.song || (d === 'elem' ? (ls.song || '') : '')).trim();
         rows.push({ d: d, mk: mk, sun: sunKey, topic: topic, staff: staff, hymn: hymn, song: song, songTitle: [hymn, song].filter(Boolean).join(' / ') });
@@ -286,7 +331,9 @@
     var body = el('div', '', '불러오는 중...', 'ch-duty-pop-body');
     bx.appendChild(body);
 
-    var st = { mode: 'mine', dept: (initDept === 'kinder' || initDept === 'elem') ? initDept : 'elem', q: '', mineOnly: false, paint: null };
+    var st = { mode: 'mine', dept: '', q: '', mineOnly: false, paint: null };
+    /* 1226-29: 전체 기능 모아보기의 부서 필터 기본값은 「전체(양 부서)」 — 보고 있는 화면의 부서로 좁혀 두면
+       다른 부서(예: 초등부 공과 담당표)를 넣어 둔 것이 안 보이는 일이 생긴다. 누르면 그 부서만, 다시 누르면 전체. */
     var mine = (u && u.name) ? String(u.name) : '';
     var popWeek = { elem: {}, kinder: {} }, popCurr = {};
 
@@ -306,7 +353,8 @@
         [['kinder', '🐥 유치부'], ['elem', '🎒 초등부']].forEach(function (it) {
           var b = el('button', '', it[1], 'ch-btn' + (st.dept === it[0] ? ' primary' : '')); b.type = 'button';
           b.setAttribute('aria-pressed', st.dept === it[0] ? 'true' : 'false');
-          b.onclick = function () { st.dept = it[0]; paint(); };
+          b.title = st.dept === it[0] ? '다시 누르면 전체 부서' : it[1] + '만 보기';
+          b.onclick = function () { st.dept = (st.dept === it[0]) ? '' : it[0]; paint(); };
           db.appendChild(b);
         });
         df.appendChild(db);
@@ -410,11 +458,11 @@
        jump = { k: 기록키(예: 2026-12-27_pm), s: 날짜, id: 교사id } 안내 줄 · hitTid = 그 교사 카드를 잠깐 노랗게 강조 */
     var jump = null, hitTid = '';
     function clearJump() { jump = null; hitTid = ''; }
-    /* 1226-26: 교사모임 출석체크 날짜 잠금 — 공통 C.dateLockState 를 쓴다.
+    /* 1226-26/1226-29: 교사모임 출석체크 날짜 잠금 — 공통 C.dateLockState 를 쓴다.
        · 아직 오지 않은 날(날짜 > 오늘): 잠김 — 그 날 00:00 이 지나면 자동으로 열린다.
-       · 오늘 ~ 7일 전까지(1226-28: 10일 → 7일): 잠금 없이 바로 체크(기존 그대로).
-       · 8일 넘게 지난 날: 🔒 잠김 — 그 날짜의 🔒 잠금 풀기 버튼을 누르면 열린다(화면을 나가면 다시 잠김 — 메모리에만 기억). */
-    var ATT_FREE_DAYS = 7;
+       · 오늘(당일)만 잠금 없이 바로 체크(1226-29: 7일 → 0일 = 당일만 열림).
+       · 하루 지난 날(어제~): 🔒 잠김 — 그 날짜의 🔒 잠금 풀기 버튼을 누르면 열린다(화면을 나가면 다시 잠김 — 메모리에만 기억). */
+    var ATT_FREE_DAYS = 0;
     var attUnlocked = {};
     function attLockState(key) {
       var sd2 = slotDate(key);
@@ -728,8 +776,8 @@
       /* 1226-26: 날짜 잠금 안내 — 미래 날은 자동으로 열리며, 지난 날은 🔒 잠금 풀기 버튼으로 연다 */
       if (locked) {
         var lb = el('div', 'margin-top:8px;padding:8px 10px;border-radius:10px;background:#fef3c7;border:1px solid #fcd34d;font-size:12.5px;color:#92400e;font-weight:700;line-height:1.45;', undefined, 'ch-att-lock ' + lkState);
-        lb.appendChild(el('div', '', lkState === 'future' ? '🔒 아직 오지 않은 날짜라 교사모임 출석을 체크할 수 없습니다' : '🔒 ' + ATT_FREE_DAYS + '일 넘게 지난 날짜라 잠겨 있습니다'));
-        lb.appendChild(el('div', 'font-weight:600;margin-top:2px;', lkState === 'future' ? nice(sd) + '이(가) 되면 자동으로 열립니다' : '수정하려면 잠금을 풀어 주세요'));
+        lb.appendChild(el('div', '', lkState === 'future' ? '🔒 아직 오지 않은 날짜라 교사모임 출석을 체크할 수 없습니다' : '🔒 하루 지난 날짜라 잠겨 있습니다'));
+        lb.appendChild(el('div', 'font-weight:600;margin-top:2px;', lkState === 'future' ? nice(sd) + '이(가) 되면 자정이 지나 자동으로 열립니다' : '당일(오늘)만 바로 체크 · 수정하려면 🔒 잠금 풀기'));
         if (lkState === 'past' && editIds.length) {
           var ul = el('button', '', '🔒 잠금 풀기', 'ch-btn sm ch-att-unlock'); ul.type = 'button'; ul.id = 'chAttUnlock';
           ul.style.cssText = 'margin-top:6px;';
