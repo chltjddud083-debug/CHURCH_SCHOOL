@@ -1105,3 +1105,127 @@
     } catch (err) {}
   }, true);
 })();
+
+/* ================= 1226-18: 세부 화면 맨 위 1단 서브탭 좌우 스와이프 =================
+   허브 세부 화면의 맨 위 1단 서브탭 줄만 화면 좌우 스와이프로 옆 탭으로 옮긴다.
+   · 대상(맨 위 1단):
+       학생관리 · 중고등부 학생관리  .ch-stu-tabs       (출석|달란트|학생 명단 / 중고등부 출석체크|출석현황|학생 명단)
+       교사모임                     .ch-tchr-tabs      (교제록|출석체크|출석현황|교사 현황)
+       교사 매뉴얼                  .ch-manual-divtabs (공통|유치부|초등부)
+       회원 관리                    .ch-admintabs      (권한|반 관리|기본 목록 관리|수정 이력|백업)
+     회계(.view-tabs)는 accounting.js 의 기존 스와이프(1225-212)가 맡고, 이 헬퍼는 __gateMode 허브에서만 돈다.
+     주일(주 이동 스와이프)·행사관리(달력 달 이동 스와이프)는 탭 줄이 없어 이 헬퍼가 가로채지 않는다.
+   · 왼쪽으로 밀기(dx<0) = 다음 탭, 오른쪽으로 밀기 = 이전 탭. 처음·마지막에서는 더 넘기지 않는다(순환 없음).
+   · 감도는 회계·TOGETHER와 동일: 500ms 안 |dx| > 56 이고 |dx| > |dy| × 1.6.
+   · 탭 전환은 그 탭 버튼을 누른 것과 똑같이 button.click() 을 부른다
+     → 세션 저장·뒤로가기 히스토리(NAV.pushSub)·다시 그리기가 클릭과 같은 길을 탄다.
+   · 2단·하위 탭과 필터 칩(.ch-stu-subtabs·.ch-stat-seg·.ch-tchr-day·.ch-tchr-dept·.ch-tchr-mf·.ch-tf-div·.ch-tf-meetfilter·
+     .ch-rk-sorts·.ch-tchr-gsel·.ch-tchr-gmet·.ch-tchr-seg·.ch-tchr-pvseg·.ch-manual-cats·.ch-mst-tabs·.ch-mst-subs·
+     .ch-rec-gtabs·.ch-share-tabs·.ch-fb-tabs·.ch-permseg), 부서 선택(.ch-div), 탭 줄 자신과 탭 버튼은 건드리지 않는다.
+   · 제외(가드): 입력칸(input·textarea·select·contenteditable), 표·가로 스크롤(table·.table-scroll·.sheet-scroll-container·.ch-gridwrap),
+     달력(.ch-ev-cal·.ch-ev-calwrap), 팝업·모달(.ch-modal-ov·.ch-ev-sheet·.ch-ev-formov·.ch-share-ov·.ch-studay-bg·
+     .ch-manual-preview-ov·.ch-manual-popup-back·.modal-overlay·z-index 100001 팝업), [data-no-tab-swipe].
+     → weekly.js 주 이동, events.js 달력 달 이동, grid.js 가로 스크롤·길게 눌러 선택과 겹치지 않는다. */
+(function () {
+  if (!window.__gateMode) return;
+  var C = window.CH;
+  if (!C) return;
+  var BAR_SEL = '.ch-stu-tabs, .ch-tchr-tabs, .ch-manual-divtabs, .ch-admintabs';
+  var BLOCK_SEL = [
+    'input', 'textarea', 'select', '[contenteditable="true"]',
+    'table', '.table-scroll', '.sheet-scroll-container', '.ch-gridwrap',
+    '.ch-ev-cal', '.ch-ev-calwrap',
+    '.modal-overlay', '.ch-modal-ov', '.ch-ev-sheet', '.ch-ev-formov',
+    '.view-tabs', '.ch-subtabs', '[data-no-tab-swipe]',
+    /* 맨 위 1단이 아닌 2단·하위 탭, 필터 칩, 부서 선택 */
+    '.ch-div', '.ch-stu-subtabs', '.ch-stat-seg', '.ch-tchr-day', '.ch-tchr-dept', '.ch-tchr-mf',
+    '.ch-tf-div', '.ch-tf-meetfilter', '.ch-rk-sorts', '.ch-tchr-gsel', '.ch-tchr-gmet', '.ch-tchr-seg', '.ch-tchr-pvseg',
+    '.ch-rec-gtabs', '.ch-share-tabs', '.ch-fb-tabs', '.ch-mst-tabs', '.ch-mst-subs', '.ch-manual-cats', '.ch-permseg',
+    /* 맨 위 1단 탭 줄 자신(탭 누르기·가로 스크롤과 충돌하지 않게) */
+    '.ch-stu-tabs', '.ch-tchr-tabs', '.ch-manual-divtabs', '.ch-admintabs'
+  ].join(', ');
+  var POPUP_SEL = '.modal-overlay.open, .modal-overlay[style*="flex"], .modal-overlay[style*="block"], ' +
+    '.ch-modal-ov, .ch-ev-sheet, .ch-ev-formov, .ch-share-ov, .ch-studay-bg, .ch-manual-preview-ov, .ch-manual-popup-back, ' +
+    'div[style*="100001"]';
+
+  function shown(el) {
+    for (var n = el; n && n.nodeType === 1; n = n.parentNode) {
+      if (n.hidden) return false;
+      if (n.style && n.style.display === 'none') return false;
+    }
+    return true;
+  }
+  function popupOpen() {
+    var els = document.querySelectorAll(POPUP_SEL);
+    for (var i = 0; i < els.length; i++) if (shown(els[i])) return true;
+    return false;
+  }
+  function barButtons(bar) {
+    var out = [];
+    for (var i = 0; i < bar.children.length; i++) {
+      var b = bar.children[i];
+      if (b.tagName === 'BUTTON' || b.getAttribute('role') === 'tab') out.push(b);
+    }
+    return out;
+  }
+  /* 지금 화면에 보이는 맨 위 1단 탭 줄 하나 (없으면 null) */
+  function topBar() {
+    var bars = document.querySelectorAll(BAR_SEL);
+    for (var i = 0; i < bars.length; i++) {
+      var bar = bars[i];
+      if (!shown(bar)) continue;
+      var btns = barButtons(bar);
+      if (btns.length > 1) return { bar: bar, btns: btns };
+    }
+    return null;
+  }
+  function activeIdx(btns) {
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      if (b.classList.contains('primary') || b.classList.contains('active') ||
+          b.getAttribute('aria-selected') === 'true' || b.getAttribute('aria-pressed') === 'true') return i;
+    }
+    return -1;
+  }
+  function move(dir) {
+    var t = topBar();
+    if (!t) return false;
+    var i = activeIdx(t.btns);
+    if (i < 0) return false;
+    var j = i + dir;
+    if (j < 0 || j >= t.btns.length) return false;   /* 처음·마지막에서는 더 넘기지 않는다 */
+    if (t.btns[j].disabled) return false;
+    t.btns[j].click();
+    return true;
+  }
+  function blocked(target) {
+    var n = target && target.nodeType === 1 ? target : (target && target.parentNode);
+    if (n && n.closest) {
+      if (n.closest(BLOCK_SEL)) return true;
+    }
+    return popupOpen();
+  }
+
+  var sx = null, sy = null, sat = 0;
+  document.addEventListener('touchstart', function (e) {
+    var t = e.touches && e.touches[0];
+    if (!t || e.touches.length > 1 || blocked(e.target)) { sx = null; sy = null; return; }
+    sx = t.clientX; sy = t.clientY; sat = Date.now();
+  }, { passive: true });
+  document.addEventListener('touchcancel', function () { sx = null; sy = null; }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (sx === null) return;
+    var t = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]);
+    var x0 = sx, y0 = sy, at = sat;
+    sx = null; sy = null;
+    if (!t || blocked(e.target)) return;
+    var dx = t.clientX - x0, dy = t.clientY - y0, dt = Date.now() - at;
+    if (dt > 500) return;
+    if (Math.abs(dx) <= 56) return;
+    if (Math.abs(dx) <= Math.abs(dy) * 1.6) return;
+    move(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
+  /* 테스트·다른 모듈에서 확인할 수 있게 (탭 전환은 탭 버튼 클릭과 같은 길) */
+  C.subtabSwipe = { bars: BAR_SEL, topBar: topBar, activeIdx: activeIdx, move: move, blocked: blocked, popupOpen: popupOpen };
+})();
