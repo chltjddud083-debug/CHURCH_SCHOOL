@@ -2385,7 +2385,7 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-manual-preview-textcut { flex: 0 0 auto; font-size: 12px; font-weight: 700; color: #92400e; background: #fef3c7; border-radius: 6px; padding: 5px 8px; text-align: center; }
 
 /* ===== 1226-23: 행사관리 달력 일정카드 — TOGETHER(동행부) 일정카드 스타일 =====
-   흰 카드 · 둥근 14px · 왼쪽 4px 색 띠(분류 태그 색) · 윗줄에 분류 배지/D-day/날짜 · 굵은 제목 + ▾ · 기본 접힘.
+   흰 카드 · 둥근 14px · 왼쪽 4px 색 띠(분류 태그 색) · 윗줄에 분류 배지/D-day/날짜 + 오른쪽 끝 ▾(1226-24) · 굵은 제목 · 기본 접힘.
    접힌 상태에서도 체크리스트 박스만 보이고 바로 체크·추가·인라인 수정·삭제할 수 있다.
    펼치면 장소·담당·내용(메모)과 참가자 체크·수정·복사·삭제 버튼 줄(1줄)이 나온다. 교제록 연동은 없다. */
 .ch-ev-card { padding: 0; border: 1px solid #e2e8f0; border-left: 4px solid #2563eb; border-radius: 14px; background: #fff; overflow: hidden; box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 14px rgba(15, 23, 42, .035); }
@@ -2394,7 +2394,9 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-ev-card.is-past .ch-ev-sum { background: #f8fafc; }
 .ch-ev-sum:focus-visible { outline: 2px solid #93c5fd; outline-offset: -2px; }
 .ch-ev-sum-main { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; text-align: left; }
-.ch-ev-sum-top { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; row-gap: 3px; }
+/* 1226-24: 상단 줄(메타 + 화살표) · 메타 칩만 줄바꿈되고 화살표는 오른쪽 끝 고정 */
+.ch-ev-sum-top { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+.ch-ev-sum-meta { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; flex: 1; row-gap: 3px; }
 .ch-ev-card-badge { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 99px; font-size: 11px; font-weight: 800; white-space: nowrap; line-height: 1.55; }
 .ch-ev-rep { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 800; white-space: nowrap; line-height: 1.5; background: #ede9fe; color: #5b21b6; }
 .ch-ev-dday { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 800; white-space: nowrap; line-height: 1.5; }
@@ -2403,7 +2405,7 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
 .ch-ev-dday.past { background: #e2e8f0; color: #475569; }
 .ch-ev-card-date { font-size: 12px; font-weight: 700; color: #475569; overflow-wrap: anywhere; }
 .ch-ev-title { display: block; margin-top: 1px; font-size: 15.5px; font-weight: 800; color: #0f172a; line-height: 1.35; overflow-wrap: anywhere; letter-spacing: -.2px; }
-.ch-ev-chev { flex: 0 0 auto; font-size: 16px; color: #94a3b8; width: 18px; text-align: center; align-self: center; }
+.ch-ev-chev { flex: 0 0 auto; margin-left: auto; display: inline-flex; align-items: center; justify-content: center; height: 19px; line-height: 1; font-size: 16px; color: #94a3b8; width: 18px; text-align: center; align-self: flex-start; }
 /* 체크리스트 박스 — 접힌 상태에서도 보이고, 카드 안에서 바로 체크·추가·수정·삭제 */
 .ch-ev-chk { display: block; margin-top: 6px; padding: 7px 9px 8px; border-radius: 10px; background: #f8fafc; border: 1px solid #eef2f7; }
 .ch-ev-chk-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 800; color: #334155; margin-bottom: 3px; }

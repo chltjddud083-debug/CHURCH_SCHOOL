@@ -6817,10 +6817,10 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 33) 1226-20: 교사 매뉴얼 다중업로드·사진 올리기·썸네일·앱 안 PDF/텍스트 미리보기 --- */
   {
     const man20 = read('manual.js'), hcss20 = read('hub.css'), sw20 = read('sw.js'), html20 = read('index.html');
-    ok('1226-20 (0-1) 캐시 버전 승계 1226-20 → 1226-23 (index.html ?v= 전부 · sw.js VERSION)', (function () {
+    ok('1226-20 (0-1) 캐시 버전 승계 1226-20 → 1226-24 (index.html ?v= 전부 · sw.js VERSION)', (function () {
       const m = /var VERSION = "([^"]+)"/.exec(sw20); const v = m ? m[1] : '';
       const vs = html20.match(/\?v=[^"']+/g) || [];
-      return v === '1226-23' && vs.length > 0 && vs.every((x) => x === '?v=1226-23');
+      return v === '1226-24' && vs.length > 0 && vs.every((x) => x === '?v=1226-24');
     })(), null);
     ok('1226-20 (0-2) manual.js: multiple·image/* 사진 버튼·순차 큐(처리 중 n/N)·결과 요약 토스트·텍스트 200KB 컷·pdf.js CDN 상수',
       /inp\.multiple = true/.test(man20) && /inp\.accept = 'image\/\*'/.test(man20) && man20.indexOf('📷 사진 올리기') >= 0 && man20.indexOf("'⬆️ 처리 중 ('") >= 0 && man20.indexOf("'개 추가'") >= 0 && /var TEXT_PREVIEW_MAX = 200 \* 1024/.test(man20) && /cdnjs\.cloudflare\.com\/ajax\/libs\/pdf\.js\/3\.11\.174\/pdf\.min\.js/.test(man20) && /function manualToast\(/.test(man20), null);
@@ -7083,8 +7083,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const { VirtualConsole } = require('/workspace/jstest/node_modules/jsdom');
     const st21 = read('scrolltop.js'), html21 = read('index.html'), sw21 = read('sw.js'), hcss21 = read('hub.css'), man21 = read('manual.js');
 
-    ok('1226-21 (0-1) 캐시 버전 승계 1226-21 → 1226-23 (index.html ?v= 전부 · sw.js VERSION)',
-      /var VERSION = "1226-23"/.test(sw21) && /\?v=1226-23/.test(html21) && !/\?v=1226-21/.test(html21) && (html21.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-23'), null);
+    ok('1226-21 (0-1) 캐시 버전 승계 1226-21 → 1226-24 (index.html ?v= 전부 · sw.js VERSION)',
+      /var VERSION = "1226-24"/.test(sw21) && /\?v=1226-24/.test(html21) && !/\?v=1226-21/.test(html21) && (html21.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-24'), null);
     ok('1226-21 (0-2) scrolltop.js: 모든 팝업 클래스(.ch-manual-popup-back·.ch-score-ov·.modal-overlay.active·.ch-modal-ov·.ch-ev-sheet·.ch-share-ov·.ch-ev-formov·.ch-studay-bg·.ch-manual-preview-ov·100001) + role=dialog/aria-modal + fixed 전체화면(z≥100·≥90%·≥80%) 일반 감지',
       /\.ch-manual-popup-back/.test(st21) && /\.ch-score-ov/.test(st21) && /\.modal-overlay\.active/.test(st21) && /\.ch-modal-ov/.test(st21) && /\.ch-ev-sheet/.test(st21) && /\.ch-share-ov/.test(st21) && /\.ch-ev-formov/.test(st21) && /\.ch-studay-bg/.test(st21) && /\.ch-manual-preview-ov/.test(st21) && /div\[style\*="100001"\]/.test(st21) && /\[role="dialog"\], \[aria-modal="true"\]/.test(st21) && /isFullScreenOverlay/.test(st21) && /vw \* 0\.9/.test(st21) && /vh \* 0\.8/.test(st21) && /z >= 100/.test(st21), null);
     ok('1226-21 (0-3) scrolltop.js: 제외 목록(#chFabStack·#deptLauncher·#authGate·#chInappBar·토스트) · subtree MutationObserver + rAF 스로틀 · scroll·resize·orientationchange·load 반영 · ↑↓만 숨김 클래스',
@@ -7356,8 +7356,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const tjs23 = read('teachers.js'), hcss23 = read('hub.css'), ejs23 = read('events.js'), html23 = read('index.html'), sw23 = read('sw.js');
 
     /* (0) 버전 · 교제록 원복 · 소스 */
-    ok('1226-23 (0-1) 캐시 버전 1226-23 (index.html ?v= 전부 · sw.js VERSION) · 1226-22 ?v= 없음',
-      /var VERSION = "1226-23"/.test(sw23) && /\?v=1226-23/.test(html23) && !/\?v=1226-22/.test(html23) && (html23.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-23'), null);
+    ok('1226-23 (0-1) 캐시 버전 승계 1226-23 → 1226-24 (index.html ?v= 전부 · sw.js VERSION) · 1226-22 ?v= 없음',
+      /var VERSION = "1226-24"/.test(sw23) && /\?v=1226-24/.test(html23) && !/\?v=1226-22/.test(html23) && !/\?v=1226-23/.test(html23) && (html23.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-24'), null);
     ok('1226-23 (0-2) 교제록 원복: teachers.js 에 1226-22 전용(fellowChkList·ch-tf-chk·chTfChk·1226-22)이 없고 1226-21 원래 카드(버튼 요약·제목 윗줄)다',
       tjs23.indexOf('fellowChkList') < 0 && tjs23.indexOf('ch-tf-chk') < 0 && tjs23.indexOf('fellowDday') < 0 && tjs23.indexOf('1226-22') < 0 && tjs23.indexOf('chTfChk') < 0 &&
       /var sum = el\('button', '', undefined, 'ch-tf-sum'\); sum\.type = 'button';/.test(tjs23) && /top\.appendChild\(el\('span', '', fellowTitle\(e\), 'ch-tf-title'\)\);/.test(tjs23), null);
@@ -7524,6 +7524,59 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       ok('1226-23 (7-4) 보기 전용 펼침: 참가자 체크 버튼만(only) · 수정/복사/삭제 버튼 없음',
         !!acts && !!btn(acts, '참가자 체크') && !btn(acts, '수정') && !btn(acts, '복사') && !btn(acts, '삭제') && acts.children.length === 1 && acts.firstChild.className.indexOf('only') >= 0, acts ? acts.className : null);
     }
+  }
+
+  /* --- 36) 1226-24: 행사카드 접힘 화살표를 상단 메타 줄 오른쪽 끝으로 이동(체크리스트 박스 가로 꽉 채움) --- */
+  {
+    const ejs24 = read('events.js'), hcss24 = read('hub.css'), html24 = read('index.html'), sw24 = read('sw.js');
+    ok('1226-24 (0-1) 캐시 버전 1226-24 (index.html ?v= 전부 · sw.js VERSION) · 1226-23 ?v= 없음',
+      /var VERSION = "1226-24"/.test(sw24) && /\?v=1226-24/.test(html24) && !/\?v=1226-23/.test(html24) && (html24.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-24'), null);
+    ok('1226-24 (0-2) events.js: 화살표를 .ch-ev-sum-top 안(메타 뒤)에 붙이고, .ch-ev-sum 바로 아래 화살표 형제는 없음',
+      /topRow\.appendChild\(top\);\s*var chev = el\('span', '', open \? '▴' : '▾', 'ch-ev-chev'\);\s*chev\.setAttribute\('aria-hidden', 'true'\);\s*topRow\.appendChild\(chev\);\s*sm\.appendChild\(topRow\);/.test(ejs24) &&
+      ejs24.indexOf("sum.appendChild(el('span', '', open ? '▴' : '▾', 'ch-ev-chev'))") < 0 && /var topRow = el\('span', '', undefined, 'ch-ev-sum-top'\);/.test(ejs24) && /var top = el\('span', '', undefined, 'ch-ev-sum-meta'\);/.test(ejs24), null);
+    ok('1226-24 (0-3) hub.css: 상단 줄(nowrap) + 메타 칩만 wrap(flex:1) + 화살표 margin-left:auto·align-self:flex-start, 오른쪽 세로 컬럼 없음',
+      /\.ch-ev-sum-top \{[^}]*display: flex;[^}]*align-items: flex-start;[^}]*\}/.test(hcss24) && /\.ch-ev-sum-top \{[^}]*flex-wrap/.test(hcss24) === false &&
+      /\.ch-ev-sum-meta \{[^}]*flex-wrap: wrap;[^}]*flex: 1;/.test(hcss24) && /\.ch-ev-chev \{[^}]*margin-left: auto;[^}]*align-self: flex-start;/.test(hcss24) && /\.ch-ev-chev \{[^}]*align-self: center/.test(hcss24) === false, null);
+
+    const EV24 = {
+      e1: { title: '연말 수련회', tagId: 'elem', start: '2026-12-25', end: '2026-12-27', divs: { elem: 1 }, place: '순천교회', owner: '최성영', note: '메모', updatedAt: 1,
+        checklist: [{ t: '버스 예약', d: false }, { t: '간식 준비', d: true }] },
+      e2: { title: '성탄 예배', tagId: 'elem', start: '2026-12-25', divs: { elem: 1 } }
+    };
+    const owner24 = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit', kinder: 'edit', event: 'edit' } };
+    const db24 = baseDb();
+    db24.church_events = clone(EV24); db24.church_evatt = {}; db24.church_event_tags = null;
+    const w24 = makeDom({ db: db24 });
+    w24.eval(read('events.js'));
+    const body24 = w24.document.createElement('div'); w24.document.body.appendChild(body24);
+    w24.CH.eventsView(body24, owner24, 'elem'); await tick(200);
+    const c24 = body24.querySelector('.ch-ev-card[data-event-id="e1"]');
+    const sum24 = c24.querySelector('.ch-ev-sum');
+    const topRow24 = c24.querySelector('.ch-ev-sum-top');
+    const meta24 = c24.querySelector('.ch-ev-sum-meta');
+    const chev24 = c24.querySelector('.ch-ev-chev');
+    const chk24 = c24.querySelector('.ch-ev-chk');
+    ok('1226-24 (1-1) 화살표가 상단 메타 줄(.ch-ev-sum-top) 안 오른쪽 끝 — 메타(배지·D-day·날짜) 뒤, .ch-ev-sum 바로 아래 자식은 .ch-ev-sum-main 하나뿐',
+      !!chev24 && chev24.parentNode === topRow24 && topRow24.children.length === 2 && topRow24.children[0] === meta24 && topRow24.children[1] === chev24 &&
+      txt(chev24) === '▾' && chev24.getAttribute('aria-hidden') === 'true' &&
+      !!meta24.querySelector('.ch-ev-card-badge') && !!meta24.querySelector('.ch-ev-dday') && !!meta24.querySelector('.ch-ev-card-date') &&
+      sum24.children.length === 1 && sum24.children[0].className === 'ch-ev-sum-main' && chev24.parentNode !== sum24, chev24 ? chev24.parentNode.className : null);
+    ok('1226-24 (1-2) 체크리스트 박스는 .ch-ev-sum-main 안에서 화살표 형제 없이 단독(가로 100%) — 제목·체크리스트 순서 유지',
+      !!chk24 && chk24.parentNode === c24.querySelector('.ch-ev-sum-main') && chk24.previousElementSibling && chk24.previousElementSibling.className === 'ch-ev-title' &&
+      c24.querySelector('.ch-ev-sum-main').children.length === 3 && !c24.querySelector('.ch-ev-chk ~ .ch-ev-chev'), null);
+    chev24.click(); await tick(30);
+    const c24b = body24.querySelector('.ch-ev-card[data-event-id="e1"]');
+    ok('1226-24 (1-3) 화살표(상단)를 눌러도 펼침: open · ▴ · aria-expanded=true · 상세 표시',
+      c24b.classList.contains('open') && c24b.classList.contains('collapsed') === false && txt(c24b.querySelector('.ch-ev-chev')) === '▴' &&
+      c24b.querySelector('.ch-ev-sum').getAttribute('aria-expanded') === 'true' && c24b.querySelector('.ch-ev-detail').hidden === false, null);
+    c24b.querySelector('.ch-ev-chev').click(); await tick(30);
+    const c24c = body24.querySelector('.ch-ev-card[data-event-id="e1"]');
+    ok('1226-24 (1-4) 다시 누르면 접힘: collapsed · ▾ · 상세 hidden · 체크리스트 그대로 보임',
+      c24c.classList.contains('collapsed') && txt(c24c.querySelector('.ch-ev-chev')) === '▾' && c24c.querySelector('.ch-ev-detail').hidden === true && txt(c24c.querySelector('.ch-ev-chk-count')) === '1/2', null);
+    c24c.querySelectorAll('.ch-ev-chk-box')[0].click(); await tick(120);
+    ok('1226-24 (1-5) 상단 화살표 이동 후에도 체크박스 저장·버블링 차단 그대로(2/2 · 접힘 유지)',
+      w24.__db.church_events.e1.checklist[0].d === true && body24.querySelector('.ch-ev-card[data-event-id="e1"]').classList.contains('collapsed') &&
+      txt(body24.querySelector('.ch-ev-card[data-event-id="e1"] .ch-ev-chk-count')) === '2/2', null);
   }
 
   const pass = results.filter((r) => r.pass).length;

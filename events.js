@@ -716,8 +716,11 @@
         if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggleEvCard(item, id, sum); }
       };
       var sm = el('span', '', undefined, 'ch-ev-sum-main');
+      /* 1226-24: 접힘 화살표를 오른쪽 세로 컬럼에서 상단 메타 줄 오른쪽 끝으로 옮겼다.
+         (오른쪽 컬럼이 없어져 체크리스트 박스가 카드 가로를 꽉 채운다) */
+      var topRow = el('span', '', undefined, 'ch-ev-sum-top');
       /* 1줄 메타: ● 분류 배지 + (반복) + D-day + 📅 날짜 */
-      var top = el('span', '', undefined, 'ch-ev-sum-top');
+      var top = el('span', '', undefined, 'ch-ev-sum-meta');
       var badge = el('span', '', '● ' + K.label, 'ch-ev-card-badge');
       badge.style.background = K.chip; badge.style.color = K.chipInk;
       top.appendChild(badge);
@@ -726,12 +729,15 @@
       var dd = evDdayInfo(e, today);
       if (dd) top.appendChild(el('span', '', dd.text, 'ch-ev-dday ' + dd.cls));
       if (e.start) top.appendChild(el('span', '', '📅 ' + nice(e.start) + (e.end && e.end !== e.start ? ' ~ ' + nice(e.end) + ' (' + (Math.round((parse(e.end) - parse(e.start)) / 86400000) + 1) + '일간)' : ''), 'ch-ev-card-date'));
-      sm.appendChild(top);
+      topRow.appendChild(top);
+      var chev = el('span', '', open ? '▴' : '▾', 'ch-ev-chev');
+      chev.setAttribute('aria-hidden', 'true');
+      topRow.appendChild(chev);
+      sm.appendChild(topRow);
       sm.appendChild(el('span', '', e.title || '(제목 없음)', 'ch-ev-title'));
       /* 접혀 있을 때도 바로 보이는 체크리스트 박스 */
       if (canEdit || evChkList(e).length) sm.appendChild(chkBox(id, e, canEdit));
       sum.appendChild(sm);
-      sum.appendChild(el('span', '', open ? '▴' : '▾', 'ch-ev-chev'));
       item.appendChild(sum);
 
       /* 펼쳤을 때만 보이는 상세: 반복 설명 · 장소 · 담당 · 내용/메모 · 참가자 체크 · 수정/복사/삭제 */
