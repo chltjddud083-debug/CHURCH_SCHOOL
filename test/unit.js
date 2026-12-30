@@ -6317,6 +6317,254 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     }
   }
 
+  /* --- 27) 1226-18: 세부 화면 맨 위 1단 서브탭 좌우 스와이프 (공통 헬퍼) --- */
+  {
+    const src = read('hub-core.js'), html = read('index.html'), sw = read('sw.js');
+
+    ok('1226-18 (0-1) 캐시 버전 1226-18 (index.html ?v= 전부 · sw.js VERSION)', (function () {
+      var m = /var VERSION = "([^"]+)"/.exec(sw); var v = m ? m[1] : '';
+      var vs = html.match(/\?v=[^"']+/g) || [];
+      return v === '1226-18' && vs.length > 0 && vs.every(function (x) { return x === '?v=1226-18'; });
+    })(), null);
+    ok('1226-18 (0-2) hub-core.js 공통 스와이프 헬퍼: 맨 위 1단 4개 탭 줄(.ch-stu-tabs·.ch-tchr-tabs·.ch-manual-divtabs·.ch-admintabs) · document touchstart/touchend · __gateMode 허브에서만',
+      /C\.subtabSwipe = \{/.test(src) && /var BAR_SEL = '\.ch-stu-tabs, \.ch-tchr-tabs, \.ch-manual-divtabs, \.ch-admintabs'/.test(src) &&
+      /document\.addEventListener\('touchstart', function \(e\) \{[\s\S]{0,600}?blocked\(e\.target\)/.test(src) &&
+      /document\.addEventListener\('touchend', function \(e\) \{[\s\S]{0,900}?Math\.abs\(dx\) <= 56[\s\S]{0,200}?Math\.abs\(dx\) <= Math\.abs\(dy\) \* 1\.6[\s\S]{0,200}?move\(dx < 0 \? 1 : -1\)/.test(src) &&
+      /if \(!t \|\| e\.touches\.length > 1 \|\| blocked\(e\.target\)\)/.test(src) && /if \(dt > 500\) return;/.test(src), null);
+    ok('1226-18 (0-3) 헬퍼 가드: 입력칸·표·가로 스크롤·달력·모달·기존 .view-tabs·[data-no-tab-swipe] + 2단/필터 칩/부서 선택·탭 줄 자신',
+      ["'input', 'textarea', 'select', '[contenteditable=\"true\"]'", "'table', '.table-scroll', '.sheet-scroll-container', '.ch-gridwrap'",
+        "'.ch-ev-cal', '.ch-ev-calwrap'", "'.modal-overlay', '.ch-modal-ov', '.ch-ev-sheet', '.ch-ev-formov'",
+        "'.view-tabs', '.ch-subtabs', '[data-no-tab-swipe]'", "'.ch-div', '.ch-stu-subtabs'", "'.ch-tchr-day', '.ch-tchr-dept', '.ch-tchr-mf'",
+        "'.ch-manual-cats'", "'.ch-mst-tabs', '.ch-mst-subs'", "'.ch-permseg'", "'.ch-stu-tabs', '.ch-tchr-tabs', '.ch-manual-divtabs', '.ch-admintabs'"]
+        .every(function (s) { return src.indexOf(s) >= 0; }), null);
+    ok('1226-18 (0-4) 기존 스와이프(회계·주일 주 이동·행사 달력) 코드는 그대로 남아 있다',
+      /const ACCT_SWIPE_TABS = \['manage', 'voucher', 'preview', 'receipts'\]/.test(read('accounting.js')) &&
+      /view\.addEventListener\('touchstart', function \(e\) \{/.test(read('weekly.js')) &&
+      /box\.addEventListener\('touchstart', function \(ev\) \{/.test(read('events.js')), null);
+
+    const tEv = (w, el, type, x, y) => {
+      const ev = new w.Event(type, { bubbles: true, cancelable: true });
+      if (type === 'touchstart') ev.touches = [{ clientX: x, clientY: y }];
+      if (type === 'touchend') ev.changedTouches = [{ clientX: x, clientY: y }];
+      if (type === 'touchcancel') ev.touches = [];
+      el.dispatchEvent(ev);
+    };
+    const swipe = (w, el, x1, y1, x2, y2) => { tEv(w, el, 'touchstart', x1, y1); tEv(w, el, 'touchend', x2, y2); };
+    const LEFT = (w, el) => swipe(w, el, 300, 500, 180, 506);
+    const RIGHT = (w, el) => swipe(w, el, 180, 500, 300, 506);
+    const OWNER = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit', kinder: 'edit', mid: 'edit', student: 'edit', teacher: 'edit', manual: 'edit', sunday: 'edit', event: 'edit' } };
+    const freshUser = (w, u) => w.sessionStorage.setItem('church_user', JSON.stringify(u));
+
+    /* 27-1) 학생관리(유초등부): 맨 위 1단(출석|달란트|학생 명단)만 전환 · 2단(출석체크|출석현황)은 그대로 */
+    {
+      const db = baseDb();
+      db.church_att_elem = { '2026-12-20': { s1: true } };
+      const w = makeDom({ db });
+      freshUser(w, OWNER);
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.studentsView(body, OWNER, 'elem'); await tick(220);
+      const tx = (b) => (b ? (b.querySelector('.tx') || b).textContent.replace(/\s+/g, ' ').trim() : '');
+      const top = () => tx(body.querySelector('.ch-stu-tabs .ch-btn.primary'));
+      const sub = () => tx(body.querySelector('.ch-stu-subtabs .ch-btn.primary'));
+      ok('1226-18 (S-1) 학생관리 초기: 맨 위 1단 = 출석 · 2단 = 출석체크', top() === '출석' && sub() === '출석체크', { top: top(), sub: sub() });
+      LEFT(w, body); await tick(40);
+      ok('1226-18 (S-2) 학생관리 왼쪽 스와이프 → 다음 1단 탭 달란트(달란트 지급) · 세션 탭 저장도 클릭과 같다', top() === '달란트' && sub() === '달란트 지급' && w.sessionStorage.getItem('church_stu_tab') === 'tal', { top: top(), sub: sub(), k: w.sessionStorage.getItem('church_stu_tab') });
+      LEFT(w, body); await tick(40);
+      ok('1226-18 (S-3) 다시 왼쪽 → 학생 명단 (2단 숨김)', top() === '학생 명단' && body.querySelector('.ch-stu-subtabs').style.display === 'none' && w.sessionStorage.getItem('church_stu_tab') === 'roster', { top: top(), k: w.sessionStorage.getItem('church_stu_tab') });
+      LEFT(w, body); await tick(40);
+      ok('1226-18 (S-4) 마지막 탭(학생 명단)에서 더 왼쪽으로 밀어도 순환하지 않는다', top() === '학생 명단', top());
+      RIGHT(w, body); await tick(40);
+      ok('1226-18 (S-5) 오른쪽 스와이프 → 이전 1단 탭 달란트', top() === '달란트' && sub() === '달란트 지급', { top: top(), sub: sub() });
+      RIGHT(w, body); await tick(40);
+      ok('1226-18 (S-6) 다시 오른쪽 → 출석(출석체크)', top() === '출석' && sub() === '출석체크', { top: top(), sub: sub() });
+      RIGHT(w, body); await tick(40);
+      ok('1226-18 (S-7) 첫 탭(출석)에서 더 오른쪽으로 밀어도 그대로', top() === '출석' && sub() === '출석체크', { top: top(), sub: sub() });
+
+      LEFT(w, body.querySelector('.ch-stu-subtabs')); await tick(30);
+      ok('1226-18 (S-8) 2단 탭 줄(.ch-stu-subtabs) 위 스와이프는 무시 (2단 전환 없음)', top() === '출석' && sub() === '출석체크', { top: top(), sub: sub() });
+      LEFT(w, body.querySelectorAll('.ch-stu-subtabs .ch-btn')[1]); await tick(30);
+      ok('1226-18 (S-9) 2단 탭 버튼 위 스와이프도 무시 (출석현황으로 안 넘어감)', top() === '출석' && sub() === '출석체크', { top: top(), sub: sub() });
+      LEFT(w, body.querySelector('.ch-stu-tabs')); await tick(30);
+      ok('1226-18 (S-10) 맨 위 1단 탭 줄 자신 위 스와이프는 무시 (탭 클릭·가로 스크롤 보호)', top() === '출석', top());
+      const sel = body.querySelector('.ch-stu-pick');
+      LEFT(w, sel); await tick(30);
+      ok('1226-18 (S-11) select(반 고르기) 위 스와이프는 무시', top() === '출석' && w.sessionStorage.getItem('church_stu_tab') === 'att', { top: top(), sel: !!sel });
+
+      swipe(w, body, 200, 500, 194, 380); await tick(20);
+      swipe(w, body, 200, 500, 160, 504); await tick(20);
+      swipe(w, body, 200, 500, 120, 430); await tick(20);
+      ok('1226-18 (S-12) 세로 스크롤·짧은 밀기(40px)·사선(dx -80, dy -70)은 1단 탭 전환 없음', top() === '출석', top());
+      const realNow = w.Date.now;
+      w.Date.now = () => realNow() + 1000;
+      tEv(w, body, 'touchstart', 300, 500);
+      w.Date.now = () => realNow() + 1600;
+      tEv(w, body, 'touchend', 180, 506); await tick(20);
+      w.Date.now = realNow;
+      ok('1226-18 (S-13) 500ms 넘게 걸린 밀기는 전환하지 않는다', top() === '출석', top());
+
+      body.querySelectorAll('.ch-stu-subtabs .ch-btn')[1].click(); await tick(80);
+      const tb = body.querySelector('table.ch-stu-stat');
+      ok('1226-18 (S-14) 출석현황 탭에 학생별 표(table.ch-stu-stat)가 있다', sub() === '출석현황' && !!tb, { sub: sub(), tb: !!tb });
+      LEFT(w, tb || body.querySelector('.ch-stu-subtabs')); await tick(30);
+      ok('1226-18 (S-15) 표(table) 위 스와이프는 무시 (달란트로 안 넘어감)', top() === '출석' && sub() === '출석현황' && w.sessionStorage.getItem('church_stu_tab') === 'stat', { top: top(), sub: sub(), k: w.sessionStorage.getItem('church_stu_tab') });
+      const ov = w.document.createElement('div'); ov.className = 'ch-modal-ov'; ov.textContent = 'popup';
+      w.document.body.appendChild(ov);
+      LEFT(w, ov); await tick(30);
+      ok('1226-18 (S-16) 팝업(.ch-modal-ov)이 열려 있으면 스와이프를 무시', top() === '출석' && sub() === '출석현황', { top: top(), sub: sub() });
+      ov.remove();
+      const ov2 = w.document.createElement('div'); ov2.setAttribute('style', 'position:fixed;z-index:100001'); ov2.textContent = 'overlay';
+      w.document.body.appendChild(ov2);
+      LEFT(w, ov2); await tick(30);
+      ok('1226-18 (S-17) 인라인 팝업(z-index 100001 — 학생 상세 달력 등)이 열려 있으면 스와이프를 무시', top() === '출석' && sub() === '출석현황', { top: top(), sub: sub() });
+      ov2.remove();
+      LEFT(w, body); await tick(30);
+      ok('1226-18 (S-18) 팝업이 닫히면 다시 스와이프로 1단 탭이 움직인다 (출석 → 달란트)', top() === '달란트' && sub() === '달란트 지급', { top: top(), sub: sub() });
+    }
+
+    /* 27-2) moduleView(부서 탭 .ch-div 포함): 부서 선택 위 스와이프는 무시 · 내용 영역은 전환 */
+    {
+      const w = makeDom({ db: baseDb() });
+      w.eval(read('modules.js'));
+      freshUser(w, OWNER);
+      w.sessionStorage.setItem('church_div', 'elem');
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.moduleView(body, 'student', OWNER); await tick(220);
+      const tx = (b) => (b ? (b.querySelector('.tx') || b).textContent.replace(/\s+/g, ' ').trim() : '');
+      const top = () => tx(body.querySelector('.ch-stu-tabs .ch-btn.primary'));
+      const scope = body.querySelector('.ch-deptscope');
+      LEFT(w, body.querySelector('.ch-div .ch-btn.db-kinder')); await tick(40);
+      ok('1226-18 (D-1) 부서 선택(.ch-div: 유치부/초등부) 위 스와이프는 무시 — 부서가 바뀌지 않고 1단 탭도 그대로', w.sessionStorage.getItem('church_div') === 'elem' && top() === '출석', { div: w.sessionStorage.getItem('church_div'), top: top() });
+      LEFT(w, body.querySelector('.ch-div')); await tick(40);
+      ok('1226-18 (D-2) 부서 탭 줄(.ch-div) 자신 위에서도 무시', w.sessionStorage.getItem('church_div') === 'elem' && top() === '출석', w.sessionStorage.getItem('church_div'));
+      LEFT(w, scope); await tick(40);
+      ok('1226-18 (D-3) 부서 선택 바깥 내용 영역(.ch-deptscope) 스와이프 → 1단 탭 출석 → 달란트 · 부서는 그대로', w.sessionStorage.getItem('church_div') === 'elem' && top() === '달란트', { div: w.sessionStorage.getItem('church_div'), top: top() });
+    }
+
+    /* 27-3) 중고등부 학생관리: 출석체크|출석현황|학생 명단 3탭 */
+    {
+      const w = makeDom({ db: baseDb() });
+      w.eval(read('modules.js'));
+      freshUser(w, OWNER);
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.youthStudentsView(body, OWNER); await tick(220);
+      const tx = (b) => (b ? (b.querySelector('.tx') || b).textContent.replace(/\s+/g, ' ').trim() : '');
+      const top = () => tx(body.querySelector('.ch-stu-tabs .ch-btn.primary'));
+      ok('1226-18 (Y-1) 중고등부 학생관리 초기 맨 위 1단 = 출석체크', top() === '출석체크', top());
+      LEFT(w, body); await tick(40);
+      ok('1226-18 (Y-2) 왼쪽 스와이프 → 출석현황', top() === '출석현황' && w.sessionStorage.getItem('church_stu_tab_youth') === 'stat', { top: top(), k: w.sessionStorage.getItem('church_stu_tab_youth') });
+      LEFT(w, body); await tick(40);
+      ok('1226-18 (Y-3) 왼쪽 스와이프 → 학생 명단', top() === '학생 명단' && w.sessionStorage.getItem('church_stu_tab_youth') === 'roster', top());
+      LEFT(w, body); await tick(40);
+      ok('1226-18 (Y-4) 마지막 탭에서 더 밀어도 그대로', top() === '학생 명단', top());
+      RIGHT(w, body); await tick(40);
+      ok('1226-18 (Y-5) 오른쪽 스와이프 → 출석현황', top() === '출석현황', top());
+    }
+
+    /* 27-4) 교사모임: 교제록|출석체크|출석현황|교사 현황 — 필터 칩·2단 세그먼트·표·탭 줄은 제외 */
+    {
+      const w = makeDom({ db: baseDb() });
+      freshUser(w, OWNER);
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.teachersView(body, OWNER); await tick(220);
+      const tx = (b) => (b ? (b.querySelector('.tx') || b).textContent.replace(/\s+/g, ' ').trim() : '');
+      const top = () => tx(body.querySelector('.ch-tchr-tabs .ch-btn.primary'));
+      ok('1226-18 (T-1) 교사모임 초기 맨 위 1단 = 교제록', top() === '교제록', top());
+      LEFT(w, body); await tick(40);
+      ok('1226-18 (T-2) 왼쪽 스와이프 → 출석체크', top() === '출석체크' && w.sessionStorage.getItem('church_tchr_tab_v2') === 'att', { top: top(), k: w.sessionStorage.getItem('church_tchr_tab_v2') });
+      LEFT(w, body); await tick(40);
+      ok('1226-18 (T-3) 왼쪽 스와이프 → 출석현황', top() === '출석현황', top());
+      const tb = body.querySelector('table.ch-tchr-tb');
+      LEFT(w, tb || body.querySelector('.ch-tchr-mf')); await tick(30);
+      ok('1226-18 (T-4) 교사 출석현황 표(table.ch-tchr-tb) 위 스와이프는 무시', top() === '출석현황', { top: top(), tb: !!tb });
+      LEFT(w, body.querySelector('.ch-tchr-mf')); await tick(30);
+      ok('1226-18 (T-5) 출석현황 필터 칩(.ch-tchr-mf) 위 스와이프는 무시', top() === '출석현황', top());
+      LEFT(w, body.querySelector('.ch-tchr-dept') || body); await tick(30);
+      ok('1226-18 (T-6) 부서 필터(.ch-tchr-dept) 위 스와이프도 무시', top() === '출석현황', top());
+      LEFT(w, body); await tick(40);
+      ok('1226-18 (T-7) 왼쪽 스와이프 → 교사 현황', top() === '교사 현황', top());
+      LEFT(w, body); await tick(40);
+      ok('1226-18 (T-8) 마지막 탭(교사 현황)에서 더 밀어도 그대로 (순환 없음)', top() === '교사 현황', top());
+      RIGHT(w, body); await tick(40);
+      ok('1226-18 (T-9) 오른쪽 스와이프 → 출석현황', top() === '출석현황', top());
+      RIGHT(w, body); await tick(40);
+      LEFT(w, body.querySelector('.ch-tchr-day') || body); await tick(30);
+      ok('1226-18 (T-10) 출석체크 세션 선택(.ch-tchr-day) 위 스와이프는 무시 — 탭 그대로', top() === '출석체크', top());
+      RIGHT(w, body); await tick(40);
+      LEFT(w, body.querySelector('.ch-tf-div') || body); await tick(30);
+      ok('1226-18 (T-11) 교제록 부서 세그먼트(.ch-tf-div) 위 스와이프는 무시', top() === '교제록' && w.sessionStorage.getItem('church_tchr_tab_v2') === 'fellow', top());
+      LEFT(w, body.querySelector('.ch-tchr-tabs')); await tick(30);
+      ok('1226-18 (T-12) 교사모임 탭 줄 자신 위 스와이프는 무시', top() === '교제록', top());
+      LEFT(w, body); await tick(40);
+      ok('1226-18 (T-13) 교제록으로 돌아온 뒤 본문 스와이프 → 다시 출석체크', top() === '출석체크', top());
+    }
+
+    /* 27-5) 교사 매뉴얼: 공통|유치부|초등부 — 분류 칩(.ch-manual-cats)·팝업(.ch-manual-popup-back)은 제외 */
+    {
+      const w = makeDom({ db: baseDb() });
+      w.eval(read('manual.js'));
+      freshUser(w, OWNER);
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.manualView(body, OWNER); await tick(220);
+      const top = () => { const b = body.querySelector('.ch-manual-divtabs .ch-btn.primary'); return b ? b.getAttribute('data-div') : ''; };
+      ok('1226-18 (M-1) 교사 매뉴얼 초기 맨 위 1단 = 공통(common)', top() === 'common', top());
+      LEFT(w, body); await tick(40);
+      ok('1226-18 (M-2) 왼쪽 스와이프 → 유치부(kinder) · 세션 저장도 클릭과 같다', top() === 'kinder' && w.sessionStorage.getItem('church_manual_div') === 'kinder', { top: top(), k: w.sessionStorage.getItem('church_manual_div') });
+      LEFT(w, body); await tick(40);
+      ok('1226-18 (M-3) 왼쪽 스와이프 → 초등부(elem)', top() === 'elem', top());
+      LEFT(w, body); await tick(40);
+      ok('1226-18 (M-4) 마지막 탭(초등부)에서 더 밀어도 그대로 (순환 없음)', top() === 'elem', top());
+      RIGHT(w, body); await tick(40);
+      ok('1226-18 (M-5) 오른쪽 스와이프 → 유치부(kinder)', top() === 'kinder', top());
+      const cats = body.querySelector('.ch-manual-cats');
+      LEFT(w, cats || body); await tick(30);
+      ok('1226-18 (M-6) 분류 칩(.ch-manual-cats) 위 스와이프는 무시 (유치부 그대로)', top() === 'kinder', { top: top(), cats: !!cats });
+      LEFT(w, body.querySelector('.ch-manual-divtabs')); await tick(30);
+      ok('1226-18 (M-7) 매뉴얼 탭 줄 자신 위 스와이프는 무시', top() === 'kinder', top());
+      const commonBtn = body.querySelector('.ch-manual-divtabs .ch-btn[data-div="common"]');
+      if (commonBtn) commonBtn.click(); await tick(60);
+      const card = body.querySelector('.ch-mitem-hd');
+      if (card) card.click(); await tick(80);
+      const back = body.querySelector('.ch-manual-popup-back');
+      if (back) LEFT(w, back); await tick(30);
+      ok('1226-18 (M-8) 매뉴얼 항목 팝업(.ch-manual-popup-back)이 열려 있으면 스와이프를 무시 (공통 탭 그대로)', !!back && top() === 'common', { back: !!back, card: !!card, top: top() });
+      const x = body.querySelector('.ch-manual-popup-x'); if (x) x.click(); await tick(30);
+      LEFT(w, body); await tick(40);
+      ok('1226-18 (M-9) 팝업을 닫으면 다시 스와이프로 공통 → 유치부', top() === 'kinder', top());
+    }
+
+    /* 27-6) 회원 관리: 권한|반 관리|기본 목록 관리|수정 이력|백업 — 권한 3단 버튼(.ch-permseg)·탭 줄은 제외 */
+    {
+      const w = makeDom({ db: baseDb() });
+      freshUser(w, OWNER);
+      w.sessionStorage.setItem('church_hub_tab', 'members');
+      w.eval(read('hub.js')); await tick(260);
+      const root = w.document.getElementById('deptLauncher');
+      const top = () => { const b = root.querySelector('.ch-admintabs .ch-btn.primary'); return txt(b); };
+      const card = () => root.querySelector('.ch-card');
+      ok('1226-18 (A-1) 회원 관리 초기 맨 위 1단 = 👑 권한', /권한/.test(top()), top());
+      LEFT(w, card()); await tick(80);
+      ok('1226-18 (A-2) 왼쪽 스와이프 → 반 관리 · 세션 저장도 클릭과 같다', /반 관리/.test(top()) && w.sessionStorage.getItem('church_admin_tab') === 'cls', { top: top(), k: w.sessionStorage.getItem('church_admin_tab') });
+      LEFT(w, card()); await tick(80);
+      ok('1226-18 (A-3) 왼쪽 스와이프 → 기본 목록 관리', /기본 목록 관리/.test(top()), top());
+      LEFT(w, card()); await tick(80);
+      ok('1226-18 (A-4) 왼쪽 스와이프 → 수정 이력', /수정 이력/.test(top()), top());
+      LEFT(w, card()); await tick(80);
+      ok('1226-18 (A-5) 왼쪽 스와이프 → 백업', /백업/.test(top()), top());
+      LEFT(w, card()); await tick(80);
+      ok('1226-18 (A-6) 마지막 탭(백업)에서 더 밀어도 그대로 (순환 없음)', /백업/.test(top()), top());
+      RIGHT(w, card()); await tick(80);
+      ok('1226-18 (A-7) 오른쪽 스와이프 → 수정 이력', /수정 이력/.test(top()), top());
+      LEFT(w, root.querySelector('.ch-admintabs')); await tick(30);
+      ok('1226-18 (A-8) 회원 관리 탭 줄 자신 위 스와이프는 무시', /수정 이력/.test(top()), top());
+      RIGHT(w, card()); await tick(80);
+      RIGHT(w, card()); await tick(80);
+      RIGHT(w, card()); await tick(80);
+      const seg = root.querySelector('.ch-permseg');
+      LEFT(w, seg || root.querySelector('.ch-admintabs')); await tick(30);
+      ok('1226-18 (A-9) 권한 탭의 3단 버튼(.ch-permseg) 위 스와이프는 무시 (권한 탭 그대로)', !!seg && /권한/.test(top()), { seg: !!seg, top: top() });
+    }
+  }
+
   const pass = results.filter((r) => r.pass).length;
   results.forEach((r) => { if (!r.pass) console.log('FAIL ' + r.name, JSON.stringify(r.detail)); });
   console.log(`\n${pass}/${results.length} 통과`);
