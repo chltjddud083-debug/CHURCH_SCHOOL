@@ -6823,10 +6823,10 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 33) 1226-20: 교사 매뉴얼 다중업로드·사진 올리기·썸네일·앱 안 PDF/텍스트 미리보기 --- */
   {
     const man20 = read('manual.js'), hcss20 = read('hub.css'), sw20 = read('sw.js'), html20 = read('index.html');
-    ok('1226-20 (0-1) 캐시 버전 승계 1226-20 → 1226-26 (index.html ?v= 전부 · sw.js VERSION)', (function () {
+    ok('1226-20 (0-1) 캐시 버전 승계 1226-20 → 1226-27 (index.html ?v= 전부 · sw.js VERSION)', (function () {
       const m = /var VERSION = "([^"]+)"/.exec(sw20); const v = m ? m[1] : '';
       const vs = html20.match(/\?v=[^"']+/g) || [];
-      return v === '1226-26' && vs.length > 0 && vs.every((x) => x === '?v=1226-26');
+      return v === '1226-27' && vs.length > 0 && vs.every((x) => x === '?v=1226-27');
     })(), null);
     ok('1226-20 (0-2) manual.js: multiple·image/* 사진 버튼·순차 큐(처리 중 n/N)·결과 요약 토스트·텍스트 200KB 컷·pdf.js CDN 상수',
       /inp\.multiple = true/.test(man20) && /inp\.accept = 'image\/\*'/.test(man20) && man20.indexOf('📷 사진 올리기') >= 0 && man20.indexOf("'⬆️ 처리 중 ('") >= 0 && man20.indexOf("'개 추가'") >= 0 && /var TEXT_PREVIEW_MAX = 200 \* 1024/.test(man20) && /cdnjs\.cloudflare\.com\/ajax\/libs\/pdf\.js\/3\.11\.174\/pdf\.min\.js/.test(man20) && /function manualToast\(/.test(man20), null);
@@ -7089,8 +7089,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const { VirtualConsole } = require('/workspace/jstest/node_modules/jsdom');
     const st21 = read('scrolltop.js'), html21 = read('index.html'), sw21 = read('sw.js'), hcss21 = read('hub.css'), man21 = read('manual.js');
 
-    ok('1226-21 (0-1) 캐시 버전 승계 1226-21 → 1226-26 (index.html ?v= 전부 · sw.js VERSION)',
-      /var VERSION = "1226-26"/.test(sw21) && /\?v=1226-26/.test(html21) && !/\?v=1226-21/.test(html21) && (html21.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-26'), null);
+    ok('1226-21 (0-1) 캐시 버전 승계 1226-21 → 1226-27 (index.html ?v= 전부 · sw.js VERSION)',
+      /var VERSION = "1226-27"/.test(sw21) && /\?v=1226-27/.test(html21) && !/\?v=1226-21/.test(html21) && (html21.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-27'), null);
     ok('1226-21 (0-2) scrolltop.js: 모든 팝업 클래스(.ch-manual-popup-back·.ch-score-ov·.modal-overlay.active·.ch-modal-ov·.ch-ev-sheet·.ch-share-ov·.ch-ev-formov·.ch-studay-bg·.ch-manual-preview-ov·100001) + role=dialog/aria-modal + fixed 전체화면(z≥100·≥90%·≥80%) 일반 감지',
       /\.ch-manual-popup-back/.test(st21) && /\.ch-score-ov/.test(st21) && /\.modal-overlay\.active/.test(st21) && /\.ch-modal-ov/.test(st21) && /\.ch-ev-sheet/.test(st21) && /\.ch-share-ov/.test(st21) && /\.ch-ev-formov/.test(st21) && /\.ch-studay-bg/.test(st21) && /\.ch-manual-preview-ov/.test(st21) && /div\[style\*="100001"\]/.test(st21) && /\[role="dialog"\], \[aria-modal="true"\]/.test(st21) && /isFullScreenOverlay/.test(st21) && /vw \* 0\.9/.test(st21) && /vh \* 0\.8/.test(st21) && /z >= 100/.test(st21), null);
     ok('1226-21 (0-3) scrolltop.js: 제외 목록(#chFabStack·#deptLauncher·#authGate·#chInappBar·토스트) · subtree MutationObserver + rAF 스로틀 · scroll·resize·orientationchange·load 반영 · ↑↓만 숨김 클래스',
@@ -7362,8 +7362,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const tjs23 = read('teachers.js'), hcss23 = read('hub.css'), ejs23 = read('events.js'), html23 = read('index.html'), sw23 = read('sw.js');
 
     /* (0) 버전 · 교제록 원복 · 소스 */
-    ok('1226-23 (0-1) 캐시 버전 승계 1226-23 → 1226-26 (index.html ?v= 전부 · sw.js VERSION) · 1226-22 ?v= 없음',
-      /var VERSION = "1226-26"/.test(sw23) && /\?v=1226-26/.test(html23) && !/\?v=1226-22/.test(html23) && !/\?v=1226-23/.test(html23) && (html23.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-26'), null);
+    ok('1226-23 (0-1) 캐시 버전 승계 1226-23 → 1226-27 (index.html ?v= 전부 · sw.js VERSION) · 1226-22 ?v= 없음',
+      /var VERSION = "1226-27"/.test(sw23) && /\?v=1226-27/.test(html23) && !/\?v=1226-22/.test(html23) && !/\?v=1226-23/.test(html23) && (html23.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-27'), null);
     ok('1226-23 (0-2) 교제록 원복: teachers.js 에 1226-22 전용(fellowChkList·ch-tf-chk·chTfChk·1226-22)이 없고 1226-21 원래 카드(버튼 요약·제목 윗줄)다',
       tjs23.indexOf('fellowChkList') < 0 && tjs23.indexOf('ch-tf-chk') < 0 && tjs23.indexOf('fellowDday') < 0 && tjs23.indexOf('1226-22') < 0 && tjs23.indexOf('chTfChk') < 0 &&
       /var sum = el\('button', '', undefined, 'ch-tf-sum'\); sum\.type = 'button';/.test(tjs23) && /top\.appendChild\(el\('span', '', fellowTitle\(e\), 'ch-tf-title'\)\);/.test(tjs23), null);
@@ -7416,50 +7416,61 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
         txt(card23(body, 'e4').querySelector('.ch-ev-dday')) === 'D+4' && card23(body, 'e4').querySelector('.ch-ev-dday').className.indexOf('past') >= 0 &&
         txt(card23(body, 'e5@2026-12-23').querySelector('.ch-ev-dday')) === 'D-5' && card23(body, 'e5@2026-12-23').querySelector('.ch-ev-dday').className.indexOf('up') >= 0 &&
         txt(card23(body, 'e5@2026-12-23').querySelector('.ch-ev-rep')) === '🔁 매주', null);
-      const chk = c1.querySelector('.ch-ev-sum .ch-ev-chk');
-      const boxes = c1.querySelectorAll('.ch-ev-chk-box');
-      ok('1226-23 (1-4) 접힌 카드 안 체크리스트 박스: ✅ 준비 체크리스트 + 완료/전체(1/2) + 진행 막대 + 항목 2개(체크박스 실제 값·done 줄긋기)',
-        !!chk && txt(chk.querySelector('.ch-ev-chk-head')).indexOf('✅ 준비 체크리스트') >= 0 && txt(chk.querySelector('.ch-ev-chk-count')) === '1/2' && !!chk.querySelector('.ch-ev-chk-fill') &&
-        c1.querySelectorAll('.ch-ev-chk-row').length === 2 && txt(c1.querySelectorAll('.ch-ev-chk-row')[0]).indexOf('버스 예약') >= 0 &&
-        !c1.querySelectorAll('.ch-ev-chk-row')[0].classList.contains('done') && boxes[0].checked === false &&
-        c1.querySelectorAll('.ch-ev-chk-row')[1].classList.contains('done') && boxes[1].checked === true && c1.querySelectorAll('.ch-ev-chk-row')[1].querySelector('.ch-ev-chk-text').textContent === '간식 준비', chk ? txt(chk) : null);
-      ok('1226-23 (1-5) 접힌 상태에서 상세(장소·담당·메모)는 hidden · e1 카드 안에 교제록 연동 버튼/문구 없음',
-        c1.querySelector('.ch-ev-detail').hidden === true && txt(c1.querySelector('.ch-ev-detail')).indexOf('📍 순천교회') >= 0 && txt(c1).indexOf('교제록') < 0, null);
+      const sumChk = c1.querySelector('.ch-ev-sum .ch-ev-chk-sum');
+      const sumItems = c1.querySelectorAll('.ch-ev-sum .ch-ev-chk-sum-item');
+      ok('1226-23 (1-4) 접힌 카드엔 요약 체크리스트만(1226-27 TOGETHER 패턴): ✅ 준비 체크리스트 1/2 + ☐/☑ 항목 2개(완료는 줄긋기) · 입력칸·진행 막대·✎·✕·체크박스 없음',
+        !!sumChk && txt(c1.querySelector('.ch-ev-chk-sum-head')) === '✅ 준비 체크리스트 1/2' && sumItems.length === 2 &&
+        txt(sumItems[0]) === '☐ 버스 예약' && !sumItems[0].classList.contains('done') &&
+        txt(sumItems[1]) === '☑ 간식 준비' && sumItems[1].classList.contains('done') &&
+        !c1.querySelector('.ch-ev-sum .ch-ev-chk') && !c1.querySelector('.ch-ev-sum .ch-ev-chk-box') && !c1.querySelector('.ch-ev-sum .ch-ev-chk-fill') && !c1.querySelector('.ch-ev-sum .ch-ev-chk-addinp') && !c1.querySelector('.ch-ev-sum .ch-ev-chk-edit') && !c1.querySelector('.ch-ev-sum .ch-ev-chk-del'),
+        sumChk ? txt(sumChk) : null);
+      ok('1226-23 (1-5) 접힌 상태에서 상세(장소·담당·메모·체크리스트 작성칸)는 hidden · e1 카드 안에 교제록 연동 버튼/문구 없음',
+        c1.querySelector('.ch-ev-detail').hidden === true && txt(c1.querySelector('.ch-ev-detail')).indexOf('📍 순천교회') >= 0 && txt(c1).indexOf('교제록') < 0 &&
+        !!c1.querySelector('.ch-ev-detail .ch-ev-chk'), null);
 
-      /* 35-2) 접힌 상태에서 체크 토글 — 클릭이 카드로 번지지 않아 접힘이 풀리지 않는다 */
+      /* 1226-27: 체크리스트 작성·체크·수정·삭제는 카드를 펼쳤을 때(상세 안)만 — 먼저 펼친다 */
+      c1.querySelector('.ch-ev-sum').click(); await tick(30);
+      ok('1226-23 (1-6) 카드를 펼치면 상세 안에 체크리스트 작성 박스가 보인다(✅ 제목·1/2·진행 막대·체크박스 2개·추가 입력칸·＋ 버튼) · 요약도 같은 카드에 남아 있고 펼침은 CSS 로 숨김',
+        card23(body, 'e1').classList.contains('open') && card23(body, 'e1').querySelector('.ch-ev-detail').hidden === false &&
+        !!card23(body, 'e1').querySelector('.ch-ev-detail .ch-ev-chk') && txt(card23(body, 'e1').querySelector('.ch-ev-detail .ch-ev-chk-count')) === '1/2' && !!card23(body, 'e1').querySelector('.ch-ev-detail .ch-ev-chk-fill') &&
+        !!card23(body, 'e1').querySelector('.ch-ev-detail .ch-ev-chk-addinp') && !!card23(body, 'e1').querySelector('.ch-ev-detail .ch-ev-chk-addbtn') && card23(body, 'e1').querySelectorAll('.ch-ev-detail .ch-ev-chk-box').length === 2 &&
+        !!card23(body, 'e1').querySelector('.ch-ev-sum .ch-ev-chk-sum') && /\.ch-ev-card\.open \.ch-ev-chk-sum \{ display: none; \}/.test(hcss23), null);
+
+      /* 35-2) 펼친 상태에서 체크 토글 — 클릭이 카드로 번지지 않아 펼침이 유지된다 */
+      let boxes = card23(body, 'e1').querySelectorAll('.ch-ev-detail .ch-ev-chk-box');
       boxes[0].click(); await tick(120);
       const arr1 = w.__db.church_events.e1.checklist;
-      ok('1226-23 (2-1) 접힌 상태에서 체크박스 탭 → checklist[0].d=true 저장(완료 2/2·done) · 카드는 접힌 그대로(버블링 차단)',
+      ok('1226-23 (2-1) 펼친 상태에서 체크박스 탭 → checklist[0].d=true 저장(완료 2/2·done) · 카드는 펼친 그대로(버블링 차단)',
         JSON.stringify(arr1) === JSON.stringify([{ t: '버스 예약', d: true }, { t: '간식 준비', d: true }]) &&
-        card23(body, 'e1').classList.contains('collapsed') && card23(body, 'e1').querySelector('.ch-ev-detail').hidden === true &&
-        txt(card23(body, 'e1').querySelector('.ch-ev-chk-count')) === '2/2', { arr1, cls: card23(body, 'e1').className });
+        card23(body, 'e1').classList.contains('open') && card23(body, 'e1').querySelector('.ch-ev-detail').hidden === false &&
+        txt(card23(body, 'e1').querySelector('.ch-ev-detail .ch-ev-chk-count')) === '2/2', { arr1, cls: card23(body, 'e1').className });
       const wr1 = w.__calls.filter((c) => c.m !== 'GET' && !/^church_log/.test(c.p) && !/lastSeenAt/.test(c.p));
       ok('1226-23 (2-2) 체크 저장은 church_events/e1/checklist 만 최소 PUT — 제목·장소·담당·메모·날짜·분류 등 다른 필드 불변',
         w.__calls.some((c) => c.m === 'PUT' && c.p === 'church_events/e1/checklist') && wr1.length > 0 && wr1.every((c) => c.p === 'church_events/e1/checklist') &&
         w.__db.church_events.e1.title === '연말 수련회' && w.__db.church_events.e1.place === '순천교회' && w.__db.church_events.e1.owner === '최성영' && w.__db.church_events.e1.note === '메모 첫째 줄\n둘째 줄' &&
         w.__db.church_events.e1.start === '2026-12-25' && w.__db.church_events.e1.end === '2026-12-27' && w.__db.church_events.e1.tagId === 'elem' && w.__db.church_events.e1.updatedAt === 1, wr1.map((c) => c.m + ' ' + c.p));
 
-      /* 35-3) 접힌 상태에서 인라인 항목 추가(쉼표 구분 → 여러 개) */
-      let addInp = card23(body, 'e1').querySelector('.ch-ev-chk-addinp');
+      /* 35-3) 펼친 상태에서 인라인 항목 추가(쉼표 구분 → 여러 개) */
+      let addInp = card23(body, 'e1').querySelector('.ch-ev-detail .ch-ev-chk-addinp');
       addInp.value = '텐트 준비, 물품 챙기기';
       addInp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await tick(120);
       const arr2 = w.__db.church_events.e1.checklist;
-      ok('1226-23 (3-1) 접힌 상태에서 + 항목 추가(Enter·쉼표 구분) → checklist 에 2개 appended · 카드 접힘 유지 · 완료 2/4 · 입력칸 비움·포커스 복귀',
+      ok('1226-23 (3-1) 펼친 상태에서 + 항목 추가(Enter·쉼표 구분) → checklist 에 2개 appended · 카드 펼침 유지 · 완료 2/4 · 입력칸 비움·포커스 복귀',
         arr2.length === 4 && arr2[2].t === '텐트 준비' && arr2[2].d === false && arr2[3].t === '물품 챙기기' && arr2[3].d === false &&
-        card23(body, 'e1').classList.contains('collapsed') && txt(card23(body, 'e1').querySelector('.ch-ev-chk-count')) === '2/4' &&
+        card23(body, 'e1').classList.contains('open') && txt(card23(body, 'e1').querySelector('.ch-ev-detail .ch-ev-chk-count')) === '2/4' &&
         card23(body, 'e1').querySelector('.ch-ev-chk-addinp').value === '' && card23(body, 'e1').querySelectorAll('.ch-ev-chk-row').length === 4 &&
         (w.document.activeElement || {}).className === 'ch-ev-chk-addinp', arr2);
-      addInp = card23(body, 'e1').querySelector('.ch-ev-chk-addinp'); addInp.value = '   '; card23(body, 'e1').querySelector('.ch-ev-chk-addbtn').click();
+      addInp = card23(body, 'e1').querySelector('.ch-ev-detail .ch-ev-chk-addinp'); addInp.value = '   '; card23(body, 'e1').querySelector('.ch-ev-detail .ch-ev-chk-addbtn').click();
       ok('1226-23 (3-2) 빈 입력은 저장하지 않음', w.__db.church_events.e1.checklist.length === 4, w.__db.church_events.e1.checklist.length);
-      card23(body, 'e1').querySelector('.ch-ev-chk-addinp').value = '버튼 항목';
-      card23(body, 'e1').querySelector('.ch-ev-chk-addbtn').click(); await tick(120);
-      ok('1226-23 (3-3) ＋ 버튼 추가 → checklist 5개(완료 2/5)', w.__db.church_events.e1.checklist.length === 5 && w.__db.church_events.e1.checklist[4].t === '버튼 항목' && txt(card23(body, 'e1').querySelector('.ch-ev-chk-count')) === '2/5', w.__db.church_events.e1.checklist);
+      card23(body, 'e1').querySelector('.ch-ev-detail .ch-ev-chk-addinp').value = '버튼 항목';
+      card23(body, 'e1').querySelector('.ch-ev-detail .ch-ev-chk-addbtn').click(); await tick(120);
+      ok('1226-23 (3-3) ＋ 버튼 추가 → checklist 5개(완료 2/5)', w.__db.church_events.e1.checklist.length === 5 && w.__db.church_events.e1.checklist[4].t === '버튼 항목' && txt(card23(body, 'e1').querySelector('.ch-ev-detail .ch-ev-chk-count')) === '2/5', w.__db.church_events.e1.checklist);
 
-      /* 35-4) 접힌 상태에서 인라인 수정(✎ → 입력칸 → Enter) · Esc 취소 · ✕ 삭제 */
-      card23(body, 'e1').querySelectorAll('.ch-ev-chk-row')[2].querySelector('.ch-ev-chk-edit').click(); await tick(30);
+      /* 35-4) 펼친 상태에서 인라인 수정(1226-27: 항목 글자 클릭 → 입력칸 → Enter · ✎ → 입력칸 · Esc 취소 · ✕ 삭제) */
+      card23(body, 'e1').querySelectorAll('.ch-ev-chk-row')[2].querySelector('.ch-ev-chk-text').click(); await tick(30);
       let einp = card23(body, 'e1').querySelector('.ch-ev-chk-row[data-idx="2"] .ch-ev-chk-inp');
-      ok('1226-23 (4-1) ✎ 를 누르면 그 항목이 인라인 입력칸으로 바뀐다(현재 문구 채움) · 카드 접힘 유지',
-        !!einp && einp.value === '텐트 준비' && card23(body, 'e1').classList.contains('collapsed') && card23(body, 'e1').querySelector('.ch-ev-detail').hidden === true, einp ? einp.value : null);
+      ok('1226-23 (4-1) 항목 글자를 누르면 그 항목이 바로 인라인 입력칸으로 바뀐다(현재 문구 채움) · 카드 펼침 유지',
+        !!einp && einp.value === '텐트 준비' && card23(body, 'e1').classList.contains('open') && card23(body, 'e1').querySelector('.ch-ev-detail').hidden === false, einp ? einp.value : null);
       einp.value = '텐트 준비 (고침)';
       einp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await tick(120);
       const arr3 = w.__db.church_events.e1.checklist;
@@ -7469,22 +7480,26 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       einp = card23(body, 'e1').querySelector('.ch-ev-chk-row[data-idx="2"] .ch-ev-chk-inp');
       einp.value = '저장하면 안 되는 값';
       einp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await tick(30);
-      ok('1226-23 (4-3) 인라인 수정 중 Esc → 취소(값 유지) · 입력칸 닫힘',
+      ok('1226-23 (4-3) ✎ 로도 인라인 수정이 열리고 Esc → 취소(값 유지) · 입력칸 닫힘',
         w.__db.church_events.e1.checklist[2].t === '텐트 준비 (고침)' && !card23(body, 'e1').querySelector('.ch-ev-chk-inp') && txt(card23(body, 'e1').querySelectorAll('.ch-ev-chk-row')[2]).indexOf('텐트 준비 (고침)') >= 0, w.__db.church_events.e1.checklist[2]);
       card23(body, 'e1').querySelectorAll('.ch-ev-chk-row')[3].querySelector('.ch-ev-chk-del').click(); await tick(120);
-      ok('1226-23 (4-4) ✕ 삭제 → 그 항목만 빠짐(4개) · 카드 접힘 유지',
-        w.__db.church_events.e1.checklist.length === 4 && w.__db.church_events.e1.checklist[3].t === '버튼 항목' && card23(body, 'e1').classList.contains('collapsed'), w.__db.church_events.e1.checklist.map((x) => x.t));
+      ok('1226-23 (4-4) ✕ 삭제 → 그 항목만 빠짐(4개) · 카드 펼침 유지',
+        w.__db.church_events.e1.checklist.length === 4 && w.__db.church_events.e1.checklist[3].t === '버튼 항목' && card23(body, 'e1').classList.contains('open'), w.__db.church_events.e1.checklist.map((x) => x.t));
 
-      /* 35-5) 카드 탭 → 펼침: 장소·담당·메모 + 참가자 체크/수정/복사/삭제 1줄 */
+      /* 35-5) 카드 접기/펼치기 — 펼치면 장소·담당·메모 + 참가자 체크/수정/복사/삭제 1줄 */
       card23(body, 'e1').querySelector('.ch-ev-sum').click(); await tick(30);
+      const cl1 = card23(body, 'e1');
+      ok('1226-23 (5-0) 카드를 다시 누르면 접힘: collapsed · 상세 숨김 · ▾ · 접힌 요약 체크리스트가 2/4 로 갱신',
+        cl1.classList.contains('collapsed') && cl1.querySelector('.ch-ev-detail').hidden === true && txt(cl1.querySelector('.ch-ev-chev')) === '▾' && txt(cl1.querySelector('.ch-ev-chk-sum-head')) === '✅ 준비 체크리스트 2/4' && cl1.querySelectorAll('.ch-ev-chk-sum-item').length === 4, txt(cl1.querySelector('.ch-ev-chk-sum-head')));
+      cl1.querySelector('.ch-ev-sum').click(); await tick(30);
       const op1 = card23(body, 'e1');
       const acts = op1.querySelector('.ch-ev-acts');
-      ok('1226-23 (5-1) 카드를 누르면 펼쳐짐: open · 상세 표시 · ▴ · 장소·담당·메모 + 참가자 체크/공유/수정/복사/삭제 버튼 1줄(.ch-ev-acts) · 체크리스트는 그대로',
+      ok('1226-23 (5-1) 카드를 누르면 펼쳐짐: open · 상세 표시 · ▴ · 장소·담당·메모 + 참가자 체크/공유/수정/복사/삭제 버튼 1줄(.ch-ev-acts) · 체크리스트도 상세 안에 그대로',
         op1.classList.contains('open') && op1.classList.contains('collapsed') === false && op1.querySelector('.ch-ev-detail').hidden === false && txt(op1.querySelector('.ch-ev-chev')) === '▴' &&
         txt(op1.querySelector('.ch-ev-detail')).indexOf('📍 순천교회') >= 0 && txt(op1.querySelector('.ch-ev-detail')).indexOf('최성영') >= 0 && op1.querySelector('.ch-ev-note').textContent === '메모 첫째 줄\n둘째 줄' &&
         !!acts && !!btn(acts, '참가자 체크') && !!btn(acts, '공유') && !!btn(acts, '수정') && !!btn(acts, '복사') && !!btn(acts, '삭제') && acts.children.length === 5 &&
-        !!op1.querySelector('.ch-ev-sum .ch-ev-chk'), txt(op1.querySelector('.ch-ev-detail')).slice(0, 120));
-      op1.querySelectorAll('.ch-ev-chk-box')[3].click(); await tick(120);
+        !!op1.querySelector('.ch-ev-detail .ch-ev-chk'), txt(op1.querySelector('.ch-ev-detail')).slice(0, 120));
+      op1.querySelectorAll('.ch-ev-detail .ch-ev-chk-box')[3].click(); await tick(120);
       const s5b = card23(body, 'e1');
       ok('1226-23 (5-2) 펼친 상태에서 체크박스 탭 → 저장되고 펼침 유지(접히지 않음) · 완료 3/4',
         s5b.classList.contains('open') && s5b.querySelector('.ch-ev-detail').hidden === false && txt(s5b.querySelector('.ch-ev-chk-count')) === '3/4' && s5b.querySelectorAll('.ch-ev-chk-box')[3].checked === true, txt(s5b.querySelector('.ch-ev-chk-count')));
@@ -7497,21 +7512,27 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
 
       /* 35-6) 기존 데이터 호환 + 반복 회차 체크(overrides) */
       const c2 = card23(body, 'e2'), c3 = card23(body, 'e3'), c4 = card23(body, 'e4');
-      ok('1226-23 (6-1) 문자열 체크리스트("□ …\n☑ …") 호환: 항목 2개(1/2) · ☑ 는 done',
-        txt(c2.querySelector('.ch-ev-chk-count')) === '1/2' && c2.querySelectorAll('.ch-ev-chk-row').length === 2 &&
-        txt(c2.querySelectorAll('.ch-ev-chk-row')[0]).indexOf('성탄 장식') >= 0 && !c2.querySelectorAll('.ch-ev-chk-row')[0].classList.contains('done') &&
-        c2.querySelectorAll('.ch-ev-chk-row')[1].classList.contains('done') && txt(c2.querySelectorAll('.ch-ev-chk-row')[1]).indexOf('찬양 준비') >= 0, c2 ? txt(c2.querySelector('.ch-ev-chk')) : null);
-      ok('1226-23 (6-2) 문자열 배열·{text,done} 배열 혼합 호환: 항목 2개(1/2) · done=true 표시',
-        txt(c3.querySelector('.ch-ev-chk-count')) === '1/2' && c3.querySelectorAll('.ch-ev-chk-row').length === 2 &&
-        txt(c3.querySelectorAll('.ch-ev-chk-row')[0]).indexOf('문자열 항목') >= 0 && c3.querySelectorAll('.ch-ev-chk-row')[1].classList.contains('done') && txt(c3.querySelectorAll('.ch-ev-chk-row')[1]).indexOf('오브젝트 항목') >= 0, c3 ? txt(c3.querySelector('.ch-ev-chk')) : null);
-      ok('1226-23 (6-3) checklist 없는 기존 일정(e4): 항목 0개 · 권한 있으면 빈 체크리스트 박스 + 추가 입력칸만(완료 수 없음)',
-        c4.querySelectorAll('.ch-ev-chk-row').length === 0 && !c4.querySelector('.ch-ev-chk-count') && !!c4.querySelector('.ch-ev-chk-addinp') && txt(c4.querySelector('.ch-ev-chk-head')).indexOf('✅ 준비 체크리스트') >= 0, c4 ? txt(c4.querySelector('.ch-ev-chk')) : null);
-      card23(body, 'e5@2026-12-23').querySelectorAll('.ch-ev-chk-box')[0].click(); await tick(120);
+      ok('1226-23 (6-1) 문자열 체크리스트("□ …\n☑ …") 호환: 접힌 요약에 ✅ 1/2 · ☐ 성탄 장식 · ☑ 찬양 준비(done)',
+        txt(c2.querySelector('.ch-ev-chk-sum-head')) === '✅ 준비 체크리스트 1/2' && c2.querySelectorAll('.ch-ev-chk-sum-item').length === 2 &&
+        txt(c2.querySelectorAll('.ch-ev-chk-sum-item')[0]) === '☐ 성탄 장식' && !c2.querySelectorAll('.ch-ev-chk-sum-item')[0].classList.contains('done') &&
+        txt(c2.querySelectorAll('.ch-ev-chk-sum-item')[1]) === '☑ 찬양 준비' && c2.querySelectorAll('.ch-ev-chk-sum-item')[1].classList.contains('done'), c2 ? txt(c2.querySelector('.ch-ev-chk-sum')) : null);
+      ok('1226-23 (6-2) 문자열 배열·{text,done} 배열 혼합 호환: 접힌 요약에 ✅ 1/2 · ☐ 문자열 항목 · ☑ 오브젝트 항목(done)',
+        txt(c3.querySelector('.ch-ev-chk-sum-head')) === '✅ 준비 체크리스트 1/2' && c3.querySelectorAll('.ch-ev-chk-sum-item').length === 2 &&
+        txt(c3.querySelectorAll('.ch-ev-chk-sum-item')[0]) === '☐ 문자열 항목' && txt(c3.querySelectorAll('.ch-ev-chk-sum-item')[1]) === '☑ 오브젝트 항목' && c3.querySelectorAll('.ch-ev-chk-sum-item')[1].classList.contains('done'), c3 ? txt(c3.querySelector('.ch-ev-chk-sum')) : null);
+      ok('1226-23 (6-3) checklist 없는 기존 일정(e4): 접힌 카드엔 체크리스트 영역 자체가 없다(요약도 작성 박스도 없음)',
+        !c4.querySelector('.ch-ev-chk-sum') && !c4.querySelector('.ch-ev-sum .ch-ev-chk'), null);
+      c4.querySelector('.ch-ev-sum').click(); await tick(30);
+      const c4o = card23(body, 'e4');
+      ok('1226-23 (6-3b) e4 펼침 → ✅ 준비 체크리스트 + 추가 입력칸/＋ 버튼(항목 0개 · 완료 수 없음)',
+        c4o.classList.contains('open') && c4o.querySelectorAll('.ch-ev-chk-row').length === 0 && !c4o.querySelector('.ch-ev-chk-count') && !!c4o.querySelector('.ch-ev-detail .ch-ev-chk-addinp') && !!c4o.querySelector('.ch-ev-detail .ch-ev-chk-addbtn') && txt(c4o.querySelector('.ch-ev-chk-head')).indexOf('✅ 준비 체크리스트') >= 0, c4o ? txt(c4o.querySelector('.ch-ev-chk')) : null);
+      c4o.querySelector('.ch-ev-sum').click(); await tick(20);
+      card23(body, 'e5@2026-12-23').querySelector('.ch-ev-sum').click(); await tick(30);
+      card23(body, 'e5@2026-12-23').querySelectorAll('.ch-ev-detail .ch-ev-chk-box')[0].click(); await tick(120);
       const ov5 = w.__db.church_events.e5.overrides && w.__db.church_events.e5.overrides['2026-12-23'];
       ok('1226-23 (6-4) 반복 회차 체크 → church_events/e5/overrides/2026-12-23 에만 PATCH(checklist) · 원본 e5·다른 회차는 그대로',
         !!ov5 && JSON.stringify(ov5.checklist) === JSON.stringify([{ t: '기도제목', d: true }]) && JSON.stringify(w.__db.church_events.e5.checklist) === JSON.stringify([{ t: '기도제목', d: false }]) &&
         w.__calls.some((c) => c.m === 'PATCH' && c.p === 'church_events/e5/overrides/2026-12-23') && !w.__calls.some((c) => c.m !== 'GET' && c.p === 'church_events/e5') &&
-        txt(card23(body, 'e5@2026-12-30').querySelector('.ch-ev-chk-count')) === '0/1' && txt(card23(body, 'e5@2026-12-23').querySelector('.ch-ev-chk-count')) === '1/1', ov5);
+        txt(card23(body, 'e5@2026-12-30').querySelector('.ch-ev-chk-sum-head')) === '✅ 준비 체크리스트 0/1' && txt(card23(body, 'e5@2026-12-23').querySelector('.ch-ev-detail .ch-ev-chk-count')) === '1/1', ov5);
     }
 
     /* 35-7) 권한: 보기 전용은 읽기만 */
@@ -7520,7 +7541,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const { w, body } = await mkEv23(ro);
       const c1 = card23(body, 'e1');
       const boxes = c1.querySelectorAll('.ch-ev-chk-box');
-      ok('1226-23 (7-1) 보기 전용: 체크리스트는 보이지만 체크박스 disabled · ✎/✕/추가 입력칸 없음',
+      ok('1226-23 (7-1) 보기 전용: 접힌 카드 요약엔 ☐/☑ 2개·1/2 만(입력칸·✎·✕ 없음) · 상세 체크박스는 disabled · ✎/✕/추가 입력칸 없음',
+        txt(c1.querySelector('.ch-ev-chk-sum-head')) === '✅ 준비 체크리스트 1/2' && c1.querySelectorAll('.ch-ev-chk-sum-item').length === 2 && !c1.querySelector('.ch-ev-sum .ch-ev-chk-addinp') &&
         boxes.length === 2 && boxes[0].disabled === true && boxes[1].disabled === true && !c1.querySelector('.ch-ev-chk-edit') && !c1.querySelector('.ch-ev-chk-del') && !c1.querySelector('.ch-ev-chk-addinp') && txt(c1.querySelector('.ch-ev-chk-count')) === '1/2', txt(c1.querySelector('.ch-ev-chk')));
       ok('1226-23 (7-2) 보기 전용: 항목도 없고 권한도 없는 일정(e4)엔 체크리스트 박스 자체가 없다', !card23(body, 'e4').querySelector('.ch-ev-chk'), null);
       boxes[0].click(); await tick(60);
@@ -7535,8 +7557,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 36) 1226-24: 행사카드 접힘 화살표를 상단 메타 줄 오른쪽 끝으로 이동(체크리스트 박스 가로 꽉 채움) --- */
   {
     const ejs24 = read('events.js'), hcss24 = read('hub.css'), html24 = read('index.html'), sw24 = read('sw.js');
-    ok('1226-24 (0-1) 캐시 버전 승계 1226-24 → 1226-26 (index.html ?v= 전부 · sw.js VERSION) · 1226-23 ?v= 없음',
-      /var VERSION = "1226-26"/.test(sw24) && /\?v=1226-26/.test(html24) && !/\?v=1226-23/.test(html24) && (html24.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-26'), null);
+    ok('1226-24 (0-1) 캐시 버전 승계 1226-24 → 1226-27 (index.html ?v= 전부 · sw.js VERSION) · 1226-23 ?v= 없음',
+      /var VERSION = "1226-27"/.test(sw24) && /\?v=1226-27/.test(html24) && !/\?v=1226-23/.test(html24) && (html24.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-27'), null);
     ok('1226-24 (0-2) events.js: 화살표를 .ch-ev-sum-top 안(메타 뒤)에 붙이고, .ch-ev-sum 바로 아래 화살표 형제는 없음',
       /topRow\.appendChild\(top\);\s*var chev = el\('span', '', open \? '▴' : '▾', 'ch-ev-chev'\);\s*chev\.setAttribute\('aria-hidden', 'true'\);\s*topRow\.appendChild\(chev\);\s*sm\.appendChild\(topRow\);/.test(ejs24) &&
       ejs24.indexOf("sum.appendChild(el('span', '', open ? '▴' : '▾', 'ch-ev-chev'))") < 0 && /var topRow = el\('span', '', undefined, 'ch-ev-sum-top'\);/.test(ejs24) && /var top = el\('span', '', undefined, 'ch-ev-sum-meta'\);/.test(ejs24), null);
@@ -7561,15 +7583,15 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const topRow24 = c24.querySelector('.ch-ev-sum-top');
     const meta24 = c24.querySelector('.ch-ev-sum-meta');
     const chev24 = c24.querySelector('.ch-ev-chev');
-    const chk24 = c24.querySelector('.ch-ev-chk');
+    const chk24 = c24.querySelector('.ch-ev-sum .ch-ev-chk-sum');
     ok('1226-24 (1-1) 화살표가 상단 메타 줄(.ch-ev-sum-top) 안 오른쪽 끝 — 메타(배지·D-day·날짜) 뒤, .ch-ev-sum 바로 아래 자식은 .ch-ev-sum-main 하나뿐',
       !!chev24 && chev24.parentNode === topRow24 && topRow24.children.length === 2 && topRow24.children[0] === meta24 && topRow24.children[1] === chev24 &&
       txt(chev24) === '▾' && chev24.getAttribute('aria-hidden') === 'true' &&
       !!meta24.querySelector('.ch-ev-card-badge') && !!meta24.querySelector('.ch-ev-dday') && !!meta24.querySelector('.ch-ev-card-date') &&
       sum24.children.length === 1 && sum24.children[0].className === 'ch-ev-sum-main' && chev24.parentNode !== sum24, chev24 ? chev24.parentNode.className : null);
-    ok('1226-24 (1-2) 체크리스트 박스는 .ch-ev-sum-main 안에서 화살표 형제 없이 단독(가로 100%) — 제목·체크리스트 순서 유지',
+    ok('1226-24 (1-2) 요약 체크리스트는 .ch-ev-sum-main 안에서 화살표 형제 없이 단독(가로 100%) — 제목·요약 순서 유지 · 상세 작성 박스는 .ch-ev-detail 안(hidden)',
       !!chk24 && chk24.parentNode === c24.querySelector('.ch-ev-sum-main') && chk24.previousElementSibling && chk24.previousElementSibling.className === 'ch-ev-title' &&
-      c24.querySelector('.ch-ev-sum-main').children.length === 3 && !c24.querySelector('.ch-ev-chk ~ .ch-ev-chev'), null);
+      c24.querySelector('.ch-ev-sum-main').children.length === 3 && !c24.querySelector('.ch-ev-chk-sum ~ .ch-ev-chev') && !!c24.querySelector('.ch-ev-detail .ch-ev-chk') && c24.querySelector('.ch-ev-detail').hidden === true, null);
     chev24.click(); await tick(30);
     const c24b = body24.querySelector('.ch-ev-card[data-event-id="e1"]');
     ok('1226-24 (1-3) 화살표(상단)를 눌러도 펼침: open · ▴ · aria-expanded=true · 상세 표시',
@@ -7577,19 +7599,22 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       c24b.querySelector('.ch-ev-sum').getAttribute('aria-expanded') === 'true' && c24b.querySelector('.ch-ev-detail').hidden === false, null);
     c24b.querySelector('.ch-ev-chev').click(); await tick(30);
     const c24c = body24.querySelector('.ch-ev-card[data-event-id="e1"]');
-    ok('1226-24 (1-4) 다시 누르면 접힘: collapsed · ▾ · 상세 hidden · 체크리스트 그대로 보임',
-      c24c.classList.contains('collapsed') && txt(c24c.querySelector('.ch-ev-chev')) === '▾' && c24c.querySelector('.ch-ev-detail').hidden === true && txt(c24c.querySelector('.ch-ev-chk-count')) === '1/2', null);
-    c24c.querySelectorAll('.ch-ev-chk-box')[0].click(); await tick(120);
-    ok('1226-24 (1-5) 상단 화살표 이동 후에도 체크박스 저장·버블링 차단 그대로(2/2 · 접힘 유지)',
-      w24.__db.church_events.e1.checklist[0].d === true && body24.querySelector('.ch-ev-card[data-event-id="e1"]').classList.contains('collapsed') &&
-      txt(body24.querySelector('.ch-ev-card[data-event-id="e1"] .ch-ev-chk-count')) === '2/2', null);
+    ok('1226-24 (1-4) 다시 누르면 접힘: collapsed · ▾ · 상세 hidden · 접힌 요약 체크리스트 1/2 그대로 보임',
+      c24c.classList.contains('collapsed') && txt(c24c.querySelector('.ch-ev-chev')) === '▾' && c24c.querySelector('.ch-ev-detail').hidden === true && txt(c24c.querySelector('.ch-ev-sum .ch-ev-chk-sum-head')) === '✅ 준비 체크리스트 1/2', null);
+    c24c.querySelector('.ch-ev-sum').click(); await tick(30);
+    body24.querySelector('.ch-ev-card[data-event-id="e1"] .ch-ev-detail .ch-ev-chk-box').click(); await tick(120);
+    const c24d = body24.querySelector('.ch-ev-card[data-event-id="e1"]');
+    ok('1226-24 (1-5) 상단 화살표 이동 후에도 체크 저장·버블링 차단 그대로(펼침 유지 · 2/2) · 다시 접으면 요약 2/2',
+      w24.__db.church_events.e1.checklist[0].d === true && c24d.classList.contains('open') && txt(c24d.querySelector('.ch-ev-detail .ch-ev-chk-count')) === '2/2', null);
+    c24d.querySelector('.ch-ev-chev').click(); await tick(30);
+    ok('1226-24 (1-6) 접으면 요약 체크리스트가 2/2 로 갱신', txt(body24.querySelector('.ch-ev-card[data-event-id="e1"] .ch-ev-chk-sum-head')) === '✅ 준비 체크리스트 2/2', null);
   }
 
   /* --- 37) 1226-25: 교사모임·비학생관리 메뉴 — 해당 메뉴 수정 권한(featEdit)이 있으면 부관리자와 동일 --- */
   {
     const tSrc = read('teachers.js'), eSrc = read('events.js'), mSrc = read('manual.js'), wSrc = read('weekly.js'), aSrc = read('accounting.js'), sw25 = read('sw.js'), html25 = read('index.html');
-    ok('1226-25 (0-1) 캐시 버전 승계 1226-25 → 1226-26 (index.html ?v= 전부 · sw.js VERSION) · 1226-24 ?v= 없음',
-      /var VERSION = "1226-26"/.test(sw25) && /\?v=1226-26/.test(html25) && !/\?v=1226-24/.test(html25) && (html25.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-26'), null);
+    ok('1226-25 (0-1) 캐시 버전 승계 1226-25 → 1226-27 (index.html ?v= 전부 · sw.js VERSION) · 1226-24 ?v= 없음',
+      /var VERSION = "1226-27"/.test(sw25) && /\?v=1226-27/.test(html25) && !/\?v=1226-24/.test(html25) && (html25.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-27'), null);
     ok('1226-25 (0-2) sw.js 자동 강제 새로고침(location.reload 등) 없음 — 작성 중 화면 보호',
       sw25.indexOf('location.reload') < 0 && sw25.indexOf('reload(') < 0 && sw25.indexOf('window.location.href') < 0, null);
     ok('1226-25 (0-3) teachers.js: 수정 권한 게이트 — featEdit(teacher) 하나 · noClassTeacher·canManage·authorKey 제한 제거',
@@ -7834,8 +7859,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const hub26 = read('hub-core.js'), sess26 = read('session.js'), tjs26 = read('teachers.js'), ejs26 = read('events.js'), hcss26 = read('hub.css'), sw26 = read('sw.js'), html26 = read('index.html');
 
     /* 38-0) 버전 · 소스 */
-    ok('1226-26 (0-1) 캐시 버전 1226-26 (index.html ?v= 전부 · sw.js VERSION) · 1226-25 ?v= 없음',
-      /var VERSION = "1226-26"/.test(sw26) && /\?v=1226-26/.test(html26) && !/\?v=1226-25/.test(html26) && (html26.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-26'), null);
+    ok('1226-26 (0-1) 캐시 버전 승계 1226-26 → 1226-27 (index.html ?v= 전부 · sw.js VERSION) · 1226-25 ?v= 없음',
+      /var VERSION = "1226-27"/.test(sw26) && /\?v=1226-27/.test(html26) && !/\?v=1226-25/.test(html26) && (html26.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-27'), null);
     ok('1226-26 (0-2) sw.js 자동 강제 새로고침(location.reload 등) 없음 — 작성 중 화면 보호',
       sw26.indexOf('location.reload') < 0 && sw26.indexOf('reload(') < 0 && sw26.indexOf('window.location.href') < 0, null);
     ok('1226-26 (0-3) hub-core.js: C.shareUrl 에 sub·id 파라미터 추가 · C.openShareText·C.shareToast — .ch-share-ov/.ch-share-card/.ch-share-text/.ch-share-toast 재사용 · openShareText 안에 firebase 쓰기 없음',
@@ -8082,8 +8107,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       if (nb) nb.click(); await tick(40);
       const form = w.document.querySelector('.ch-tf-form');
       const ta = w.document.querySelector('#chTfContent');
-      ok('1226-26 (7-1) 교제록 작성 폼 본문 textarea: rows=12 · class ch-tf-textarea · 제목 입력칸(type=text)보다 확실히 큼',
-        !!form && !!ta && ta.tagName === 'TEXTAREA' && ta.rows === 12 && ta.className.indexOf('ch-tf-textarea') >= 0 && !!w.document.querySelector('#chTfTitle') && w.document.querySelector('#chTfTitle').tagName === 'INPUT', ta ? { rows: ta.rows, cls: ta.className } : null);
+      ok('1226-26 (7-1) 교제록 작성 폼 본문 입력칸(1226-27 리치 편집기로 교체): #chTfContent contenteditable · class ch-tf-textarea·rt-editor · 제목 입력칸(type=text) · 바로 위 툴바(#chTfToolbar)',
+        !!form && !!ta && ta.tagName === 'DIV' && ta.getAttribute('contenteditable') === 'true' && ta.className.indexOf('ch-tf-textarea') >= 0 && ta.className.indexOf('rt-editor') >= 0 && !!w.document.querySelector('#chTfTitle') && w.document.querySelector('#chTfTitle').tagName === 'INPUT' && !!w.document.querySelector('#chTfToolbar.rt-toolbar'), ta ? { tag: ta.tagName, cls: ta.className } : null);
       ok('1226-26 (7-2) hub.css: 본문 min-height 260px(폰) · PC(≥768px) 폼 max-width 860px·본문 min-height 460px·폼 max-height calc(100dvh - 36px)',
         /\.ch-tf-textarea \{[^}]*min-height: 260px/.test(hcss26) && /@media \(min-width: 768px\)[\s\S]*?\.ch-tf-form \{ max-width: 860px; padding: 16px; max-height: calc\(100dvh - 36px\); \}/.test(hcss26) && /@media \(min-width: 768px\)[\s\S]*?\.ch-tf-textarea \{ min-height: 460px/.test(hcss26) && /\.ch-tf-form \{[^}]*max-height: calc\(100dvh - 16px\)/.test(hcss26), null);
       /* autosize: 내용을 넣으면 높이를 다시 계산한다(input 핸들러) */
@@ -8258,6 +8283,392 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
         ok('1226-26 (9-15) 배정된 기능이 없는 교사: 「김아무」 이름으로 등록된 담당 기능이 아직 없습니다 안내(카드 0)',
           body.querySelectorAll('.ch-duty-card').length === 0 && txt(body).indexOf('「김아무」 이름으로 등록된 담당 기능이 아직 없습니다') >= 0, txt(body).slice(0, 120));
       }
+    }
+  }
+
+
+  /* --- 39) 1226-27: 교제록 삼성노트 스타일 리치 편집 + 행사 체크리스트 TOGETHER 동일 + 기능 모아보기 📋 팝업 --- */
+  {
+    const hub27 = read('hub-core.js'), tjs27 = read('teachers.js'), ejs27 = read('events.js'), wjs27 = read('weekly.js'), hcss27 = read('hub.css'), sw27 = read('sw.js'), html27 = read('index.html');
+
+    /* 39-0) 버전 · 원칙 · 소스 구조 */
+    ok('1226-27 (0-1) 캐시 버전 1226-27 (index.html ?v= 전부 · sw.js VERSION) · 1226-26 ?v= 없음',
+      /var VERSION = "1226-27"/.test(sw27) && /\?v=1226-27/.test(html27) && !/\?v=1226-26/.test(html27) && (html27.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-27'), null);
+    ok('1226-27 (0-2) sw.js 자동 강제 새로고침 없음 · students.js·members.js 미변경(리치 헬퍼 호출 없음)',
+      sw27.indexOf('location.reload') < 0 && sw27.indexOf('reload(') < 0 && read('students.js').indexOf('C.rich') < 0 && read('members.js').indexOf('C.rich') < 0 && read('students.js').indexOf('openDutyPopup') < 0 && read('members.js').indexOf('openDutyPopup') < 0, null);
+    ok('1226-27 (0-3) hub-core.js: C.esc · C.rich(sanitize·toText·fromEditor·editorHtml·html·toolbarHtml·attach·isRich) · 화이트리스트 태그만(b·i·u·s·mark·span·div·p·br·ul·ol·li·hr) · 위험 태그 DROP · 허용 style 6종만',
+      /C\.esc = function \(s\) \{/.test(hub27) && /C\.rich = \(function \(\) \{/.test(hub27) &&
+      /var ALLOW_TAG = \{ b: 1, i: 1, u: 1, s: 1, mark: 1, span: 1, div: 1, p: 1, br: 1, ul: 1, ol: 1, li: 1, hr: 1 \};/.test(hub27) &&
+      /var DROP_TAG = \{ script: 1, style: 1, iframe: 1[^}]*svg: 1[^}]*img: 1/.test(hub27) &&
+      /k === 'color' \|\| k === 'background-color'/.test(hub27) && /k === 'font-size'/.test(hub27) && /k === 'font-weight'/.test(hub27) && /k === 'font-style'/.test(hub27) && /k === 'text-decoration'/.test(hub27) &&
+      /R\.sanitize = function/.test(hub27) && /R\.toText = function/.test(hub27) && /R\.fromEditor = function/.test(hub27) && /R\.editorHtml = function/.test(hub27) && /R\.html = function/.test(hub27) &&
+      /R\.toolbarHtml = function/.test(hub27) && /R\.attach = function/.test(hub27) && /R\.isRich = function/.test(hub27) &&
+      hub27.indexOf("h += '<button type=\"button\" class=\"rt-btn\" data-rt=\"bold\"") >= 0 && hub27.indexOf("data-rt=\"check\"") >= 0 && hub27.indexOf("data-rt=\"hr\"") >= 0 && hub27.indexOf("data-rt=\"undo\"") >= 0 && hub27.indexOf("data-rt=\"redo\"") >= 0 &&
+      hub27.indexOf("var EMOJIS = ['🙏', '📖', '❤️', '😊', '👏', '✨', '📌', '📅', '🔥', '🎵', '🎉', '☕', '🌿', '⛪', '👍'];") >= 0 &&
+      hub27.indexOf("var COLORS = [") >= 0 && hub27.indexOf("var HILITES = [") >= 0 && (function () { var s = hub27.slice(hub27.indexOf('var COLORS = ['), hub27.indexOf('var SIZES = [')); return (s.match(/'#/g) || []).length === 11; })(), null);
+    ok('1226-27 (0-4) hub-core.js C.rich: firebase 쓰기·fetch 없음 · C.guardClose 가 [contenteditable="true"] 도 작성 중 값으로 인식',
+      (function () { var a = hub27.indexOf('C.rich = (function () {'), b = hub27.indexOf('C.adminMark = function', a); var seg = a >= 0 && b > a ? hub27.slice(a, b) : ''; return seg.length > 500 && seg.indexOf('C.FB') < 0 && seg.indexOf('fetch(') < 0 && /\breq\(/.test(seg) === false; })(),
+      null);
+    ok('1226-27 (0-4b) guardClose: input·select·textarea·[contenteditable="true"] 값을 스냅샷',
+      /root\.querySelectorAll\('input, select, textarea, \[contenteditable="true"\]'\)/.test(hub27) && /getAttribute\('contenteditable'\) === 'true'/.test(hub27), null);
+    ok('1226-27 (0-5) teachers.js: #chTfContent textarea → contenteditable 리치 편집기(rt-editor) · 바로 위 C.rich.toolbarHtml(\'chTfToolbar\') · C.rich.attach · 저장 필드 content 그대로',
+      /bx\.insertAdjacentHTML\('beforeend', C\.rich\.toolbarHtml\('chTfToolbar'\)\)/.test(tjs27) &&
+      /var bodyInp = el\('div', '', undefined, 'ch-input ch-tf-textarea rt-editor'\); bodyInp\.id = 'chTfContent';/.test(tjs27) &&
+      /bodyInp\.setAttribute\('contenteditable', 'true'\)/.test(tjs27) && /bodyInp\.pendingMode/.test(tjs27) === false &&
+      /C\.rich\.attach\(bodyInp, document\.getElementById\('chTfToolbar'\)\)/.test(tjs27) && /bodyInp\.innerHTML = C\.rich \? C\.rich\.editorHtml\(orig \? \(orig\.content \|\| ''\) : ''\)/.test(tjs27) &&
+      tjs27.indexOf("var bodyInp = el('textarea', '', undefined, 'ch-input ch-tf-textarea')") < 0 && /cv = String\(bodyInp\.value \|\| ''\)\.trim\(\)/.test(tjs27), null);
+    ok('1226-27 (0-6) teachers.js 공유·검색 호환: 공유 문구 C.rich.toText · 검색 hay C.rich.toText · 카드 본문 C.rich.html + 리치일 때만 rt-rich',
+      /var content = String\(C\.rich \? C\.rich\.toText\(e\.content == null \? '' : e\.content\)/.test(tjs27) &&
+      /var bodyTxt = C\.rich \? C\.rich\.toText\(e\.content \|\| ''\) : e\.content;/.test(tjs27) && /var hay = \[e\.title, bodyTxt,/.test(tjs27) &&
+      /var richBody = !!\(C\.rich && C\.rich\.isRich\(rawBody\)\);/.test(tjs27) && /'ch-tf-body' \+ \(richBody \? ' rt-rich' : ''\)/.test(tjs27) && /bodyEl\.innerHTML = C\.rich \? C\.rich\.html\(rawBody\) : C\.esc\(rawBody\);/.test(tjs27), null);
+    ok('1226-27 (0-7) hub.css: rt-toolbar(2줄·가로 스크롤·overflow hidden)·rt-row(overflow-x auto)·rt-btn·rt-swatch·rt-editor·rt-rich 목록/구분선 · .ch-tf-body.rt-rich white-space normal · ch-ev-chk-sum(접힘 요약) · .ch-ev-card.open .ch-ev-chk-sum display none',
+      /\.rt-toolbar \{ display: flex; flex-direction: column;/.test(hcss27) && /\.rt-toolbar \{[^}]*overflow: hidden/.test(hcss27) && /\.rt-row \{[^}]*overflow-x: auto/.test(hcss27) &&
+      /\.rt-btn \{/.test(hcss27) && /\.rt-swatch \{/.test(hcss27) && /\.rt-editor \{/.test(hcss27) && /\.rt-rich \{ white-space: normal;/.test(hcss27) &&
+      /\.rt-editor ul, \.rt-rich ul \{/.test(hcss27) && /\.rt-editor hr, \.rt-rich hr \{/.test(hcss27) && /\.rt-editor:empty::before \{/.test(hcss27) && /\.ch-tf-body\.rt-rich \{ white-space: normal; \}/.test(hcss27) &&
+      /\.ch-ev-chk-sum \{ display: block;/.test(hcss27) && /\.ch-ev-chk-sum-item\.done \{[^}]*line-through/.test(hcss27) && /\.ch-ev-card\.open \.ch-ev-chk-sum \{ display: none; \}/.test(hcss27) &&
+      /\.ch-wk \.ch-wk-duties-btn \{/.test(hcss27) && /\.ch-modal-ov\.ch-duty-ov \{/.test(hcss27) && /\.ch-wrap\.ch-duty-pop \{/.test(hcss27), null);
+    ok('1226-27 (0-8) events.js: 접힘=chkSummary(요약 글자만) · 펼침 상세(.ch-ev-detail)에 chkBox · 항목 글자 클릭=editRow · ch-ev-chk-lab 은 label 이 아니라 span(글자 클릭이 체크박스 토글로 번지지 않음)',
+      /function chkSummary\(e\) \{/.test(ejs27) && /'✅ 준비 체크리스트 ' \+ done \+ '\/' \+ chk\.length/.test(ejs27) && /'ch-ev-chk-sum-item' \+ \(x\.d \? ' done' : ''\)/.test(ejs27) &&
+      /var sumChk = chkSummary\(e\);\s*if \(sumChk\) sm\.appendChild\(sumChk\);/.test(ejs27) &&
+      /if \(canEdit \|\| evChkList\(e\)\.length\) det\.appendChild\(chkBox\(id, e, canEdit\)\);/.test(ejs27) &&
+      /sm\.appendChild\(chkBox\(id, e, canEdit\)\)/.test(ejs27) === false &&
+      /var lab = el\('span', '', undefined, 'ch-ev-chk-lab'\);/.test(ejs27) && ejs27.indexOf("el('label', '', undefined, 'ch-ev-chk-lab')") < 0 &&
+      /tx\.onclick = function \(ev\) \{ if \(ev && ev\.stopPropagation\) ev\.stopPropagation\(\); if \(ev && ev\.preventDefault\) ev\.preventDefault\(\); editRow\(i\); \};/.test(ejs27), null);
+    ok('1226-27 (0-9) weekly.js: 기능담당자 박스(wk-staffbox) 헤더(.ch-wk-h)에 📋 아이콘 버튼(aria-label·title="기능 모아보기") → C.openDutyPopup(팝업) · 화면 전환 없음',
+      /var dutyBtn = el\('button', '', '📋', 'ch-btn sm ch-wk-duties-btn'\);/.test(wjs27) && /dutyBtn\.title = '기능 모아보기'; dutyBtn\.setAttribute\('aria-label', '기능 모아보기'\);/.test(wjs27) &&
+      /dutyBtn\.onclick = function \(ev\) \{[^}]*C\.openDutyPopup\(C\.getUser \? C\.getUser\(\) : null\); \};/.test(wjs27) &&
+      /b4\.querySelector\('\.ch-wk-h'\)\.appendChild\(dutyBtn\);/.test(wjs27) && wjs27.indexOf('goHubTab') < 0 && /C\.teachersView/.test(wjs27) === false, null);
+    ok('1226-27 (0-10) teachers.js: 기능 모아보기 공용 렌더(dutyRenderBody·dutyRows(weekData, currData)) 를 탭과 팝업이 함께 쓰고 C.openDutyPopup 은 .ch-modal-ov 모달 · MH 등록 · 읽기 전용(DB 쓰기 없음)',
+      /function dutyRenderBody\(host, rows, mine, st, onPick\)/.test(tjs27) && /function dutyRows\(weekData, currData\)/.test(tjs27) &&
+      /C\.openDutyPopup = function \(u\) \{/.test(tjs27) && /var ov = el\('div', '', undefined, 'ch-modal-ov ch-duty-ov'\);/.test(tjs27) && /if \(window\.MH\) window\.MH\.open\(ov, closeNow\);/.test(tjs27) &&
+      /C\.loadPaths\(\['church_week_elem', 'church_week_kinder', 'church_curriculum'\]/.test(tjs27) &&
+      /dutyRenderBody\(host, dutyRows\(popWeek, popCurr\), mine, st, function \(d, sun\) \{ closeNow\(\); goSunday\(d, sun\); \}\);/.test(tjs27) &&
+      /dutyRenderBody\(main, dutyRows\(weekData, currData\), user && user\.name \? String\(user\.name\) : '', dutySt, goSunday\);/.test(tjs27) &&
+      (function () { var a = tjs27.indexOf('C.openDutyPopup = function'), b = tjs27.indexOf('C.teachersView = function', a); var seg = tjs27.slice(a, b); return seg.length > 500 && !/\breq\(/.test(seg) && seg.indexOf('fetch(') < 0; })(), null);
+
+    /* 39-1) sanitizer — 화이트리스트 방식 XSS 차단 + 허용 서식 보존 */
+    {
+      const w = makeDom({ db: baseDb() });
+      const R = w.CH.rich;
+      const cases = [
+        ['<script>alert(1)</script>안녕', '안녕'],
+        ['<img src=x onerror=alert(1)>굿', '굿'],
+        ['<iframe src="https://evil.example"></iframe>ok', 'ok'],
+        ['<svg onload="alert(1)"><circle r="1"/></svg>글', '글'],
+        ['<object data="x"></object><embed src="y">본문', '본문'],
+        ['<style>body{display:none}</style>스타일', '스타일'],
+        ['<a href="javascript:alert(1)" onclick="x()">링크</a>', '링크'],
+        ['<b onclick="alert(1)">굵게</b>', '<b>굵게</b>'],
+        ['<span style="color: rgb(220, 38, 38); background-image: url(javascript:alert(1)); position: fixed" onmouseover="x">글</span>', '<span style="color: rgb(220, 38, 38)">글</span>'],
+        ['<div style="font-size: 999px; color: expression(alert(1))">큰글</div>', '<div>큰글</div>'],
+        ['<strong>굵</strong><em>기</em><strike>취</strike><del>삭</del>', '<b>굵</b><i>기</i><s>취</s><s>삭</s>'],
+        ['<font color="#ff0000" size="7">빨강</font>', '<span style="color: #ff0000; font-size: 48px">빨강</span>'],
+        ['<div><span style="background-color: rgb(254, 240, 138); font-weight: bold; font-style: italic; text-decoration-line: underline;">형광</span></div>', '<div><span style="background-color: rgb(254, 240, 138); font-weight: bold; font-style: italic; text-decoration: underline">형광</span></div>'],
+        ['<ul><li>하나</li></ul><ol><li>첫째</li></ol><hr>', '<ul><li>하나</li></ul><ol><li>첫째</li></ol><hr>'],
+        ['<p>문단</p><br>', '<p>문단</p><br>'],
+        ['<b><u><s><mark>서식</mark></s></u></b>', '<b><u><s><mark>서식</mark></s></u></b>'],
+        ['<span style="font-size: 0.85em">작게</span><span style="font-size: 1.25em">크게</span>', '<span style="font-size: 0.85em">작게</span><span style="font-size: 1.25em">크게</span>']
+      ];
+      let bad27 = null;
+      for (const [inp, exp] of cases) { const got = R.sanitize(inp); if (got !== exp) { bad27 = { inp, exp, got }; break; } }
+      ok('1226-27 (1-1) C.rich.sanitize: script·img·iframe·svg·object·embed·style·a·on*·javascript: url·위험 style 은 버리고 허용 태그/서식은 그대로(17종)',
+        !bad27, bad27);
+      const s1 = R.sanitize('<script>alert(1)</script><b>ok</b><img src=x onerror=alert(1)>');
+      ok('1226-27 (1-2) sanitize 결과에 script·img·onerror·javascript: 문자열이 남지 않는다 · R.html 도 같은 규칙(평문은 이스케이프)',
+        s1 === '<b>ok</b>' && R.html('<b>ok</b><script>x</script>') === '<b>ok</b>' && R.html('a < b & c') === 'a &lt; b &amp; c' && R.sanitize('평문 & <') === '평문 &amp; &lt;', s1);
+    }
+
+    /* 39-2) toText — 공유·검색용 깔끔한 평문 */
+    {
+      const w = makeDom({ db: baseDb() });
+      const R = w.CH.rich;
+      const T = [
+        ['<b>굵게</b> <mark>형광</mark>', '굵게 형광'],
+        ['<div>첫째</div><div>둘째</div>', '첫째\n둘째'],
+        ['<ul><li>사과</li><li>배</li></ul>', '• 사과\n• 배'],
+        ['<ol><li>하나</li><li>둘</li></ol>', '1. 하나\n2. 둘'],
+        ['<div>위</div><hr><div>아래</div>', '위\n────────\n아래'],
+        ['<div>☐ 기도제목</div><div>☑ 준비물</div>', '☐ 기도제목\n☑ 준비물'],
+        ['<b>a</b><br>b', 'a\nb'],
+        ['<p>문단1</p><p>문단2</p>', '문단1\n문단2'],
+        ['평문 그대로\n둘째 줄', '평문 그대로\n둘째 줄']
+      ];
+      let badT = null;
+      for (const [inp, exp] of T) { const got = R.toText(inp); if (got !== exp) { badT = { inp, exp, got }; break; } }
+      ok('1226-27 (2-1) C.rich.toText: 굵게·형광 등 태그를 벗기고 ☐/☑ 유지 · 글머리 "• " · 번호 "1. " · 구분선 "────────" · 평문은 그대로',
+        !badT && R.toText('☐ 기도제목\n☑ 준비물') === '☐ 기도제목\n☑ 준비물' && R.isRich('<b>x</b>') === true && R.isRich('평문 < 그대로') === false, badT);
+    }
+
+    /* 39-3) fromEditor · editorHtml — 평문 호환(태그 0) · 서식 저장 · 엔티티 안전 */
+    {
+      const w = makeDom({ db: baseDb() });
+      const R = w.CH.rich;
+      const ed = w.document.createElement('div');
+      ed.innerHTML = '나눔 & 기도 < 그대로';
+      const p1 = R.fromEditor(ed);
+      const eh = R.editorHtml('첫줄\n둘째줄 "따옴표" & <');
+      ed.innerHTML = eh;
+      const p2 = R.fromEditor(ed);
+      ed.innerHTML = '<b>은혜</b> <span style="background-color: #fef08a" onclick="x">형광</span><script>alert(1)</script>';
+      const p3 = R.fromEditor(ed);
+      ed.innerHTML = '<div><br></div>';
+      const p4 = R.fromEditor(ed);
+      ok('1226-27 (3-1) fromEditor: 서식 0이면 평문 그대로(태그 0 · & < " 엔티티 안 깨짐) · editorHtml 는 줄바꿈을 <br>로',
+        p1 === '나눔 & 기도 < 그대로' && eh === '첫줄<br>둘째줄 &quot;따옴표&quot; &amp; &lt;' && p2 === '첫줄\n둘째줄 "따옴표" & <', { p1, eh, p2 });
+      ok('1226-27 (3-2) fromEditor: 서식이 있으면 sanitize 된 HTML 저장 · script/onclick 은 빠진다 · 빈 문단은 빈 문자열',
+        p3.indexOf('<b>은혜</b>') >= 0 && p3.indexOf('background-color: #fef08a') >= 0 && p3.indexOf('script') < 0 && p3.indexOf('onclick') < 0 && p4 === '', { p3, p4 });
+    }
+
+    /* 39-4) 툴바로 서식 적용(jsdom: execCommand 없음 → wrapSel/insertText 경로) + 체크박스 토글 */
+    {
+      const w = makeDom({ db: baseDb() });
+      const R = w.CH.rich;
+      const ed = w.document.createElement('div'); ed.setAttribute('contenteditable', 'true'); w.document.body.appendChild(ed);
+      const tw = w.document.createElement('div'); tw.innerHTML = R.toolbarHtml('tbtest'); w.document.body.appendChild(tw.firstChild);
+      const tb = w.document.getElementById('tbtest');
+      R.attach(ed, tb);
+      ed.innerHTML = '은혜 나눔 기도제목';
+      function selectSub(sub) {
+        const walk = w.document.createTreeWalker(ed, 4 /* TEXT_NODE */, null, false);
+        let n; while ((n = walk.nextNode())) { const i = n.nodeValue.indexOf(sub); if (i >= 0) { const r = w.document.createRange(); r.setStart(n, i); r.setEnd(n, i + sub.length); const sel = w.getSelection(); sel.removeAllRanges(); sel.addRange(r); return true; } }
+        return false;
+      }
+      const click = (sel2) => { const b = tb.querySelector(sel2); if (b) b.click(); };
+      selectSub('은혜'); click('[data-rt="bold"]');
+      selectSub('나눔'); click('[data-rt="color"][data-val="#2563eb"]');
+      selectSub('기도제목'); click('[data-rt="hilite"][data-val="#fef08a"]');
+      selectSub('은혜'); click('[data-rt="size"][data-val="large"]');
+      const sel = w.getSelection(); const r = w.document.createRange(); r.selectNodeContents(ed); r.collapse(false); sel.removeAllRanges(); sel.addRange(r);
+      click('[data-rt="check"]');
+      click('[data-rt="emoji"][data-val="🙏"]');
+      click('[data-rt="hr"]');
+      const html = R.fromEditor(ed);
+      ok('1226-27 (4-1) 툴바 버튼으로 굵게(B)·글자색(파랑)·형광펜(노랑)·크기(크게) 적용 + 체크박스 ☐·이모티콘 🙏·구분선 <hr> 삽입 → 저장 HTML 에 서식 포함',
+        html.indexOf('<b>') >= 0 && html.indexOf('color: #2563eb') >= 0 && html.indexOf('background-color: #fef08a') >= 0 && html.indexOf('font-size: 1.25em') >= 0 &&
+        html.indexOf('☐ ') >= 0 && html.indexOf('🙏') >= 0 && /<hr\s*\/?>/.test(html), html);
+      ok('1226-27 (4-2) 툴바 구성: 버튼 38개(B·I·U + 글자색 6 + 형광 5 + 크기 3 + 실행취소·다시실행 + 목록 2 + 체크 + 구분선 + 이모티콘 15) · mousedown preventDefault(선택 유지)',
+        tb.querySelectorAll('button[data-rt]').length === 38 && tb.querySelectorAll('[data-rt="color"]').length === 6 && tb.querySelectorAll('[data-rt="hilite"]').length === 5 && tb.querySelectorAll('[data-rt="size"]').length === 3 && tb.querySelectorAll('[data-rt="emoji"]').length === 15 &&
+        ['🙏', '📖', '❤️', '😊', '👏', '✨', '📌', '📅', '🔥', '🎵', '🎉', '☕', '🌿', '⛪', '👍'].every((em) => tb.querySelector('[data-rt="emoji"][data-val="' + em + '"]')) &&
+        /toolbar\.addEventListener\('mousedown', function \(ev\) \{[\s\S]*?ev\.preventDefault\(\);/.test(read('hub-core.js')), tb.querySelectorAll('button[data-rt]').length);
+      const ed2 = w.document.createElement('div'); ed2.textContent = '☐ 준비물'; const v0 = R.fromEditor(ed2);
+      R.attach(ed2, null);
+      const toggled = R._toggleCheckNode(ed2, ed2.firstChild, 0);
+      ok('1226-27 (4-3) 체크박스 클릭 토글: ☐ ↔ ☑ (편집기 글자 노드) · 평문 ☐ 유지',
+        v0 === '☐ 준비물' && toggled === true && ed2.textContent === '☑ 준비물' && R._toggleCheckNode(ed2, ed2.firstChild, 0) === true && ed2.textContent === '☐ 준비물', ed2.textContent);
+    }
+
+    /* 39-5) 교제록 폼 전체 흐름: 작성 → 서식 저장 → 카드 표시 → 공유 평문 → 검색 · 평문 호환 · XSS · 보기 전용 */
+    const D27 = baseDb();
+    D27.church_teachers = clone(TEACHERS); D27.church_classes = clone(CLASSES);
+    D27.church_teacher_att = {}; D27.church_teacher_absn = {}; D27.church_teacher_off = {};
+    D27.church_teacher_fellowship = {
+      f1: { dept: 'elem', meetingType: 'wed', date: '2026-12-16', title: '초등 교제', attendees: ['te3', 'te7'], content: '초등 나눔 본문\n둘째 줄', author: '위하영', authorKey: 'u_t3', createdAt: 111 },
+      f2: { dept: 'kinder', meetingType: 'sun', date: '2026-12-20', title: '리치 교제', attendees: ['tk2'], content: '<div><b>은혜</b> <span style="background-color: #fef08a">형광펜</span> 기도</div><hr><ul><li>감사</li></ul>', author: '최성영', authorKey: 'u_owner', createdAt: 222 },
+      f3: { dept: 'elem', meetingType: 'sun', date: '2026-12-20', title: 'XSS 교제', attendees: ['te3'], content: '<b>굵게</b><img src=x onerror="window.__xss=1"><script>window.__xss=2</script>끝', author: '위하영', authorKey: 'u_t3', createdAt: 333 }
+    };
+    D27.church_week_elem = {
+      '2026-12-14': { topic: '이번 주 공과', hymn: '찬율곡', staff: [{ role: '공과', name: '위하영' }, { role: '찬율', name: '정행아' }] },
+      '2026-12-21': { topic: '다음 공과', staff: [{ role: '찬율', name: '위하영' }, { role: '찬양', name: '손탁안' }] }
+    };
+    D27.church_week_kinder = { '2026-12-14': { topic: '유치 공과', staff: [{ role: '공과', name: '김로운' }] } };
+    D27.church_curriculum = {};
+    const uEdit27 = { key: 'u_t3', name: '위하영', role: 'teacher', tid: 'te3', dept: '초등부', perms: { elem: 'edit', teacher: 'edit' } };
+    const uView27 = { key: 'u_v', name: '손탁안', role: 'teacher', tid: 'te7', dept: '초등부', perms: { elem: 'view', teacher: 'view' } };
+    const mk27 = async (u, db) => {
+      const w = makeDom({ db: db || clone(D27) });
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.teachersView(body, clone(u), 'elem'); await tick(260);
+      const eb = Array.from(body.querySelectorAll('.ch-tf-div .ch-btn'))[1]; if (eb) eb.click();   /* 초등부 교제록 서브탭 */
+      await tick(80);
+      return { w, body };
+    };
+    {
+      const { w, body } = await mk27(uEdit27);
+      /* XSS 데이터가 카드 펼침에서 그대로 안전한지 먼저 확인 */
+      const c3 = body.querySelector('.ch-tf-card[data-fid="f3"]');
+      c3.querySelector('.ch-tf-sum').click(); await tick(20);
+      const c3body = c3.querySelector('.ch-tf-body');
+      ok('1226-27 (5-1) DB 에 심어진 <img onerror>·<script> 가 카드 본문에 그대로 나오지 않는다(rt-rich 로 표시되지만 img·script·onerror 0 · window.__xss 없음)',
+        !!c3body && c3body.classList.contains('rt-rich') && c3body.querySelector('b') && !c3body.querySelector('img') && !c3body.querySelector('script') && c3body.innerHTML.indexOf('onerror') < 0 && w.__xss === undefined && txt(c3body).indexOf('굵게') >= 0 && txt(c3body).indexOf('끝') >= 0, c3body ? c3body.innerHTML : null);
+
+      /* + 새 기록 → 툴바 보임 → 서식 넣고 저장 */
+      body.querySelector('#chTfNew').click(); await tick(40);
+      const ov = w.document.querySelector('.ch-tf-ov');
+      const tb = ov.querySelector('#chTfToolbar');
+      const ed = ov.querySelector('#chTfContent');
+      ok('1226-27 (5-2) 교제록 작성 폼: 본문 #chTfContent 는 contenteditable="true" DIV · 바로 위 #chTfToolbar.rt-toolbar(2줄) · textarea 0',
+        !!ov && !!ed && ed.tagName === 'DIV' && ed.getAttribute('contenteditable') === 'true' && !!tb && tb.classList.contains('rt-toolbar') && tb.querySelectorAll('.rt-row').length === 2 && ov.querySelectorAll('textarea').length === 0, ed ? ed.tagName : null);
+      ed.innerHTML = '은혜 나눔 기도제목';
+      function selSub(sub) {
+        const walk = w.document.createTreeWalker(ed, 4, null, false); let n;
+        while ((n = walk.nextNode())) { const i = n.nodeValue.indexOf(sub); if (i >= 0) { const r = w.document.createRange(); r.setStart(n, i); r.setEnd(n, i + sub.length); const s2 = w.getSelection(); s2.removeAllRanges(); s2.addRange(r); return true; } }
+        return false;
+      }
+      selSub('은혜'); tb.querySelector('[data-rt="bold"]').click();
+      selSub('나눔'); tb.querySelector('[data-rt="color"][data-val="#2563eb"]').click();
+      selSub('기도제목'); tb.querySelector('[data-rt="hilite"][data-val="#fef08a"]').click();
+      const s3 = w.getSelection(); const r3 = w.document.createRange(); r3.selectNodeContents(ed); r3.collapse(false); s3.removeAllRanges(); s3.addRange(r3);
+      tb.querySelector('[data-rt="check"]').click();
+      tb.querySelector('[data-rt="emoji"][data-val="🙏"]').click();
+      ov.querySelector('#chTfTitle').value = '리치 시험';
+      ov.querySelectorAll('.ch-tf-chip')[0].click(); await tick(20);
+      ov.querySelector('#chTfSave').click(); await tick(220);
+      const newId = Object.keys(w.__db.church_teacher_fellowship).find((k) => ['f1', 'f2', 'f3'].indexOf(k) < 0);
+      const rec = newId ? w.__db.church_teacher_fellowship[newId] : null;
+      ok('1226-27 (5-3) 저장 → 같은 스키마(church_teacher_fellowship/<id>.content)에 sanitize 된 리치 HTML · <b>·색·형광·☐·🙏 포함 · script/img 0',
+        !!rec && rec.title === '리치 시험' && rec.dept === 'elem' && rec.content.indexOf('<b') >= 0 && rec.content.indexOf('color: #2563eb') >= 0 && rec.content.indexOf('background-color: #fef08a') >= 0 && rec.content.indexOf('☐') >= 0 && rec.content.indexOf('🙏') >= 0 && rec.content.indexOf('<script') < 0 && rec.content.indexOf('<img') < 0 && !!rec.author && !!rec.createdAt, rec ? rec.content.slice(0, 140) : null);
+      const card = body.querySelector('.ch-tf-card[data-fid="' + newId + '"]');
+      card.querySelector('.ch-tf-sum').click(); await tick(20);
+      const cb = card.querySelector('.ch-tf-body');
+      ok('1226-27 (5-4) 저장 후 카드 펼침: .ch-tf-body.rt-rich 로 굵게·글자색·형광펜·크기 서식이 그대로 보인다(sanitize 통과 · 내부 style 은 허용 6종만)',
+        !!cb && cb.classList.contains('rt-rich') && !!cb.querySelector('b') && !!cb.querySelector('span[style*="color"]') && !!cb.querySelector('span[style*="background-color"]') && txt(cb).indexOf('은혜') >= 0 && txt(cb).indexOf('☐') >= 0 && txt(cb).indexOf('🙏') >= 0, cb ? cb.innerHTML.slice(0, 200) : null);
+
+      /* 공유 문구: 태그 0 평문 */
+      const shb = card.querySelector('.ch-tf-foot .ch-tf-share');
+      shb.click(); await tick(40);
+      const sov = w.document.querySelector('.ch-share-ov');
+      const stxt = sov ? sov.querySelector('.ch-share-text').value : '';
+      ok('1226-27 (5-5) 🔗 공유 문구에 HTML 태그·style 문자열이 없다 — C.rich.toText 로 깔끔한 평문(☐ 유지 · 🙏 유지) · 본문 글자 포함',
+        !!sov && stxt.indexOf('<') < 0 && stxt.indexOf('background-color') < 0 && stxt.indexOf('color:') < 0 && stxt.indexOf('💬 ') >= 0 && stxt.indexOf('은혜') >= 0 && stxt.indexOf('기도제목') >= 0 && stxt.indexOf('☐') >= 0 && stxt.indexOf('🙏') >= 0, stxt.slice(0, 200));
+      sov.querySelector('#chShareClose').click(); await tick(20);
+
+      /* 검색: 리치 HTML 저장본도 본문 글자로 걸린다 */
+      const si = body.querySelector('.ch-tf-search'); si.value = '기도제목'; si.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(40);
+      const found = Array.from(body.querySelectorAll('.ch-tf-card')).map((c) => c.getAttribute('data-fid'));
+      ok('1226-27 (5-6) 검색은 HTML 태그가 아니라 본문 글자로: "기도제목" → 리치 시험 카드 1개만',
+        found.length === 1 && found[0] === newId, found);
+      si.value = '<b'; si.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(30);
+      ok('1226-27 (5-7) 검색어 "<b" 는 저장된 HTML 태그에 걸리지 않는다(태그가 아닌 본문 글자만 검색)',
+        body.querySelectorAll('.ch-tf-card').length === 0, body.querySelectorAll('.ch-tf-card').length);
+      si.value = ''; si.dispatchEvent(new w.Event('input', { bubbles: true })); await tick(30);
+
+      /* 기존 평문 교제록: 수정 폼에 평문 그대로 · 그대로 저장하면 여전히 평문(태그 0) */
+      const c1 = body.querySelector('.ch-tf-card[data-fid="f1"]');
+      c1.querySelector('.ch-tf-sum').click(); await tick(20);
+      const c1b = c1.querySelector('.ch-tf-body');
+      const plainCardOk = !!c1b && !c1b.classList.contains('rt-rich') && c1b.textContent === '초등 나눔 본문\n둘째 줄';
+      btn(c1, '수정').click(); await tick(50);
+      const ov2 = w.document.querySelector('.ch-tf-ov');
+      const ed2 = ov2.querySelector('#chTfContent');
+      const openPlainOk = !!ed2 && ed2.innerHTML === '초등 나눔 본문<br>둘째 줄' && ed2.value === '초등 나눔 본문\n둘째 줄';
+      ov2.querySelector('#chTfSave').click(); await tick(220);
+      const f1a = w.__db.church_teacher_fellowship.f1;
+      ok('1226-27 (5-8) 기존 평문 교제록 호환: 카드 본문은 pre-wrap 평문 그대로 · 수정 폼에 줄바꿈(<br>)로 채워지고 · 그대로 저장하면 content 는 여전히 태그 0 평문',
+        plainCardOk && openPlainOk && f1a.content === '초등 나눔 본문\n둘째 줄' && !!f1a.updatedAt && f1a.author === '위하영', { plainCardOk, openPlainOk, content: f1a.content });
+
+      /* 서식 있는 기존(f2 kinder)은 수정 폼에 리치 HTML 로 열린다 */
+      Array.from(body.querySelectorAll('.ch-tf-div .ch-btn'))[0].click(); await tick(80);
+      const c2 = body.querySelector('.ch-tf-card[data-fid="f2"]');
+      c2.querySelector('.ch-tf-sum').click(); await tick(20);
+      const c2b = c2.querySelector('.ch-tf-body');
+      ok('1226-27 (5-9) 리치로 저장된 기존 교제록(유치부 f2): 카드 본문이 .rt-rich 로 <b>·형광펜·구분선·글머리 목록 표시',
+        !!c2b && c2b.classList.contains('rt-rich') && !!c2b.querySelector('b') && !!c2b.querySelector('span[style*="background-color"]') && !!c2b.querySelector('hr') && !!c2b.querySelector('ul li') && txt(c2b.querySelector('ul li')) === '감사' && txt(c2b).indexOf('형광펜') >= 0, c2b ? c2b.innerHTML : null);
+      btn(c2, '수정').click(); await tick(50);
+      const ed3 = w.document.querySelector('.ch-tf-ov #chTfContent');
+      ok('1226-27 (5-10) 수정 폼도 리치 HTML 로 열린다(C.rich.editorHtml: <b>·span style 유지 · script 없음)',
+        !!ed3 && ed3.innerHTML.indexOf('<b>은혜</b>') >= 0 && ed3.innerHTML.indexOf('background-color: #fef08a') >= 0 && ed3.querySelectorAll('script').length === 0, ed3 ? ed3.innerHTML.slice(0, 120) : null);
+      w.document.querySelector('.ch-tf-ov #chTfSave').click(); await tick(220);
+    }
+    {
+      /* 보기 전용: 편집기·툴바 없음 · 리치 본문은 표시되지만 편집 불가 */
+      const { w, body } = await mk27(uView27);
+      ok('1226-27 (5-11) 보기 전용: + 새 기록 없음 · 카드 펼침에 수정/삭제 없음 · 툴바(#chTfToolbar)·편집기·contenteditable 0',
+        !body.querySelector('#chTfNew') && body.querySelectorAll('#chTfToolbar').length === 0 && body.querySelectorAll('[contenteditable="true"]').length === 0 && body.querySelectorAll('.ch-tf-card .ch-tf-body').length >= 0, null);
+      Array.from(body.querySelectorAll('.ch-tf-div .ch-btn'))[0].click(); await tick(80);
+      const c2v = body.querySelector('.ch-tf-card[data-fid="f2"]');
+      if (c2v) c2v.querySelector('.ch-tf-sum').click(); await tick(20);
+      ok('1226-27 (5-12) 보기 전용도 리치 본문(.rt-rich)은 그대로 표시',
+        !!c2v && !!body.querySelector('.ch-tf-card[data-fid="f2"] .ch-tf-body.rt-rich b'), null);
+    }
+
+    /* 39-6) 행사 카드 체크리스트 — 접힘 요약 / 펼침 작성(TOGETHER 동일) */
+    {
+      const EV27 = {
+        e1: { title: '연말 수련회', tagId: 'elem', start: '2026-12-25', end: '2026-12-27', divs: { elem: 1 }, place: '순천교회', owner: '최성영', note: '메모', updatedAt: 1,
+          checklist: [{ t: '버스 예약', d: false }, { t: '간식 준비', d: true }] },
+        e4: { title: '빈 일정', tagId: 'elem', start: '2026-12-26', divs: { elem: 1 } }
+      };
+      const db = baseDb(); db.church_events = clone(EV27); db.church_evatt = {}; db.church_event_tags = null;
+      const w = makeDom({ db });
+      w.eval(read('events.js'));
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      const owner27 = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부', perms: { elem: 'edit', kinder: 'edit', event: 'edit' } };
+      w.CH.eventsView(body, owner27, 'elem'); await tick(200);
+      const c1 = body.querySelector('.ch-ev-card[data-event-id="e1"]');
+      const sum = c1.querySelector('.ch-ev-sum .ch-ev-chk-sum');
+      ok('1226-27 (6-1) 접힌 카드: ✅ 준비 체크리스트 1/2 + ☐ 버스 예약 / ☑ 간식 준비 글자만 · 요약 안에 input·button·진행 막대 없음 · 상세 hidden',
+        !!sum && txt(sum.querySelector('.ch-ev-chk-sum-head')) === '✅ 준비 체크리스트 1/2' && sum.querySelectorAll('input,button,select,textarea').length === 0 && !sum.querySelector('.ch-ev-chk-fill') &&
+        txt(sum.querySelectorAll('.ch-ev-chk-sum-item')[0]) === '☐ 버스 예약' && txt(sum.querySelectorAll('.ch-ev-chk-sum-item')[1]) === '☑ 간식 준비' && c1.querySelector('.ch-ev-detail').hidden === true, sum ? txt(sum) : null);
+      const c4 = body.querySelector('.ch-ev-card[data-event-id="e4"]');
+      ok('1226-27 (6-2) 체크리스트가 없는 일정(e4)은 접힌 카드에 체크리스트 영역 자체가 없다',
+        !c4.querySelector('.ch-ev-chk-sum') && !c4.querySelector('.ch-ev-sum .ch-ev-chk'), null);
+      c1.querySelector('.ch-ev-sum').click(); await tick(30);
+      const c1o = body.querySelector('.ch-ev-card[data-event-id="e1"]');
+      ok('1226-27 (6-3) 펼친 카드: 상세 안에 ✅ 제목·진행 막대·체크박스 목록 + "준비 항목 추가" 입력칸(.ch-ev-chk-addinp)과 ＋ 추가 버튼(.ch-ev-chk-addbtn)이 보인다',
+        c1o.classList.contains('open') && c1o.querySelector('.ch-ev-detail').hidden === false && !!c1o.querySelector('.ch-ev-detail .ch-ev-chk-fill') && !!c1o.querySelector('.ch-ev-detail .ch-ev-chk-addinp') && !!c1o.querySelector('.ch-ev-detail .ch-ev-chk-addbtn') && c1o.querySelectorAll('.ch-ev-detail .ch-ev-chk-box').length === 2, null);
+      const ai = c1o.querySelector('.ch-ev-detail .ch-ev-chk-addinp'); ai.value = '방 배정'; ai.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await tick(120);
+      ok('1226-27 (6-4) 펼친 카드에서 새 항목 추가 → checklist 3개(완료 1/3) · 카드 펼침 유지 · PUT 은 checklist 만',
+        w.__db.church_events.e1.checklist.length === 3 && w.__db.church_events.e1.checklist[2].t === '방 배정' && txt(body.querySelector('.ch-ev-card[data-event-id="e1"] .ch-ev-detail .ch-ev-chk-count')) === '1/3' && body.querySelector('.ch-ev-card[data-event-id="e1"]').classList.contains('open') && w.__calls.some((c) => c.m === 'PUT' && c.p === 'church_events/e1/checklist'), w.__db.church_events.e1.checklist);
+      const tx = body.querySelector('.ch-ev-card[data-event-id="e1"] .ch-ev-detail .ch-ev-chk-row[data-idx="2"] .ch-ev-chk-text');
+      tx.click(); await tick(30);
+      const einp = body.querySelector('.ch-ev-card[data-event-id="e1"] .ch-ev-chk-row[data-idx="2"] .ch-ev-chk-inp');
+      ok('1226-27 (6-5) 펼친 카드에서 항목 글자를 클릭 → 바로 인라인 수정 입력칸(현재 값 "방 배정") · 체크박스는 그대로',
+        !!einp && einp.value === '방 배정' && body.querySelectorAll('.ch-ev-detail .ch-ev-chk-row.editing').length === 1 && body.querySelectorAll('.ch-ev-detail .ch-ev-chk-box').length === 2, einp ? einp.value : null);
+      einp.value = '방 배정 (확정)'; einp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await tick(120);
+      ok('1226-27 (6-6) 인라인 수정 저장(Enter) → checklist[2].t 교체 · 필터',
+        w.__db.church_events.e1.checklist[2].t === '방 배정 (확정)' && !body.querySelector('.ch-ev-chk-inp'), w.__db.church_events.e1.checklist);
+      body.querySelector('.ch-ev-card[data-event-id="e1"] .ch-ev-detail .ch-ev-chk-row[data-idx="2"] .ch-ev-chk-del').click(); await tick(120);
+      ok('1226-27 (6-7) 펼친 카드의 ✕ 삭제 → 그 항목만 빠짐',
+        w.__db.church_events.e1.checklist.length === 2 && w.__db.church_events.e1.checklist[0].t === '버스 예약', w.__db.church_events.e1.checklist);
+      /* 보기 전용: 펼치면 체크박스 disabled · 입력칸/삭제/수정 없음 */
+      const wv = makeDom({ db: clone(db) });
+      wv.eval(read('events.js'));
+      const bv = wv.document.createElement('div'); wv.document.body.appendChild(bv);
+      const ro27 = { key: 'u_v', name: '보기교사', role: 'teacher', dept: '초등부', perms: { event: 'view' } };
+      wv.CH.eventsView(bv, ro27, 'elem'); await tick(200);
+      const cv = bv.querySelector('.ch-ev-card[data-event-id="e1"]');
+      cv.querySelector('.ch-ev-sum').click(); await tick(30);
+      const cand = bv.querySelector('.ch-ev-card[data-event-id="e1"]');
+      ok('1226-27 (6-8) 보기 전용: 접힘 요약은 보이고 · 펼치면 체크박스 disabled · 추가 입력칸/＋/✕/✎ 없음',
+        !!cv.querySelector('.ch-ev-chk-sum') && cand.querySelectorAll('.ch-ev-chk-box').length === 2 && Array.from(cand.querySelectorAll('.ch-ev-chk-box')).every((b) => b.disabled) && !cand.querySelector('.ch-ev-chk-addinp') && !cand.querySelector('.ch-ev-chk-addbtn') && !cand.querySelector('.ch-ev-chk-del') && !cand.querySelector('.ch-ev-chk-edit'), null);
+    }
+
+    /* 39-7) 기능 모아보기 📋 팝업 — 모달 · 내 기능/전체 기능 · 필터 · 닫기 · 항목 클릭 이동 · DB 쓰기 0 */
+    {
+      const w = makeDom({ db: clone(D27) });
+      const writes0 = w.__calls.filter((c) => c.m !== 'GET').length;
+      w.CH.openDutyPopup(clone(uEdit27)); await tick(260);
+      const ov = w.document.querySelector('.ch-duty-ov');
+      const pop = ov && ov.querySelector('.ch-duty-pop');
+      const cards = pop ? Array.from(pop.querySelectorAll('.ch-duty-card')) : [];
+      ok('1226-27 (7-1) openDutyPopup: .ch-modal-ov(.ch-duty-ov) 팝업이 바로 열리고 제목 "📋 기능 모아보기" · 닫기 ✕ · 내 기능/전체 기능 토글 2버튼 · 기본은 내 기능',
+        !!ov && ov.classList.contains('ch-modal-ov') && !!pop && txt(pop.querySelector('.ch-duty-pop-t')) === '📋 기능 모아보기' && !!pop.querySelector('.ch-duty-pop-x') &&
+        pop.querySelectorAll('.ch-tchr-dutymode .ch-btn').length === 2 && txt(pop.querySelector('.ch-tchr-dutymode .ch-btn.primary')).indexOf('내 기능 모아보기') >= 0, pop ? txt(pop.querySelector('.ch-duty-pop-t')) : null);
+      ok('1226-27 (7-2) 내 기능: 위하영 이름이 배정된 기능만 카드로(2026-12-20(일) 공과 · 2026-12-27(일) 찬율) · 다른 이름(정행아·손탁안·김로운) 기능은 없다 · DB 쓰기 0',
+        cards.length === 2 && cards.some((c) => c.getAttribute('data-sun') === '2026-12-20' && c.getAttribute('data-role') === '공과' && c.getAttribute('data-dept') === 'elem') &&
+        cards.some((c) => c.getAttribute('data-sun') === '2026-12-27' && c.getAttribute('data-role') === '찬율') && !cards.some((c) => txt(c).indexOf('손탁안') >= 0 || txt(c).indexOf('정행아') >= 0 || txt(c).indexOf('김로운') >= 0) &&
+        w.__calls.filter((c) => c.m !== 'GET').length === writes0, cards.map((c) => c.getAttribute('data-sun') + '/' + c.getAttribute('data-role')));
+      Array.from(pop.querySelectorAll('.ch-tchr-dutymode .ch-btn')).find((b) => txt(b).indexOf('전체') >= 0).click(); await tick(60);
+      const tbl = pop.querySelector('.ch-duty-tbl');
+      const heads = tbl ? Array.from(tbl.querySelectorAll('thead th')).map(txt) : [];
+      ok('1226-27 (7-3) 전체 기능: 표(날짜·부서·공과 이름·강사·담당 항목·찬양 제목) · 부서 필터 3버튼 · 검색칸 · 내 기능만 보기 토글',
+        !!tbl && heads.join('|') === '날짜|부서|공과 이름|강사|찬율|찬양|반주|손유희|암송|분반활동|사진담당|찬양 제목' && pop.querySelectorAll('.ch-duty-dept .ch-btn').length === 3 && !!pop.querySelector('.ch-duty-q') && !!pop.querySelector('.ch-duty-minebtn') && tbl.querySelectorAll('tbody tr').length === 3, heads);
+      const qi = pop.querySelector('.ch-duty-q'); qi.value = '손탁안'; qi.dispatchEvent(new w.Event('input')); await tick(50);
+      ok('1226-27 (7-4) 팝업 전체 기능 검색(손탁안) → 그 이름이 담당인 행만(1행)',
+        pop.querySelectorAll('.ch-duty-tbl tbody tr').length === 1 && pop.querySelector('.ch-duty-tbl tbody tr').getAttribute('data-sun') === '2026-12-27', pop.querySelectorAll('.ch-duty-tbl tbody tr').length);
+      qi.value = ''; qi.dispatchEvent(new w.Event('input')); await tick(40);
+      Array.from(pop.querySelectorAll('.ch-tchr-dutymode .ch-btn')).find((b) => txt(b).indexOf('내 기능') >= 0).click(); await tick(60);
+      const card0 = pop.querySelector('.ch-duty-card[data-sun="2026-12-20"]');
+      card0.click(); await tick(40);
+      const ap = JSON.parse(w.sessionStorage.getItem('church_deeplink_applied') || 'null');
+      ok('1226-27 (7-5) 팝업에서 내 기능 카드 클릭 → 그 주일 날짜로 이동 안내(deeplink applied sunday·elem·2026-12-20) + 팝업 닫힘',
+        !!ap && ap.tab === 'sunday' && ap.div === 'elem' && ap.date === '2026-12-20' && !w.document.querySelector('.ch-duty-ov') && w.sessionStorage.getItem('church_hub_tab') === 'sunday', ap);
+      /* 다시 열어 ✕ 닫기 */
+      w.CH.openDutyPopup(clone(uEdit27)); await tick(220);
+      const ov2 = w.document.querySelector('.ch-duty-ov');
+      ov2.querySelector('.ch-duty-pop-x').click(); await tick(40);
+      ok('1226-27 (7-6) 팝업 ✕ 닫기 → 오버레이 제거 · MH 해제 · 팝업 열기·닫기·필터 동안 DB 쓰기 0',
+        !w.document.querySelector('.ch-duty-ov') && w.__calls.filter((c) => c.m !== 'GET').length === writes0, w.__calls.filter((c) => c.m !== 'GET').length);
     }
   }
 

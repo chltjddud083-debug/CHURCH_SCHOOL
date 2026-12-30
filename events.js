@@ -582,8 +582,25 @@
       applyEvOpen(cardEl, open, sumEl);
     }
 
-    /* 1226-23: 카드 안 체크리스트 박스 — 접힌 상태에서도 바로 체크(체크박스)·추가(＋)·수정(✎/길게 누르기)·삭제(✕).
-       권한이 없으면 읽기 전용(체크박스 잠김)이고, 항목도 없고 권한도 없으면 박스를 그리지 않는다.
+    /* 1226-27: 접힌 카드 요약 — TOGETHER(동행부)와 같은 패턴.
+       체크리스트 항목이 있을 때만 ✅ 제목·완료수 + ☐/☑ 항목 글자만 깔끔하게 보여 준다.
+       입력칸·진행 막대·✎·✕ 버튼은 없다(항목이 없으면 영역 자체를 그리지 않는다).
+       펼치면(.ch-ev-card.open) CSS 로 숨고, 상세의 체크리스트(chkBox)만 보인다. */
+    function chkSummary(e) {
+      var chk = evChkList(e);
+      if (!chk.length) return null;
+      var done = chk.filter(function (x) { return x.d; }).length;
+      var box = el('span', '', undefined, 'ch-ev-chk-sum');
+      box.appendChild(el('span', '', '✅ 준비 체크리스트 ' + done + '/' + chk.length, 'ch-ev-chk-sum-head'));
+      chk.forEach(function (x) {
+        box.appendChild(el('span', '', (x.d ? '☑' : '☐') + ' ' + x.t, 'ch-ev-chk-sum-item' + (x.d ? ' done' : '')));
+      });
+      return box;
+    }
+
+    /* 1226-23/1226-27: 카드 상세(펼쳤을 때) 안 체크리스트 — ✅ 제목·완료수 + 진행 막대 + 체크박스 목록 + 항목 추가(＋)·삭제(✕)·인라인 수정.
+       · 체크박스 클릭 = 완료 토글 · 항목 글자 클릭 = 인라인 수정 입력칸(Enter/blur/✓ 저장 · Esc 취소) · ✕ = 삭제.
+       권한이 없으면 읽기 전용(체크박스 잠김 · 추가/삭제/수정 불가)이고, 항목도 없고 권한도 없으면 박스를 그리지 않는다.
        다른 탭과 연동하지 않는다 — 오직 이 행사(checklist)만 다룬다. */
     function chkBox(id, e, canChk) {
       var box = el('div', '', undefined, 'ch-ev-chk');
@@ -650,7 +667,7 @@
         arr.forEach(function (x, i) {
           var row = el('div', '', undefined, 'ch-ev-chk-row' + (x.d ? ' done' : ''));
           row.setAttribute('data-idx', i);
-          var lab = el('label', '', undefined, 'ch-ev-chk-lab');
+          var lab = el('span', '', undefined, 'ch-ev-chk-lab');
           var cb = el('input', '', undefined, 'ch-ev-chk-box'); cb.type = 'checkbox'; cb.checked = !!x.d; cb.disabled = !canChk;
           cb.setAttribute('data-idx', i); cb.setAttribute('aria-label', '체크: ' + x.t);
           cb.onchange = function (ev) {
@@ -661,7 +678,13 @@
             commit(cur);
           };
           lab.appendChild(cb);
-          lab.appendChild(el('span', '', x.t, 'ch-ev-chk-text'));
+          var tx = el('span', '', x.t, 'ch-ev-chk-text');
+          if (canChk) {
+            /* 1226-27: 항목 글자를 누르면 바로 인라인 수정 입력칸이 열린다(체크박스 클릭 = 완료 토글) */
+            tx.classList.add('editable'); tx.title = '눌러서 수정';
+            tx.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); if (ev && ev.preventDefault) ev.preventDefault(); editRow(i); };
+          }
+          lab.appendChild(tx);
           row.appendChild(lab);
           if (canChk) {
             var eb = el('button', '', '✎', 'ch-ev-chk-edit'); eb.type = 'button'; eb.title = '항목 수정'; eb.setAttribute('aria-label', '체크 항목 수정');
@@ -693,7 +716,7 @@
         if (canChk) {
           var add = el('div', '', undefined, 'ch-ev-chk-add');
           var ai = el('input', '', undefined, 'ch-ev-chk-addinp'); ai.type = 'text';
-          ai.placeholder = '+ 항목 추가 (Enter)'; ai.setAttribute('aria-label', '체크 항목 추가');
+          ai.placeholder = '준비 항목 추가 (Enter)'; ai.setAttribute('aria-label', '체크 항목 추가');
           function addNow() {
             var texts = String(ai.value || '').split(',').map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
             if (!texts.length) return;
@@ -793,8 +816,9 @@
       topRow.appendChild(chev);
       sm.appendChild(topRow);
       sm.appendChild(el('span', '', e.title || '(제목 없음)', 'ch-ev-title'));
-      /* 접혀 있을 때도 바로 보이는 체크리스트 박스 */
-      if (canEdit || evChkList(e).length) sm.appendChild(chkBox(id, e, canEdit));
+      /* 1226-27: 접힌 카드에는 깔끔한 요약 체크리스트만(항목이 있을 때만). 입력칸·진행 막대·✎·✕ 없음 */
+      var sumChk = chkSummary(e);
+      if (sumChk) sm.appendChild(sumChk);
       sum.appendChild(sm);
       item.appendChild(sum);
 
@@ -804,6 +828,8 @@
       if (e.place) det.appendChild(el('div', '', '📍 ' + e.place, 'ch-ev-detail-line'));
       if (e.owner) { var ow = el('div', '', undefined, 'ch-ev-detail-line'); ow.appendChild(document.createTextNode('👤 ')); ow.appendChild(C.nameEl(e.owner)); det.appendChild(ow); }
       if (e.note) det.appendChild(el('div', '', e.note, 'ch-ev-note'));
+      /* 1226-27: 체크리스트 작성·추가·수정·삭제는 카드를 펼쳤을 때(상세 안)만 — TOGETHER(동행부)와 같은 패턴 */
+      if (canEdit || evChkList(e).length) det.appendChild(chkBox(id, e, canEdit));
       var pc = Object.keys(evatt[id] || {}).length;
       var pb = el('button', '', '👥 참가자 체크' + (pc ? ' (' + pc + '명)' : ''), 'ch-btn sm'); pb.type = 'button';
       pb.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); partic(id, e); };
