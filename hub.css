@@ -2538,3 +2538,16 @@ select.ch-notice-target { font-size: 15px; margin-bottom: 8px; }
   .ch-modal-ov.ch-duty-ov { padding: 18px; }
   .ch-wrap.ch-duty-pop { padding: 16px; max-height: calc(100dvh - 36px); }
 }
+/* 1226-31: 관리자 [💾 백업] — 자동 백업 카드 (하루 1회 자동 저장 · 최근 30일 · 복원) */
+.ch-bk-title { font-size: 15px; font-weight: 800; color: #0f172a; margin-bottom: 3px; }
+.ch-bk-note { font-size: 12px; color: #475569; line-height: 1.45; margin-bottom: 2px; word-break: keep-all; }
+.ch-bk-desc { font-size: 12px; color: #64748b; line-height: 1.45; margin-bottom: 4px; word-break: keep-all; }
+.ch-bk-actions { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 10px; }
+.ch-bk-actions .ch-btn { min-height: 34px; padding: 6px 10px; font-size: 13px; border-radius: 10px; }
+.ch-bk-list { display: flex; flex-direction: column; gap: 4px; }
+.ch-bk-row { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; font-size: 13px; color: #334155; cursor: pointer; box-sizing: border-box; }
+.ch-bk-row.sel { border-color: #2563eb; background: #eff6ff; }
+.ch-bk-date { font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+.ch-bk-meta { margin-left: auto; font-size: 12px; color: #64748b; white-space: nowrap; }
+.ch-bk-empty { font-size: 12.5px; color: #94a3b8; padding: 10px 2px; line-height: 1.45; word-break: keep-all; }
+.ch-bk-selinfo { font-size: 11.5px; color: #64748b; margin-top: 6px; line-height: 1.4; word-break: keep-all; }

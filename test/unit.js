@@ -6828,10 +6828,10 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 33) 1226-20: 교사 매뉴얼 다중업로드·사진 올리기·썸네일·앱 안 PDF/텍스트 미리보기 --- */
   {
     const man20 = read('manual.js'), hcss20 = read('hub.css'), sw20 = read('sw.js'), html20 = read('index.html');
-    ok('1226-20 (0-1) 캐시 버전 승계 1226-20 → 1226-30 (index.html ?v= 전부 · sw.js VERSION)', (function () {
+    ok('1226-20 (0-1) 캐시 버전 승계 1226-20 → 1226-31 (index.html ?v= 전부 · sw.js VERSION)', (function () {
       const m = /var VERSION = "([^"]+)"/.exec(sw20); const v = m ? m[1] : '';
       const vs = html20.match(/\?v=[^"']+/g) || [];
-      return v === '1226-30' && vs.length > 0 && vs.every((x) => x === '?v=1226-30');
+      return v === '1226-31' && vs.length > 0 && vs.every((x) => x === '?v=1226-31');
     })(), null);
     ok('1226-20 (0-2) manual.js: multiple·image/* 사진 버튼·순차 큐(처리 중 n/N)·결과 요약 토스트·텍스트 200KB 컷·pdf.js CDN 상수',
       /inp\.multiple = true/.test(man20) && /inp\.accept = 'image\/\*'/.test(man20) && man20.indexOf('📷 사진 올리기') >= 0 && man20.indexOf("'⬆️ 처리 중 ('") >= 0 && man20.indexOf("'개 추가'") >= 0 && /var TEXT_PREVIEW_MAX = 200 \* 1024/.test(man20) && /cdnjs\.cloudflare\.com\/ajax\/libs\/pdf\.js\/3\.11\.174\/pdf\.min\.js/.test(man20) && /function manualToast\(/.test(man20), null);
@@ -7094,8 +7094,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const { VirtualConsole } = require('/workspace/jstest/node_modules/jsdom');
     const st21 = read('scrolltop.js'), html21 = read('index.html'), sw21 = read('sw.js'), hcss21 = read('hub.css'), man21 = read('manual.js');
 
-    ok('1226-21 (0-1) 캐시 버전 승계 1226-21 → 1226-30 (index.html ?v= 전부 · sw.js VERSION)',
-      /var VERSION = "1226-30"/.test(sw21) && /\?v=1226-30/.test(html21) && !/\?v=1226-21/.test(html21) && (html21.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-30'), null);
+    ok('1226-21 (0-1) 캐시 버전 승계 1226-21 → 1226-31 (index.html ?v= 전부 · sw.js VERSION)',
+      /var VERSION = "1226-31"/.test(sw21) && /\?v=1226-31/.test(html21) && !/\?v=1226-21/.test(html21) && (html21.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-31'), null);
     ok('1226-21 (0-2) scrolltop.js: 모든 팝업 클래스(.ch-manual-popup-back·.ch-score-ov·.modal-overlay.active·.ch-modal-ov·.ch-ev-sheet·.ch-share-ov·.ch-ev-formov·.ch-studay-bg·.ch-manual-preview-ov·100001) + role=dialog/aria-modal + fixed 전체화면(z≥100·≥90%·≥80%) 일반 감지',
       /\.ch-manual-popup-back/.test(st21) && /\.ch-score-ov/.test(st21) && /\.modal-overlay\.active/.test(st21) && /\.ch-modal-ov/.test(st21) && /\.ch-ev-sheet/.test(st21) && /\.ch-share-ov/.test(st21) && /\.ch-ev-formov/.test(st21) && /\.ch-studay-bg/.test(st21) && /\.ch-manual-preview-ov/.test(st21) && /div\[style\*="100001"\]/.test(st21) && /\[role="dialog"\], \[aria-modal="true"\]/.test(st21) && /isFullScreenOverlay/.test(st21) && /vw \* 0\.9/.test(st21) && /vh \* 0\.8/.test(st21) && /z >= 100/.test(st21), null);
     ok('1226-21 (0-3) scrolltop.js: 제외 목록(#chFabStack·#deptLauncher·#authGate·#chInappBar·토스트) · subtree MutationObserver + rAF 스로틀 · scroll·resize·orientationchange·load 반영 · ↑↓만 숨김 클래스',
@@ -7367,8 +7367,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const tjs23 = read('teachers.js'), hcss23 = read('hub.css'), ejs23 = read('events.js'), html23 = read('index.html'), sw23 = read('sw.js');
 
     /* (0) 버전 · 교제록 원복 · 소스 */
-    ok('1226-23 (0-1) 캐시 버전 승계 1226-23 → 1226-30 (index.html ?v= 전부 · sw.js VERSION) · 1226-22 ?v= 없음',
-      /var VERSION = "1226-30"/.test(sw23) && /\?v=1226-30/.test(html23) && !/\?v=1226-22/.test(html23) && !/\?v=1226-23/.test(html23) && (html23.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-30'), null);
+    ok('1226-23 (0-1) 캐시 버전 승계 1226-23 → 1226-31 (index.html ?v= 전부 · sw.js VERSION) · 1226-22 ?v= 없음',
+      /var VERSION = "1226-31"/.test(sw23) && /\?v=1226-31/.test(html23) && !/\?v=1226-22/.test(html23) && !/\?v=1226-23/.test(html23) && (html23.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-31'), null);
     ok('1226-23 (0-2) 교제록 원복: teachers.js 에 1226-22 전용(fellowChkList·ch-tf-chk·chTfChk·1226-22)이 없고 1226-21 원래 카드(버튼 요약·제목 윗줄)다',
       tjs23.indexOf('fellowChkList') < 0 && tjs23.indexOf('ch-tf-chk') < 0 && tjs23.indexOf('fellowDday') < 0 && tjs23.indexOf('1226-22') < 0 && tjs23.indexOf('chTfChk') < 0 &&
       /var sum = el\('button', '', undefined, 'ch-tf-sum'\); sum\.type = 'button';/.test(tjs23) && /top\.appendChild\(el\('span', '', fellowTitle\(e\), 'ch-tf-title'\)\);/.test(tjs23), null);
@@ -7562,8 +7562,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 36) 1226-24: 행사카드 접힘 화살표를 상단 메타 줄 오른쪽 끝으로 이동(체크리스트 박스 가로 꽉 채움) --- */
   {
     const ejs24 = read('events.js'), hcss24 = read('hub.css'), html24 = read('index.html'), sw24 = read('sw.js');
-    ok('1226-24 (0-1) 캐시 버전 승계 1226-24 → 1226-30 (index.html ?v= 전부 · sw.js VERSION) · 1226-23 ?v= 없음',
-      /var VERSION = "1226-30"/.test(sw24) && /\?v=1226-30/.test(html24) && !/\?v=1226-23/.test(html24) && (html24.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-30'), null);
+    ok('1226-24 (0-1) 캐시 버전 승계 1226-24 → 1226-31 (index.html ?v= 전부 · sw.js VERSION) · 1226-23 ?v= 없음',
+      /var VERSION = "1226-31"/.test(sw24) && /\?v=1226-31/.test(html24) && !/\?v=1226-23/.test(html24) && (html24.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-31'), null);
     ok('1226-24 (0-2) events.js: 화살표를 .ch-ev-sum-top 안(메타 뒤)에 붙이고, .ch-ev-sum 바로 아래 화살표 형제는 없음',
       /topRow\.appendChild\(top\);\s*var chev = el\('span', '', open \? '▴' : '▾', 'ch-ev-chev'\);\s*chev\.setAttribute\('aria-hidden', 'true'\);\s*topRow\.appendChild\(chev\);\s*sm\.appendChild\(topRow\);/.test(ejs24) &&
       ejs24.indexOf("sum.appendChild(el('span', '', open ? '▴' : '▾', 'ch-ev-chev'))") < 0 && /var topRow = el\('span', '', undefined, 'ch-ev-sum-top'\);/.test(ejs24) && /var top = el\('span', '', undefined, 'ch-ev-sum-meta'\);/.test(ejs24), null);
@@ -7618,8 +7618,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 37) 1226-25: 교사모임·비학생관리 메뉴 — 해당 메뉴 수정 권한(featEdit)이 있으면 부관리자와 동일 --- */
   {
     const tSrc = read('teachers.js'), eSrc = read('events.js'), mSrc = read('manual.js'), wSrc = read('weekly.js'), aSrc = read('accounting.js'), sw25 = read('sw.js'), html25 = read('index.html');
-    ok('1226-25 (0-1) 캐시 버전 승계 1226-25 → 1226-30 (index.html ?v= 전부 · sw.js VERSION) · 1226-24 ?v= 없음',
-      /var VERSION = "1226-30"/.test(sw25) && /\?v=1226-30/.test(html25) && !/\?v=1226-24/.test(html25) && (html25.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-30'), null);
+    ok('1226-25 (0-1) 캐시 버전 승계 1226-25 → 1226-31 (index.html ?v= 전부 · sw.js VERSION) · 1226-24 ?v= 없음',
+      /var VERSION = "1226-31"/.test(sw25) && /\?v=1226-31/.test(html25) && !/\?v=1226-24/.test(html25) && (html25.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-31'), null);
     ok('1226-25 (0-2) sw.js 자동 강제 새로고침(location.reload 등) 없음 — 작성 중 화면 보호',
       sw25.indexOf('location.reload') < 0 && sw25.indexOf('reload(') < 0 && sw25.indexOf('window.location.href') < 0, null);
     ok('1226-25 (0-3) teachers.js: 수정 권한 게이트 — featEdit(teacher) 하나 · noClassTeacher·canManage·authorKey 제한 제거',
@@ -7864,8 +7864,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const hub26 = read('hub-core.js'), sess26 = read('session.js'), tjs26 = read('teachers.js'), ejs26 = read('events.js'), hcss26 = read('hub.css'), sw26 = read('sw.js'), html26 = read('index.html');
 
     /* 38-0) 버전 · 소스 */
-    ok('1226-26 (0-1) 캐시 버전 승계 1226-26 → 1226-30 (index.html ?v= 전부 · sw.js VERSION) · 1226-25 ?v= 없음',
-      /var VERSION = "1226-30"/.test(sw26) && /\?v=1226-30/.test(html26) && !/\?v=1226-25/.test(html26) && (html26.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-30'), null);
+    ok('1226-26 (0-1) 캐시 버전 승계 1226-26 → 1226-31 (index.html ?v= 전부 · sw.js VERSION) · 1226-25 ?v= 없음',
+      /var VERSION = "1226-31"/.test(sw26) && /\?v=1226-31/.test(html26) && !/\?v=1226-25/.test(html26) && (html26.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-31'), null);
     ok('1226-26 (0-2) sw.js 자동 강제 새로고침(location.reload 등) 없음 — 작성 중 화면 보호',
       sw26.indexOf('location.reload') < 0 && sw26.indexOf('reload(') < 0 && sw26.indexOf('window.location.href') < 0, null);
     ok('1226-26 (0-3) hub-core.js: C.shareUrl 에 sub·id 파라미터 추가 · C.openShareText·C.shareToast — .ch-share-ov/.ch-share-card/.ch-share-text/.ch-share-toast 재사용 · openShareText 안에 firebase 쓰기 없음',
@@ -8319,8 +8319,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const hub27 = read('hub-core.js'), tjs27 = read('teachers.js'), ejs27 = read('events.js'), wjs27 = read('weekly.js'), hcss27 = read('hub.css'), sw27 = read('sw.js'), html27 = read('index.html');
 
     /* 39-0) 버전 · 원칙 · 소스 구조 */
-    ok('1226-27 (0-1) 캐시 버전 승계 1226-27 → 1226-30 (index.html ?v= 전부 · sw.js VERSION) · 1226-26 ?v= 없음',
-      /var VERSION = "1226-30"/.test(sw27) && /\?v=1226-30/.test(html27) && !/\?v=1226-26/.test(html27) && (html27.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-30'), null);
+    ok('1226-27 (0-1) 캐시 버전 승계 1226-27 → 1226-31 (index.html ?v= 전부 · sw.js VERSION) · 1226-26 ?v= 없음',
+      /var VERSION = "1226-31"/.test(sw27) && /\?v=1226-31/.test(html27) && !/\?v=1226-26/.test(html27) && (html27.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-31'), null);
     ok('1226-27 (0-2) sw.js 자동 강제 새로고침 없음 · students.js·members.js 미변경(리치 헬퍼 호출 없음)',
       sw27.indexOf('location.reload') < 0 && sw27.indexOf('reload(') < 0 && read('students.js').indexOf('C.rich') < 0 && read('members.js').indexOf('C.rich') < 0 && read('students.js').indexOf('openDutyPopup') < 0 && read('members.js').indexOf('openDutyPopup') < 0, null);
     ok('1226-27 (0-3) hub-core.js: C.esc · C.rich(sanitize·toText·fromEditor·editorHtml·html·toolbarHtml·attach·isRich) · 화이트리스트 태그만(b·i·u·s·mark·span·div·p·br·ul·ol·li·hr) · 위험 태그 DROP · 허용 style 6종만',
@@ -8707,8 +8707,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 40) 1226-28: 7일 날짜 잠금(교사·학생 출석·달란트) + Enter 아래칸 + 자동완성 완전일치 숨김 + 기능 모아보기 --- */
   {
     const hc28 = read('hub-core.js'), hcss28 = read('hub.css'), wjs28 = read('weekly.js'), gjs28 = read('grid.js'), acjs28 = read('autocomplete.js'), tjs28 = read('teachers.js'), sjs28 = read('students.js'), sw28 = read('sw.js'), html28 = read('index.html');
-    ok('1226-28 (0-1) 캐시 버전 1226-30 (index.html ?v= 전부 · sw.js VERSION) · 1226-27 ?v= 없음',
-      /var VERSION = "1226-30"/.test(sw28) && /\?v=1226-30/.test(html28) && !/\?v=1226-27/.test(html28) && (html28.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-30'), null);
+    ok('1226-28 (0-1) 캐시 버전 1226-31 (index.html ?v= 전부 · sw.js VERSION) · 1226-27 ?v= 없음',
+      /var VERSION = "1226-31"/.test(sw28) && /\?v=1226-31/.test(html28) && !/\?v=1226-27/.test(html28) && (html28.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-31'), null);
     ok('1226-28 (0-2) sw.js 자동 강제 새로고침 없음 · members.js 미변경 · DB 스키마/경로 변경 없음(새 경로 0)',
       sw28.indexOf('location.reload') < 0 && sw28.indexOf('reload(') < 0 && read('members.js').indexOf('1226-28') < 0 && read('members.js').indexOf('dateLockState') < 0 && /\n\s*C\.dateLockState = function/.test(hc28), null);
     ok('1226-28 (0-3) hub-core.js 공통 헬퍼 C.dateLockState(ymd, today, unlockedSet, days) · C.dateDiffDays · C.DATE_LOCK_FREE_DAYS = 0 (1226-29 당일만 열림)',
@@ -9052,8 +9052,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   {
     const hc29 = read('hub-core.js'), tjs29 = read('teachers.js'), sjs29 = read('students.js'), hcss29 = read('hub.css'), sw29 = read('sw.js'), html29 = read('index.html'), wjs29 = read('weekly.js');
 
-    ok('1226-30 (0-1) 캐시 버전 1226-30 (index.html ?v= 전부 · sw.js VERSION) · 1226-28 ?v= 없음 · sw.js 자동 새로고침 없음',
-      /var VERSION = "1226-30"/.test(sw29) && /\?v=1226-30/.test(html29) && !/\?v=1226-28/.test(html29) && (html29.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-30') && sw29.indexOf('location.reload') < 0, null);
+    ok('1226-30 (0-1) 캐시 버전 1226-31 (index.html ?v= 전부 · sw.js VERSION) · 1226-28 ?v= 없음 · sw.js 자동 새로고침 없음',
+      /var VERSION = "1226-31"/.test(sw29) && /\?v=1226-31/.test(html29) && !/\?v=1226-28/.test(html29) && (html29.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-31') && sw29.indexOf('location.reload') < 0, null);
     ok('1226-29 (0-2) 0일 잠금 통일: hub-core DATE_LOCK_FREE_DAYS=0 · teachers ATT_FREE_DAYS=0 · students STU_FREE_DAYS=0 · 안내 문구 "하루 지난 날짜"',
       /C\.DATE_LOCK_FREE_DAYS = 0;/.test(hc29) && /var ATT_FREE_DAYS = 0;/.test(tjs29) && /var STU_FREE_DAYS = 0;/.test(sjs29) &&
       tjs29.indexOf('하루 지난 날짜라 잠겨 있습니다') >= 0 && tjs29.indexOf('당일(오늘)만 바로 체크') >= 0 && !/ATT_FREE_DAYS \+ '일 넘게/.test(tjs29) &&
@@ -9311,8 +9311,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   {
     const hc30 = read('hub-core.js'), tjs30 = read('teachers.js'), wjs30 = read('weekly.js'), hcss30 = read('hub.css'), sw30 = read('sw.js'), html30 = read('index.html');
 
-    ok('1226-30 (0-1) 캐시 버전 1226-30 (index.html ?v= 전부 · sw.js VERSION) · 1226-29 ?v= 없음 · sw.js 자동 새로고침 없음',
-      /var VERSION = "1226-30"/.test(sw30) && /\?v=1226-30/.test(html30) && !/\?v=1226-29/.test(html30) && (html30.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-30') && sw30.indexOf('location.reload') < 0, null);
+    ok('1226-30 (0-1) 캐시 버전 1226-31 (index.html ?v= 전부 · sw.js VERSION) · 1226-29 ?v= 없음 · sw.js 자동 새로고침 없음',
+      /var VERSION = "1226-31"/.test(sw30) && /\?v=1226-31/.test(html30) && !/\?v=1226-29/.test(html30) && (html30.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-31') && sw30.indexOf('location.reload') < 0, null);
     ok('1226-30 (0-2) teachers.js: 부서 하나만 기본값 dutyDefaultDept(C.divOf → initDept → church_div → elem) · 부서 버튼 토글 없음(항상 하나 선택) · 부서 열 숨김 showDept · 실제 입력된 주만(r.hasData === false 제외) · 이번 주 주일부터 먼저 정렬(curSun)',
       /function dutyDefaultDept\(\)/.test(tjs30) && /var st = \{ mode: 'mine', dept: dutyDefaultDept\(\), q: '', mineOnly: false, paint: null \};/.test(tjs30) &&
       /st\.dept = it\[0\]; paint\(\);/.test(tjs30) && !/\? '' : it\[0\]/.test(tjs30) && /var showDept = !st\.dept;/.test(tjs30) &&
@@ -9467,6 +9467,248 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const vals = tr0 ? Array.from(tr0.children).map((td) => td.firstChild ? td.firstChild.value : '') : [];
       ok('1226-30 (5-1) 주일 공과·담당자표 첫 줄(2027-01-03)에 「찬율 담당」으로 저장된 선주향이 「찬율 담당」 칸(children[4])에 그대로 채워진다 · 찬양 담당 손다민',
         vals[0] === '2027-01-03' && vals[4] === '선주향' && vals[5] === '손다민', vals.slice(0, 8));
+    }
+  }
+
+  /* --- 43) 1226-31: 💾 자동 백업(하루 1회 · KST YYYY-MM-DD) · 30일 자동 정리 · 복원 UI --- */
+  {
+    const BK_OWNER = { key: 'u_owner', name: '최성영', role: 'owner', dept: '유초등부' };
+    const BK_TEACHER = { key: 'u_t3', name: '위하영', role: 'teacher', dept: '초등부' };
+    const BIG = (ch, n) => 'data:image/png;base64,' + ch.repeat(n);
+    const mkBkDb = () => ({
+      church_users: { u_owner: { name: '최성영', role: 'owner', dept: '유초등부', salt: 's', hash: 'h' } },
+      church_stu_elem: { s1: { name: '이예승' } },
+      church_stu_kinder: { k1: { name: '최그린' } },
+      church_events: { e1: { title: '성탄절' } },
+      church_teachers: {}, church_classes: {},
+      church_ok: { uid_owner: 'admin' }, church_log: { keep: { at: 1 } },
+      church_manual_files_meta: { f1: { id: 'f1', name: '안내.pdf', size: 9999 } },
+      church_manual_files_data: { f1: { id: 'f1', name: '안내.pdf', data: 'data:application/pdf;base64,' + 'A'.repeat(60000) } },
+      church_budget_system: {
+        state: { expenses: [{ memo: '간식', receiptImgs: [BIG('B', 60000)], receiptImg: BIG('C', 60000) }] },
+        snapshots: [{ id: 's1', data: { expenses: [{ receiptImgs: [BIG('D', 60000)] }] } }]
+      },
+      church_backup: { '20261130': { at: 1, data: { church_stu_elem: {} } } },
+      church_backups: {
+        '2026-11-30': { date: '2026-11-30', createdAt: 1, data: {} },
+        '2026-12-01': { date: '2026-12-01', createdAt: 2, data: {} },
+        '_meta': {
+          '2026-11-30': { date: '2026-11-30', createdAt: 1, sizeBytes: 2048 },
+          '2026-12-01': { date: '2026-12-01', createdAt: 2, sizeBytes: 3072 }
+        }
+      }
+    });
+    const openBk = async (db, nowIso, user) => {
+      const w = makeDom({ db, now: nowIso || '2026-12-31T09:05:00+09:00' });
+      if (user !== null) w.sessionStorage.setItem('church_user', JSON.stringify(user || BK_OWNER));
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      w.CH.backupSection(body);
+      await tick(180);
+      return { w, body };
+    };
+
+    /* 43-0) 정적: 버전 1226-31 · 규칙상 쓰기 가능한 church_backups 경로 · 30일 상수 · CSS */
+    {
+      const mem = read('members.js'), sw31 = read('sw.js'), html31 = read('index.html'), hcss31 = read('hub.css');
+      ok('1226-31 (0-1) 캐시 버전 1226-31 (index.html ?v= 전부 · sw.js VERSION) · 1226-30 ?v= 없음 · sw.js 자동 새로고침 없음',
+        /var VERSION = "1226-31"/.test(sw31) && /\?v=1226-31/.test(html31) && !/\?v=1226-30/.test(html31) && (html31.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-31') && sw31.indexOf('location.reload') < 0, null);
+      ok('1226-31 (0-2) members.js: 백업 경로 church_backups · 보관 30일 · church_manual_files_data 제외 · 예전 14일 자동 백업(6000ms church_backup) 제거',
+        /var BK_ROOT = 'church_backups'/.test(mem) && /var BK_KEEP_DAYS = 30/.test(mem) && /'church_manual_files_data'/.test(mem) && /var BK_VER = '1226-31'/.test(mem) &&
+        !/base = C\.FB \+ '\/church_backup'/.test(mem) && !/\[.at., data: out\]/.test(mem) && /setTimeout\(function \(\) \{ bkAuto\(\); \}, 6000\)/.test(mem), null);
+      ok('1226-31 (0-3) hub.css 자동 백업 카드 스타일(.ch-bk-row · 선택 .sel · .ch-bk-meta) · 카드 문구(제외 안내 · 30일 유지)',
+        /\.ch-bk-row\b/.test(hcss31) && /\.ch-bk-row\.sel\b/.test(hcss31) && /\.ch-bk-meta\b/.test(hcss31) &&
+        mem.indexOf('첨부파일 원본(PDF·사진)은 용량 절약을 위해 제외됩니다 · 최근 30일 자동 유지') >= 0 && mem.indexOf('💾 자동 백업') >= 0, null);
+    }
+
+    /* 43-1) 수집: 무거운 첨부·영수증 base64 제외 (church_manual_files_data 미포함 · 데이터 URL 제거) */
+    {
+      const { w } = await openBk(mkBkDb());
+      const out = await w.CH.collectBackup();
+      const js = JSON.stringify(out);
+      ok('1226-31 (1-1) collectBackup: church_manual_files_data 없음 · 매뉴얼 메타(church_manual_files_meta)는 포함 · 학생·행사 등 텍스트 데이터 포함',
+        !('church_manual_files_data' in out) && !!out.church_manual_files_meta && out.church_manual_files_meta.f1.name === '안내.pdf' &&
+        out.church_stu_elem.s1.name === '이예승' && out.church_events.e1.title === '성탄절', Object.keys(out).length);
+      ok('1226-31 (1-2) 수집 데이터에 base64 사진 원본 0 — state·snapshots 의 receiptImgs/receiptImg·data:image 문자열 제거 · 용량 작음(< 5KB)',
+        js.indexOf('data:image') < 0 && js.indexOf('AAAAAAAA') < 0 && js.length < 5000 &&
+        Array.isArray(out['church_budget_system/state'].expenses[0].receiptImgs) && out['church_budget_system/state'].expenses[0].receiptImgs.length === 0 &&
+        out['church_budget_system/state'].expenses[0].receiptImg === '' &&
+        Array.isArray(out['church_budget_system/snapshots'][0].data.expenses[0].receiptImgs),
+        { len: js.length, st: out['church_budget_system/state'] });
+      ok('1226-31 (1-3) 회원 비밀번호 해시(salt·hash)는 백업 데이터에서 제거 · 복원 대상 회원 키도 원본 그대로 유지',
+        out.church_users && out.church_users.u_owner && out.church_users.u_owner.salt === undefined && out.church_users.u_owner.hash === undefined, out.church_users);
+    }
+
+    /* 43-2) 관리자 자동 백업 하루 1회 — 오늘(KST) 백업 없으면 1회 저장 · 이미 있으면 다시 만들지 않음 · 실패해도 앱을 막지 않음 */
+    {
+      /* 00:30 KST(UTC 로는 전날 15:30)에도 날짜 키는 KST 오늘 2026-12-31 */
+      const { w } = await openBk(mkBkDb(), '2026-12-31T00:30:00+09:00');
+      const snap = await w.CH.autoBackup();
+      const putP = w.__calls.filter((c) => c.m === 'PUT' && c.p === 'church_backups/2026-12-31');
+      const saved = w.__db.church_backups['2026-12-31'] || {};
+      ok('1226-31 (2-1) autoBackup: 오늘(KST 2026-12-31) 키에 1회 저장 · 저장 모양 { date, createdAt, by, appVersion, sizeBytes, includedKeys, excludedKeys, data }',
+        !!snap && putP.length === 1 && saved.date === '2026-12-31' && saved.createdAt > 0 && saved.by === '최성영' && saved.appVersion === '1226-31' &&
+        saved.sizeBytes > 0 && saved.sizeBytes < 20000 && Array.isArray(saved.includedKeys) && saved.includedKeys.indexOf('church_stu_elem') >= 0 &&
+        Array.isArray(saved.excludedKeys) && saved.excludedKeys.indexOf('church_manual_files_data') >= 0 && saved.data && saved.data.church_stu_elem.s1.name === '이예승' &&
+        !('church_manual_files_data' in saved.data) && saved.date === snap.date, { put: putP.length, keys: Object.keys(saved) });
+      const r2 = await w.CH.autoBackup();
+      const p2 = w.__calls.filter((c) => c.m === 'PUT' && c.p === 'church_backups/2026-12-31');
+      ok('1226-31 (2-2) autoBackup 하루 1회 중복 방지: 같은 날 다시 불러도 PUT 0건(누적 1건) · 저장된 백업 그대로 · 결과 null',
+        r2 === null && p2.length === 1 && (w.__db.church_backups['2026-12-31'] || {}).createdAt === saved.createdAt, { r2, puts: p2.length });
+      ok('1226-31 (2-3) autoBackup 30일 초과 자동 정리: 2026-11-30(30일 초과) 삭제 · 경계 2026-12-01(오늘-30일) 유지 · 오늘 유지 · 구형 church_backup/20261130 미변경',
+        !(('2026-11-30') in (w.__db.church_backups || {})) && !(('2026-11-30') in ((w.__db.church_backups || {})._meta || {})) &&
+        !!w.__db.church_backups['2026-12-01'] && !!w.__db.church_backups['2026-12-31'] && !!w.__db.church_backup['20261130'] &&
+        w.__calls.some((c) => c.m === 'DELETE' && c.p === 'church_backups/2026-11-30') && w.__calls.some((c) => c.m === 'DELETE' && c.p === 'church_backups/_meta/2026-11-30') &&
+        !w.__calls.some((c) => c.m === 'DELETE' && /church_backups(\/_meta)?\/2026-12-01/.test(c.p)) && !w.__calls.some((c) => c.m !== 'GET' && /^church_backup\//.test(c.p)), null);
+      try { w.close(); } catch (e) {}
+    }
+    {
+      /* 이미 오늘 것이 있으면 덮어쓰지 않는다 · 오래된 것만 정리 */
+      const d = mkBkDb();
+      d.church_backups['2026-12-31'] = { date: '2026-12-31', createdAt: 5, data: { keep: 1 } };
+      const { w } = await openBk(d);
+      const r = await w.CH.autoBackup();
+      ok('1226-31 (2-4) 오늘 백업이 이미 있으면 자동 백업은 아무것도 쓰지 않는다 (기존 오늘 백업 보존 · PUT 0 · 결과 null)',
+        r === null && w.__calls.filter((c) => c.m === 'PUT').length === 0 && w.__db.church_backups['2026-12-31'].createdAt === 5 && w.__db.church_backups['2026-12-31'].data.keep === 1, w.__calls.filter((c) => c.m !== 'GET').map((c) => c.m + ' ' + c.p));
+      try { w.close(); } catch (e) {}
+    }
+    {
+      /* 관리자가 아니면 자동 백업 안 함 (요청 0) */
+      const { w } = await openBk(mkBkDb(), null, BK_TEACHER);
+      const r = await w.CH.autoBackup();
+      ok('1226-31 (2-5) 일반 교사(autoBackup): 저장 0 · 요청 0건 · 결과 null',
+        r === null && w.__calls.length === 0 && !w.__db.church_backups['2026-12-31'], w.__calls.length);
+      try { w.close(); } catch (e) {}
+    }
+    {
+      /* 실패해도 앱 사용을 막지 않는다 (에러 던지지 않고 null) */
+      const { w } = await openBk(mkBkDb());
+      const orig = w.fetch;
+      w.fetch = (u, o) => (String(u).indexOf('firebaseio.com') >= 0 ? Promise.reject(new Error('offline')) : orig(u, o));
+      let threw = false, r;
+      try { r = await w.CH.autoBackup(); } catch (e) { threw = true; }
+      w.fetch = orig;
+      ok('1226-31 (2-6) 자동 백업 실패(네트워크 오류)해도 예외를 던지지 않고 조용히 null — 앱 사용에 영향 없음', !threw && r === null, { threw, r });
+      try { w.close(); } catch (e) {}
+    }
+
+    /* 43-3) 백업 카드 UI: 안내 문구 · 버튼 3개 · 목록(날짜 · 용량 KB · 생성 시각) · 지금 백업(수동 저장 + 30일 정리) */
+    {
+      const { w, body } = await openBk(mkBkDb());
+      const t0 = txt(body);
+      const bNow = body.querySelector('#bkNow'), bDl = body.querySelector('#bkDl'), bRs = body.querySelector('#bkRestore');
+      ok('1226-31 (3-1) 카드: 제목 「💾 자동 백업」 · 안내 「첨부파일 원본(PDF·사진)은 용량 절약을 위해 제외됩니다 · 최근 30일 자동 유지」 · 버튼 지금 백업/JSON 다운로드/복원 3개 한 줄',
+        t0.indexOf('💾 자동 백업') >= 0 && t0.indexOf('첨부파일 원본(PDF·사진)은 용량 절약을 위해 제외됩니다 · 최근 30일 자동 유지') >= 0 &&
+        !!bNow && txt(bNow) === '지금 백업' && !!bDl && txt(bDl) === 'JSON 다운로드' && !!bRs && txt(bRs) === '복원' &&
+        bNow.parentNode === bDl.parentNode && bDl.parentNode === bRs.parentNode &&
+        body.querySelectorAll('.ch-bk-actions .ch-btn').length === 3, t0.slice(0, 160));
+      const rows0 = Array.from(body.querySelectorAll('.ch-bk-row')).map((r) => r.getAttribute('data-date') + '|' + txt(r));
+      ok('1226-31 (3-2) 목록: 최신순 2026-12-01 · 2026-11-30(오래된 것도 아직) · 날짜 · 용량 KB · 생성 시각 표시 · 첫 줄(최신) 선택됨',
+        body.querySelectorAll('.ch-bk-row').length === 2 && rows0[0].indexOf('2026-12-01') === 0 && /3 KB/.test(rows0[0]) && rows0[0].indexOf('09:00 생성') >= 0 &&
+        rows0[1].indexOf('2026-11-30') === 0 && /2 KB/.test(rows0[1]) && body.querySelector('.ch-bk-row.sel').getAttribute('data-date') === '2026-12-01', rows0);
+      /* 지금 백업 → 오늘 2026-12-31 저장 · 30일 초과 삭제 · 목록 갱신 */
+      bNow.click(); await tick(350);
+      const snap = w.__db.church_backups['2026-12-31'];
+      const kb = snap ? snap.sizeBytes / 1024 : 0;
+      const wantKb = (kb >= 100 ? Math.round(kb) : Math.round(kb * 10) / 10) + ' KB';
+      const rows1 = Array.from(body.querySelectorAll('.ch-bk-row')).map((r) => r.getAttribute('data-date') + '|' + txt(r));
+      const toastEl = w.document.getElementById('chToast');
+      ok('1226-31 (3-3) 지금 백업: today(KST 2026-12-31)에 새 형식으로 저장(by 최성영 · appVersion 1226-31 · 용량) · 메타(_meta/2026-12-31) 함께 저장 · 30일 초과(11-30) 삭제 · 12-01 유지',
+        !!snap && snap.by === '최성영' && snap.appVersion === '1226-31' && snap.sizeBytes > 0 && snap.data.church_stu_elem.s1.name === '이예승' &&
+        !('church_manual_files_data' in snap.data) && snap.excludedKeys.indexOf('church_manual_files_data') >= 0 &&
+        !!((w.__db.church_backups._meta || {})['2026-12-31']) && !(('2026-11-30') in w.__db.church_backups) && !(('2026-11-30') in (w.__db.church_backups._meta || {})) &&
+        !!w.__db.church_backups['2026-12-01'] && !!w.__db.church_backup['20261130'], { snap: !!snap, rows1 });
+      ok('1226-31 (3-4) 지금 백업 뒤 목록: 2026-12-31 이 맨 위 · 용량 KB · 09:05 생성 · 선택됨 · 토스트 「오늘 자동 백업을 저장했습니다.」',
+        rows1.length === 2 && rows1[0].indexOf('2026-12-31') === 0 && rows1[0].indexOf(wantKb) >= 0 && rows1[0].indexOf('09:05 생성') >= 0 &&
+        body.querySelector('.ch-bk-row.sel').getAttribute('data-date') === '2026-12-31' &&
+        !!toastEl && toastEl.textContent.indexOf('오늘 자동 백업을 저장했습니다.') >= 0, { rows1, wantKb, toast: toastEl && toastEl.textContent });
+      try { w.close(); } catch (e) {}
+    }
+
+    /* 43-4) JSON 다운로드: 선택한 백업(없으면 현재 데이터 수집)을 파일로 내려받는다 */
+    {
+      const { w, body } = await openBk(mkBkDb());
+      const OrigBlob = w.Blob;
+      w.__blobText = '';
+      w.Blob = function (parts, opts) { try { w.__blobText = parts.join(''); } catch (e) {} return new OrigBlob(parts, opts); };
+      w.__dl = null;
+      w.HTMLAnchorElement.prototype.click = function () { w.__dl = { download: this.download, href: this.href }; };
+      body.querySelector('#bkDl').click(); await tick(250);
+      let j = null; try { j = JSON.parse(w.__blobText || 'null'); } catch (e) {}
+      ok('1226-31 (4-1) JSON 다운로드(선택 2026-12-01): 파일명 교회학교_백업_2026-12-01.json · date/createdAt/backupAt/data 형식 · migrate-classes 호환(j.data)',
+        !!w.__dl && w.__dl.download === '교회학교_백업_2026-12-01.json' && !!j && j.date === '2026-12-01' && j.createdAt === 2 && !!j.backupAt && !!j.data && typeof j.data === 'object', { dl: w.__dl, keys: j && Object.keys(j) });
+      /* 빈 목록에서 JSON 다운로드 → 현재 데이터를 모아 오늘 날짜 이름으로 */
+      const d2 = mkBkDb(); d2.church_backups = {};
+      const o2 = await openBk(d2);
+      const OrigBlob2 = o2.w.Blob; o2.w.__blobText = '';
+      o2.w.Blob = function (parts, opts) { try { o2.w.__blobText = parts.join(''); } catch (e) {} return new OrigBlob2(parts, opts); };
+      o2.w.__dl = null;
+      o2.w.HTMLAnchorElement.prototype.click = function () { o2.w.__dl = { download: this.download, href: this.href }; };
+      const t2 = txt(o2.body);
+      o2.body.querySelector('#bkDl').click(); await tick(300);
+      let j2 = null; try { j2 = JSON.parse(o2.w.__blobText || 'null'); } catch (e) {}
+      ok('1226-31 (4-2) 저장된 백업이 없을 때: 「아직 저장된 자동 백업이 없습니다」 안내 · JSON 다운로드 → 현재 데이터를 교회학교_백업_2026-12-31.json 으로 (church_manual_files_data 는 빠짐)',
+        t2.indexOf('아직 저장된 자동 백업이 없습니다') >= 0 && !!o2.w.__dl && o2.w.__dl.download === '교회학교_백업_2026-12-31.json' &&
+        !!j2 && j2.date === '2026-12-31' && j2.appVersion === '1226-31' && !!j2.data.church_stu_elem && !('church_manual_files_data' in j2.data) &&
+        o2.w.__db.church_backups && !o2.w.__db.church_backups['2026-12-31'], { dl: o2.w.__dl, keys: j2 && Object.keys(j2) });
+      try { w.close(); o2.w.close(); } catch (e) {}
+    }
+
+    /* 43-5) 복원: 강력한 인앱 확인 팝업 1회 → 취소하면 쓰기 0 · 확인하면 데이터만 PUT (회원/권한 제외) */
+    {
+      const d = mkBkDb();
+      d.church_stu_elem = { s1: { name: '지금이름' } };
+      d.church_backups = {
+        '2026-12-31': {
+          date: '2026-12-31', createdAt: new Date('2026-12-31T09:05:00+09:00').getTime(), by: '최성영', appVersion: '1226-31', sizeBytes: 1234,
+          includedKeys: ['church_stu_elem'], excludedKeys: ['church_manual_files_data'],
+          data: {
+            church_stu_elem: { s1: { name: '복원이름' } }, church_events: { e9: { title: '복원행사' } },
+            church_users: { u_owner: { name: '옛이름', role: 'teacher' } },
+            church_ok: { uid_owner: 'member' }, church_log: { x: { at: 1 } },
+            church_manual_files_data: { f1: { data: 'x' } }
+          }
+        },
+        '_meta': { '2026-12-31': { date: '2026-12-31', createdAt: new Date('2026-12-31T09:05:00+09:00').getTime(), by: '최성영', sizeBytes: 1234 } }
+      };
+      const { w, body } = await openBk(d);
+      const msgs = []; let answer = false;
+      w.CHDialog.confirm = (m) => { msgs.push(String(m)); return Promise.resolve(answer); };
+      const bRs = body.querySelector('#bkRestore');
+      bRs.click(); await tick(220);
+      ok('1226-31 (5-1) 복원 버튼 → 인앱 확인 팝업 1회: 백업 날짜·시각(2026-12-31 09:05) · 「복원할까요?」 · 「덮어」 · 「되돌릴 수 없습니다」 · 「첨부파일 원본(PDF·사진)은 복원되지 않습니다」',
+        msgs.length === 1 && msgs[0].indexOf('2026-12-31 09:05') >= 0 && msgs[0].indexOf('복원할까요?') >= 0 && msgs[0].indexOf('덮어') >= 0 &&
+        msgs[0].indexOf('되돌릴 수 없습니다') >= 0 && msgs[0].indexOf('첨부파일 원본(PDF·사진)은 복원되지 않습니다') >= 0 && msgs[0].indexOf('⚠️') >= 0 &&
+        msgs[0].indexOf('2개 항목') >= 0, msgs[0]);
+      ok('1226-31 (5-2) 복원 확인 팝업에서 취소 → DB 쓰기 0건 · 현재 데이터 그대로 · 버튼 다시 활성',
+        w.__calls.filter((c) => c.m === 'PUT').length === 0 && w.__db.church_stu_elem.s1.name === '지금이름' && bRs.disabled === false,
+        w.__calls.filter((c) => c.m === 'PUT').map((c) => c.p));
+      answer = true;
+      bRs.click(); await tick(300);
+      const puts = w.__calls.filter((c) => c.m === 'PUT').map((c) => c.p).sort();
+      ok('1226-31 (5-3) 확인 → 백업 데이터 키만 PUT(church_events · church_stu_elem) · 회원(church_users)·권한(church_ok)·이력(church_log)·첨부(church_manual_files_data)는 덮어쓰지 않음',
+        puts.join(',') === 'church_events,church_stu_elem' && w.__db.church_stu_elem.s1.name === '복원이름' && w.__db.church_events.e9.title === '복원행사' &&
+        w.__db.church_users.u_owner.name === '최성영' && w.__db.church_users.u_owner.role === 'owner' && w.__db.church_ok.uid_owner === 'admin' &&
+        w.__db.church_log.keep && !w.__db.church_log.x && !!w.__db.church_manual_files_data.f1, puts);
+      ok('1226-31 (5-4) 복원 완료 토스트 「복원 완료. 새로고침하면 반영됩니다.」', (() => {
+        const t = w.document.getElementById('chToast'); return !!t && t.textContent.indexOf('복원 완료. 새로고침하면 반영됩니다.') >= 0;
+      })(), (w.document.getElementById('chToast') || {}).textContent);
+      try { w.close(); } catch (e) {}
+    }
+
+    /* 43-6) 관리자 전용: 일반 교사가 직접 열면 차단 · 복원할 백업이 없으면 안내 */
+    {
+      const { w, body } = await openBk(mkBkDb(), null, BK_TEACHER);
+      ok('1226-31 (6-1) 일반 교사가 백업 화면을 열면 「🔒 관리자만 볼 수 있습니다.」 만 보이고 버튼 없음',
+        txt(body).indexOf('🔒 관리자만 볼 수 있습니다.') >= 0 && body.querySelectorAll('.ch-bk-row, #bkNow, #bkRestore').length === 0 && w.__calls.length === 0, txt(body).slice(0, 80));
+      try { w.close(); } catch (e) {}
+      const d2 = mkBkDb(); d2.church_backups = {};
+      const o2 = await openBk(d2);
+      const alerts = [];
+      o2.w.CHDialog.alert = (m) => { alerts.push(String(m)); return Promise.resolve(); };
+      o2.body.querySelector('#bkRestore').click(); await tick(120);
+      ok('1226-31 (6-2) 복원할 백업이 없을 때 복원 버튼 → 인앱 안내 「복원할 자동 백업이 없습니다. 먼저 「지금 백업」을 눌러 주세요.」 · PUT 0',
+        alerts.length === 1 && alerts[0].indexOf('복원할 자동 백업이 없습니다') >= 0 && o2.w.__calls.filter((c) => c.m === 'PUT').length === 0, alerts);
+      try { o2.w.close(); } catch (e) {}
     }
   }
 

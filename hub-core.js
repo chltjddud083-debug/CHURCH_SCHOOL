@@ -1430,7 +1430,7 @@
     var META = /^(updatedAt|updatedBy|createdAt|createdBy|lastSeenAt|lastSeen|lastSeenBy|sunday|id|ts|at|ua|userAgent|seen|read|ack|notify|notifyPrefs|prefs|pushPrefs|fcmTokens|fcmToken|token|tokens|device|permAdmin|cidsSet|deletedAt)$/i;
     /* 이력에 아예 남기지 않는 경로: 공지 확인/푸시 대기열/백업/로그/건의 같은 시스템 기록과
        회원의 푸시 토큰·알림 설정·최근 접속 시각 같은 자동/설정 경로 */
-    var LOG_SKIP_ROOT = /^church_(log|backup|ok|pending|notice_read|feedback|push_queue)(\/|$)/;
+    var LOG_SKIP_ROOT = /^church_(log|backups?|ok|pending|notice_read|feedback|push_queue)(\/|$)/;
     var SYS_SEG = /^(fcmTokens|fcmToken|pushPrefs|lastSeenAt|lastSeen|seen|read|ack|notify|notifyPrefs|prefs|device|ua|userAgent|token|tokens|permAdmin|cidsSet|imageTable)$/i;
     function sysPath(p) {
       if (LOG_SKIP_ROOT.test(p) || /imageTable/.test(p)) return true;
