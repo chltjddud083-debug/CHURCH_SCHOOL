@@ -110,6 +110,21 @@
   function dutyLessonDefault(sk, d) {
     try { return (typeof C.lessonFor === 'function') ? (C.lessonFor(sk, d) || {}) : {}; } catch (e) { return {}; }
   }
+  /* 1226-30: 역할 이름 정리 — 공과·담당자표의 머리글이 「찬율 담당」이어도 실제 저장 역할은 「찬율」이고,
+     혹시 「찬율 담당」·「공과담당」처럼 ' 담당' 접미사가 붙어 저장돼 있어도 같은 역할 칸으로 읽는다.
+     '사진담당'·'분반활동'은 기본 역할 이름 그대로 둔다. */
+  function dutyRoleNorm(role) {
+    var r = String(role == null ? '' : role).replace(/\s+/g, '');
+    if (!r) return '';
+    if (/^사진/.test(r)) return '사진담당';
+    if (/^분반/.test(r)) return '분반활동';
+    if (/^(찬송|찬송가)/.test(r)) return '찬율';
+    r = r.replace(/담당자?$/, '');
+    if (!r) return '';
+    if (/^사진/.test(r)) return '사진담당';
+    if (/^분반/.test(r)) return '분반활동';
+    return r;
+  }
   function dutyRows(weekData, currData) {
     var rows = [];
     /* 1226-29: 주일 키는 언제나 월요일이 기준이다. 혹시 일요일 날짜로 저장돼 있으면 그 주 월요일로 되돌린다 */
@@ -123,8 +138,10 @@
     function dutyStaff(st) {
       var out = {};
       function add(role, name) {
-        role = String(role == null ? '' : role).trim(); name = String(name == null ? '' : name).trim();
-        if (role && name) out[role] = name;
+        role = dutyRoleNorm(role); name = String(name == null ? '' : name).trim();
+        if (!role || !name) return;
+        if (out[role]) { if (out[role].split(/\s*,\s*/).indexOf(name) < 0) out[role] += ', ' + name; }
+        else out[role] = name;
       }
       if (!st) return out;
       if (Array.isArray(st)) {
@@ -179,14 +196,19 @@
         var w = map[mk].w || {};
         var sunKey = addDays(mk, 6);
         var ls = dutyLessonDefault(sunKey, d), cr = (currData && currData[sunKey]) || {};
-        var saved = (w.topic != null && String(w.topic).trim()) ? String(w.topic).trim()
-          : ((cr[d] != null && String(cr[d]).trim()) ? String(cr[d]).trim() : String((d === 'kinder' ? ls.kinder : ls.elem) || '').trim());
+        var wTopic = (w.topic != null && String(w.topic).trim()) ? String(w.topic).trim() : '';
+        var cTopic = (cr[d] != null && String(cr[d]).trim()) ? String(cr[d]).trim() : '';
+        var saved = wTopic || cTopic || String((d === 'kinder' ? ls.kinder : ls.elem) || '').trim();
         var no = cr.no || ls.no || '';
         var topic = saved ? (C.withLessonNo ? C.withLessonNo(saved, no) : saved) : '';
         var staff = map[mk].staff;
         var hymn = String(w.hymn || (d === 'elem' ? (ls.hymn || '') : '')).trim();
         var song = String(w.song || (d === 'elem' ? (ls.song || '') : '')).trim();
-        rows.push({ d: d, mk: mk, sun: sunKey, topic: topic, staff: staff, hymn: hymn, song: song, songTitle: [hymn, song].filter(Boolean).join(' / ') });
+        /* 1226-30: 주간 노드에 sunday·updatedAt 만 생기고 내용은 비어 있는 주(예: 2025·2026 빈 줄)는
+           공과표 기본값만으로 채우지 않고 「실제로 입력된 주」로 표시한다. 이 값이 없는 행은 표에서 뺀다.
+           주암송(verse·verseText)은 공과표 저장 때 기본 말씀이 함께 기록될 수 있어 입력 판단에서 뺀다 */
+        var hasData = Object.keys(staff).length > 0 || !!(wTopic || cTopic || String(w.hymn || '').trim() || String(w.song || '').trim());
+        rows.push({ d: d, mk: mk, sun: sunKey, topic: topic, staff: staff, hymn: hymn, song: song, songTitle: [hymn, song].filter(Boolean).join(' / '), hasData: hasData });
       });
     });
     rows.sort(function (a, b) { return a.sun < b.sun ? -1 : a.sun > b.sun ? 1 : (a.d === b.d ? 0 : (a.d === 'kinder' ? -1 : 1)); });
@@ -221,7 +243,8 @@
     var todayS = fmt(new Date());
     if (st.mode === 'mine') {
       st.paint = null;
-      var items = dutyMineItems(rows, mine);
+      /* 1226-30: 내 기능도 지금 고른 부서(유치부/초등부)만 */
+      var items = dutyMineItems(rows, mine).filter(function (x) { return !st.dept || x.r.d === st.dept; });
       if (!items.length) {
         host.appendChild(el('div', 'padding:18px 8px;text-align:center;color:#94a3b8;font-size:13.5px;line-height:1.6;white-space:pre-line;',
           (mine ? '「' + mine + '」 이름으로 등록된 담당 기능이 아직 없습니다.' : '로그인 정보에 이름이 없어 내 기능을 찾을 수 없습니다.') + '\n주일 담당자표에 이름이 등록되면 여기에 날짜순으로 모입니다.'));
@@ -264,7 +287,9 @@
     function paint() {
       box.textContent = '';
       var q = String(st.q || '').trim().toLowerCase();
+      /* 1226-30: 내용이 실제로 입력된 주(hasData)만 · 고른 부서 하나만 */
       var list = rows.filter(function (r) {
+        if (r.hasData === false) return false;
         if (st.dept && r.d !== st.dept) return false;
         if (st.mineOnly && !Object.keys(r.staff).some(function (role) { return dutyNameMatch(r.staff[role], mine); })) return false;
         if (q) {
@@ -273,13 +298,26 @@
         }
         return true;
       });
-      if (!list.length) { box.appendChild(el('div', 'padding:18px 8px;text-align:center;color:#94a3b8;font-size:13.5px;', (q || st.dept || st.mineOnly) ? '조건에 맞는 담당 기능이 없습니다.' : '등록된 주일 담당 기능이 없습니다.')); return; }
+      if (!list.length) {
+        var emptyMsg = (q || st.mineOnly) ? '조건에 맞는 담당 기능이 없습니다.' : (st.dept ? NAMES[st.dept] + '에 등록된 주일 담당 기능이 없습니다.' : '등록된 주일 담당 기능이 없습니다.');
+        box.appendChild(el('div', 'padding:18px 8px;text-align:center;color:#94a3b8;font-size:13.5px;', emptyMsg)); return;
+      }
+      /* 1226-30: 이번 주 주일부터(다가오는 주일·오늘) 오름차순으로 먼저, 지난 주일은 그 아래 최신순으로.
+         지금 시각이 2026-12-31 이면 이번 주 주일은 2027-01-03 이라 2027-01-03 행이 맨 위에 온다 */
+      var curSun = sundayOf(fmt(new Date()));
+      list.sort(function (a, b) {
+        var af = a.sun >= curSun, bf = b.sun >= curSun;
+        if (af !== bf) return af ? -1 : 1;
+        if (af) return a.sun < b.sun ? -1 : a.sun > b.sun ? 1 : 0;
+        return a.sun > b.sun ? -1 : a.sun < b.sun ? 1 : 0;
+      });
       var cols = dutyRoleCols(list);
-      box.appendChild(el('div', 'font-size:12px;color:#64748b;margin-bottom:5px;', '📋 등록된 주일 담당 ' + list.length + '건 · 표를 옆으로 밀면 모든 열이 보입니다'));
+      var showDept = !st.dept;   /* 1226-30: 부서를 하나만 고르면 「부서」 열은 숨겨 가로 공간을 아낀다 */
+      box.appendChild(el('div', 'font-size:12px;color:#64748b;margin-bottom:5px;', '📋 등록된 주일 담당 ' + list.length + '건 · 이번 주부터 먼저 · 표를 옆으로 밀면 모든 열이 보입니다'));
       var wrapT = el('div', '', undefined, 'table-scroll ch-duty-tblwrap');
       var tbl = el('table', '', undefined, 'ch-duty-tbl');
       var thead = el('thead'), hr = el('tr');
-      ['날짜', '부서', '공과 이름', '강사'].concat(cols, ['찬양 제목']).forEach(function (h) { hr.appendChild(el('th', '', h)); });
+      ['날짜'].concat(showDept ? ['부서'] : [], ['공과 이름', '강사'], cols, ['찬양 제목']).forEach(function (h) { hr.appendChild(el('th', '', h)); });
       thead.appendChild(hr); tbl.appendChild(thead);
       var tb = el('tbody');
       list.forEach(function (r) {
@@ -287,9 +325,10 @@
         var tr = el('tr', '', undefined, isMine ? 'mine' : '');
         tr.setAttribute('data-sun', r.sun); tr.setAttribute('data-dept', r.d);
         tr.appendChild(el('td', '', dutyDayLabel(r.sun), 'date'));
-        tr.appendChild(el('td', '', NAMES[r.d], 'dept'));
+        if (showDept) tr.appendChild(el('td', '', NAMES[r.d], 'dept'));
         tr.appendChild(el('td', '', r.topic || '—', 'topic'));
-        tr.appendChild(el('td', '', r.staff['공과'] || r.staff['강사'] || '', 'who'));
+        var leadRole = r.staff['공과'] ? '공과' : (r.staff['강사'] ? '강사' : '');
+        tr.appendChild(el('td', '', leadRole ? r.staff[leadRole] : '', 'who'));
         cols.forEach(function (c) { tr.appendChild(el('td', '', r.staff[c] || '', 'who')); });
         tr.appendChild(el('td', '', r.songTitle || '', 'song'));
         tb.appendChild(tr);
@@ -331,9 +370,15 @@
     var body = el('div', '', '불러오는 중...', 'ch-duty-pop-body');
     bx.appendChild(body);
 
-    var st = { mode: 'mine', dept: '', q: '', mineOnly: false, paint: null };
-    /* 1226-29: 전체 기능 모아보기의 부서 필터 기본값은 「전체(양 부서)」 — 보고 있는 화면의 부서로 좁혀 두면
-       다른 부서(예: 초등부 공과 담당표)를 넣어 둔 것이 안 보이는 일이 생긴다. 누르면 그 부서만, 다시 누르면 전체. */
+    /* 1226-30: 부서는 하나만 고른다(유치부·초등부 합치기 없음). 기본은 로그인한 사용자의 소속 부서
+       (u.dept → C.divOf) → 지금 보고 있는 화면 부서(initDept) → sessionStorage church_div → elem 순 */
+    function dutyDefaultDept() {
+      var d = (C.divOf && C.divOf(u)) || '';
+      if (!d && (initDept === 'kinder' || initDept === 'elem')) d = initDept;
+      if (!d) { try { var sd = sessionStorage.getItem('church_div'); if (sd === 'kinder' || sd === 'elem') d = sd; } catch (e) {} }
+      return d || 'elem';
+    }
+    var st = { mode: 'mine', dept: dutyDefaultDept(), q: '', mineOnly: false, paint: null };
     var mine = (u && u.name) ? String(u.name) : '';
     var popWeek = { elem: {}, kinder: {} }, popCurr = {};
 
@@ -347,17 +392,18 @@
         top.appendChild(b);
       });
       body.appendChild(top);
+      /* 1226-30: 부서 선택 줄은 내 기능·전체 기능 모두에 늘 보이고, 항상 둘 중 하나만 선택된다 */
+      var db = el('div', '', undefined, 'ch-duty-dept');
+      [['kinder', '🐥 유치부'], ['elem', '🎒 초등부']].forEach(function (it) {
+        var b = el('button', '', it[1], 'ch-btn' + (st.dept === it[0] ? ' primary' : '')); b.type = 'button';
+        b.setAttribute('aria-pressed', st.dept === it[0] ? 'true' : 'false');
+        b.title = it[1] + ' 보기';
+        b.onclick = function () { if (st.dept === it[0]) return; st.dept = it[0]; paint(); };
+        db.appendChild(b);
+      });
+      body.appendChild(db);
       if (st.mode === 'all') {
         var df = el('div', '', undefined, 'ch-duty-filters');
-        var db = el('div', '', undefined, 'ch-duty-dept');
-        [['kinder', '🐥 유치부'], ['elem', '🎒 초등부']].forEach(function (it) {
-          var b = el('button', '', it[1], 'ch-btn' + (st.dept === it[0] ? ' primary' : '')); b.type = 'button';
-          b.setAttribute('aria-pressed', st.dept === it[0] ? 'true' : 'false');
-          b.title = st.dept === it[0] ? '다시 누르면 전체 부서' : it[1] + '만 보기';
-          b.onclick = function () { st.dept = (st.dept === it[0]) ? '' : it[0]; paint(); };
-          db.appendChild(b);
-        });
-        df.appendChild(db);
         var drow = el('div', '', undefined, 'ch-duty-frow');
         var qi = el('input', '', undefined, 'ch-input ch-duty-q'); qi.type = 'search';
         qi.placeholder = '🔍 이름·공과·찬양 검색'; qi.value = st.q; qi.setAttribute('aria-label', '담당 기능 검색');

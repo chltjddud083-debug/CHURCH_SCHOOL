@@ -72,6 +72,12 @@
     if (/^(찬송|찬송가)/.test(r)) return '찬율';
     return r;
   }
+  /* 1226-30: 담당 역할 비교 — 표 머리글의 「찬율 담당」처럼 ' 담당' 접미사가 붙어 저장된 예전 값도
+     기본 역할 「찬율」과 같은 역할로 본다(사진담당·분반활동은 그대로). */
+  function sameDutyRole(a, b) {
+    function n(r) { r = String(r == null ? '' : r).replace(/\s+/g, ''); if (/^사진/.test(r)) return '사진담당'; if (/^분반/.test(r)) return '분반활동'; if (/^찬송/.test(r)) return '찬율'; return r.replace(/담당자?$/, ''); }
+    return n(a) === n(b);
+  }
 
   /* 붙여넣은 글/파일 내용을 항목별로 자동 분류 (AI 없이 "항목: 내용" 형식 인식) */
   function parseText(text) {
@@ -932,7 +938,7 @@
         var so = keepDef(w.song, isElem ? ls.song : '');
         var noRow = c.no || ls.no || lessonNoFor(sd);
         return [sd, noRow, withLessonNo(w.topic || keepDef(c[div], ls[div]), noRow)].concat(D.roles.map(function (role) {
-          var s = st.filter(function (x) { return x.role === role; })[0]; return s ? s.name : '';
+          var s = st.filter(function (x) { return sameDutyRole(x.role, role); })[0]; return s ? s.name : '';
         }), [hy, so, vs]);
       });
       var g = C.makeGrid(cols, 10, init, { freeze: 1 });   /* 1226-28: 왼쪽 고정은 「날짜」 열 하나만 */
@@ -1180,10 +1186,10 @@
       var w = data[viewKey] || {}, sk = addDays(viewKey, 6), cr = curr[sk] || {}, ls = lessonFor(sk, div) || {};
       var saved = (w.staff || []).filter(function (s) { return s && (s.role || s.name); });
       var staff = D.roles.map(function (r) {
-        var m = saved.filter(function (s) { return s.role === r; })[0];
+        var m = saved.filter(function (s) { return sameDutyRole(s.role, r); })[0];
         return { role: r, name: m ? m.name : '' };
       });
-      saved.forEach(function (s) { if (D.roles.indexOf(s.role) < 0) staff.push({ role: s.role, name: s.name }); });
+      saved.forEach(function (s) { if (!D.roles.some(function (r) { return sameDutyRole(s.role, r); })) staff.push({ role: s.role, name: s.name }); });
       var vs = {};
       [-7, 0, 7].forEach(function (d) {
         var wk = addDays(viewKey, d);
@@ -1436,10 +1442,10 @@
       } else {
         var saved = (w.staff || []).filter(function (s) { return s && (s.role || s.name); });
         var shown = D.roles.map(function (r) {
-          var f = saved.filter(function (s) { return s.role === r; })[0];
+          var f = saved.filter(function (s) { return sameDutyRole(s.role, r); })[0];
           return { role: r, name: f ? f.name : '' };
         });
-        saved.forEach(function (s) { if (D.roles.indexOf(s.role) < 0) shown.push(s); });
+        saved.forEach(function (s) { if (!D.roles.some(function (r) { return sameDutyRole(s.role, r); })) shown.push(s); });
         var sg = el('div', '', undefined, 'ch-wk-staff');
         shown.forEach(function (s) {
           var c = el('div', '', undefined, 'ch-wk-st');
