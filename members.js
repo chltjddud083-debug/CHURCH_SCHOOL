@@ -870,49 +870,304 @@
     load();
   }
 
-  /* ================= 백업 / 복원 ================= */
-  function backupSection(body) {
-    var bk = el('div', 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;');
-    var bb = el('button', '', '💾 백업 다운로드', 'ch-btn'); bb.type = 'button';
-    bk.appendChild(C.adminMark(bb)); body.appendChild(bk);
-    var rs0 = el('div', 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;');
-    var fl = document.createElement('input'); fl.type = 'file'; fl.accept = '.json,application/json'; fl.style.display = 'none';
-    var rb = el('button', '', '📂 백업 파일로 복원', 'ch-btn'); rb.type = 'button';
-    rs0.appendChild(C.adminMark(rb)); rs0.appendChild(fl); body.appendChild(rs0);
-    async function restoreData(data, label) {
-      var keys = Object.keys(data || {}).filter(function (k) { return k !== 'church_users' && /^church_/.test(k); });
-      if (!keys.length) { await C.alert('복원할 데이터가 없는 파일입니다.'); return; }
-      if (!(await C.confirm(label + ' 시점으로 복원할까요?\n현재 데이터가 백업 내용으로 덮어써집니다.'))) return;
-      Promise.all(keys.map(function (k) { return fetch(C.FB + '/' + k + '.json', { method: 'PUT', body: JSON.stringify(data[k] === undefined ? null : data[k]) }).then(function (r) { if (!r.ok) throw new Error(k + ' ' + r.status); }); }))
-        .then(function () { toast('복원 완료. 새로고침하면 반영됩니다.'); }).catch(function (e) { toast('복원 실패: ' + e.message, 1); });
+  /* ================= 💾 자동 백업 · 30일 자동 정리 · 복원 (1226-31) =================
+     · 관리자가 앱을 열면 오늘(KST YYYY-MM-DD) 백업이 없을 때만 하루 1번 조용히 저장한다.
+     · 경로 church_backups/<YYYY-MM-DD> — 2026-12-31 Firebase 콘솔 규칙 확인:
+       $other.matches(/^church_/) && auth != null && church_ok/<uid> 존재 → 읽기·쓰기 가능.
+       (기존 church_backup/<YYYYMMDD> 구형 백업은 지우지 않고 그대로 둔다)
+     · 목록용 메타(용량·생성 시각)는 church_backups/_meta/<YYYY-MM-DD> 에 가볍게 따로 둔다.
+     · church_manual_files_data(첨부 본문)·회계 영수증 사진 원본(imageTable)·data:image base64 는 저장하지 않는다.
+     · 30일보다 오래된 날짜 키(date < 오늘-30일)만 자동 삭제한다. */
+  var BK_ROOT = 'church_backups';
+  var BK_KEEP_DAYS = 30;
+  var BK_VER = '1226-31';
+  var BK_EXCLUDED = [
+    'church_manual_files_data',
+    'church_budget_system/imageTable',
+    'church_budget_system_mid/imageTable',
+    'data:image (영수증·첨부 사진 base64)',
+    'church_ok', 'church_pending', 'church_log', 'church_feedback', 'church_push_queue',
+    'church_notice_read', 'church_sharefmt', 'church_backup', 'church_backups'
+  ];
+  /* 복원할 때 덮어쓰지 않는 키 — 회원/권한·시스템 기록·대용량 첨부 원본 */
+  var BK_SKIP_RESTORE = ['church_users', 'church_ok', 'church_pending', 'church_log', 'church_feedback', 'church_push_queue',
+    'church_notice_read', 'church_sharefmt', 'church_backup', 'church_backups', 'church_manual_files_data'];
+  var BK_PATHS = (function () {
+    var P = [];
+    ['kinder', 'elem'].forEach(function (d) {
+      ['church_stu_', 'church_att_', 'church_absn_', 'church_off_', 'church_tal_', 'church_taluse_', 'church_talset_', 'church_talper_', 'church_week_'].forEach(function (p) { P.push(p + d); });
+    });
+    /* 1226-10: 중고등부 학생관리 데이터(church_*_youth)도 백업에 포함 */
+    ['church_stu_', 'church_att_', 'church_absn_', 'church_off_', 'church_tal_', 'church_taluse_', 'church_talset_', 'church_record_'].forEach(function (p) { P.push(p + 'youth'); });
+    ['church_record_kinder', 'church_record_elem',
+      'church_users', 'church_events', 'church_evatt', 'church_teachers', 'church_classes',
+      'church_teacher_att', 'church_teacher_absn', 'church_teacher_off', 'church_teacher_fellowship',
+      'church_curriculum', 'church_elem_week', 'church_notice',
+      'church_manual', 'church_manual_cats', 'church_manual_files_meta', 'church_masters',
+      'church_budget_system/state', 'church_budget_system/snapshots',
+      'church_budget_system_mid/state', 'church_budget_system_mid/snapshots'
+    ].forEach(function (p) { P.push(p); });
+    return P;
+  })();
+
+  /* KST(UTC+9) 기준 날짜 YYYY-MM-DD — 기기 시간대와 상관없이 같은 날짜가 된다 */
+  function bkKstDate(ms) { return new Date((ms == null ? Date.now() : ms) + 9 * 3600000).toISOString().slice(0, 10); }
+  function bkCutoff() { return bkKstDate(Date.now() - BK_KEEP_DAYS * 86400000); }
+  function bkTime(ts) { try { return new Date((+ts || 0) + 9 * 3600000).toISOString().slice(11, 16); } catch (e) { return ''; } }
+  function bkBytes(s) {
+    try { if (typeof Blob !== 'undefined') return new Blob([s]).size; } catch (e) {}
+    try { if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(s).length; } catch (e) {}
+    return String(s).length;
+  }
+  function bkKb(n) {
+    var kb = (+n || 0) / 1024;
+    return (kb >= 100 ? Math.round(kb) : Math.round(kb * 10) / 10) + ' KB';
+  }
+  function bkAppVersion() {
+    try {
+      var ss = document.querySelectorAll('script[src]');
+      for (var i = 0; i < ss.length; i++) {
+        var src = ss[i].getAttribute('src') || '';
+        if (src.indexOf('members.js') >= 0) { var m = /[?&]v=([^&#]+)/.exec(src); if (m) return decodeURIComponent(m[1]); }
+      }
+    } catch (e) {}
+    return BK_VER;
+  }
+  /* base64 사진·첨부 원본은 백업에서 걷어낸다 (기록 구조는 유지, 용량만 수십~수백 KB 로) */
+  function bkCleanVal(v) {
+    if (v == null) return v;
+    if (typeof v === 'string') {
+      if (v.length > 256 && v.indexOf('data:') === 0) return '';
+      if (v.length > 20000 && /^[A-Za-z0-9+/=\r\n]+$/.test(v)) return '';
+      return v;
     }
-    bb.onclick = function () {
-      bb.disabled = true;
-      C.collectBackup().then(function (out) {
-        var txt = JSON.stringify({ backupAt: new Date().toISOString(), data: out });
-        var d = new Date(), ds = d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2);
-        var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = '교회학교_백업_' + ds + '.json';
-        document.body.appendChild(a); a.click(); a.remove();
-      }).catch(function (e) { toast('백업 실패: ' + e.message, 1); }).then(function () { bb.disabled = false; });
-    };
-    rb.onclick = function () { fl.click(); };
-    fl.onchange = function () {
-      var f = fl.files[0]; if (!f) return;
-      var rd = new FileReader();
-      rd.onload = async function () { try { var j = JSON.parse(rd.result); await restoreData(j.data || j, f.name); } catch (e) { await C.alert('올바른 백업 파일이 아닙니다.'); } fl.value = ''; };
-      rd.readAsText(f);
-    };
-    var abl = el('div', 'display:flex;gap:6px;flex-wrap:wrap;', '');
-    body.appendChild(abl);
-    fetch(C.FB + '/church_backup.json?shallow=true&_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (ks) {
-      ks = Object.keys(ks || {}).sort().reverse();
-      if (!ks.length) return;
-      ks.forEach(function (k) {
-        var b = el('button', '', k.slice(4, 6) + '/' + k.slice(6) + ' 복원', 'ch-btn sm'); b.type = 'button';
-        b.onclick = function () { fetch(C.FB + '/church_backup/' + k + '/data.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) { restoreData(d, k); }); };
-        abl.appendChild(C.adminMark(b));
+    if (Array.isArray(v)) { var a = []; for (var i = 0; i < v.length; i++) a.push(bkCleanVal(v[i])); return a; }
+    if (typeof v === 'object') {
+      var o = {};
+      Object.keys(v).forEach(function (k) {
+        if (k === 'receiptImgs') { o[k] = []; return; }
+        if (k === 'receiptImg' && typeof v[k] === 'string' && v[k].length > 256) { o[k] = ''; return; }
+        o[k] = bkCleanVal(v[k]);
       });
-    }).catch(function () {});
+      return o;
+    }
+    return v;
+  }
+
+  /* 텍스트 JSON 데이터만 모은다 (무거운 첨부·영수증 원본 제외) */
+  C.collectBackup = function () {
+    var out = {}, base = C.FB;
+    return Promise.all(BK_PATHS.map(function (p) {
+      return fetch(base + '/' + p + '.json?_=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); })
+        .then(function (v) { out[p] = bkCleanVal(v); });
+    })).then(function () {
+      Object.keys(out.church_users || {}).forEach(function (k) { var u = out.church_users[k]; if (u) { delete u.salt; delete u.hash; } });
+      return out;
+    });
+  };
+  function bkBuild(data, user) {
+    var date = bkKstDate(), createdAt = Date.now();
+    return {
+      date: date, createdAt: createdAt, by: (user && user.name) || '',
+      appVersion: bkAppVersion(), sizeBytes: bkBytes(JSON.stringify(data || {})),
+      includedKeys: BK_PATHS.slice(), excludedKeys: BK_EXCLUDED.slice(), data: data || {}
+    };
+  }
+  function bkFetchList() {
+    return fetch(C.FB + '/' + BK_ROOT + '.json?shallow=true&_=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(function (ks) { return Object.keys(ks || {}).filter(function (k) { return /^\d{4}-\d{2}-\d{2}$/.test(k); }).sort().reverse(); });
+  }
+  function bkFetchMeta() {
+    return fetch(C.FB + '/' + BK_ROOT + '/_meta.json?_=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  }
+  function bkPut(date, snap) {
+    var meta = { date: snap.date, createdAt: snap.createdAt, by: snap.by, appVersion: snap.appVersion, sizeBytes: snap.sizeBytes };
+    return fetch(C.FB + '/' + BK_ROOT + '/' + date + '.json', { method: 'PUT', body: JSON.stringify(snap) })
+      .then(function (r) { if (!r.ok) throw new Error('백업 저장 실패 (' + r.status + ')'); })
+      .then(function () {
+        /* 메타는 목록 표시용 — 실패해도 백업 본문은 이미 저장됐으므로 전체를 실패로 보지 않는다 */
+        return fetch(C.FB + '/' + BK_ROOT + '/_meta/' + date + '.json', { method: 'PUT', body: JSON.stringify(meta) }).catch(function () {});
+      }).then(function () { return snap; });
+  }
+  /* 30일보다 오래된 날짜 키(date < 오늘-30일)만 삭제 */
+  function bkCleanup(keys) {
+    var cut = bkCutoff(), olds = (keys || []).filter(function (k) { return /^\d{4}-\d{2}-\d{2}$/.test(k) && k < cut; });
+    return Promise.all(olds.map(function (k) {
+      var a = fetch(C.FB + '/' + BK_ROOT + '/' + k + '.json', { method: 'DELETE' }).catch(function () {});
+      var b = fetch(C.FB + '/' + BK_ROOT + '/_meta/' + k + '.json', { method: 'DELETE' }).catch(function () {});
+      return Promise.all([a, b]);
+    })).then(function () { return olds; });
+  }
+  var bkBusy = false;
+  /* 하루 1회 자동 백업 — 오늘 날짜 백업이 이미 있으면 새로 만들지 않는다 (실패해도 앱 사용을 막지 않음) */
+  function bkAuto() {
+    var u = C.getUser && C.getUser();
+    if (!u || !CLS.canAdmin(u)) return Promise.resolve(null);
+    if (bkBusy) return Promise.resolve(null);
+    bkBusy = true;
+    var today = bkKstDate();
+    return bkFetchList().then(function (keys) {
+      if (keys.indexOf(today) >= 0) return bkCleanup(keys).then(function () { return null; });
+      return C.collectBackup().then(function (data) {
+        var snap = bkBuild(data, u);
+        return bkPut(today, snap).then(function () { return bkCleanup(keys); }).then(function () { return snap; });
+      });
+    }).catch(function () { return null; }).then(function (r) {
+      bkBusy = false;
+      if (typeof C._bkRefresh === 'function') { try { C._bkRefresh(); } catch (e) {} }
+      return r;
+    });
+  }
+  C.autoBackup = bkAuto;
+  /* 관리자가 앱을 연 뒤 6초에 한 번 조용히 실행 (예전 14일 자동 백업 자리를 대신한다) */
+  setTimeout(function () { bkAuto(); }, 6000);
+
+  function bkCanAdmin() { var me = C.getUser && C.getUser(); return !me || CLS.canAdmin(me); }
+  function bkRestore(data) {
+    var keys = Object.keys(data || {}).filter(function (k) { return /^church_/.test(k) && BK_SKIP_RESTORE.indexOf(k) < 0; });
+    if (!keys.length) return Promise.reject(new Error('복원할 데이터가 없습니다.'));
+    return Promise.all(keys.map(function (k) {
+      return fetch(C.FB + '/' + k + '.json', { method: 'PUT', body: JSON.stringify(data[k] === undefined ? null : data[k]) })
+        .then(function (r) { if (!r.ok) throw new Error(k + ' ' + r.status); });
+    }));
+  }
+
+  /* 관리자 탭 [💾 백업] — 자동 백업 카드 (목록 · 지금 백업 · JSON 다운로드 · 복원) */
+  function backupSection(body) {
+    var cu = C.getUser && C.getUser();
+    if (cu && !CLS.canAdmin(cu)) { body.appendChild(el('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 관리자만 볼 수 있습니다.')); return; }
+    var box = el('div', '', undefined, 'ch-bk');
+    body.appendChild(box);
+    box.appendChild(el('div', '', '💾 자동 백업', 'ch-bk-title'));
+    box.appendChild(el('div', '', '첨부파일 원본(PDF·사진)은 용량 절약을 위해 제외됩니다 · 최근 30일 자동 유지', 'ch-bk-note'));
+    box.appendChild(el('div', '', '관리자가 앱을 열면 하루 1번 자동 저장되고, 30일이 지난 백업은 자동으로 지워집니다.', 'ch-bk-desc'));
+
+    var acts = el('div', '', undefined, 'ch-bk-actions');
+    var bNow = el('button', '', '지금 백업', 'ch-btn'); bNow.type = 'button'; bNow.id = 'bkNow';
+    var bDl = el('button', '', 'JSON 다운로드', 'ch-btn'); bDl.type = 'button'; bDl.id = 'bkDl';
+    var bRs = el('button', '', '복원', 'ch-btn danger'); bRs.type = 'button'; bRs.id = 'bkRestore';
+    acts.appendChild(bNow); acts.appendChild(bDl); acts.appendChild(bRs);
+    box.appendChild(acts);
+
+    var listBox = el('div', '', undefined, 'ch-bk-list');
+    box.appendChild(listBox);
+    var selInfo = el('div', '', '', 'ch-bk-selinfo');
+    box.appendChild(selInfo);
+
+    var state = { keys: [], meta: {}, sel: null };
+
+    function drawList() {
+      try { if (!box.isConnected) return; } catch (e) { return; }
+      listBox.textContent = '';
+      if (!state.keys.length) {
+        listBox.appendChild(el('div', '', '아직 저장된 자동 백업이 없습니다. 잠시 뒤 자동 저장되거나 「지금 백업」으로 바로 만들 수 있어요.', 'ch-bk-empty'));
+        selInfo.textContent = '';
+        return;
+      }
+      if (!state.sel || state.keys.indexOf(state.sel) < 0) state.sel = state.keys[0];
+      state.keys.forEach(function (k) {
+        var m = state.meta[k] || {};
+        var row = el('button', '', undefined, 'ch-bk-row' + (k === state.sel ? ' sel' : ''));
+        row.type = 'button'; row.setAttribute('data-date', k); row.setAttribute('aria-pressed', k === state.sel ? 'true' : 'false');
+        row.appendChild(el('span', '', k, 'ch-bk-date'));
+        var info = (m.sizeBytes ? bkKb(m.sizeBytes) : '용량 정보 없음') + (m.createdAt ? ' · ' + bkTime(m.createdAt) + ' 생성' : '');
+        row.appendChild(el('span', '', info, 'ch-bk-meta'));
+        row.onclick = function () { state.sel = k; drawList(); };
+        listBox.appendChild(row);
+      });
+      var sm = state.meta[state.sel] || {};
+      selInfo.textContent = '선택한 백업: ' + state.sel + (sm.createdAt ? ' · ' + bkTime(sm.createdAt) + ' 생성' : '') + (sm.by ? ' · ' + sm.by : '') + ' — 「JSON 다운로드」·「복원」에 사용됩니다.';
+    }
+    function reload() {
+      return bkFetchList().then(function (keys) {
+        return bkFetchMeta().then(function (meta) {
+          state.keys = keys; state.meta = meta || {};
+          try { if (!box.isConnected) return keys; } catch (e) { return keys; }
+          drawList();
+          return keys;
+        });
+      }).catch(function () {
+        state.keys = []; state.meta = {}; drawList();
+        return [];
+      });
+    }
+    C._bkRefresh = function () { if (box.isConnected !== false) reload(); };
+
+    function download(obj, date) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type: 'application/json' }));
+      a.download = '교회학교_백업_' + date + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { try { URL.revokeObjectURL(a.href); } catch (e) {} }, 1000);
+    }
+
+    bNow.onclick = function () {
+      if (bNow.disabled) return;
+      if (!bkCanAdmin()) { toast('관리자만 백업할 수 있습니다.', 1); return; }
+      bNow.disabled = true; bDl.disabled = true; bRs.disabled = true;
+      var label = bNow.textContent; bNow.textContent = '저장 중...';
+      C.collectBackup().then(function (data) {
+        var snap = bkBuild(data, cu);
+        return bkPut(snap.date, snap).then(function () {
+          return bkFetchList().then(function (keys) { return bkCleanup(keys); }).catch(function () {}).then(function () { return snap; });
+        });
+      }).then(function (snap) {
+        state.sel = snap.date;
+        return reload().then(function () { toast('오늘 자동 백업을 저장했습니다. (' + bkKb(snap.sizeBytes) + ')'); });
+      }).catch(function (e) { toast('백업 실패: ' + (e && e.message ? e.message : '네트워크 오류'), 1); })
+        .then(function () { bNow.textContent = label; bNow.disabled = false; bDl.disabled = false; bRs.disabled = false; });
+    };
+
+    bDl.onclick = function () {
+      if (bDl.disabled) return;
+      bDl.disabled = true;
+      var date = state.sel || bkKstDate(), sel = state.sel;
+      var job;
+      if (sel) {
+        job = fetch(C.FB + '/' + BK_ROOT + '/' + sel + '.json?_=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+          .then(function (b) { if (!b || !b.data) throw new Error('empty'); return b; })
+          .catch(function () { return C.collectBackup().then(function (d) { return bkBuild(d, cu); }); });
+      } else {
+        job = C.collectBackup().then(function (d) { return bkBuild(d, cu); });
+      }
+      job.then(function (b) {
+        var out = {}; Object.keys(b).forEach(function (k) { out[k] = b[k]; });
+        out.backupAt = new Date(b.createdAt || Date.now()).toISOString();
+        download(out, b.date || date);
+        toast('백업 파일을 내려받았습니다.');
+      }).catch(function (e) { toast('다운로드 실패: ' + (e && e.message ? e.message : '네트워크 오류'), 1); })
+        .then(function () { bDl.disabled = false; });
+    };
+
+    bRs.onclick = function () {
+      if (bRs.disabled) return;
+      if (!bkCanAdmin()) { C.alert('관리자만 복원할 수 있습니다.'); return; }
+      if (!state.sel) { C.alert('복원할 자동 백업이 없습니다. 먼저 「지금 백업」을 눌러 주세요.'); return; }
+      var date = state.sel;
+      bRs.disabled = true;
+      fetch(C.FB + '/' + BK_ROOT + '/' + date + '.json?_=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { if (!r.ok) throw new Error('백업을 불러오지 못했습니다. (' + r.status + ')'); return r.json(); })
+        .then(async function (b) {
+          if (!b || !b.data) throw new Error('백업 내용이 비어 있습니다.');
+          var keysN = Object.keys(b.data).filter(function (k) { return /^church_/.test(k) && BK_SKIP_RESTORE.indexOf(k) < 0; }).length;
+          var when = b.createdAt ? (date + ' ' + bkTime(b.createdAt)) : date;
+          var msg = '⚠️ ' + when + ' 자동 백업으로 복원할까요?\n\n' +
+            '지금 데이터(' + keysN + '개 항목 · 학생·출석·달란트·행사·회계 등)가 이 백업 내용으로 덮어써집니다.\n' +
+            '회원·권한은 유지되고, 첨부파일 원본(PDF·사진)은 복원되지 않습니다.\n' +
+            '복원 후에는 되돌릴 수 없습니다.';
+          if (!(await C.confirm(msg))) return;
+          await bkRestore(b.data);
+          if (C.cacheClear) C.cacheClear();
+          toast('복원 완료. 새로고침하면 반영됩니다.');
+        }).catch(function (e) { toast('복원 실패: ' + (e && e.message ? e.message : '네트워크 오류'), 1); })
+        .then(function () { bRs.disabled = false; });
+    };
+
+    reload();
   }
 
   /* ================= 🔑 내 정보 변경 ================= */
@@ -1067,34 +1322,6 @@
   C.classesView = classesView;
   C.backupSection = backupSection;
 
-  C.collectBackup = function () {
-    var P = [], out = {}, base = C.FB;
-    ['kinder', 'elem'].forEach(function (d) { ['church_stu_', 'church_att_', 'church_absn_', 'church_off_', 'church_tal_', 'church_taluse_', 'church_talset_', 'church_week_'].forEach(function (p) { P.push(p + d); }); });
-    /* 1226-10: 중고등부 학생관리 데이터(church_*_youth)도 백업에 포함 */
-    ['church_stu_', 'church_att_', 'church_absn_', 'church_off_', 'church_tal_', 'church_taluse_', 'church_talset_', 'church_record_'].forEach(function (p) { P.push(p + 'youth'); });
-    P.push('church_users', 'church_events', 'church_evatt', 'church_teachers', 'church_classes', 'church_teacher_att', 'church_teacher_absn', 'church_teacher_off', 'church_curriculum', 'church_elem_week', 'church_notice', 'church_budget_system/state', 'church_budget_system/snapshots', 'church_budget_system_mid/state', 'church_budget_system_mid/snapshots');
-    return Promise.all(P.map(function (p) {
-      return fetch(base + '/' + p + '.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); }).then(function (v) { out[p] = v; });
-    })).then(function () {
-      Object.keys(out.church_users || {}).forEach(function (k) { var u = out.church_users[k]; if (u) { delete u.salt; delete u.hash; } });
-      return out;
-    });
-  };
-  /* 관리자가 접속한 날 하루 한 번 자동 백업 (14일 보관) */
-  setTimeout(function () {
-    var u = C.getUser && C.getUser(); if (!u || !CLS.canAdmin(u)) return;
-    var d = new Date(), ds = d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2), base = C.FB + '/church_backup';
-    fetch(base + '.json?shallow=true&_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (keys) {
-      keys = Object.keys(keys || {});
-      if (keys.indexOf(ds) >= 0) return;
-      return C.collectBackup().then(function (out) {
-        return fetch(base + '/' + ds + '.json', { method: 'PUT', body: JSON.stringify({ at: Date.now(), data: out }) });
-      }).then(function () {
-        var old = new Date(d.getTime() - 14 * 86400000), os = old.getFullYear() + ('0' + (old.getMonth() + 1)).slice(-2) + ('0' + old.getDate()).slice(-2);
-        keys.filter(function (k) { return k < os; }).forEach(function (k) { fetch(base + '/' + k + '.json', { method: 'DELETE' }); });
-      });
-    }).catch(function () {});
-  }, 6000);
   /* 관리자 탭 전체 수정 이력 — hub-core가 church_log에 쌓은 기록을 최근 순으로 */
   C.auditView = function (body, user) {
     if (!user || !CLS.canAdmin(user)) { body.appendChild(el('div', 'padding:16px;color:#b91c1c;font-weight:700;', '🔒 관리자만 볼 수 있습니다.')); return; }
