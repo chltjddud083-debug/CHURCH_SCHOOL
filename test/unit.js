@@ -6828,10 +6828,10 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 33) 1226-20: 교사 매뉴얼 다중업로드·사진 올리기·썸네일·앱 안 PDF/텍스트 미리보기 --- */
   {
     const man20 = read('manual.js'), hcss20 = read('hub.css'), sw20 = read('sw.js'), html20 = read('index.html');
-    ok('1226-20 (0-1) 캐시 버전 승계 1226-20 → 1226-29 (index.html ?v= 전부 · sw.js VERSION)', (function () {
+    ok('1226-20 (0-1) 캐시 버전 승계 1226-20 → 1226-30 (index.html ?v= 전부 · sw.js VERSION)', (function () {
       const m = /var VERSION = "([^"]+)"/.exec(sw20); const v = m ? m[1] : '';
       const vs = html20.match(/\?v=[^"']+/g) || [];
-      return v === '1226-29' && vs.length > 0 && vs.every((x) => x === '?v=1226-29');
+      return v === '1226-30' && vs.length > 0 && vs.every((x) => x === '?v=1226-30');
     })(), null);
     ok('1226-20 (0-2) manual.js: multiple·image/* 사진 버튼·순차 큐(처리 중 n/N)·결과 요약 토스트·텍스트 200KB 컷·pdf.js CDN 상수',
       /inp\.multiple = true/.test(man20) && /inp\.accept = 'image\/\*'/.test(man20) && man20.indexOf('📷 사진 올리기') >= 0 && man20.indexOf("'⬆️ 처리 중 ('") >= 0 && man20.indexOf("'개 추가'") >= 0 && /var TEXT_PREVIEW_MAX = 200 \* 1024/.test(man20) && /cdnjs\.cloudflare\.com\/ajax\/libs\/pdf\.js\/3\.11\.174\/pdf\.min\.js/.test(man20) && /function manualToast\(/.test(man20), null);
@@ -7094,8 +7094,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const { VirtualConsole } = require('/workspace/jstest/node_modules/jsdom');
     const st21 = read('scrolltop.js'), html21 = read('index.html'), sw21 = read('sw.js'), hcss21 = read('hub.css'), man21 = read('manual.js');
 
-    ok('1226-21 (0-1) 캐시 버전 승계 1226-21 → 1226-29 (index.html ?v= 전부 · sw.js VERSION)',
-      /var VERSION = "1226-29"/.test(sw21) && /\?v=1226-29/.test(html21) && !/\?v=1226-21/.test(html21) && (html21.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-29'), null);
+    ok('1226-21 (0-1) 캐시 버전 승계 1226-21 → 1226-30 (index.html ?v= 전부 · sw.js VERSION)',
+      /var VERSION = "1226-30"/.test(sw21) && /\?v=1226-30/.test(html21) && !/\?v=1226-21/.test(html21) && (html21.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-30'), null);
     ok('1226-21 (0-2) scrolltop.js: 모든 팝업 클래스(.ch-manual-popup-back·.ch-score-ov·.modal-overlay.active·.ch-modal-ov·.ch-ev-sheet·.ch-share-ov·.ch-ev-formov·.ch-studay-bg·.ch-manual-preview-ov·100001) + role=dialog/aria-modal + fixed 전체화면(z≥100·≥90%·≥80%) 일반 감지',
       /\.ch-manual-popup-back/.test(st21) && /\.ch-score-ov/.test(st21) && /\.modal-overlay\.active/.test(st21) && /\.ch-modal-ov/.test(st21) && /\.ch-ev-sheet/.test(st21) && /\.ch-share-ov/.test(st21) && /\.ch-ev-formov/.test(st21) && /\.ch-studay-bg/.test(st21) && /\.ch-manual-preview-ov/.test(st21) && /div\[style\*="100001"\]/.test(st21) && /\[role="dialog"\], \[aria-modal="true"\]/.test(st21) && /isFullScreenOverlay/.test(st21) && /vw \* 0\.9/.test(st21) && /vh \* 0\.8/.test(st21) && /z >= 100/.test(st21), null);
     ok('1226-21 (0-3) scrolltop.js: 제외 목록(#chFabStack·#deptLauncher·#authGate·#chInappBar·토스트) · subtree MutationObserver + rAF 스로틀 · scroll·resize·orientationchange·load 반영 · ↑↓만 숨김 클래스',
@@ -7367,8 +7367,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const tjs23 = read('teachers.js'), hcss23 = read('hub.css'), ejs23 = read('events.js'), html23 = read('index.html'), sw23 = read('sw.js');
 
     /* (0) 버전 · 교제록 원복 · 소스 */
-    ok('1226-23 (0-1) 캐시 버전 승계 1226-23 → 1226-29 (index.html ?v= 전부 · sw.js VERSION) · 1226-22 ?v= 없음',
-      /var VERSION = "1226-29"/.test(sw23) && /\?v=1226-29/.test(html23) && !/\?v=1226-22/.test(html23) && !/\?v=1226-23/.test(html23) && (html23.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-29'), null);
+    ok('1226-23 (0-1) 캐시 버전 승계 1226-23 → 1226-30 (index.html ?v= 전부 · sw.js VERSION) · 1226-22 ?v= 없음',
+      /var VERSION = "1226-30"/.test(sw23) && /\?v=1226-30/.test(html23) && !/\?v=1226-22/.test(html23) && !/\?v=1226-23/.test(html23) && (html23.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-30'), null);
     ok('1226-23 (0-2) 교제록 원복: teachers.js 에 1226-22 전용(fellowChkList·ch-tf-chk·chTfChk·1226-22)이 없고 1226-21 원래 카드(버튼 요약·제목 윗줄)다',
       tjs23.indexOf('fellowChkList') < 0 && tjs23.indexOf('ch-tf-chk') < 0 && tjs23.indexOf('fellowDday') < 0 && tjs23.indexOf('1226-22') < 0 && tjs23.indexOf('chTfChk') < 0 &&
       /var sum = el\('button', '', undefined, 'ch-tf-sum'\); sum\.type = 'button';/.test(tjs23) && /top\.appendChild\(el\('span', '', fellowTitle\(e\), 'ch-tf-title'\)\);/.test(tjs23), null);
@@ -7562,8 +7562,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 36) 1226-24: 행사카드 접힘 화살표를 상단 메타 줄 오른쪽 끝으로 이동(체크리스트 박스 가로 꽉 채움) --- */
   {
     const ejs24 = read('events.js'), hcss24 = read('hub.css'), html24 = read('index.html'), sw24 = read('sw.js');
-    ok('1226-24 (0-1) 캐시 버전 승계 1226-24 → 1226-29 (index.html ?v= 전부 · sw.js VERSION) · 1226-23 ?v= 없음',
-      /var VERSION = "1226-29"/.test(sw24) && /\?v=1226-29/.test(html24) && !/\?v=1226-23/.test(html24) && (html24.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-29'), null);
+    ok('1226-24 (0-1) 캐시 버전 승계 1226-24 → 1226-30 (index.html ?v= 전부 · sw.js VERSION) · 1226-23 ?v= 없음',
+      /var VERSION = "1226-30"/.test(sw24) && /\?v=1226-30/.test(html24) && !/\?v=1226-23/.test(html24) && (html24.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-30'), null);
     ok('1226-24 (0-2) events.js: 화살표를 .ch-ev-sum-top 안(메타 뒤)에 붙이고, .ch-ev-sum 바로 아래 화살표 형제는 없음',
       /topRow\.appendChild\(top\);\s*var chev = el\('span', '', open \? '▴' : '▾', 'ch-ev-chev'\);\s*chev\.setAttribute\('aria-hidden', 'true'\);\s*topRow\.appendChild\(chev\);\s*sm\.appendChild\(topRow\);/.test(ejs24) &&
       ejs24.indexOf("sum.appendChild(el('span', '', open ? '▴' : '▾', 'ch-ev-chev'))") < 0 && /var topRow = el\('span', '', undefined, 'ch-ev-sum-top'\);/.test(ejs24) && /var top = el\('span', '', undefined, 'ch-ev-sum-meta'\);/.test(ejs24), null);
@@ -7618,8 +7618,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 37) 1226-25: 교사모임·비학생관리 메뉴 — 해당 메뉴 수정 권한(featEdit)이 있으면 부관리자와 동일 --- */
   {
     const tSrc = read('teachers.js'), eSrc = read('events.js'), mSrc = read('manual.js'), wSrc = read('weekly.js'), aSrc = read('accounting.js'), sw25 = read('sw.js'), html25 = read('index.html');
-    ok('1226-25 (0-1) 캐시 버전 승계 1226-25 → 1226-29 (index.html ?v= 전부 · sw.js VERSION) · 1226-24 ?v= 없음',
-      /var VERSION = "1226-29"/.test(sw25) && /\?v=1226-29/.test(html25) && !/\?v=1226-24/.test(html25) && (html25.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-29'), null);
+    ok('1226-25 (0-1) 캐시 버전 승계 1226-25 → 1226-30 (index.html ?v= 전부 · sw.js VERSION) · 1226-24 ?v= 없음',
+      /var VERSION = "1226-30"/.test(sw25) && /\?v=1226-30/.test(html25) && !/\?v=1226-24/.test(html25) && (html25.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-30'), null);
     ok('1226-25 (0-2) sw.js 자동 강제 새로고침(location.reload 등) 없음 — 작성 중 화면 보호',
       sw25.indexOf('location.reload') < 0 && sw25.indexOf('reload(') < 0 && sw25.indexOf('window.location.href') < 0, null);
     ok('1226-25 (0-3) teachers.js: 수정 권한 게이트 — featEdit(teacher) 하나 · noClassTeacher·canManage·authorKey 제한 제거',
@@ -7864,8 +7864,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const hub26 = read('hub-core.js'), sess26 = read('session.js'), tjs26 = read('teachers.js'), ejs26 = read('events.js'), hcss26 = read('hub.css'), sw26 = read('sw.js'), html26 = read('index.html');
 
     /* 38-0) 버전 · 소스 */
-    ok('1226-26 (0-1) 캐시 버전 승계 1226-26 → 1226-29 (index.html ?v= 전부 · sw.js VERSION) · 1226-25 ?v= 없음',
-      /var VERSION = "1226-29"/.test(sw26) && /\?v=1226-29/.test(html26) && !/\?v=1226-25/.test(html26) && (html26.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-29'), null);
+    ok('1226-26 (0-1) 캐시 버전 승계 1226-26 → 1226-30 (index.html ?v= 전부 · sw.js VERSION) · 1226-25 ?v= 없음',
+      /var VERSION = "1226-30"/.test(sw26) && /\?v=1226-30/.test(html26) && !/\?v=1226-25/.test(html26) && (html26.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-30'), null);
     ok('1226-26 (0-2) sw.js 자동 강제 새로고침(location.reload 등) 없음 — 작성 중 화면 보호',
       sw26.indexOf('location.reload') < 0 && sw26.indexOf('reload(') < 0 && sw26.indexOf('window.location.href') < 0, null);
     ok('1226-26 (0-3) hub-core.js: C.shareUrl 에 sub·id 파라미터 추가 · C.openShareText·C.shareToast — .ch-share-ov/.ch-share-card/.ch-share-text/.ch-share-toast 재사용 · openShareText 안에 firebase 쓰기 없음',
@@ -8241,8 +8241,9 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       {
         const { w, body } = await mkD(uEdit26);
         const segB = Array.from(body.querySelectorAll('.ch-tchr-dutymode .ch-btn'));
-        ok('1226-26 (9-1) 기능 모아보기 팝업(📋) → 기본은 내 기능 · 상단 세그먼트 [👤 내 기능 모아보기 | 📋 전체 기능 모아보기]',
-          !!body.querySelector('.ch-tchr-dutymode') && segB.map(txt).join('|') === '👤 내 기능 모아보기|📋 전체 기능 모아보기' && txt(segB[0]).indexOf('내 기능') >= 0 && segB[0].classList.contains('primary'), segB.map(txt));
+        ok('1226-26 (9-1) 기능 모아보기 팝업(📋) → 기본은 내 기능 · 상단 세그먼트 [👤 내 기능 모아보기 | 📋 전체 기능 모아보기] · 1226-30 부서 기본은 소속 부서(초등부) 하나만 선택',
+          !!body.querySelector('.ch-tchr-dutymode') && segB.map(txt).join('|') === '👤 내 기능 모아보기|📋 전체 기능 모아보기' && txt(segB[0]).indexOf('내 기능') >= 0 && segB[0].classList.contains('primary') &&
+          txt(body.querySelector('.ch-duty-dept .ch-btn.primary')).indexOf('초등부') >= 0 && body.querySelectorAll('.ch-duty-dept .ch-btn.primary').length === 1, segB.map(txt));
         const cards = Array.from(body.querySelectorAll('.ch-duty-card'));
         const upCards = cards.filter((c) => !c.classList.contains('past'));
         const roles = upCards.map((c) => c.getAttribute('data-role') + '@' + c.getAttribute('data-sun'));
@@ -8267,37 +8268,37 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
         const { w, body } = await mkD(uEdit26, 'elem');
         Array.from(body.querySelectorAll('.ch-tchr-dutymode .ch-btn')).find((b) => txt(b).indexOf('전체') >= 0).click(); await tick(120);
         const heads = Array.from(body.querySelectorAll('.ch-duty-tbl thead th')).map(txt);
-        ok('1226-26 (9-7) 전체 기능 모아보기 표 열: 날짜 · 부서 · 공과 이름 · 강사 · 찬율 · 찬양 · 반주 · 손유희 · 암송 · 분반활동 · 사진담당 · 찬양 제목',
-          heads.join('|') === '날짜|부서|공과 이름|강사|찬율|찬양|반주|손유희|암송|분반활동|사진담당|찬양 제목', heads);
+        ok('1226-26 (9-7) 전체 기능 모아보기 표 열(1226-30 부서 하나만 고르므로 「부서」 열 숨김): 날짜 · 공과 이름 · 강사 · 찬율 · 찬양 · 반주 · 손유희 · 암송 · 분반활동 · 사진담당 · 찬양 제목',
+          heads.join('|') === '날짜|공과 이름|강사|찬율|찬양|반주|손유희|암송|분반활동|사진담당|찬양 제목', heads);
         const trs = Array.from(body.querySelectorAll('.ch-duty-tbl tbody tr'));
         const cellsOf = (tr) => Array.from(tr.querySelectorAll('td')).map(txt);
         const elemRow = trs.find((tr) => tr.getAttribute('data-sun') === '2026-12-20' && tr.getAttribute('data-dept') === 'elem');
-        ok('1226-26 (9-8) 1226-29 전체 기능 모아보기 기본은 전체(양 부서): 초등부 3+유치부 1=4행 · 초등부 12-20 행: 공과 이름·강사(최성영)·찬율(위하영)·찬양(손탁안)·암송(위하영)·찬양 제목',
-          trs.length === 4 && trs.map((t) => t.getAttribute('data-sun') + '/' + t.getAttribute('data-dept')).join(',') === '2026-12-13/elem,2026-12-20/kinder,2026-12-20/elem,2026-12-27/elem' &&
-          !!elemRow && cellsOf(elemRow).join('|') === '2026-12-20(일)|초등부|51과 무지개와 하나님의 약속|최성영|위하영|손탁안|||위하영|||130장 아름다운 사랑을 나눠요 / 2-11 내가 증거하노니 1' && elemRow.classList.contains('mine'), elemRow ? cellsOf(elemRow) : null);
+        ok('1226-26 (9-8) 1226-30 전체 기능 모아보기 기본은 소속 부서(초등부) 하나만: 초등부 3행 · 이번 주 주일(12-20)부터 먼저(12-20→12-27→지난 12-13) · 12-20 행: 공과 이름·강사(최성영)·찬율(위하영)·찬양(손탁안)·암송(위하영)·찬양 제목',
+          trs.length === 3 && trs.map((t) => t.getAttribute('data-sun') + '/' + t.getAttribute('data-dept')).join(',') === '2026-12-20/elem,2026-12-27/elem,2026-12-13/elem' &&
+          !!elemRow && cellsOf(elemRow).join('|') === '2026-12-20(일)|51과 무지개와 하나님의 약속|최성영|위하영|손탁안|||위하영|||130장 아름다운 사랑을 나눠요 / 2-11 내가 증거하노니 1' && elemRow.classList.contains('mine'), elemRow ? cellsOf(elemRow) : null);
         Array.from(body.querySelectorAll('.ch-duty-dept .ch-btn')).find((b) => txt(b).indexOf('초등부') >= 0).click(); await tick(120);
         const trsE = Array.from(body.querySelectorAll('.ch-duty-tbl tbody tr'));
-        ok('1226-26 (9-8b) 부서 필터 초등부 → 초등부 3행 날짜 오름차순', trsE.length === 3 && trsE.map((t) => t.getAttribute('data-sun')).join(',') === '2026-12-13,2026-12-20,2026-12-27' && trsE.every((t) => t.getAttribute('data-dept') === 'elem'), trsE.map((t) => t.getAttribute('data-sun')));
+        ok('1226-26 (9-8b) 이미 선택된 초등부 버튼을 다시 눌러도 그대로 초등부(합치기 없음) · 이번 주부터 먼저 순서 유지', trsE.length === 3 && trsE.map((t) => t.getAttribute('data-sun')).join(',') === '2026-12-20,2026-12-27,2026-12-13' && trsE.every((t) => t.getAttribute('data-dept') === 'elem'), trsE.map((t) => t.getAttribute('data-sun')));
         ok('1226-26 (9-10) 표는 .table-scroll 가로 스크롤 랩 안 · 👤 내 기능만 보기 버튼 · 부서 필터는 유치부/초등부 2개(전체 없음) · 검색칸',
           !!body.querySelector('.ch-duty-tblwrap.table-scroll .ch-duty-tbl') && !!body.querySelector('.ch-duty-minebtn') && Array.from(body.querySelectorAll('.ch-duty-dept .ch-btn')).map(txt).join('|') === '🐥 유치부|🎒 초등부' && !!body.querySelector('.ch-duty-q'), Array.from(body.querySelectorAll('.ch-duty-dept .ch-btn')).map(txt));
         /* 부서 필터: 유치부 */
         Array.from(body.querySelectorAll('.ch-duty-dept .ch-btn')).find((b) => txt(b).indexOf('유치부') >= 0).click(); await tick(120);
         const kr = body.querySelector('.ch-duty-tbl tbody tr');
-        ok('1226-26 (9-9) 유치부 필터 → 유치부 행 1개: 공과 이름(51과 유치 공과)·강사(김로운)·손유희(정행아)·찬양 제목(체조 1) · 내 이름이 없어 mine 아님',
+        ok('1226-26 (9-9) 유치부 버튼 → 유치부로 전환(초등부 0행) → 유치부 행 1개: 공과 이름(51과 유치 공과)·강사(김로운)·손유희(정행아)·찬양 제목(체조 1) · 내 이름이 없어 mine 아님',
           body.querySelectorAll('.ch-duty-tbl tbody tr').length === 1 && !!kr && kr.getAttribute('data-dept') === 'kinder' &&
-          cellsOf(kr).join('|') === '2026-12-20(일)|유치부|51과 유치 공과|김로운||||정행아||||체조 1' && !kr.classList.contains('mine'), kr ? cellsOf(kr) : null);
+          cellsOf(kr).join('|') === '2026-12-20(일)|51과 유치 공과|김로운||||정행아||||체조 1' && !kr.classList.contains('mine'), kr ? cellsOf(kr) : null);
         ok('1226-26 (9-11) 부서 필터(유치부) → 유치부 행 1개만', body.querySelectorAll('.ch-duty-tbl tbody tr').length === 1 && body.querySelector('.ch-duty-tbl tbody tr').getAttribute('data-dept') === 'kinder', body.querySelectorAll('.ch-duty-tbl tbody tr').length);
         Array.from(body.querySelectorAll('.ch-duty-dept .ch-btn')).find((b) => txt(b).indexOf('초등부') >= 0).click(); await tick(120);
         /* 이름 검색 */
         const qi = body.querySelector('.ch-duty-q'); qi.value = '손탁안'; qi.dispatchEvent(new w.Event('input')); await tick(80);
         const names = Array.from(body.querySelectorAll('.ch-duty-tbl tbody tr')).map((tr) => tr.getAttribute('data-sun') + '/' + tr.getAttribute('data-dept'));
-        ok('1226-26 (9-12) 이름 검색(손탁안) → 손탁안이 담당인 초등부 행만(12-13·12-20·12-27 = 3행)', names.join(',') === '2026-12-13/elem,2026-12-20/elem,2026-12-27/elem', names);
+        ok('1226-26 (9-12) 이름 검색(손탁안) → 손탁안이 담당인 초등부 행만(12-20·12-27·12-13 = 3행 · 이번 주부터 먼저)', names.join(',') === '2026-12-20/elem,2026-12-27/elem,2026-12-13/elem', names);
         qi.value = ''; qi.dispatchEvent(new w.Event('input')); await tick(80);
         /* 전체 표에서 내 기능만 보기 토글 */
         const mb = body.querySelector('.ch-duty-minebtn'); mb.click(); await tick(120);
         const mineRows = Array.from(body.querySelectorAll('.ch-duty-tbl tbody tr')).map((tr) => tr.getAttribute('data-sun') + '/' + tr.getAttribute('data-dept'));
-        ok('1226-26 (9-13) 전체 표에서 👤 내 기능만 보기 토글 → 위하영이 담당인 행만(초등 12-13·12-20·12-27 = 3행) · 토글 버튼 primary·aria-pressed=true',
-          mineRows.join(',') === '2026-12-13/elem,2026-12-20/elem,2026-12-27/elem' && body.querySelector('.ch-duty-minebtn').classList.contains('primary') && body.querySelector('.ch-duty-minebtn').getAttribute('aria-pressed') === 'true', mineRows);
+        ok('1226-26 (9-13) 전체 표에서 👤 내 기능만 보기 토글 → 위하영이 담당인 행만(초등 12-20·12-27·12-13 = 3행) · 토글 버튼 primary·aria-pressed=true',
+          mineRows.join(',') === '2026-12-20/elem,2026-12-27/elem,2026-12-13/elem' && body.querySelector('.ch-duty-minebtn').classList.contains('primary') && body.querySelector('.ch-duty-minebtn').getAttribute('aria-pressed') === 'true', mineRows);
         /* 내 기능 ↔ 전체 기능 즉시 전환 */
         Array.from(body.querySelectorAll('.ch-tchr-dutymode .ch-btn')).find((b) => txt(b).indexOf('내 기능') >= 0).click(); await tick(120);
         ok('1226-26 (9-14) 전체 기능 → 내 기능 모아보기 버튼으로 즉시 전환(카드 목록 · 표 없음)', !!body.querySelector('.ch-duty-card') && !body.querySelector('.ch-duty-tbl'), null);
@@ -8318,8 +8319,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const hub27 = read('hub-core.js'), tjs27 = read('teachers.js'), ejs27 = read('events.js'), wjs27 = read('weekly.js'), hcss27 = read('hub.css'), sw27 = read('sw.js'), html27 = read('index.html');
 
     /* 39-0) 버전 · 원칙 · 소스 구조 */
-    ok('1226-27 (0-1) 캐시 버전 승계 1226-27 → 1226-29 (index.html ?v= 전부 · sw.js VERSION) · 1226-26 ?v= 없음',
-      /var VERSION = "1226-29"/.test(sw27) && /\?v=1226-29/.test(html27) && !/\?v=1226-26/.test(html27) && (html27.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-29'), null);
+    ok('1226-27 (0-1) 캐시 버전 승계 1226-27 → 1226-30 (index.html ?v= 전부 · sw.js VERSION) · 1226-26 ?v= 없음',
+      /var VERSION = "1226-30"/.test(sw27) && /\?v=1226-30/.test(html27) && !/\?v=1226-26/.test(html27) && (html27.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-30'), null);
     ok('1226-27 (0-2) sw.js 자동 강제 새로고침 없음 · students.js·members.js 미변경(리치 헬퍼 호출 없음)',
       sw27.indexOf('location.reload') < 0 && sw27.indexOf('reload(') < 0 && read('students.js').indexOf('C.rich') < 0 && read('members.js').indexOf('C.rich') < 0 && read('students.js').indexOf('openDutyPopup') < 0 && read('members.js').indexOf('openDutyPopup') < 0, null);
     ok('1226-27 (0-3) hub-core.js: C.esc · C.rich(sanitize·toText·fromEditor·editorHtml·html·toolbarHtml·attach·isRich) · 화이트리스트 태그만(b·i·u·s·mark·span·div·p·br·ul·ol·li·hr) · 위험 태그 DROP · 허용 style 6종만',
@@ -8677,10 +8678,10 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       Array.from(pop.querySelectorAll('.ch-tchr-dutymode .ch-btn')).find((b) => txt(b).indexOf('전체') >= 0).click(); await tick(60);
       const tbl = pop.querySelector('.ch-duty-tbl');
       const heads = tbl ? Array.from(tbl.querySelectorAll('thead th')).map(txt) : [];
-      ok('1226-27/1226-28 (7-3) 전체 기능: 표(날짜·부서·공과 이름·강사·담당 항목·찬양 제목) · 부서 필터는 유치부/초등부 2버튼(전체 버튼 없음) · 기본은 전체 보기(1226-29) 초등부 2+유치부 1=3행 · 검색칸 · 내 기능만 보기 토글',
-        !!tbl && heads.join('|') === '날짜|부서|공과 이름|강사|찬율|찬양|반주|손유희|암송|분반활동|사진담당|찬양 제목' && Array.from(pop.querySelectorAll('.ch-duty-dept .ch-btn')).map(txt).join('|') === '🐥 유치부|🎒 초등부' && !!pop.querySelector('.ch-duty-q') && !!pop.querySelector('.ch-duty-minebtn') && tbl.querySelectorAll('tbody tr').length === 3 && !!tbl.querySelector('.ch-duty-tbl tbody tr.mine[data-dept="elem"]'), heads);
+      ok('1226-27/1226-28 (7-3) 전체 기능: 표(1226-30 부서 하나만 고르므로 「부서」 열 숨김: 날짜·공과 이름·강사·담당 항목·찬양 제목) · 부서 버튼 유치부/초등부 2개 · 기본은 소속 부서(초등부) 2행 · 검색칸 · 내 기능만 보기 토글',
+        !!tbl && heads.join('|') === '날짜|공과 이름|강사|찬율|찬양|반주|손유희|암송|분반활동|사진담당|찬양 제목' && Array.from(pop.querySelectorAll('.ch-duty-dept .ch-btn')).map(txt).join('|') === '🐥 유치부|🎒 초등부' && !!pop.querySelector('.ch-duty-q') && !!pop.querySelector('.ch-duty-minebtn') && tbl.querySelectorAll('tbody tr').length === 2 && Array.from(tbl.querySelectorAll('tbody tr')).every((r) => r.getAttribute('data-dept') === 'elem') && !!tbl.querySelector('.ch-duty-tbl tbody tr.mine[data-dept="elem"]'), heads);
       Array.from(pop.querySelectorAll('.ch-duty-dept .ch-btn')).find((b) => txt(b).indexOf('유치부') >= 0).click(); await tick(50);
-      ok('1226-27/1226-28 (7-3b) 부서 필터 유치부 → 유치부 1행(김로운)', pop.querySelectorAll('.ch-duty-tbl tbody tr').length === 1 && pop.querySelector('.ch-duty-tbl tbody tr').getAttribute('data-dept') === 'kinder', pop.querySelectorAll('.ch-duty-tbl tbody tr').length);
+      ok('1226-27/1226-28 (7-3b) 부서 필터 유치부 → 유치부 1행(김로운)만', pop.querySelectorAll('.ch-duty-tbl tbody tr').length === 1 && pop.querySelector('.ch-duty-tbl tbody tr').getAttribute('data-dept') === 'kinder', pop.querySelectorAll('.ch-duty-tbl tbody tr').length);
       Array.from(pop.querySelectorAll('.ch-duty-dept .ch-btn')).find((b) => txt(b).indexOf('초등부') >= 0).click(); await tick(50);
       ok('1226-27/1226-28 (7-3c) 부서 필터 초등부 → 초등부 2행(유치부 0)', pop.querySelectorAll('.ch-duty-tbl tbody tr').length === 2 && Array.from(pop.querySelectorAll('.ch-duty-tbl tbody tr')).every((r) => r.getAttribute('data-dept') === 'elem'), pop.querySelectorAll('.ch-duty-tbl tbody tr').length);
       const qi = pop.querySelector('.ch-duty-q'); qi.value = '손탁안'; qi.dispatchEvent(new w.Event('input')); await tick(50);
@@ -8706,8 +8707,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   /* --- 40) 1226-28: 7일 날짜 잠금(교사·학생 출석·달란트) + Enter 아래칸 + 자동완성 완전일치 숨김 + 기능 모아보기 --- */
   {
     const hc28 = read('hub-core.js'), hcss28 = read('hub.css'), wjs28 = read('weekly.js'), gjs28 = read('grid.js'), acjs28 = read('autocomplete.js'), tjs28 = read('teachers.js'), sjs28 = read('students.js'), sw28 = read('sw.js'), html28 = read('index.html');
-    ok('1226-28 (0-1) 캐시 버전 1226-29 (index.html ?v= 전부 · sw.js VERSION) · 1226-27 ?v= 없음',
-      /var VERSION = "1226-29"/.test(sw28) && /\?v=1226-29/.test(html28) && !/\?v=1226-27/.test(html28) && (html28.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-29'), null);
+    ok('1226-28 (0-1) 캐시 버전 1226-30 (index.html ?v= 전부 · sw.js VERSION) · 1226-27 ?v= 없음',
+      /var VERSION = "1226-30"/.test(sw28) && /\?v=1226-30/.test(html28) && !/\?v=1226-27/.test(html28) && (html28.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-30'), null);
     ok('1226-28 (0-2) sw.js 자동 강제 새로고침 없음 · members.js 미변경 · DB 스키마/경로 변경 없음(새 경로 0)',
       sw28.indexOf('location.reload') < 0 && sw28.indexOf('reload(') < 0 && read('members.js').indexOf('1226-28') < 0 && read('members.js').indexOf('dateLockState') < 0 && /\n\s*C\.dateLockState = function/.test(hc28), null);
     ok('1226-28 (0-3) hub-core.js 공통 헬퍼 C.dateLockState(ymd, today, unlockedSet, days) · C.dateDiffDays · C.DATE_LOCK_FREE_DAYS = 0 (1226-29 당일만 열림)',
@@ -9051,8 +9052,8 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   {
     const hc29 = read('hub-core.js'), tjs29 = read('teachers.js'), sjs29 = read('students.js'), hcss29 = read('hub.css'), sw29 = read('sw.js'), html29 = read('index.html'), wjs29 = read('weekly.js');
 
-    ok('1226-29 (0-1) 캐시 버전 1226-29 (index.html ?v= 전부 · sw.js VERSION) · 1226-28 ?v= 없음 · sw.js 자동 새로고침 없음',
-      /var VERSION = "1226-29"/.test(sw29) && /\?v=1226-29/.test(html29) && !/\?v=1226-28/.test(html29) && (html29.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-29') && sw29.indexOf('location.reload') < 0, null);
+    ok('1226-30 (0-1) 캐시 버전 1226-30 (index.html ?v= 전부 · sw.js VERSION) · 1226-28 ?v= 없음 · sw.js 자동 새로고침 없음',
+      /var VERSION = "1226-30"/.test(sw29) && /\?v=1226-30/.test(html29) && !/\?v=1226-28/.test(html29) && (html29.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-30') && sw29.indexOf('location.reload') < 0, null);
     ok('1226-29 (0-2) 0일 잠금 통일: hub-core DATE_LOCK_FREE_DAYS=0 · teachers ATT_FREE_DAYS=0 · students STU_FREE_DAYS=0 · 안내 문구 "하루 지난 날짜"',
       /C\.DATE_LOCK_FREE_DAYS = 0;/.test(hc29) && /var ATT_FREE_DAYS = 0;/.test(tjs29) && /var STU_FREE_DAYS = 0;/.test(sjs29) &&
       tjs29.indexOf('하루 지난 날짜라 잠겨 있습니다') >= 0 && tjs29.indexOf('당일(오늘)만 바로 체크') >= 0 && !/ATT_FREE_DAYS \+ '일 넘게/.test(tjs29) &&
@@ -9063,9 +9064,10 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       /if \(attLockState\(wk\)\) return;.*\n\s*attTalSync\(wk, id, on\);/.test(sjs29) &&
       /if \(c\.k === 'att'\) \{ attTalSync\(sundayOf\(wk\), id, nxt > 0, nxt\); draw\(\); return; \}/.test(sjs29) &&
       /attTalSync\(d, id, true\);/.test(sjs29) && !/if \(c\.k === 'att'\) attSet\(/.test(sjs29), null);
-    ok('1226-29 (0-4) 기능 모아보기: 전체 기능 기본은 전체(양 부서, st.dept 빈 문자열) · dutyRows 는 주간+공과표 합집합 · 일요일 키 정규화 · 담당자 모양 4종 파싱',
-      /var st = \{ mode: 'mine', dept: '', q: '', mineOnly: false, paint: null \};/.test(tjs29) && /function dutyStaff\(st\)/.test(tjs29) && /function normMk\(k\)/.test(tjs29) &&
-      /if \(!map\[mk\]\) map\[mk\] = \{ w: \{\}, staff: \{\} \};/.test(tjs29) && /st\.dept = \(st\.dept === it\[0\]\) \? '' : it\[0\];/.test(tjs29), null);
+    ok('1226-29 (0-4) 1226-30 기능 모아보기: 부서는 하나만 기본값 dutyDefaultDept(소속→현재화면→elem) · 역할 「담당」 접미사 호환 dutyRoleNorm · 실제 입력된 주(hasData)만 · 이번 주 주일부터 먼저 정렬 · dutyRows 는 주간+공과표 합집합 · 일요일 키 정규화 · 담당자 모양 4종 파싱',
+      /dept: dutyDefaultDept\(\)/.test(tjs29) && /function dutyRoleNorm\(role\)/.test(tjs29) && /r\.hasData === false/.test(tjs29) && /var curSun = sundayOf\(fmt\(new Date\(\)\)\)/.test(tjs29) &&
+      /function dutyStaff\(st\)/.test(tjs29) && /function normMk\(k\)/.test(tjs29) &&
+      /if \(!map\[mk\]\) map\[mk\] = \{ w: \{\}, staff: \{\} \};/.test(tjs29) && /st\.dept = it\[0\]; paint\(\);/.test(tjs29) && /var showDept = !st\.dept;/.test(tjs29), null);
     ok('1226-29 (0-5) hub.css: 기능 모아보기 부서 버튼 줄(.ch-duty-dept) 2열 1fr 1fr · 위 버튼 줄(.ch-tchr-dutymode)과 같은 높이(36px)·글씨(12.5px)·간격(6px) — 3열(.65fr 1fr 1fr) 잔재 제거',
       /\.ch-wrap \.ch-tchr-dutymode \{ display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; \}/.test(hcss29) &&
       /\.ch-wrap \.ch-tchr-dutymode \.ch-btn \{ min-height: 36px; padding: 4px 2px; font-size: 12\.5px; font-weight: 700; white-space: nowrap; overflow: hidden; \}/.test(hcss29) &&
@@ -9216,21 +9218,22 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const saved = ((w.__db.church_week_elem || {})['2026-12-28'] || {}).staff || [];
       ok('1226-29 (9-2) 공과 담당표 저장 → church_week_elem/2026-12-28/staff = [{ role: 공과, name: 위하영 }] (실제 저장 경로 = POP_PATHS 와 일치)',
         saved.length === 1 && saved[0].role === '공과' && saved[0].name === '위하영', saved);
-      /* 팝업을 유치부 화면에서 연 것처럼 initDept='kinder' 로 열어도 전체 기능 기본이 전체라 초등부 행이 보인다 */
+      /* 1226-30: 부서는 하나만 고른다 — initDept='kinder' 로 열면(소속 부서 미지정) 유치부가 기본 */
       w.CH.openDutyPopup(clone(owner29w), 'kinder'); await tick(400);
       const ov = w.document.querySelector('.ch-duty-ov');
       const allB = Array.from(ov.querySelectorAll('.ch-tchr-dutymode .ch-btn')).find((b) => txt(b).indexOf('전체') >= 0);
       allB.click(); await tick(160);
+      const rows0 = Array.from(ov.querySelectorAll('.ch-duty-tbl tbody tr'));
+      ok('1226-29/1226-30 (9-3) 📋 전체 기능 모아보기: initDept=kinder 면 유치부가 기본 선택(합치기 없음) — 유치부 데이터가 없으니 초등부 행은 안 보이고 안내',
+        rows0.length === 0 && Array.from(ov.querySelectorAll('.ch-duty-dept .ch-btn')).find((b) => txt(b).indexOf('유치부') >= 0).classList.contains('primary') && txt(ov).indexOf('유치부에 등록된 주일 담당 기능이 없습니다') >= 0, txt(ov).slice(0, 200));
+      Array.from(ov.querySelectorAll('.ch-duty-dept .ch-btn')).find((b) => txt(b).indexOf('초등부') >= 0).click(); await tick(160);
       const rows = Array.from(ov.querySelectorAll('.ch-duty-tbl tbody tr'));
       const r1 = rows.find((t) => t.getAttribute('data-sun') === '2027-01-03' && t.getAttribute('data-dept') === 'elem');
-      ok('1226-29 (9-3) 📋 전체 기능 모아보기 기본은 전체(양 부서): 다른 부서 화면에서 열어도 방금 저장한 초등부 2027-01-03 행이 바로 보이고 강사 칸에 위하영',
-        rows.length > 0 && rows.some((t) => t.getAttribute('data-dept') === 'elem') && !!r1 && txt(r1).indexOf('위하영') >= 0 && txt(r1).indexOf('1과 학년을 시작하며') >= 0, r1 ? txt(r1) : txt(ov).slice(0, 200));
-      Array.from(ov.querySelectorAll('.ch-duty-dept .ch-btn')).find((b) => txt(b).indexOf('초등부') >= 0).click(); await tick(120);
-      ok('1226-29 (9-4) 🎒 초등부 필터 → 초등부 행만 · 2027-01-03 행 유지',
-        Array.from(ov.querySelectorAll('.ch-duty-tbl tbody tr')).length > 0 && Array.from(ov.querySelectorAll('.ch-duty-tbl tbody tr')).every((t) => t.getAttribute('data-dept') === 'elem') && !!Array.from(ov.querySelectorAll('.ch-duty-tbl tbody tr')).find((t) => t.getAttribute('data-sun') === '2027-01-03'), null);
+      ok('1226-29/1226-30 (9-4) 🎒 초등부 버튼 → 방금 저장한 초등부 2027-01-03 행이 첫 줄 · 강사 칸에 위하영 · 공과 이름에 1과 학년을 시작하며',
+        rows.length > 0 && rows[0] === r1 && rows.every((t) => t.getAttribute('data-dept') === 'elem') && !!r1 && txt(r1).indexOf('위하영') >= 0 && txt(r1).indexOf('1과 학년을 시작하며') >= 0, r1 ? txt(r1) : txt(ov).slice(0, 200));
       Array.from(ov.querySelectorAll('.ch-duty-dept .ch-btn')).find((b) => txt(b).indexOf('유치부') >= 0).click(); await tick(120);
-      ok('1226-29 (9-5) 🐥 유치부 필터 → 초등부 행은 안 보인다(유치부 데이터 없음 → 안내)',
-        !Array.from(ov.querySelectorAll('.ch-duty-tbl tbody tr')).some((t) => t.getAttribute('data-dept') === 'elem'), null);
+      ok('1226-29/1226-30 (9-5) 🐥 유치부 버튼 → 유치부로 전환 · 초등부 행은 안 보인다',
+        !Array.from(ov.querySelectorAll('.ch-duty-tbl tbody tr')).some((t) => t.getAttribute('data-dept') === 'elem') && Array.from(ov.querySelectorAll('.ch-duty-dept .ch-btn')).find((b) => txt(b).indexOf('유치부') >= 0).classList.contains('primary'), null);
       ov.querySelector('.ch-duty-pop-x').click(); await tick(40);
       /* 단일 주간 저장: 주일 화면 「기능 담당자」 줄에 이름을 넣고 「수정완료」 → 같은 경로(k/staff) 저장 → 팝업에 반영 */
       w.CH.weeklyView(body, owner29w, 'elem'); await tick(320);
@@ -9294,13 +9297,176 @@ const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       const ov = w.document.querySelector('.ch-duty-ov');
       Array.from(ov.querySelectorAll('.ch-tchr-dutymode .ch-btn')).find((b) => txt(b).indexOf('전체') >= 0).click(); await tick(120);
       const deptBtn = (lab) => Array.from(ov.querySelectorAll('.ch-duty-dept .ch-btn')).find((b) => txt(b).indexOf(lab) >= 0);
-      const initAll = Array.from(ov.querySelectorAll('.ch-duty-dept .ch-btn')).every((b) => !b.classList.contains('primary'));
+      const initE = deptBtn('초등부').classList.contains('primary') && !deptBtn('유치부').classList.contains('primary');
       deptBtn('초등부').click(); await tick(100);
-      const afterOne = deptBtn('초등부').classList.contains('primary') && !deptBtn('유치부').classList.contains('primary');
-      deptBtn('초등부').click(); await tick(100);
-      const afterAgain = Array.from(ov.querySelectorAll('.ch-duty-dept .ch-btn')).every((b) => !b.classList.contains('primary'));
-      ok('1226-29 (11-1) 팝업에 위 버튼 줄(.ch-tchr-dutymode 2버튼) · 아래 부서 줄(.ch-duty-dept 2버튼) · 부서 버튼은 처음엔 둘 다 비활성(기본 전체) · 누르면 그 부서만 · 다시 누르면 전체',
-        ov.querySelectorAll('.ch-tchr-dutymode .ch-btn').length === 2 && ov.querySelectorAll('.ch-duty-dept .ch-btn').length === 2 && initAll && afterOne && afterAgain, { initAll, afterOne, afterAgain });
+      const afterSame = deptBtn('초등부').classList.contains('primary') && !deptBtn('유치부').classList.contains('primary');
+      deptBtn('유치부').click(); await tick(100);
+      const afterSwitch = deptBtn('유치부').classList.contains('primary') && !deptBtn('초등부').classList.contains('primary');
+      ok('1226-29/1226-30 (11-1) 팝업에 위 버튼 줄(.ch-tchr-dutymode 2버튼) · 아래 부서 줄(.ch-duty-dept 2버튼) · 기본은 소속/현재 화면 부서(초등부) 하나만 선택 · 같은 버튼을 다시 눌러도 유지 · 다른 부서를 누르면 그 부서로 전환(합치기 없음)',
+        ov.querySelectorAll('.ch-tchr-dutymode .ch-btn').length === 2 && ov.querySelectorAll('.ch-duty-dept .ch-btn').length === 2 && initE && afterSame && afterSwitch, { initE, afterSame, afterSwitch });
+    }
+  }
+
+  /* --- 42) 1226-30: 기능 모아보기 — 해당 부서 하나만 · 이번 주부터(2027) 먼저 · 빈 2025·2026 줄 제외 · 공과표↔모아보기 연동·역할 「담당」 접미사 · 공과·담당자표 고정 날짜 열 CSS --- */
+  {
+    const hc30 = read('hub-core.js'), tjs30 = read('teachers.js'), wjs30 = read('weekly.js'), hcss30 = read('hub.css'), sw30 = read('sw.js'), html30 = read('index.html');
+
+    ok('1226-30 (0-1) 캐시 버전 1226-30 (index.html ?v= 전부 · sw.js VERSION) · 1226-29 ?v= 없음 · sw.js 자동 새로고침 없음',
+      /var VERSION = "1226-30"/.test(sw30) && /\?v=1226-30/.test(html30) && !/\?v=1226-29/.test(html30) && (html30.match(/\?v=[^"']+/g) || []).every((x) => x === '?v=1226-30') && sw30.indexOf('location.reload') < 0, null);
+    ok('1226-30 (0-2) teachers.js: 부서 하나만 기본값 dutyDefaultDept(C.divOf → initDept → church_div → elem) · 부서 버튼 토글 없음(항상 하나 선택) · 부서 열 숨김 showDept · 실제 입력된 주만(r.hasData === false 제외) · 이번 주 주일부터 먼저 정렬(curSun)',
+      /function dutyDefaultDept\(\)/.test(tjs30) && /var st = \{ mode: 'mine', dept: dutyDefaultDept\(\), q: '', mineOnly: false, paint: null \};/.test(tjs30) &&
+      /st\.dept = it\[0\]; paint\(\);/.test(tjs30) && !/\? '' : it\[0\]/.test(tjs30) && /var showDept = !st\.dept;/.test(tjs30) &&
+      /if \(r\.hasData === false\) return false;/.test(tjs30) && /var curSun = sundayOf\(fmt\(new Date\(\)\)\);/.test(tjs30) &&
+      /function dutyMineItems|dutyMineItems\(rows, mine\)\.filter\(function \(x\) \{ return !st\.dept \|\| x\.r\.d === st\.dept; \}\)/.test(tjs30), null);
+    ok('1226-30 (0-3) 역할 「담당」 접미사 호환: teachers.js dutyRoleNorm(찬율 담당→찬율 · 사진담당·분반활동 유지 · 중복 이름 합치기) · weekly.js sameDutyRole 로 표 초기값·수정·표시의 역할 비교',
+      /function dutyRoleNorm\(role\)/.test(tjs30) && /if \(\/\^사진\/\.test\(r\)\) return '사진담당';/.test(tjs30) && /r = r\.replace\(\/담당자\?\$\/, ''\);/.test(tjs30) && /out\[role\] \+= ', ' \+ name;/.test(tjs30) &&
+      /function sameDutyRole\(a, b\)/.test(wjs30) && /sameDutyRole\(x\.role, role\)/.test(wjs30) && (wjs30.match(/sameDutyRole\(s\.role, r\)/g) || []).length >= 2 && /return n\(a\) === n\(b\);/.test(wjs30), null);
+    ok('1226-30 (0-4) hub.css: 공과·담당자표 고정 날짜 열(.ch-grid.ch-grid-band td:first-child) min-width 112px · input min-width 110px · nowrap · 불투명 배경 · z-index · 기능 모아보기 표 고정 날짜 열 min-width 114px',
+      /\.ch-grid\.ch-grid-band th:first-child, \.ch-grid\.ch-grid-band td:first-child \{ min-width: 112px; box-sizing: border-box; white-space: nowrap; \}/.test(hcss30) &&
+      /\.ch-grid\.ch-grid-band td:first-child \{ background: #f8fafc; z-index: 2; \}/.test(hcss30) &&
+      /\.ch-grid\.ch-grid-band th:first-child \{ background: #dbeafe; z-index: 4; \}/.test(hcss30) &&
+      /\.ch-grid\.ch-grid-band td:first-child input \{ min-width: 110px; width: 100%; box-sizing: border-box; white-space: nowrap;/.test(hcss30) &&
+      /\.ch-duty-tbl th:first-child, \.ch-duty-tbl td:first-child \{ min-width: 114px; box-sizing: border-box; white-space: nowrap; \}/.test(hcss30), null);
+
+    const addD = (s, n) => { const p = s.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10); };
+    /* 1226-30 실제 화면(캡처 2)과 같은 저장 모양: 초등부 공과·담당자표 2027 13주 + 2025·2026 빈 주(주간 노드에 sunday·updatedAt 만) */
+    const W30 = () => {
+      const d = baseDb();
+      d.church_week_elem = {}; d.church_week_kinder = {}; d.church_curriculum = {};
+      let t = Date.UTC(2024, 11, 30);   /* 2024-12-30(월) → 주일 2025-01-05 부터 */
+      while (t < Date.UTC(2027, 11, 27)) {
+        const mk = new Date(t).toISOString().slice(0, 10), sun = addD(mk, 6);
+        if (sun.slice(0, 4) === '2025' || sun.slice(0, 4) === '2026') d.church_week_elem[mk] = { sunday: sun, updatedAt: 1735000000000, updatedBy: '최성영' };
+        t += 7 * 86400000;
+      }
+      const ROLES = ['찬율', '찬양', '반주', '손유희'];   /* weekly.js D.roles 의 초등부 담당 역할 그대로(접미사 없음) */
+      const NAM = [
+        ['선주향', '손다민', '위하영', '이세빈'], ['위하영', '손다민', '선주향', '이세빈'], ['손다민', '손탁안', '위하영', '선주향'], ['위하영', '손다민', '선주향', '정해광'],
+        ['손다민', '김소영', '위하영', '이세빈'], ['위하영', '손다민', '선주향', '정해광'], ['손다민', '손탁안', '위하영', '선주향'], ['위하영', '손다민', '선주향', '이세빈'],
+        ['손다민', '정해광', '위하영', '선주향'], ['위하영', '손다민', '선주향', '정해광'], ['손다민', '김소영', '위하영', '이세빈'], ['위하영', '손다민', '선주향', '정해광'], ['손다민', '정해광', '위하영', '선주향']
+      ];
+      for (let i = 0; i < 13; i++) {
+        const mk = addD('2026-12-28', i * 7), sun = addD(mk, 6);
+        d.church_week_elem[mk] = { staff: ROLES.map((r, k) => ({ role: r, name: NAM[i][k] })), sunday: sun, updatedAt: 1798600000000, updatedBy: '최성영' };
+        d.church_curriculum[sun] = { no: String(i + 1) };
+      }
+      /* 지난 주일(2026-12-27)에 하나 입력된 행 + 역할에 ' 담당' 접미사가 붙은 예전 저장 모양 */
+      d.church_week_elem['2026-12-21'] = { staff: [{ role: '찬율 담당', name: '성탄송' }], sunday: '2026-12-27', updatedAt: 1798000000000, updatedBy: '최성영' };
+      /* 빈 2025 주에 공과표 기본 암송(verse·verseText)만 기록된 모양 — 입력된 주로 세지 않는다 */
+      d.church_week_elem['2025-01-06'] = { sunday: '2025-01-12', verse: '창세기 1:1', verseText: '태초에 하나님이 천지를 창조하시니라', updatedAt: 1735000000000, updatedBy: '최성영' };
+      /* 찬율(찬송)만 입력된 지난 주(2026-12-13) — 이건 입력된 주로 본다 */
+      d.church_week_elem['2026-12-07'] = { hymn: '참 좋으신 주', sunday: '2026-12-13', updatedAt: 1797600000000, updatedBy: '최성영' };
+      return d;
+    };
+    const open30 = async (db, u, dept, now) => {
+      const w = makeDom({ db: db, now: now || '2026-12-31T09:00:00+09:00' });
+      ['grid.js', 'scores-data.js', 'masters-data.js', 'scores.js', 'autocomplete.js', 'weekly.js'].forEach((f) => w.eval(read(f)));
+      w.CH.openDutyPopup(clone(u), dept); await tick(320);
+      const ov = w.document.querySelector('.ch-duty-ov');
+      const click = (sel, lab) => { const b = Array.from(ov.querySelectorAll(sel)).find((x) => txt(x).indexOf(lab) >= 0); if (b) b.click(); };
+      return { w, ov, click };
+    };
+    const uElem30 = { key: 'u_t3', name: '위하영', role: 'teacher', tid: 'te3', dept: '초등부', perms: { elem: 'edit', teacher: 'edit' } };
+
+    /* 42-1) 2025·2026 빈 줄 104개 + 2027 13주 → 빈 줄은 빠지고 2027-01-03 이 첫 줄 */
+    {
+      const { w, ov, click } = await open30(W30(), uElem30, 'kinder');
+      ok('1226-30 (1-1) 팝업을 열면 부서는 소속 부서(초등부) 하나만 선택 · 유치부 버튼 비활성 · 🎒 초등부 primary (initDept=kinder 여도 소속 부서가 먼저)',
+        Array.from(ov.querySelectorAll('.ch-duty-dept .ch-btn')).map((b) => txt(b) + ':' + b.classList.contains('primary')).join('|') === '🐥 유치부:false|🎒 초등부:true', Array.from(ov.querySelectorAll('.ch-duty-dept .ch-btn')).map(txt));
+      click('.ch-tchr-dutymode .ch-btn', '전체'); await tick(180);
+      const heads = Array.from(ov.querySelectorAll('.ch-duty-tbl thead th')).map(txt);
+      const trs = Array.from(ov.querySelectorAll('.ch-duty-tbl tbody tr'));
+      const c0 = trs[0] ? Array.from(trs[0].querySelectorAll('td')).map(txt) : [];
+      ok('1226-30 (1-2) 📋 전체 기능 모아보기 첫 줄 = 2027-01-03(일) · 캡처 2의 실제 담당자(찬율 선주향 · 찬양 손다민 · 반주 위하영 · 손유희 이세빈)가 바로 보인다',
+        !!trs[0] && trs[0].getAttribute('data-sun') === '2027-01-03' && trs[0].getAttribute('data-dept') === 'elem' && c0[0] === '2027-01-03(일)' &&
+        c0.indexOf('선주향') >= 0 && c0.indexOf('손다민') >= 0 && c0.indexOf('위하영') >= 0 && c0.indexOf('이세빈') >= 0, c0);
+      ok('1226-30 (1-3) 표 열에 「부서」 없음(초등부 하나만 보이므로): 날짜 · 공과 이름 · 강사 · 찬율 · 찬양 · 반주 · 손유희 · 암송 · 분반활동 · 사진담당 · 찬양 제목',
+        heads.join('|') === '날짜|공과 이름|강사|찬율|찬양|반주|손유희|암송|분반활동|사진담당|찬양 제목' && heads.indexOf('부서') < 0, heads);
+      ok('1226-30 (1-4) 빈 2025·2026 주(주간 노드 104개 · 그중 기본 암송만 있는 2025-01-12 포함)는 표에서 빠진다 — 등록 건수 15건(2027 13주 + 지난 2026-12-27 · 찬송만 입력된 2026-12-13) · 빈 2025줄 0 · 2027-01-03→…→2027-03-28 오름차순 뒤에 지난 주 최신순(2026-12-27→2026-12-13)',
+        trs.length === 15 && txt(ov).indexOf('등록된 주일 담당 15건') >= 0 && !trs.some((t) => t.getAttribute('data-sun') === '2025-01-12') && !trs.some((t) => /^2025/.test(t.getAttribute('data-sun'))) &&
+        trs.map((t) => t.getAttribute('data-sun')).join(',') === '2027-01-03,2027-01-10,2027-01-17,2027-01-24,2027-01-31,2027-02-07,2027-02-14,2027-02-21,2027-02-28,2027-03-07,2027-03-14,2027-03-21,2027-03-28,2026-12-27,2026-12-13',
+        trs.map((t) => t.getAttribute('data-sun')));
+      ok('1226-30 (1-5) 지난 주 2026-12-27 행에도 「찬율 담당」 접미사로 저장된 이름(성탄송)이 찬율 칸에 그대로 읽힌다 · 찬송만 입력된 2026-12-13 행은 표에 나온다',
+        (() => { const r = trs[13]; if (!r) return false; const c = Array.from(r.querySelectorAll('td')).map(txt); return c[0] === '2026-12-27(일)' && c[3] === '성탄송'; })() && !!trs[14] && trs[14].getAttribute('data-sun') === '2026-12-13', trs[13] ? Array.from(trs[13].querySelectorAll('td')).map(txt) : null);
+      /* 유치부로 전환 → 데이터 없음 안내(초등부 행 안 보임) */
+      click('.ch-duty-dept .ch-btn', '유치부'); await tick(150);
+      ok('1226-30 (1-6) 🐥 유치부 버튼 → 유치부 하나만(초등부 행 0) · 유치부 데이터 없음 안내 · 초등부 primary 아님',
+        ov.querySelectorAll('.ch-duty-tbl tbody tr').length === 0 && txt(ov).indexOf('유치부에 등록된 주일 담당 기능이 없습니다') >= 0 &&
+        Array.from(ov.querySelectorAll('.ch-duty-dept .ch-btn')).find((b) => txt(b).indexOf('유치부') >= 0).classList.contains('primary'), txt(ov).slice(-120));
+      click('.ch-duty-dept .ch-btn', '초등부'); await tick(150);
+      ok('1226-30 (1-7) 🎒 초등부 버튼을 다시 누르면 초등부 15건 복귀 · 소속(초등부) 버튼을 다시 누르는 건 무시(합치기 없음)',
+        ov.querySelectorAll('.ch-duty-tbl tbody tr').length === 15 && ov.querySelectorAll('.ch-duty-dept .ch-btn.primary').length === 1, ov.querySelectorAll('.ch-duty-tbl tbody tr').length);
+      ok('1226-30 (1-8) 모아보기는 읽기 전용 — DB 쓰기 0건', w.__calls.filter((c) => c.m !== 'GET').length === 0, w.__calls.filter((c) => c.m !== 'GET').map((c) => c.m + ' ' + c.p));
+    }
+
+    /* 42-2) 역할 접미사 호환: 「찬율 담당」·「공과 담당」·「사진」 → 찬율·공과(강사)·사진담당 · 같은 역할 중복 이름은 합쳐 표시 */
+    {
+      const d = baseDb();
+      d.church_week_elem = {
+        '2026-12-28': { staff: [{ role: '찬율 담당', name: '선주향' }, { role: '공과 담당', name: '위하영' }, { role: '사진', name: '김사진' }] },
+        '2026-12-21': { staff: [{ role: '찬율', name: '손다민' }, { role: '찬율담당', name: '위하영' }] }
+      };
+      d.church_week_kinder = {}; d.church_curriculum = {};
+      const { ov, click } = await open30(d, uElem30, 'elem');
+      click('.ch-tchr-dutymode .ch-btn', '전체'); await tick(160);
+      const trs = Array.from(ov.querySelectorAll('.ch-duty-tbl tbody tr'));
+      const c1 = trs[0] ? Array.from(trs[0].querySelectorAll('td')).map(txt) : [];
+      const c2 = trs[1] ? Array.from(trs[1].querySelectorAll('td')).map(txt) : [];
+      ok('1226-30 (2-1) 역할 접미사 호환: 「공과 담당」→강사 칸 위하영 · 「찬율 담당」→찬율 칸 선주향 · 「사진」→사진담당 칸 김사진 (표 열 순서: 날짜|공과 이름|강사|찬율|찬양|반주|손유희|암송|분반활동|사진담당|찬양 제목)',
+        c1.length === 11 && c1[2] === '위하영' && c1[3] === '선주향' && c1[9] === '김사진' && c1[4] === '' && c1[5] === '', c1);
+      ok('1226-30 (2-2) 같은 역할(찬율·찬율담당)에 두 이름(손다민·위하영)이 있으면 합쳐서 「손다민, 위하영」 · 지난 주(2026-12-27)는 이번 주(2027-01-03) 아래',
+        c2[0] === '2026-12-27(일)' && c2[3] === '손다민, 위하영', c2);
+    }
+
+    /* 42-3) 기본 부서 결정: 소속 부서 → 현재 화면 부서 → church_div → elem */
+    {
+      const db = () => { const d = baseDb(); d.church_week_elem = {}; d.church_week_kinder = {}; d.church_curriculum = {}; return d; };
+      const prim = (r) => { const b = r.ov.querySelector('.ch-duty-dept .ch-btn.primary'); return b ? txt(b) : ''; };
+      const a = await open30(db(), { key: 'u1', name: '김로운', role: 'teacher', dept: '유치부' }, 'elem');
+      const b = await open30(db(), { key: 'u2', name: '최성영', role: 'owner', dept: '유초등부' }, 'kinder');
+      const w1 = makeDom({ db: db(), now: '2026-12-31T09:00:00+09:00' });
+      ['grid.js', 'weekly.js'].forEach((f) => w1.eval(read(f)));
+      w1.sessionStorage.setItem('church_div', 'kinder');
+      w1.CH.openDutyPopup({ key: 'u3', name: '최성영', role: 'owner', dept: '유초등부' }, ''); await tick(260);
+      const c = txt(w1.document.querySelector('.ch-duty-ov .ch-duty-dept .ch-btn.primary'));
+      const w2 = makeDom({ db: db(), now: '2026-12-31T09:00:00+09:00' });
+      ['grid.js', 'weekly.js'].forEach((f) => w2.eval(read(f)));
+      w2.CH.openDutyPopup({ key: 'u4', name: '최성영', role: 'owner', dept: '' }, ''); await tick(260);
+      const e = txt(w2.document.querySelector('.ch-duty-ov .ch-duty-dept .ch-btn.primary'));
+      ok('1226-30 (3-1) 기본 부서: 소속(유치부)이 현재 화면(초등부)보다 먼저 · 소속 미지정(유초등부)이면 현재 화면 부서(유치부) · 소속·화면 없으면 church_div(kinder) · 다 없으면 초등부',
+        prim(a).indexOf('유치부') >= 0 && prim(b).indexOf('유치부') >= 0 && c.indexOf('유치부') >= 0 && e.indexOf('초등부') >= 0, { a: prim(a), b: prim(b), c, e });
+    }
+
+    /* 42-4) 내 기능 모아보기도 같은 부서 기준 — 초등부 담당만, 유치부로 바꾸면 유치부 담당만 */
+    {
+      const d = baseDb();
+      d.church_week_elem = { '2026-12-28': { staff: [{ role: '찬율', name: '위하영' }] } };
+      d.church_week_kinder = { '2026-12-28': { staff: [{ role: '손유희', name: '위하영' }] } };
+      d.church_curriculum = {};
+      const { ov, click } = await open30(d, uElem30, 'elem');
+      const cE = Array.from(ov.querySelectorAll('.ch-duty-card')).map((c) => c.getAttribute('data-dept') + ':' + c.getAttribute('data-role'));
+      click('.ch-duty-dept .ch-btn', '유치부'); await tick(150);
+      const cK = Array.from(ov.querySelectorAll('.ch-duty-card')).map((c) => c.getAttribute('data-dept') + ':' + c.getAttribute('data-role'));
+      ok('1226-30 (4-1) 내 기능 모아보기도 선택한 부서만: 초등부 → elem:찬율 카드 1장 · 🐥 유치부 버튼 → kinder:손유희 카드 1장(초등부 카드 없음)',
+        cE.join(',') === 'elem:찬율' && cK.join(',') === 'kinder:손유희' && ov.querySelectorAll('.ch-duty-dept .ch-btn.primary').length === 1, { cE, cK });
+    }
+
+    /* 42-5) 공과·담당자표가 「찬율 담당」 접미사로 저장된 예전 값도 표의 해당 역할 칸에 채워진다(weekly sameDutyRole) */
+    {
+      const d = baseDb();
+      d.church_week_elem = { '2026-12-28': { staff: [{ role: '찬율 담당', name: '선주향' }, { role: '찬양', name: '손다민' }] } };
+      d.church_curriculum = {};
+      const w = makeDom({ db: d, now: '2026-12-31T09:00:00+09:00' });
+      ['grid.js', 'scores-data.js', 'masters-data.js', 'scores.js', 'autocomplete.js', 'weekly.js'].forEach((f) => w.eval(read(f)));
+      const body = w.document.createElement('div'); w.document.body.appendChild(body);
+      const owner30 = { key: 'u_owner', name: '최성영', role: 'owner', perms: { elem: 'edit', sunday: 'edit', teacher: 'edit' }, dept: '유초등부' };
+      w.sessionStorage.setItem('church_user', JSON.stringify(owner30));
+      w.CH.weeklyView(body, owner30, 'elem'); await tick(320);
+      btn(body, '수정하기').click(); await tick(220);
+      const tr0 = body.querySelector('.ch-curform tbody tr');
+      const vals = tr0 ? Array.from(tr0.children).map((td) => td.firstChild ? td.firstChild.value : '') : [];
+      ok('1226-30 (5-1) 주일 공과·담당자표 첫 줄(2027-01-03)에 「찬율 담당」으로 저장된 선주향이 「찬율 담당」 칸(children[4])에 그대로 채워진다 · 찬양 담당 손다민',
+        vals[0] === '2027-01-03' && vals[4] === '선주향' && vals[5] === '손다민', vals.slice(0, 8));
     }
   }
 

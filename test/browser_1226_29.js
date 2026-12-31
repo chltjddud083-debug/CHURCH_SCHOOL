@@ -333,8 +333,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         return { rows: rows.length, r1: r1 ? r1.textContent.replace(/\s+/g, ' ').trim() : '', prim: dbtns.filter((b) => b.classList.contains('primary')).length,
           deptLabels: dbtns.map((b) => b.textContent.trim()), modeRects: mbtns.map(rect), deptRects: dbtns.map(rect), over: ov.scrollWidth <= innerWidth + 2 };
       });
-      ck(tag + ' B2 📋 전체 기능 모아보기: 기본은 전체 부서(부서 버튼 primary 0) · 방금 저장한 초등부 2027-01-03 행이 강사 위하영으로 보인다 · 가로 넘침 0',
-        !pop.miss && !pop.noTbl && pop.rows > 0 && pop.prim === 0 && pop.r1.indexOf('위하영') >= 0 && pop.over, pop);
+      ck(tag + ' B2 📋 전체 기능 모아보기(1226-30: 부서는 소속/화면 부서 하나만): 초등부 primary 1 · 방금 저장한 초등부 2027-01-03 행이 강사 위하영으로 보인다 · 가로 넘침 0',
+        !pop.miss && !pop.noTbl && pop.rows > 0 && pop.prim === 1 && pop.r1.indexOf('위하영') >= 0 && pop.over, pop);
       const mr = pop.modeRects || [], dr = pop.deptRects || [];
       const alignOk = mr.length === 2 && dr.length === 2 && mr[0].l === dr[0].l && mr[1].r === dr[1].r && Math.abs(mr[0].w - dr[0].w) <= 1 && Math.abs(mr[1].w - dr[1].w) <= 1 && mr[0].h === dr[0].h && mr[1].h === dr[1].h;
       ck(tag + ' B3 버튼 정렬: 위(내 기능/전체 기능) 줄과 아래(유치부/초등부) 줄의 좌우 끝선·너비·높이가 픽셀 단위로 같다(50:50)', alignOk, { mr, dr });
@@ -344,7 +344,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       ck(tag + ' B4 🎒 초등부 필터 → 초등부 행만 · 위하영 행 유지 · primary 1', p2.allElem && p2.has && p2.prim === 1, p2);
       await clickBtn(page, '.ch-duty-ov .ch-duty-dept .ch-btn', '초등부'); await sleep(300);
       const p3 = await page.evaluate(() => document.querySelectorAll('.ch-duty-ov .ch-duty-dept .ch-btn.primary').length);
-      ck(tag + ' B5 같은 부서 버튼을 다시 누르면 전체로 복귀(primary 0)', p3 === 0, p3);
+      ck(tag + ' B5 이미 고른 부서 버튼을 다시 눌러도 그대로 그 부서 하나만(1226-30: 합치기 없음 · primary 1)', p3 === 1, p3);
       ck(tag + ' B6 가로 넘침 0(주일학교·팝업)', await over(page), null);
       await page.close();
     }
